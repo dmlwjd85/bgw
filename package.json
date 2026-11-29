@@ -7,7 +7,9 @@
     "build:web": "npm --prefix siha-dress-book run build && node scripts/sync-siha-webdir.mjs",
     "cap:sync": "npm run build:web && cap sync",
     "test:rr": "npm --prefix rr test",
-    "build:rr": "npm --prefix rr run build"
+    "build:rr": "npm --prefix rr run build",
+    "test:mafia": "npm --prefix mafia test",
+    "build:mafia": "npm --prefix mafia run build"
   },
   "dependencies": {
     "@capacitor-community/media": "^9.1.0",

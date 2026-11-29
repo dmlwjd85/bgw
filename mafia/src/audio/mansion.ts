@@ -1,0 +1,263 @@
+/** 외부 파일 없이 비, 심장, 드론, 삐걱, 천둥, 탄창, 총성을 합성한다. */
+export class MansionAudio {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private rainGain: GainNode | null = null;
+  private droneGain: GainNode | null = null;
+  private volume = 0.7;
+  private muted = false;
+  private heartTimer = 0;
+  private thunderTimer = 0;
+  private cylinderTimer = 0;
+  private bpm = 0;
+  private scene: 'idle' | 'night' | 'day' | 'roulette' | 'ended' = 'idle';
+  onFlash: (() => void) | null = null;
+
+  setVolume(value: number) {
+    this.volume = Math.min(1, Math.max(0, value));
+    this.applyGain();
+  }
+
+  setMuted(muted: boolean) {
+    this.muted = muted;
+    this.applyGain();
+  }
+
+  get mutedNow() {
+    return this.muted;
+  }
+
+  unlock() {
+    const ctx = this.ensure();
+    if (ctx.state === 'suspended') void ctx.resume();
+    this.startBeds();
+  }
+
+  setScene(scene: 'idle' | 'night' | 'day' | 'roulette' | 'ended') {
+    this.scene = scene;
+    this.ensure();
+    this.startBeds();
+    if (scene !== 'day') this.setHeart(0);
+    if (scene === 'night') this.scheduleThunder();
+    else this.stopThunder();
+    if (scene !== 'roulette') this.stopCylinder();
+  }
+
+  setHeart(bpm: number) {
+    this.bpm = bpm;
+    if (!this.ctx || bpm <= 0) {
+      this.stopHeart();
+      return;
+    }
+    if (this.heartTimer) return;
+    this.pulse();
+  }
+
+  creak() {
+    const ctx = this.ensure();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(70, now + 0.7);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(900, now);
+    filter.frequency.exponentialRampToValueAtTime(240, now + 0.7);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+    osc.connect(filter).connect(gain).connect(this.masterNode());
+    osc.start(now);
+    osc.stop(now + 0.9);
+    this.noiseBurst(0.5, 700, 0.05);
+  }
+
+  thunder() {
+    this.noiseBurst(1.6, 280, 0.45, true);
+    const ctx = this.ensure();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(70, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + 1.2);
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+    osc.connect(gain).connect(this.masterNode());
+    osc.start(now);
+    osc.stop(now + 1.45);
+    this.onFlash?.();
+  }
+
+  gunshot() {
+    this.noiseBurst(0.18, 1800, 0.7);
+    const ctx = this.ensure();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(40, now + 0.25);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+    osc.connect(gain).connect(this.masterNode());
+    osc.start(now);
+    osc.stop(now + 0.34);
+  }
+
+  startCylinder() {
+    this.stopCylinder();
+    let count = 0;
+    const tick = () => {
+      this.noiseBurst(0.04, 1400, 0.12);
+      count += 1;
+      const gap = Math.max(70, 180 - count * 12);
+      this.cylinderTimer = window.setTimeout(tick, gap);
+    };
+    tick();
+  }
+
+  stopCylinder() {
+    if (this.cylinderTimer) window.clearTimeout(this.cylinderTimer);
+    this.cylinderTimer = 0;
+  }
+
+  stop() {
+    this.stopHeart();
+    this.stopThunder();
+    this.stopCylinder();
+    void this.ctx?.close();
+    this.ctx = null;
+    this.master = null;
+  }
+
+  private ensure(): AudioContext {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      this.ctx = new Ctx();
+      this.master = this.ctx.createGain();
+      this.master.connect(this.ctx.destination);
+      this.applyGain();
+    }
+    return this.ctx;
+  }
+
+  private masterNode(): GainNode {
+    this.ensure();
+    return this.master as GainNode;
+  }
+
+  private applyGain() {
+    if (!this.master || !this.ctx) return;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
+  }
+
+  private startBeds() {
+    const ctx = this.ensure();
+    if (!this.rainGain) {
+      const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1000;
+      filter.Q.value = 0.35;
+      this.rainGain = ctx.createGain();
+      source.connect(filter).connect(this.rainGain).connect(this.masterNode());
+      source.start();
+      const low = ctx.createOscillator();
+      const wide = ctx.createOscillator();
+      this.droneGain = ctx.createGain();
+      const cut = ctx.createBiquadFilter();
+      cut.type = 'lowpass';
+      cut.frequency.value = 180;
+      low.type = 'sine';
+      wide.type = 'sine';
+      low.frequency.value = 55;
+      wide.frequency.value = 82;
+      low.connect(cut);
+      wide.connect(cut);
+      cut.connect(this.droneGain).connect(this.masterNode());
+      low.start();
+      wide.start();
+    }
+    const rain = this.scene === 'ended' ? 0.04 : this.scene === 'day' ? 0.08 : 0.16;
+    const drone = this.scene === 'ended' ? 0.03 : 0.05;
+    this.rainGain.gain.setTargetAtTime(rain, ctx.currentTime, 0.4);
+    this.droneGain?.gain.setTargetAtTime(drone, ctx.currentTime, 0.4);
+  }
+
+  private pulse() {
+    if (this.bpm <= 0 || !this.ctx) {
+      this.heartTimer = 0;
+      return;
+    }
+    this.thump(1);
+    window.setTimeout(() => this.thump(0.55), 120);
+    const gap = Math.max(280, (60 / this.bpm) * 1000);
+    this.heartTimer = window.setTimeout(() => this.pulse(), gap);
+  }
+
+  private stopHeart() {
+    if (this.heartTimer) window.clearTimeout(this.heartTimer);
+    this.heartTimer = 0;
+    this.bpm = 0;
+  }
+
+  private thump(scale: number) {
+    const ctx = this.ensure();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(78, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+    gain.gain.setValueAtTime(0.22 * scale, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    osc.connect(gain).connect(this.masterNode());
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
+  private scheduleThunder() {
+    if (this.thunderTimer) return;
+    const wait = 8000 + Math.random() * 14000;
+    this.thunderTimer = window.setTimeout(() => {
+      this.thunderTimer = 0;
+      if (this.scene === 'night') {
+        this.thunder();
+        this.scheduleThunder();
+      }
+    }, wait);
+  }
+
+  private stopThunder() {
+    if (this.thunderTimer) window.clearTimeout(this.thunderTimer);
+    this.thunderTimer = 0;
+  }
+
+  private noiseBurst(seconds: number, freq: number, gainValue: number, low = false) {
+    const ctx = this.ensure();
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      const env = Math.pow(1 - i / length, low ? 1.4 : 3);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = low ? 'lowpass' : 'highpass';
+    filter.frequency.value = freq;
+    const gain = ctx.createGain();
+    gain.gain.value = gainValue;
+    source.connect(filter).connect(gain).connect(this.masterNode());
+    source.start();
+  }
+}

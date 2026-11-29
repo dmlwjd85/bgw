@@ -1,0 +1,1001 @@
+import { createDirective, directiveSucceeds, livingIndexes, livingMafia } from './directives';
+import { recommendRoles, roleName, type RoleId } from './roles';
+
+export { recommendRoles };
+import type {
+  ActionResult,
+  Dossier,
+  GameState,
+  JudgedDirective,
+  MafiaBoard,
+  NightLogEntry,
+  PendingWin,
+  PlayerAction,
+  PrivateState,
+  PublicState,
+  RoomConfig,
+  SecretState,
+  VoteCount,
+} from './types';
+
+export const SEAT_COUNT = 12;
+export const ICON_COUNT = 18;
+export const NAME_MAX = 8;
+export const MIN_PLAYERS = 4;
+
+export const LIMITS = {
+  day: { min: 30, max: 600, def: 180 },
+  night: { min: 8, max: 90, def: 20 },
+  vote: { min: 15, max: 180, def: 40 },
+} as const;
+
+const REVEAL_MS = 800;
+const REVEAL_HOLD_MS = 1500;
+const ROULETTE_SPIN_MS = 2200;
+const ROULETTE_SHOT_MS = 700;
+const ROULETTE_DARK_MS = 1300;
+
+const NAME_CONTROL = /[\u0000-\u001f\u007f\u0080-\u009f\u200b-\u200f\u2028\u2029\ufeff]/;
+
+const NIGHT_ORDER = ['intro', 'mafia', 'doctor', 'police'] as const;
+
+const CAPTION: Record<(typeof NIGHT_ORDER)[number], string> = {
+  intro: '모두 눈을 감으세요…',
+  mafia: '마피아가 눈을 뜹니다…',
+  doctor: '의사가 눈을 뜹니다…',
+  police: '경찰이 눈을 뜹니다…',
+};
+
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}
+
+function shuffle<T>(items: T[], rng: () => number): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function clampInt(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isInteger(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function emptySecret(): SecretState {
+  return {
+    roles: Array(SEAT_COUNT).fill(null),
+    directive: null,
+    history: [],
+    failCount: 0,
+    picks: Array(SEAT_COUNT).fill(null),
+    doctorLast: Array(SEAT_COUNT).fill(null),
+    votes: Array(SEAT_COUNT).fill(null),
+    voteDeadline: null,
+    ballots: [],
+    revealShown: 0,
+    revealHold: false,
+    revealDone: false,
+    logs: [],
+    investigations: [],
+    resolvedTarget: null,
+    pendingWin: null,
+    rouletteVictim: null,
+    rouletteStep: 0,
+    beatAt: null,
+    rouletteArmed: false,
+  };
+}
+
+function defaultConfig(): RoomConfig {
+  return {
+    daySeconds: LIMITS.day.def,
+    nightStepSeconds: LIMITS.night.def,
+    voteSeconds: LIMITS.vote.def,
+    mafia: 0,
+    police: 0,
+    doctor: 0,
+    rolesCustom: false,
+  };
+}
+
+export function randomRoomCode(): string {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+export function createRoom(code: string): GameState {
+  const state: GameState = {
+    seatTokens: Array(SEAT_COUNT).fill(null),
+    public: {
+      phase: 'lobby',
+      nightStep: null,
+      roomCode: code,
+      seats: Array.from({ length: SEAT_COUNT }, (_, index) => ({
+        name: defaultSeatName(index),
+        joined: false,
+        alive: false,
+        icon: index + 1,
+      })),
+      day: 0,
+      phaseEndsAt: null,
+      phaseDurationMs: 0,
+      caption: '저택의 문이 열렸습니다.',
+      subcaption: '앉아 있는 학생만 이 밤에 들어갑니다.',
+      morningText: '',
+      outcome: '',
+      voteCounts: null,
+      revealShown: 0,
+      revealTotal: 0,
+      roulette: null,
+      winner: null,
+      winReason: '',
+      revealedRoles: null,
+      revealedDirectives: null,
+      config: defaultConfig(),
+      warning: '',
+      joined: 0,
+      alive: 0,
+    },
+    secret: emptySecret(),
+  };
+  refreshRoster(state);
+  return state;
+}
+
+export function defaultSeatName(seat: number): string {
+  return `${seat + 1}번`;
+}
+
+export function validateSeatName(raw: string, seat: number): { name: string } | { error: string } {
+  if (!Number.isInteger(seat) || seat < 0 || seat >= SEAT_COUNT) return { error: '자리를 다시 고르세요.' };
+  if (typeof raw !== 'string' || NAME_CONTROL.test(raw)) return { error: '이름에 쓸 수 없는 문자가 있습니다.' };
+  const trimmed = raw.normalize('NFC').replace(/[ \t\f\v\u3000]+/g, ' ').trim();
+  if (!trimmed) return { name: defaultSeatName(seat) };
+  if (trimmed.length > NAME_MAX || [...trimmed].length > NAME_MAX) return { error: '이름은 8글자까지입니다.' };
+  return { name: trimmed };
+}
+
+export function effectiveIcon(seat: { icon?: number }, index: number): number {
+  const icon = seat.icon;
+  if (Number.isInteger(icon) && (icon as number) >= 1 && (icon as number) <= ICON_COUNT) return icon as number;
+  return (index % ICON_COUNT) + 1;
+}
+
+function refreshRoster(state: GameState) {
+  const joined = state.public.seats.filter((seat) => seat.joined).length;
+  state.public.joined = joined;
+  state.public.alive =
+    state.public.phase === 'lobby' ? joined : state.public.seats.filter((seat) => seat.joined && seat.alive).length;
+  if (state.public.phase !== 'lobby') {
+    state.public.warning = '';
+    return;
+  }
+  if (!state.public.config.rolesCustom) {
+    const rec = recommendRoles(joined);
+    state.public.config.mafia = rec.mafia;
+    state.public.config.police = rec.police;
+    state.public.config.doctor = rec.doctor;
+  }
+  state.public.warning = roleWarning(joined, state.public.config);
+}
+
+export function roleWarning(playerCount: number, config: Pick<RoomConfig, 'mafia' | 'police' | 'doctor'>): string {
+  const n = playerCount;
+  if (n <= 0) return '아직 앉은 학생이 없습니다.';
+  if (n < MIN_PLAYERS) return `최소 ${MIN_PLAYERS}명이 앉아야 합니다.`;
+  const { mafia, police, doctor } = config;
+  if (mafia + police + doctor > n) return '직업 수가 참여 인원보다 많습니다.';
+  const citizens = n - mafia - police - doctor;
+  if (mafia < 1) return '마피아가 없습니다.';
+  if (citizens < 0) return '직업 수가 참여 인원보다 많습니다.';
+  if (mafia >= n - mafia) return '마피아가 나머지보다 많거나 같습니다. 이렇게는 시작할 수 없습니다.';
+  const rec = recommendRoles(n);
+  if (mafia < rec.mafia) return `마피아가 적습니다. 이 인원에는 마피아 ${rec.mafia}명을 권합니다.`;
+  if (police + doctor === 0 && n >= 6) return '경찰과 의사가 없습니다. 밤 능력은 마피아뿐입니다.';
+  return '';
+}
+
+export function citizenCount(playerCount: number, config: Pick<RoomConfig, 'mafia' | 'police' | 'doctor'>): number {
+  return playerCount - config.mafia - config.police - config.doctor;
+}
+
+export function startBlockReason(state: GameState): string | null {
+  if (state.public.phase !== 'lobby') return '대기실에서만 시작할 수 있습니다.';
+  const n = state.public.joined;
+  if (n < MIN_PLAYERS) return `최소 ${MIN_PLAYERS}명이 앉아야 시작합니다.`;
+  const { mafia, police, doctor } = state.public.config;
+  if (!Number.isInteger(mafia) || !Number.isInteger(police) || !Number.isInteger(doctor)) return '직업 수를 다시 확인하세요.';
+  if (mafia < 1) return '마피아는 1명 이상이어야 합니다.';
+  if (police < 0 || doctor < 0) return '직업 수를 다시 확인하세요.';
+  if (mafia + police + doctor > n) return '직업 수가 참여 인원보다 많습니다.';
+  if (mafia >= n - mafia) return '마피아가 나머지보다 많거나 같아서 시작할 수 없습니다.';
+  return null;
+}
+
+export interface ConfigPatch {
+  daySeconds?: number;
+  nightStepSeconds?: number;
+  voteSeconds?: number;
+  mafia?: number;
+  police?: number;
+  doctor?: number;
+  rolesCustom?: boolean;
+}
+
+export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
+  if (state.public.phase !== 'lobby') return { state, error: '대기실에서만 설정을 바꿉니다.' };
+  const next = clone(state);
+  const config = next.public.config;
+  if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
+  if (patch.nightStepSeconds != null) {
+    config.nightStepSeconds = clampInt(patch.nightStepSeconds, LIMITS.night.min, LIMITS.night.max, config.nightStepSeconds);
+  }
+  if (patch.voteSeconds != null) config.voteSeconds = clampInt(patch.voteSeconds, LIMITS.vote.min, LIMITS.vote.max, config.voteSeconds);
+  const rolesTouched = patch.mafia != null || patch.police != null || patch.doctor != null || patch.rolesCustom != null;
+  if (patch.rolesCustom != null) config.rolesCustom = patch.rolesCustom;
+  else if (patch.mafia != null || patch.police != null || patch.doctor != null) config.rolesCustom = true;
+  if (patch.mafia != null) config.mafia = clampInt(patch.mafia, 0, SEAT_COUNT, config.mafia);
+  if (patch.police != null) config.police = clampInt(patch.police, 0, SEAT_COUNT, config.police);
+  if (patch.doctor != null) config.doctor = clampInt(patch.doctor, 0, SEAT_COUNT, config.doctor);
+  if (rolesTouched && !config.rolesCustom) {
+    const joinedNow = next.public.seats.filter((seat) => seat.joined).length;
+    const rec = recommendRoles(joinedNow);
+    config.mafia = rec.mafia;
+    config.police = rec.police;
+    config.doctor = rec.doctor;
+  }
+  refreshRoster(next);
+  if (config.rolesCustom) next.public.warning = roleWarning(next.public.joined, config);
+  return { state: next };
+}
+
+export function applyRecommendation(state: GameState): ActionResult {
+  return setConfig(state, { rolesCustom: false });
+}
+
+function ensureIcons(state: GameState): GameState {
+  const seen = new Set<number>();
+  let ok = true;
+  for (let i = 0; i < SEAT_COUNT; i++) {
+    const icon = state.public.seats[i].icon;
+    if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT || seen.has(icon)) {
+      ok = false;
+      break;
+    }
+    seen.add(icon);
+  }
+  if (ok) return state;
+  const next = clone(state);
+  const used = new Set<number>();
+  for (let i = 0; i < SEAT_COUNT; i++) {
+    let icon = next.public.seats[i].icon;
+    if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT || used.has(icon)) icon = (i % ICON_COUNT) + 1;
+    if (used.has(icon)) {
+      for (let n = 1; n <= ICON_COUNT; n++) {
+        if (!used.has(n)) {
+          icon = n;
+          break;
+        }
+      }
+    }
+    next.public.seats[i].icon = icon;
+    used.add(icon);
+  }
+  return next;
+}
+
+export function chooseSeatIcon(state: GameState, seat: number, icon: number): ActionResult {
+  const ready = ensureIcons(state);
+  if (ready.public.phase !== 'lobby') return { state: ready, error: '대기실에서만 아이콘을 고를 수 있습니다.' };
+  if (!Number.isInteger(seat) || seat < 0 || seat >= SEAT_COUNT) return { state: ready, error: '자리를 다시 고르세요.' };
+  if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT) return { state: ready, error: '아이콘을 다시 고르세요.' };
+  const owner = ready.public.seats.findIndex((item, index) => index !== seat && item.icon === icon);
+  if (owner >= 0) return { state: ready, error: '다른 친구가 먼저 고른 아이콘입니다.' };
+  if (ready.public.seats[seat].icon === icon) return { state: ready };
+  const next = clone(ready);
+  next.public.seats[seat].icon = icon;
+  return { state: next };
+}
+
+function applyJoinName(state: GameState, seat: number, name: string) {
+  const checked = validateSeatName(name, seat);
+  if ('error' in checked) return;
+  const taken = state.public.seats.some((item, index) => index !== seat && item.name === checked.name);
+  if (!taken) state.public.seats[seat].name = checked.name;
+}
+
+function freeSeatName(state: GameState, seat: number): string {
+  const used = new Set(state.public.seats.filter((_, index) => index !== seat).map((item) => item.name));
+  const preferred = defaultSeatName(seat);
+  if (!used.has(preferred)) return preferred;
+  for (let n = 1; n <= SEAT_COUNT + 4; n++) {
+    const candidate = `${n}번`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `${seat + 1}번`;
+}
+
+export function renameSeat(state: GameState, seat: number, name: string): ActionResult {
+  if (state.public.phase !== 'lobby') return { state, error: '대기실에서만 이름을 바꿀 수 있습니다.' };
+  const checked = validateSeatName(name, seat);
+  if ('error' in checked) return { state, error: checked.error };
+  const owner = state.public.seats.findIndex((item, index) => index !== seat && item.name === checked.name);
+  if (owner >= 0) return { state, error: '이미 쓰는 이름입니다.' };
+  if (state.public.seats[seat].name === checked.name) return { state };
+  const next = clone(state);
+  next.public.seats[seat].name = checked.name;
+  return { state: next };
+}
+
+export function joinSeat(
+  state: GameState,
+  seat: number,
+  token: string,
+  name?: string,
+): { state: GameState; seat: number; error?: string } {
+  if (!token) return { state, seat, error: '입장 정보가 없습니다.' };
+  const existing = state.seatTokens.findIndex((item) => item === token);
+  if (existing >= 0) {
+    const next = clone(state);
+    next.public.seats[existing].joined = true;
+    if (name && next.public.phase === 'lobby') applyJoinName(next, existing, name);
+    refreshRoster(next);
+    return { state: next, seat: existing };
+  }
+  if (state.public.phase !== 'lobby') {
+    return { state, seat, error: '이미 시작된 방입니다. 처음 들어온 기기에서 새로고침 하세요.' };
+  }
+  if (!Number.isInteger(seat) || seat < 0 || seat >= SEAT_COUNT) return { state, seat, error: '자리를 다시 고르세요.' };
+  if (state.public.seats[seat].joined) return { state, seat, error: '이미 앉은 자리입니다.' };
+  const next = clone(state);
+  next.public.seats[seat].joined = true;
+  next.public.seats[seat].alive = false;
+  if (name) applyJoinName(next, seat, name);
+  next.seatTokens[seat] = token;
+  refreshRoster(next);
+  return { state: next, seat };
+}
+
+export function releaseSeat(state: GameState, seat: number): GameState {
+  if (state.public.phase !== 'lobby') return state;
+  if (seat < 0 || seat >= SEAT_COUNT) return state;
+  const next = clone(ensureIcons(state));
+  next.public.seats[seat].joined = false;
+  next.public.seats[seat].alive = false;
+  next.seatTokens[seat] = null;
+  const used = new Set(next.public.seats.filter((_, index) => index !== seat).map((item) => item.icon));
+  let icon = (seat % ICON_COUNT) + 1;
+  if (used.has(icon)) {
+    for (let n = 1; n <= ICON_COUNT; n++) {
+      if (!used.has(n)) {
+        icon = n;
+        break;
+      }
+    }
+  }
+  next.public.seats[seat].icon = icon;
+  next.public.seats[seat].name = freeSeatName(next, seat);
+  refreshRoster(next);
+  return next;
+}
+
+function seatName(state: GameState, seat: number): string {
+  return state.public.seats[seat]?.name ?? defaultSeatName(seat);
+}
+
+function living(state: GameState): number[] {
+  return livingIndexes(state);
+}
+
+function isLiving(state: GameState, seat: number): boolean {
+  const row = state.public.seats[seat];
+  return !!row && row.joined && row.alive;
+}
+
+export function startGame(state: GameState, rng: () => number, now: number): ActionResult {
+  const blocked = startBlockReason(state);
+  if (blocked) return { state, error: blocked };
+  const next = clone(ensureIcons(state));
+  const joined = livingSeatsJoined(next);
+  const { mafia, police, doctor } = next.public.config;
+  const roles = shuffle(joined, rng);
+  next.secret = emptySecret();
+  joined.forEach((seat) => {
+    next.public.seats[seat].alive = true;
+  });
+  const bag: RoleId[] = [
+    ...Array(mafia).fill('mafia'),
+    ...Array(police).fill('police'),
+    ...Array(doctor).fill('doctor'),
+    ...Array(joined.length - mafia - police - doctor).fill('citizen'),
+  ];
+  roles.forEach((seat, index) => {
+    next.secret.roles[seat] = bag[index];
+  });
+  next.public.day = 1;
+  next.public.winner = null;
+  next.public.winReason = '';
+  next.public.revealedRoles = null;
+  next.public.revealedDirectives = null;
+  next.public.morningText = '';
+  next.public.voteCounts = null;
+  next.secret.directive = createDirective(next, rng);
+  beginNightStep(next, 'intro', now);
+  refreshRoster(next);
+  return { state: next };
+}
+
+function livingSeatsJoined(state: GameState): number[] {
+  const seats: number[] = [];
+  state.public.seats.forEach((seat, index) => {
+    if (seat.joined) seats.push(index);
+  });
+  return seats;
+}
+
+function nightMs(state: GameState): number {
+  return state.public.config.nightStepSeconds * 1000;
+}
+
+function beginNightStep(state: GameState, step: (typeof NIGHT_ORDER)[number], now: number) {
+  state.public.phase = 'night';
+  state.public.nightStep = step;
+  state.public.caption = CAPTION[step];
+  state.public.subcaption =
+    step === 'intro' ? '능력이 없는 직업이 남아 있어도, 같은 시간만큼 기다립니다.' : '교실 화면의 자막이 끝날 때까지 기다립니다.';
+  state.public.phaseDurationMs = nightMs(state);
+  state.public.phaseEndsAt = now + nightMs(state);
+  state.public.roulette = null;
+  state.secret.beatAt = null;
+  if (step === 'intro') state.secret.picks = Array(SEAT_COUNT).fill(null);
+}
+
+function upsertLog(state: GameState, entry: NightLogEntry) {
+  const index = state.secret.logs.findIndex(
+    (item) => item.day === entry.day && item.actor === entry.actor && item.action === entry.action,
+  );
+  if (index >= 0) state.secret.logs[index] = entry;
+  else state.secret.logs.push(entry);
+}
+
+export function applyPlayerAction(state: GameState, action: PlayerAction, now: number): ActionResult {
+  if (action.type === 'night') return applyNight(state, action.seat, action.target, now);
+  return applyVote(state, action.seat, action.target, now);
+}
+
+function applyNight(state: GameState, seat: number, target: number, _now: number): ActionResult {
+  if (state.public.phase !== 'night') return { state, error: '지금은 밤이 아닙니다.' };
+  const role = state.secret.roles[seat];
+  if (!role || !isLiving(state, seat)) return { state, error: '지금은 행동할 수 없습니다.' };
+  const step = state.public.nightStep;
+  const expected =
+    step === 'mafia' ? 'mafia' : step === 'doctor' ? 'doctor' : step === 'police' ? 'police' : null;
+  if (!expected || role !== expected) return { state, error: '지금은 이 직업의 시간이 아닙니다.' };
+  if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구는 고를 수 없습니다.' };
+  if ((role === 'mafia' || role === 'police') && target === seat) return { state, error: '다른 사람을 고르세요.' };
+  if (role === 'doctor' && state.secret.doctorLast[seat] === target) {
+    return { state, error: '바로 다음 밤에는 같은 사람을 지킬 수 없습니다.' };
+  }
+  const next = clone(state);
+  next.secret.picks[seat] = target;
+  if (role === 'police') {
+    const mafia = next.secret.roles[target] === 'mafia';
+    const found = next.secret.investigations.findIndex((item) => item.seat === seat && item.day === next.public.day);
+    const row = { seat, target, mafia, day: next.public.day };
+    if (found >= 0) next.secret.investigations[found] = row;
+    else next.secret.investigations.push(row);
+    upsertLog(next, {
+      day: next.public.day,
+      actor: seat,
+      role,
+      action: '조사',
+      target,
+      note: mafia ? '마피아' : '마피아 아님',
+    });
+  } else {
+    upsertLog(next, {
+      day: next.public.day,
+      actor: seat,
+      role,
+      action: role === 'mafia' ? '지목' : '보호',
+      target,
+      note: '',
+    });
+  }
+  return { state: next };
+}
+
+function applyVote(state: GameState, seat: number, target: number, now: number): ActionResult {
+  if (state.public.phase !== 'vote') return { state, error: '지금은 투표 시간이 아닙니다.' };
+  if (!isLiving(state, seat)) return { state, error: '마을을 떠난 뒤에는 투표할 수 없습니다.' };
+  if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구에게는 투표할 수 없습니다.' };
+  const next = clone(state);
+  next.secret.votes[seat] = { target, at: now };
+  return { state: next };
+}
+
+function due(state: GameState, now: number): boolean {
+  if (state.public.phaseEndsAt != null && now >= state.public.phaseEndsAt) {
+    if (state.public.phase === 'night' || state.public.phase === 'morning' || state.public.phase === 'day' || state.public.phase === 'vote') {
+      return true;
+    }
+  }
+  if (state.secret.beatAt != null && now >= state.secret.beatAt) {
+    return state.public.phase === 'reveal' || state.public.phase === 'roulette';
+  }
+  return false;
+}
+
+export function tick(state: GameState, now: number, rng: () => number): GameState {
+  let current = state;
+  for (let i = 0; i < 8; i++) {
+    if (!due(current, now)) return current;
+    const next = advance(current, now, rng);
+    if (next === current) return current;
+    current = next;
+  }
+  return current;
+}
+
+export function skipPhase(state: GameState, now: number, rng: () => number): GameState {
+  if (state.public.phase === 'lobby' || state.public.phase === 'ended') return state;
+  if (state.public.phase === 'reveal') return fastReveal(state, now, rng);
+  if (state.public.phase === 'roulette') return fastRoulette(state, now, rng);
+  const next = clone(state);
+  next.public.phaseEndsAt = now;
+  return advance(next, now, rng);
+}
+
+function advance(state: GameState, now: number, rng: () => number): GameState {
+  if (state.public.phase === 'night') return advanceNight(clone(state), now, rng);
+  if (state.public.phase === 'morning') return leaveMorning(clone(state), now);
+  if (state.public.phase === 'day') return enterVote(clone(state), now);
+  if (state.public.phase === 'vote') return lockVotes(clone(state), now, rng);
+  if (state.public.phase === 'reveal') return advanceReveal(clone(state), now, rng);
+  if (state.public.phase === 'roulette') return advanceRoulette(clone(state), now, rng);
+  return state;
+}
+
+function advanceNight(state: GameState, now: number, rng: () => number): GameState {
+  const index = NIGHT_ORDER.indexOf(state.public.nightStep ?? 'intro');
+  if (index >= 0 && index < NIGHT_ORDER.length - 1) {
+    beginNightStep(state, NIGHT_ORDER[index + 1], now);
+    return state;
+  }
+  resolveNight(state, rng);
+  beginMorning(state, now);
+  return state;
+}
+
+function resolveNight(state: GameState, rng: () => number) {
+  const picks = livingMafia(state)
+    .map((seat) => state.secret.picks[seat])
+    .filter((target): target is number => target != null && isLiving(state, target));
+  const tally = new Map<number, number>();
+  for (const target of picks) tally.set(target, (tally.get(target) ?? 0) + 1);
+  let max = 0;
+  for (const count of tally.values()) max = Math.max(max, count);
+  const leaders = [...tally.keys()].filter((seat) => tally.get(seat) === max).sort((a, b) => a - b);
+  const chosen = leaders.length === 0 ? null : leaders.length === 1 ? leaders[0] : shuffle(leaders, rng)[0];
+  state.secret.resolvedTarget = chosen;
+  const saved =
+    chosen != null &&
+    living(state).some((seat) => state.secret.roles[seat] === 'doctor' && state.secret.picks[seat] === chosen);
+  living(state)
+    .filter((seat) => state.secret.roles[seat] === 'doctor' && state.secret.picks[seat] != null)
+    .forEach((seat) => {
+      state.secret.doctorLast[seat] = state.secret.picks[seat];
+    });
+  if (chosen != null && !saved) {
+    state.public.seats[chosen].alive = false;
+    state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 저택에서 사라졌습니다.`;
+  } else {
+    state.public.morningText = '아무도 사라지지 않았다.';
+  }
+  state.public.outcome = state.public.morningText;
+  state.secret.pendingWin = evaluateWinner(state);
+  refreshRoster(state);
+}
+
+function beginMorning(state: GameState, now: number) {
+  state.public.phase = 'morning';
+  state.public.nightStep = null;
+  state.public.caption = '아침이 밝았습니다…';
+  state.public.subcaption = state.public.morningText;
+  state.public.phaseDurationMs = nightMs(state);
+  state.public.phaseEndsAt = now + nightMs(state);
+  state.secret.beatAt = null;
+}
+
+function leaveMorning(state: GameState, now: number): GameState {
+  if (state.secret.pendingWin) return enterEnded(state, state.secret.pendingWin, now);
+  return enterDay(state, now);
+}
+
+function enterDay(state: GameState, now: number): GameState {
+  state.public.phase = 'day';
+  state.public.nightStep = null;
+  state.public.caption = '낮이 되었습니다. 서로 이야기하세요.';
+  state.public.subcaption = '시간이 줄수록 저택이 어두워집니다.';
+  state.public.phaseDurationMs = state.public.config.daySeconds * 1000;
+  state.public.phaseEndsAt = now + state.public.phaseDurationMs;
+  state.public.voteCounts = null;
+  state.public.revealShown = 0;
+  state.public.revealTotal = 0;
+  state.secret.beatAt = null;
+  refreshRoster(state);
+  return state;
+}
+
+function enterVote(state: GameState, now: number): GameState {
+  state.public.phase = 'vote';
+  state.public.caption = '지목할 사람을 모두 함께 고르세요.';
+  state.public.subcaption = '누가 누구에게 표를 줬는지는 공개되지 않습니다.';
+  state.public.phaseDurationMs = state.public.config.voteSeconds * 1000;
+  state.public.phaseEndsAt = now + state.public.phaseDurationMs;
+  state.secret.voteDeadline = state.public.phaseEndsAt;
+  state.secret.votes = Array(SEAT_COUNT).fill(null);
+  state.public.voteCounts = [];
+  state.secret.beatAt = null;
+  return state;
+}
+
+function lockVotes(state: GameState, now: number, rng: () => number): GameState {
+  const ballots = state.secret.votes.filter((vote): vote is { target: number; at: number } => !!vote).map((vote) => vote.target);
+  state.secret.ballots = shuffle(ballots, rng);
+  state.secret.revealShown = 0;
+  state.secret.revealHold = false;
+  state.secret.revealDone = false;
+  state.public.phase = 'reveal';
+  state.public.phaseEndsAt = null;
+  state.public.revealTotal = state.secret.ballots.length;
+  state.public.revealShown = 0;
+  state.public.voteCounts = [];
+  state.public.caption = state.secret.ballots.length ? '표가 하나씩 드러납니다…' : '던져진 표가 없습니다.';
+  state.public.subcaption = '숫지만 보입니다.';
+  if (state.secret.ballots.length === 0) return finishDay(state, now, rng);
+  state.secret.beatAt = now + REVEAL_MS;
+  return state;
+}
+
+function advanceReveal(state: GameState, now: number, rng: () => number): GameState {
+  if (state.secret.revealDone) return finishDay(state, now, rng);
+  const total = state.secret.ballots.length;
+  if (state.secret.revealHold) {
+    state.secret.revealHold = false;
+    return showOneBallot(state, now);
+  }
+  if (state.secret.revealShown === total - 1 && total >= 1) {
+    state.secret.revealHold = true;
+    state.secret.beatAt = now + REVEAL_HOLD_MS;
+    state.public.caption = '마지막 표 앞에서 저택이 숨을 죽입니다…';
+    return state;
+  }
+  return showOneBallot(state, now);
+}
+
+function showOneBallot(state: GameState, now: number): GameState {
+  state.secret.revealShown += 1;
+  state.public.revealShown = state.secret.revealShown;
+  state.public.voteCounts = countsFrom(state.secret.ballots.slice(0, state.secret.revealShown));
+  if (state.secret.revealShown >= state.secret.ballots.length) {
+    state.secret.revealDone = true;
+    state.secret.beatAt = now + REVEAL_MS;
+    state.public.caption = '모든 표가 드러났습니다.';
+    return state;
+  }
+  state.secret.beatAt = now + REVEAL_MS;
+  state.public.caption = '표가 하나씩 드러납니다…';
+  return state;
+}
+
+function countsFrom(targets: number[]): VoteCount[] {
+  const map = new Map<number, number>();
+  for (const target of targets) map.set(target, (map.get(target) ?? 0) + 1);
+  return [...map.entries()]
+    .map(([seat, count]) => ({ seat, count }))
+    .sort((a, b) => b.count - a.count || a.seat - b.seat);
+}
+
+function fastReveal(state: GameState, now: number, rng: () => number): GameState {
+  const next = clone(state);
+  next.public.voteCounts = countsFrom(next.secret.ballots);
+  next.public.revealShown = next.secret.ballots.length;
+  next.public.revealTotal = next.secret.ballots.length;
+  next.secret.revealShown = next.secret.ballots.length;
+  next.secret.revealDone = true;
+  next.secret.revealHold = false;
+  next.secret.beatAt = null;
+  return finishDay(next, now, rng);
+}
+
+function finishDay(state: GameState, now: number, rng: () => number): GameState {
+  // 지령은 투표로 누군가 떠나기 전에 판정한다. 낮에 살아 있던 마피아 전원을 기준으로 본다.
+  judgeDirective(state);
+  const counts = countsFrom(state.secret.votes.filter((vote) => vote).map((vote) => vote!.target));
+  const max = counts.reduce((best, row) => Math.max(best, row.count), 0);
+  const leaders = counts.filter((row) => row.count === max && max > 0);
+  if (leaders.length === 1) {
+    const seat = leaders[0].seat;
+    state.public.seats[seat].alive = false;
+    state.public.subcaption = `${seatName(state, seat)} 님이 마을을 떠났습니다.`;
+  } else {
+    state.public.subcaption = '표가 갈려, 아무도 떠나지 않았습니다.';
+  }
+  state.public.outcome = state.public.subcaption;
+  state.public.voteCounts = counts;
+  state.public.caption = '낮이 저물었습니다.';
+  refreshRoster(state);
+  const win = evaluateWinner(state);
+  if (win) return enterEnded(state, win, now);
+  if (shouldRoulette(state)) return beginRoulette(state, now, rng);
+  return openNextNight(state, now, rng);
+}
+
+function judgeDirective(state: GameState) {
+  const directive = state.secret.directive;
+  if (!directive || directive.status !== 'pending') return;
+  const success = directiveSucceeds(state);
+  directive.status = success ? 'success' : 'fail';
+  const row: JudgedDirective = { day: directive.day, kind: directive.kind, text: directive.text, success };
+  state.secret.history.push(row);
+  if (!success) {
+    state.secret.failCount += 1;
+    state.secret.rouletteArmed = true;
+  }
+}
+
+function shouldRoulette(state: GameState): boolean {
+  if (!state.secret.rouletteArmed) return false;
+  if (state.secret.directive?.status !== 'fail') return false;
+  if (state.secret.failCount <= 0 || state.secret.failCount % 2 !== 0) return false;
+  return livingMafia(state).length > 0;
+}
+
+function openNextNight(state: GameState, now: number, rng: () => number): GameState {
+  state.public.day += 1;
+  state.secret.picks = Array(SEAT_COUNT).fill(null);
+  state.secret.votes = Array(SEAT_COUNT).fill(null);
+  state.secret.ballots = [];
+  state.secret.resolvedTarget = null;
+  state.secret.pendingWin = null;
+  state.secret.voteDeadline = null;
+  state.secret.revealShown = 0;
+  state.secret.revealHold = false;
+  state.secret.revealDone = false;
+  state.secret.rouletteVictim = null;
+  state.secret.rouletteStep = 0;
+  state.secret.rouletteArmed = false;
+  state.public.morningText = '';
+  state.public.roulette = null;
+  state.secret.directive = createDirective(state, rng);
+  beginNightStep(state, 'intro', now);
+  refreshRoster(state);
+  return state;
+}
+
+function beginRoulette(state: GameState, now: number, rng: () => number): GameState {
+  const pool = livingMafia(state);
+  const victim = shuffle(pool, rng)[0];
+  state.secret.rouletteVictim = victim;
+  state.secret.rouletteStep = 0;
+  state.secret.rouletteArmed = false;
+  state.secret.beatAt = now + ROULETTE_SPIN_MS;
+  state.public.phase = 'roulette';
+  state.public.phaseEndsAt = null;
+  state.public.nightStep = null;
+  state.public.roulette = { step: 'spin', victim };
+  state.public.caption = `${seatName(state, victim)} 님이 저택 한가운데로 불려 나옵니다.`;
+  state.public.subcaption = '탄창이 돌아갑니다.';
+  return state;
+}
+
+function advanceRoulette(state: GameState, now: number, rng: () => number): GameState {
+  if (state.secret.rouletteStep === 0) {
+    const victim = state.secret.rouletteVictim;
+    if (victim != null && state.public.seats[victim]) state.public.seats[victim].alive = false;
+    state.secret.rouletteStep = 1;
+    state.public.roulette = { step: 'shot', victim };
+    state.public.caption = '짧은 소리가 울립니다.';
+    state.public.subcaption = '';
+    state.secret.beatAt = now + ROULETTE_SHOT_MS;
+    refreshRoster(state);
+    return state;
+  }
+  if (state.secret.rouletteStep === 1) {
+    state.secret.rouletteStep = 2;
+    state.public.roulette = { step: 'dark', victim: state.secret.rouletteVictim };
+    state.public.caption = '';
+    state.public.subcaption = '';
+    state.secret.beatAt = now + ROULETTE_DARK_MS;
+    return state;
+  }
+  return finishRoulette(state, now, rng);
+}
+
+function finishRoulette(state: GameState, now: number, rng: () => number): GameState {
+  state.secret.rouletteStep = 3;
+  state.secret.beatAt = null;
+  state.public.roulette = { step: 'done', victim: state.secret.rouletteVictim };
+  refreshRoster(state);
+  const win = evaluateWinner(state);
+  if (win) {
+    if (win.winner === 'town' && livingMafia(state).length === 0) {
+      win.reason = '룰렛 끝에 마피아가 남지 않았습니다. 시민의 승리입니다.';
+    }
+    return enterEnded(state, win, now);
+  }
+  return openNextNight(state, now, rng);
+}
+
+function fastRoulette(state: GameState, now: number, rng: () => number): GameState {
+  const next = clone(state);
+  const victim = next.secret.rouletteVictim;
+  if (victim != null) next.public.seats[victim].alive = false;
+  next.secret.rouletteStep = 3;
+  next.secret.beatAt = null;
+  refreshRoster(next);
+  return finishRoulette(next, now, rng);
+}
+
+/** 마피아 수 ≥ 나머지일 때, 현재 지령이 실패면 시민 승리다. 대기는 실패가 아니다. */
+export function evaluateWinner(state: GameState): PendingWin | null {
+  const mafia = livingMafia(state).length;
+  const others = living(state).length - mafia;
+  if (mafia === 0) return { winner: 'town', reason: '마피아가 모두 사라졌습니다. 시민의 승리입니다.' };
+  if (mafia >= others) {
+    if (state.secret.directive?.status === 'fail') {
+      return {
+        winner: 'town',
+        reason: '마피아가 수에서 앞섰지만, 지령이 실패 상태라 그 승리는 무효입니다. 시민의 승리입니다.',
+      };
+    }
+    return { winner: 'mafia', reason: '마피아가 남은 사람 수 이상이 되었습니다. 마피아의 승리입니다.' };
+  }
+  return null;
+}
+
+function enterEnded(state: GameState, win: PendingWin, _now: number): GameState {
+  state.public.phase = 'ended';
+  state.public.nightStep = null;
+  state.public.phaseEndsAt = null;
+  state.public.phaseDurationMs = 0;
+  state.secret.beatAt = null;
+  state.public.winner = win.winner;
+  state.public.winReason = win.reason;
+  state.public.caption = win.winner === 'town' ? '시민의 승리' : '마피아의 승리';
+  state.public.subcaption = win.reason;
+  state.public.roulette = null;
+  state.public.revealedRoles = livingSeatsJoined(state).map((seat) => ({
+    seat,
+    role: state.secret.roles[seat] as RoleId,
+  }));
+  const revealed = clone(state.secret.history);
+  if (state.secret.directive?.status === 'pending') {
+    revealed.push({
+      day: state.secret.directive.day,
+      kind: state.secret.directive.kind,
+      text: state.secret.directive.text,
+      success: false,
+      unjudged: true,
+    });
+  }
+  state.public.revealedDirectives = revealed;
+  state.secret.pendingWin = win;
+  refreshRoster(state);
+  return state;
+}
+
+export function returnToLobby(state: GameState): GameState {
+  const next = createRoom(state.public.roomCode);
+  next.seatTokens = [...state.seatTokens];
+  next.public.config = clone(state.public.config);
+  for (let i = 0; i < SEAT_COUNT; i++) {
+    next.public.seats[i].name = state.public.seats[i].name;
+    next.public.seats[i].joined = state.public.seats[i].joined;
+    next.public.seats[i].icon = state.public.seats[i].icon;
+    next.public.seats[i].alive = false;
+  }
+  refreshRoster(next);
+  if (next.public.config.rolesCustom) next.public.warning = roleWarning(next.public.joined, next.public.config);
+  return ensureIcons(next);
+}
+
+export function publicSnapshot(state: GameState): PublicState {
+  return clone(state.public);
+}
+
+export function buildPrivate(state: GameState, seat: number): PrivateState {
+  const role = state.secret.roles[seat];
+  const alive = isLiving(state, seat);
+  const spectate = state.public.phase !== 'lobby' && state.public.seats[seat]?.joined === true && !alive;
+  const step = state.public.nightStep;
+  let actKind: PrivateState['actKind'] = 'none';
+  if (alive && state.public.phase === 'night') {
+    if (role === 'mafia' && step === 'mafia') actKind = 'kill';
+    else if (role === 'doctor' && step === 'doctor') actKind = 'protect';
+    else if (role === 'police' && step === 'police') actKind = 'investigate';
+  } else if (alive && state.public.phase === 'vote') actKind = 'vote';
+  const showMafia = alive && role === 'mafia' && state.public.phase !== 'lobby';
+  const investigation = [...state.secret.investigations].reverse().find((item) => item.seat === seat) ?? null;
+  const vote = state.secret.votes[seat];
+  return {
+    seat,
+    joined: state.public.seats[seat]?.joined === true,
+    role: state.public.phase === 'lobby' ? null : role,
+    alive,
+    spectate,
+    canAct: actKind !== 'none',
+    actKind,
+    fellows: showMafia ? fellowViews(state) : [],
+    directive: showMafia && state.secret.directive
+      ? { text: state.secret.directive.text, status: state.secret.directive.status }
+      : null,
+    pick: alive ? state.secret.picks[seat] : null,
+    blockedTarget: role === 'doctor' ? state.secret.doctorLast[seat] : null,
+    investigation: investigation
+      ? { seat: investigation.target, name: seatName(state, investigation.target), mafia: investigation.mafia, day: investigation.day }
+      : null,
+    vote: vote ? vote.target : null,
+  };
+}
+
+function fellowViews(state: GameState) {
+  return livingMafia(state).map((seat) => ({
+    seat,
+    name: seatName(state, seat),
+    icon: state.public.seats[seat].icon,
+    pick: state.secret.picks[seat],
+  }));
+}
+
+export function buildMafiaBoard(state: GameState): MafiaBoard | null {
+  if (state.public.phase === 'lobby' || state.public.phase === 'ended') return null;
+  if (!state.secret.directive) return null;
+  if (livingMafia(state).length === 0) return null;
+  return {
+    day: state.public.day,
+    directiveText: state.secret.directive.text,
+    members: fellowViews(state),
+  };
+}
+
+export function buildDossier(state: GameState): Dossier {
+  const roles = livingSeatsJoined(state).map((seat) => ({
+    seat,
+    name: seatName(state, seat),
+    icon: state.public.seats[seat].icon,
+    role: state.secret.roles[seat] as RoleId,
+    alive: state.public.seats[seat].alive,
+  }));
+  const nights = state.secret.logs.map((entry) => ({
+    day: entry.day,
+    actorName: seatName(state, entry.actor),
+    roleName: roleName(entry.role),
+    action: entry.action,
+    targetName: seatName(state, entry.target),
+    note: entry.note,
+  }));
+  return { roles, nights, directives: clone(state.secret.history) };
+}
+
+export function tensionOf(pub: PublicState, now: number): number {
+  if ((pub.phase === 'day' || pub.phase === 'vote') && pub.phaseEndsAt != null && pub.phaseDurationMs > 0) {
+    const left = pub.phaseEndsAt - now;
+    return Math.min(1, Math.max(0, 1 - left / pub.phaseDurationMs));
+  }
+  if (pub.phase === 'night' || pub.phase === 'roulette' || pub.phase === 'reveal') return 0.42;
+  return 0.08;
+}
+
+export function clockOf(pub: PublicState, now: number): { text: string; ratio: number; low: boolean } | null {
+  if (pub.phaseEndsAt == null || pub.phaseDurationMs <= 0) return null;
+  if (pub.phase !== 'night' && pub.phase !== 'morning' && pub.phase !== 'day' && pub.phase !== 'vote') return null;
+  const left = Math.max(0, pub.phaseEndsAt - now);
+  const ratio = Math.min(1, left / pub.phaseDurationMs);
+  return { text: String(Math.ceil(left / 1000)), ratio, low: left <= 10_000 };
+}

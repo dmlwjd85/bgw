@@ -1,0 +1,54 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { defineConfig, type Plugin } from 'vitest/config';
+
+const assetRoot = path.resolve('assets');
+
+function classroomAssets(): Plugin {
+  const types: Record<string, string> = {
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+  };
+  return {
+    name: 'mafia-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const raw = req.url?.split('?')[0] ?? '';
+        const mark = '/assets/';
+        const at = raw.indexOf(mark);
+        if (at < 0) return next();
+        const rel = decodeURIComponent(raw.slice(at + mark.length));
+        if (!rel || rel.includes('..') || rel.includes('\\')) return next();
+        const file = path.join(assetRoot, rel);
+        if (!file.startsWith(assetRoot) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
+        res.setHeader('Content-Type', types[path.extname(file)] ?? 'application/octet-stream');
+        fs.createReadStream(file).pipe(res);
+      });
+    },
+    closeBundle() {
+      if (!fs.existsSync(assetRoot)) return;
+      const dest = path.resolve('dist/assets');
+      fs.mkdirSync(dest, { recursive: true });
+      for (const name of fs.readdirSync(assetRoot)) {
+        if (name.endsWith('.md')) continue;
+        const from = path.join(assetRoot, name);
+        if (fs.statSync(from).isFile()) fs.copyFileSync(from, path.join(dest, name));
+      }
+    },
+  };
+}
+
+// GitHub Pages: https://dmlwjd85.github.io/bgw/mafia/
+export default defineConfig({
+  base: '/bgw/mafia/',
+  plugins: [classroomAssets()],
+  server: { port: 5174 },
+  preview: { port: 4174 },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+  },
+});

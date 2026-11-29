@@ -1,0 +1,270 @@
+import QRCode from 'qrcode';
+import { MansionAudio } from '../audio/mansion';
+import { startBlockReason, tensionOf, type ConfigPatch } from '../game/engine';
+import type { GameState } from '../game/types';
+import type { HostHandle } from '../sync/types';
+import { narrationHtml, settingsHtml, stageFrame, survivorHtml, voteHtml } from './markup';
+import { esc } from './text';
+import { mountRain } from './rain';
+
+const VOLUME_KEY = 'mafia-volume';
+const MUTE_KEY = 'mafia-muted';
+
+function roomUrl(code: string): string {
+  const url = new URL(import.meta.env.BASE_URL, location.origin);
+  url.searchParams.set('room', code);
+  if (new URLSearchParams(location.search).get('local') === '1') url.searchParams.set('local', '1');
+  url.hash = '#play';
+  return url.toString();
+}
+
+export function mountHost(el: HTMLElement, host: HostHandle): () => void {
+  const audio = new MansionAudio();
+  let volume = Number(localStorage.getItem(VOLUME_KEY) ?? '70');
+  if (!Number.isFinite(volume)) volume = 70;
+  let muted = localStorage.getItem(MUTE_KEY) === '1';
+  audio.setVolume(volume / 100);
+  audio.setMuted(muted);
+  let qrCode = '';
+  let qrImage = '';
+  let notice = '';
+  let lastScene = '';
+  let lastStep = '';
+  let lastRoulette = '';
+
+  audio.onFlash = () => {
+    el.querySelector('[data-flash]')?.classList.add('is-on');
+    window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 180);
+  };
+
+  const onClick = (event: Event) => {
+    audio.unlock();
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-release]');
+    if (!target) return;
+    const act = target.dataset.act;
+    if (act === 'create-room') void host.createRoom();
+    if (act === 'start') host.start();
+    if (act === 'skip') host.skip();
+    if (act === 'recommend') host.applyRecommendation();
+    if (act === 'rematch') host.rematch();
+    if (act === 'mute') {
+      muted = !muted;
+      audio.setMuted(muted);
+      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+      draw();
+    }
+    if (target.dataset.release != null) host.release(Number(target.dataset.release));
+  };
+  const onInput = (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    if (input.dataset.volume != null) {
+      volume = Number(input.value);
+      audio.setVolume(volume / 100);
+      localStorage.setItem(VOLUME_KEY, String(volume));
+      return;
+    }
+    const key = input.dataset.cfg;
+    if (!key) return;
+    const value = Number(input.value);
+    const patch: ConfigPatch = {};
+    if (key === 'mafia') patch.mafia = value;
+    if (key === 'police') patch.police = value;
+    if (key === 'doctor') patch.doctor = value;
+    if (key === 'day') patch.daySeconds = value;
+    if (key === 'night') patch.nightStepSeconds = value;
+    if (key === 'vote') patch.voteSeconds = value;
+    host.setConfig(patch);
+  };
+
+  el.addEventListener('click', onClick);
+  el.addEventListener('input', onInput);
+  el.addEventListener('submit', preventSubmit);
+  const offState = host.onState(() => draw());
+  const offNotice = host.onNotice((message) => {
+    notice = message;
+    draw();
+  });
+  const clock = window.setInterval(() => paintClock(), 200);
+  draw();
+
+  return () => {
+    window.clearInterval(clock);
+    el.removeEventListener('click', onClick);
+    el.removeEventListener('input', onInput);
+    el.removeEventListener('submit', preventSubmit);
+    offState();
+    offNotice();
+    audio.stop();
+    host.destroy();
+  };
+
+  function draw() {
+    const active = document.activeElement as HTMLInputElement | null;
+    const focusId = active?.id ?? '';
+    const caret = active?.selectionStart ?? null;
+    const state = host.getState();
+    el.className = 'screen screen-host';
+    el.innerHTML = state ? boardHtml(state) : createHtml();
+    stamp(state);
+    syncAudio(state);
+    if (focusId) {
+      const next = document.getElementById(focusId) as HTMLInputElement | null;
+      next?.focus();
+      if (caret != null && next && next.type !== 'number') next.setSelectionRange(caret, caret);
+    }
+    mountRain(el.querySelector('canvas[data-rain]'));
+    const code = state?.public.roomCode;
+    if (code && code !== qrCode) {
+      qrCode = code;
+      void QRCode.toDataURL(roomUrl(code), { margin: 1, width: 280, color: { dark: '#1a120c', light: '#e7e1d8' } }).then((url: string) => {
+        if (qrCode !== code) return;
+        qrImage = url;
+        const img = el.querySelector<HTMLImageElement>('[data-qr]');
+        if (img) img.src = url;
+      });
+    } else if (qrImage) {
+      const img = el.querySelector<HTMLImageElement>('[data-qr]');
+      if (img) img.src = qrImage;
+    }
+  }
+
+  function createHtml(): string {
+    return `<section class="title-screen">
+      <div class="mansion">${mansionQuiet()}</div>
+      <div class="title-copy">
+        <p class="eyebrow">삼봉초 6학년</p>
+        <h1>우리 반 마피아</h1>
+        <p>교실 TV가 사회자입니다. 학생은 자기 기기에서만 직업을 봅니다.</p>
+        <button class="primary big" data-act="create-room">방 만들기</button>
+        <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
+      </div>
+    </section>`;
+  }
+
+  function boardHtml(state: GameState): string {
+    const pub = state.public;
+    const now = Date.now();
+    if (pub.phase === 'lobby') {
+      const blocked = startBlockReason(state);
+      const seats = pub.seats
+        .map((seat, index) => {
+          if (!seat.joined) return '';
+          return `<button type="button" class="tiny" data-release="${index}">${esc(seat.name)} 빼기</button>`;
+        })
+        .join('');
+      return stageFrame(
+        `<aside class="rail">
+          <p class="phase">대기실</p>
+          <h2>문을 연 사람</h2>
+          ${survivorHtml(pub)}
+          <div class="release-list">${seats}</div>
+          ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
+        </aside>
+        <div class="narration lobby-code">
+          <p class="phase">방 코드</p>
+          <h2 class="code">${pub.roomCode}</h2>
+          <img data-qr alt="입장 QR" class="qr">
+          <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
+          <button class="primary big" data-act="start" ${blocked ? 'disabled' : ''}>시작</button>
+        </div>
+        <aside class="rail">${settingsHtml(pub)}${soundHtml()}</aside>`,
+        pub,
+        now,
+        false,
+      );
+    }
+    const controls = `<div class="host-actions">
+      ${pub.phase === 'ended' ? '<button class="primary" data-act="rematch">다시 하기</button>' : '<button data-act="skip">넘어가기</button>'}
+      ${soundHtml()}
+      ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
+    </div>`;
+    return stageFrame(
+      `<aside class="rail">${survivorHtml(pub)}</aside>
+      ${narrationHtml(pub, now)}
+      <aside class="rail">${voteHtml(pub)}${controls}</aside>`,
+      pub,
+      now,
+      pub.roulette?.step === 'dark',
+    );
+  }
+
+  function soundHtml(): string {
+    return `<div class="sound">
+      <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
+      <label>TV 볼륨 <input data-volume type="range" min="0" max="100" value="${volume}"></label>
+    </div>`;
+  }
+
+  function stamp(state: GameState | null) {
+    el.dataset.phase = state?.public.phase ?? '';
+    el.dataset.roomCode = state?.public.roomCode ?? '';
+    el.dataset.joined = state ? String(state.public.joined) : '';
+    el.dataset.nightStep = state?.public.nightStep ?? '';
+    el.dataset.roulette = state?.public.roulette?.step ?? '';
+    el.dataset.winner = state?.public.winner ?? '';
+    el.dataset.alive = state ? String(state.public.alive) : '';
+  }
+
+  function syncAudio(state: GameState | null) {
+    if (!state) return;
+    const phase = state.public.phase;
+    const scene = phase === 'night' || phase === 'reveal' || phase === 'morning' ? 'night' : phase === 'day' || phase === 'vote' ? 'day' : phase === 'roulette' ? 'roulette' : phase === 'ended' ? 'ended' : 'idle';
+    if (scene !== lastScene) {
+      lastScene = scene;
+      audio.unlock();
+      audio.setScene(scene);
+      if (phase === 'night' && state.public.nightStep === 'intro') audio.creak();
+    }
+    const step = state.public.nightStep ?? '';
+    if (phase === 'night' && step && step !== lastStep) {
+      if (lastStep) audio.creak();
+      lastStep = step;
+    }
+    if (!step) lastStep = '';
+    const roulette = state.public.roulette?.step ?? '';
+    if (roulette !== lastRoulette) {
+      if (roulette === 'spin') audio.startCylinder();
+      if (roulette === 'shot') {
+        audio.stopCylinder();
+        audio.gunshot();
+      }
+      if (roulette === 'dark' || roulette === '') audio.stopCylinder();
+      lastRoulette = roulette;
+    }
+    if (phase === 'day' || phase === 'vote') {
+      const tension = tensionOf(state.public, Date.now());
+      audio.setHeart(56 + tension * 96);
+    } else audio.setHeart(0);
+  }
+
+  function paintClock() {
+    const state = host.getState();
+    if (!state) return;
+    const clock = el.querySelector<HTMLElement>('[data-clock]');
+    const bar = el.querySelector<HTMLElement>('[data-clock-bar]');
+    const timer = clockOfSafe(state);
+    if (clock && timer) clock.textContent = timer.text;
+    if (bar && timer) bar.style.width = `${timer.ratio * 100}%`;
+    const stage = el.querySelector<HTMLElement>('.stage');
+    if (stage) stage.style.setProperty('--gloom', tensionOf(state.public, Date.now()).toFixed(3));
+    if (state.public.phase === 'day' || state.public.phase === 'vote') {
+      audio.setHeart(56 + tensionOf(state.public, Date.now()) * 96);
+    }
+  }
+}
+
+function preventSubmit(event: Event) {
+  event.preventDefault();
+}
+
+function clockOfSafe(state: GameState): { text: string; ratio: number } | null {
+  const ends = state.public.phaseEndsAt;
+  const duration = state.public.phaseDurationMs;
+  if (ends == null || duration <= 0) return null;
+  const left = Math.max(0, ends - Date.now());
+  return { text: String(Math.ceil(left / 1000)), ratio: Math.min(1, left / duration) };
+}
+
+function mansionQuiet(): string {
+  return `<svg class="mansion-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1600" height="900" fill="#100e12"/><path d="M220 640 L460 300 L700 640" fill="#0c0b0e"/><path d="M900 640 L1140 220 L1400 640" fill="#0c0b0e"/></svg>`;
+}
