@@ -11,6 +11,7 @@ import type {
 } from './types';
 
 export const SEAT_COUNT = 6;
+export const ICON_COUNT = 18;
 export const TURN_MS = 45_000;
 export const EXTEND_MS = 30_000;
 
@@ -76,6 +77,7 @@ export function createRoom(code: string): GameState {
         name: `${i + 1}모둠`,
         joined: false,
         broke: false,
+        icon: i + 1,
       })),
       muzzle: 0,
       firstPlayer: 0,
@@ -166,12 +168,76 @@ export function joinSeat(
   return { state: next, seat };
 }
 
+export function effectiveIcon(seat: { icon?: number }, index: number): number {
+  const icon = seat.icon;
+  if (Number.isInteger(icon) && (icon as number) >= 1 && (icon as number) <= ICON_COUNT) return icon as number;
+  return index + 1;
+}
+
+/** 빠진 아이콘은 자리 기본값으로 채우고, 겹치면 비어 있는 번호로 나눈다. */
+export function ensureSeatIcons(state: GameState): GameState {
+  const seen = new Set<number>();
+  let ok = true;
+  for (let i = 0; i < SEAT_COUNT; i++) {
+    const icon = state.public.seats[i].icon;
+    if (!Number.isInteger(icon) || (icon as number) < 1 || (icon as number) > ICON_COUNT || seen.has(icon as number)) {
+      ok = false;
+      break;
+    }
+    seen.add(icon as number);
+  }
+  if (ok) return state;
+  const next = structuredClone(state);
+  const used = new Set<number>();
+  for (let i = 0; i < SEAT_COUNT; i++) {
+    let icon = next.public.seats[i].icon;
+    if (!Number.isInteger(icon) || (icon as number) < 1 || (icon as number) > ICON_COUNT || used.has(icon as number)) {
+      icon = i + 1;
+    }
+    if (used.has(icon as number)) {
+      for (let n = 1; n <= ICON_COUNT; n++) {
+        if (!used.has(n)) {
+          icon = n;
+          break;
+        }
+      }
+    }
+    next.public.seats[i].icon = icon;
+    used.add(icon as number);
+  }
+  return next;
+}
+
+export function chooseSeatIcon(state: GameState, seat: number, icon: number): ActionResult {
+  const ready = ensureSeatIcons(state);
+  if (ready.public.phase !== 'lobby') return { state: ready, error: '대기실에서만 아이콘을 고를 수 있습니다.' };
+  if (!Number.isInteger(seat) || seat < 0 || seat > 5) return { state: ready, error: '자리를 다시 고르세요.' };
+  if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT) return { state: ready, error: '아이콘을 다시 고르세요.' };
+  const owner = ready.public.seats.findIndex((item, index) => index !== seat && item.icon === icon);
+  if (owner >= 0) return { state: ready, error: '다른 모둠이 먼저 고른 아이콘입니다.' };
+  if (ready.public.seats[seat].icon === icon) return { state: ready };
+  const next = structuredClone(ready);
+  next.public.seats[seat].icon = icon;
+  return { state: next };
+}
+
 export function releaseSeat(state: GameState, seat: number): GameState {
   if (state.public.phase !== 'lobby') return state;
   if (seat < 0 || seat > 5) return state;
-  const next = structuredClone(state);
+  const next = structuredClone(ensureSeatIcons(state));
   next.public.seats[seat].joined = false;
   next.seatTokens[seat] = null;
+  const used = new Set(next.public.seats.filter((_, index) => index !== seat).map((item) => item.icon));
+  let icon = seat + 1;
+  if (used.has(icon)) {
+    for (let n = 1; n <= ICON_COUNT; n++) {
+      if (!used.has(n)) {
+        icon = n;
+        break;
+      }
+    }
+  }
+  next.public.seats[seat].icon = icon;
   return next;
 }
 
@@ -228,9 +294,10 @@ export function returnToLobby(state: GameState): GameState {
   for (let i = 0; i < SEAT_COUNT; i++) {
     next.public.seats[i].name = state.public.seats[i].name;
     next.public.seats[i].joined = state.public.seats[i].joined;
+    next.public.seats[i].icon = state.public.seats[i].icon ?? i + 1;
     next.privates[i].memo = state.privates[i].memo;
   }
-  return next;
+  return ensureSeatIcons(next);
 }
 
 export function applyPlayerAction(state: GameState, action: PlayerAction, now: number): ActionResult {
