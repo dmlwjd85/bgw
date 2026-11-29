@@ -26,6 +26,8 @@ export interface SeatPublic {
   name: string;
   joined: boolean;
   broke: boolean;
+  /** 1~18. 비어 있으면 자리 번호(1~6) 기본 아이콘. */
+  icon?: number;
 }
 
 export interface FiringPublic {

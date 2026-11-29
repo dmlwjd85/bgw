@@ -3,6 +3,8 @@ import { adjacentPairs, COSTS } from '../game/engine';
 import type { PlayerAction, PrivateState, PublicState } from '../game/types';
 import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
+import { effectiveIcon } from '../game/engine';
+import { ICON_NAMES, iconImage, seatIconImage } from './icons';
 import { clockOf, esc, TALK_RULE } from './text';
 
 type Stage = 'actions' | 'public' | 'private' | 'tamper' | 'swap';
@@ -21,8 +23,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let busy = false;
 
   const onClick = (event: Event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-seat-pick]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-seat-pick], [data-icon]');
     if (!target || busy) return;
+    if (target.dataset.icon != null) {
+      player.chooseIcon(Number(target.dataset.icon));
+      return;
+    }
     const act = target.dataset.act;
     if (act === 'enter-code') {
       const input = el.querySelector<HTMLInputElement>('#room-code-input');
@@ -197,7 +203,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const seats = pub.seats
       .map((seat, index) => {
         return `<button class="seat-pick" data-seat-pick="${index}" ${seat.joined ? 'disabled' : ''}>
-          <img src="${ASSET.seats[index]}" alt="">
+          <img src="${seatIconImage(seat, index)}" alt="">
           <span>${index + 1}번</span>
           <small>${seat.joined ? esc(seat.name) : '빈 자리'}</small>
         </button>`;
@@ -221,6 +227,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <div class="player-body">
         <div class="player-main">
           <p class="status">${esc(statusLine())}</p>
+          ${pub.phase === 'lobby' ? iconPicker() : ''}
+          ${pub.phase === 'lobby' ? note() : ''}
           ${showClock && clock ? `<p class="player-clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b>초</p>` : '<p class="player-clock" data-clock></p>'}
           ${resultCard()}
           ${choices()}
@@ -233,7 +241,22 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           <p class="talk">${TALK_RULE}</p>
         </div>
       </div>
-      ${note()}`;
+      ${pub.phase === 'lobby' ? '' : note()}`;
+  }
+
+  function iconPicker(): string {
+    if (!pub || !priv || pub.phase !== 'lobby') return '';
+    const mine = effectiveIcon(pub.seats[priv.seat], priv.seat);
+    const buttons = ICON_NAMES.map((name, index) => {
+      const id = index + 1;
+      const taken = pub!.seats.some((seat, seatIndex) => seatIndex !== priv!.seat && effectiveIcon(seat, seatIndex) === id);
+      const mineClass = id === mine ? ' is-mine' : '';
+      return `<button type="button" class="icon-choice${mineClass}${taken ? ' is-taken' : ''}" data-icon="${id}" ${taken ? 'disabled' : ''} aria-label="${name}">
+        <img src="${iconImage(id)}" alt="">
+        <small>${name}</small>
+      </button>`;
+    }).join('');
+    return `<section class="icon-picker"><h2>자리 아이콘</h2><div class="icon-grid">${buttons}</div></section>`;
   }
 
   function statusLine(): string {

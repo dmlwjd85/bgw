@@ -3,6 +3,8 @@ import { ASSET } from '../assets';
 import { COSTS } from '../game/engine';
 import type { GameState, PublicState } from '../game/types';
 import type { HostHandle } from '../sync/types';
+import { effectiveIcon } from '../game/engine';
+import { ICON_NAMES, iconName, seatIconImage } from './icons';
 import { aimedSeat, LAYOUT, seatCenter } from './layout';
 import { chamberWord, clockOf, esc, roomUrl, TALK_RULE } from './text';
 
@@ -32,6 +34,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   };
   const onChange = (event: Event) => {
     const target = event.target as HTMLInputElement;
+    if (target.dataset.iconSeat != null) {
+      host.setIcon(Number(target.dataset.iconSeat), Number(target.value));
+      return;
+    }
     if (target.dataset.nameSeat == null) return;
     host.rename(Number(target.dataset.nameSeat), target.value);
   };
@@ -161,7 +167,7 @@ function seatsHtml(pub: PublicState): string {
       const ox = (Math.cos(ang) * 58).toFixed(2);
       const oy = (Math.sin(ang) * 58).toFixed(2);
       return `<div class="${classes}" style="left:${pos.x}%;top:${pos.y}%">
-        <img class="badge" src="${ASSET.seats[index]}" alt="${index + 1}번 ${esc(seat.name)}">
+        <img class="badge" src="${seatIconImage(seat, index)}" alt="${index + 1}번 ${esc(iconName(effectiveIcon(seat, index)))} ${esc(seat.name)}">
         ${mark}
         <span class="seat-no" style="left:calc(50% + ${ox}%);top:calc(50% + ${oy}%)">${index + 1}</span>
       </div>`;
@@ -185,8 +191,9 @@ function lobbyRight(pub: PublicState): string {
   const rows = pub.seats
     .map(
       (seat, index) => `<label class="seat-edit">
-        <img src="${ASSET.seats[index]}" alt="">
+        <img src="${seatIconImage(seat, index)}" alt="">
         <input id="name-${index}" data-name-seat="${index}" maxlength="12" value="${esc(seat.name)}" aria-label="${index + 1}번 모둠 이름">
+        ${iconSelect(pub, index)}
         <span class="seat-meta">
           <em>${seat.joined ? '입장' : '대기'}</em>
           ${seat.joined ? `<button type="button" data-act="release" data-seat="${index}">비우기</button>` : ''}
@@ -195,6 +202,16 @@ function lobbyRight(pub: PublicState): string {
     )
     .join('');
   return `<h2>모둠 입장</h2><div class="name-grid">${rows}</div>`;
+}
+
+function iconSelect(pub: PublicState, index: number): string {
+  const mine = effectiveIcon(pub.seats[index], index);
+  const options = ICON_NAMES.map((name, option) => {
+    const id = option + 1;
+    const taken = pub.seats.some((seat, seatIndex) => seatIndex !== index && effectiveIcon(seat, seatIndex) === id);
+    return `<option value="${id}" ${id === mine ? 'selected' : ''} ${taken ? 'disabled' : ''}>${name}</option>`;
+  }).join('');
+  return `<select data-icon-seat="${index}" aria-label="${index + 1}번 아이콘">${options}</select>`;
 }
 
 function seatInfo(pub: PublicState, index: number): string {
@@ -246,7 +263,7 @@ function playRight(state: GameState): string {
           ? `<small class="stars"><img src="${ASSET.markSurvive}" alt=""> ${pub.stars[index]}</small>`
           : '';
       return `<div class="seat-status${current ? ' is-now' : ''}">
-        <img src="${ASSET.seats[index]}" alt="">
+        <img src="${seatIconImage(seat, index)}" alt="">
         <span><b>${index + 1}</b> ${esc(seat.name)}</span>
         <em>${seatInfo(pub, index)}</em>
         ${stars}

@@ -5,7 +5,9 @@ import {
   advanceFiring,
   applyPlayerAction,
   applyTimeout,
+  chooseSeatIcon,
   createRoom,
+  ensureSeatIcons,
   extendTurn,
   EXTEND_MS,
   forcePass,
@@ -56,6 +58,7 @@ export class FirebaseHost implements HostHandle {
   private firingTimer: ReturnType<typeof setInterval> | null = null;
   private stops: Array<() => void> = [];
   private queue: Promise<void> = Promise.resolve();
+  private seenIconAt = new Map<string, number>();
 
   constructor(settings: FirebaseSettings) {
     this.app = initializeApp(settings, 'rr-host');
@@ -115,6 +118,17 @@ export class FirebaseHost implements HostHandle {
   }
   rename(seat: number, name: string): void {
     this.patch((state) => renameSeat(state, seat, name));
+  }
+
+  setIcon(seat: number, icon: number): void {
+    if (!this.state) return;
+    const res = chooseSeatIcon(this.state, seat, icon);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
   }
   release(seat: number): void {
     if (!this.state) return;
@@ -179,7 +193,7 @@ export class FirebaseHost implements HostHandle {
     const [pub, secret] = await Promise.all([this.once<PublicState>(`rooms/${code}/public`), this.once<SecretDoc>(`rooms/${code}/secret`)]);
     if (!pub || !secret) return;
     this.seatUids = secret.seatUids ?? Array(6).fill(null);
-    this.state = {
+    this.state = ensureSeatIcons({
       public: pub,
       secret: {
         chambers: secret.chambers,
@@ -192,7 +206,7 @@ export class FirebaseHost implements HostHandle {
       seatTokens: secret.seatTokens,
       turnsThisRound: secret.turnsThisRound ?? 0,
       eventSeq: secret.eventSeq ?? 0,
-    };
+    });
     this.listen(code);
     this.enqueue();
   }
@@ -232,7 +246,37 @@ export class FirebaseHost implements HostHandle {
       }
       if (changed) this.enqueue();
     });
-    this.stops.push(() => joins(), () => actions(), () => memos());
+    const icons = onValue(ref(this.db, `rooms/${code}/iconPicks`), (snap) => {
+      const all = snap.val() as Record<string, { icon?: number; at?: number }> | null;
+      if (!all) return;
+      for (const [uid, raw] of Object.entries(all)) {
+        this.queueIcon(code, uid, Number(raw?.icon), Number(raw?.at));
+      }
+    });
+    this.stops.push(() => joins(), () => actions(), () => memos(), () => icons());
+  }
+
+  private queueIcon(code: string, uid: string, icon: number, at: number) {
+    if (!uid || !Number.isFinite(at)) return;
+    this.queue = this.queue.then(async () => {
+      if (!this.state || this.state.public.roomCode !== code) return;
+      if (this.seenIconAt.get(uid) === at) return;
+      this.seenIconAt.set(uid, at);
+      const seat = this.seatUids.indexOf(uid);
+      if (seat < 0) {
+        await set(ref(this.db, `rooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
+        return;
+      }
+      const res = chooseSeatIcon(this.state, seat, icon);
+      if (res.error) {
+        await set(ref(this.db, `rooms/${code}/notices/${uid}`), res.error);
+        return;
+      }
+      this.state = res.state;
+      await this.flush();
+    }).catch((err: unknown) => {
+      this.tell(err instanceof Error ? err.message : '아이콘을 저장하지 못했습니다.');
+    });
   }
 
   private async takeJoin(code: string, uid: string, raw: { seat?: number; token?: string; name?: string } | null) {
@@ -428,6 +472,13 @@ export class FirebasePlayer implements PlayerHandle {
   setMemo(memo: string): void {
     if (!this.code || !this.uid) return;
     void set(ref(this.db, `rooms/${this.code}/memos/${this.uid}`), memo.slice(0, 500));
+  }
+
+  chooseIcon(icon: number): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `rooms/${this.code}/iconPicks/${this.uid}`), { icon, at: Date.now() }).catch(() => {
+      for (const cb of this.noticeCb) cb('아이콘을 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+    });
   }
 
   onPublic(cb: (state: PublicState) => void): () => void {

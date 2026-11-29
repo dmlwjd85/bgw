@@ -214,7 +214,18 @@ img { max-width: 100%; }
   column-gap: 0.35rem;
   align-items: center;
 }
-.seat-edit img { grid-row: 1 / span 2; width: 1.85rem; height: 1.85rem; object-fit: contain; }
+.seat-edit img { grid-row: 1 / span 3; width: 1.85rem; height: 1.85rem; object-fit: contain; }
+.seat-edit select {
+  grid-column: 2;
+  min-width: 0;
+  width: 100%;
+  background: #100e0b;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.12rem 0.25rem;
+  font-size: 0.82em;
+}
 .seat-edit input {
   min-width: 0;
   width: 100%;
@@ -338,6 +349,25 @@ img { max-width: 100%; }
 .pairs, .amounts { grid-template-columns: 1fr 1fr; }
 .pairs button, .amounts button { min-height: 52px; width: 100%; }
 .seat-grid { grid-template-columns: 1fr 1fr; }
+.icon-picker h2 { margin: 0; font-size: 1.05rem; }
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.icon-choice {
+  min-height: 76px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.12rem;
+  padding: 0.3rem 0.15rem;
+}
+.icon-choice img { width: 52px; height: 52px; object-fit: contain; }
+.icon-choice small { font-size: 0.72rem; line-height: 1.15; color: var(--muted); }
+.icon-choice.is-mine { outline: 3px solid var(--gold); }
+.icon-choice.is-mine small { color: var(--gold); font-weight: 800; }
+.icon-choice.is-taken { opacity: 0.34; filter: grayscale(1); }
 .seat-pick {
   grid-template-columns: 44px minmax(0, 1fr);
   grid-template-rows: auto auto;
@@ -379,6 +409,9 @@ img { max-width: 100%; }
   .player-clock { font-size: 1rem; }
   .player-clock b { font-size: 1.65rem; }
   .actions button, .seat-pick { min-height: 48px; padding: 0.2rem 0.55rem; }
+  .icon-choice { min-height: 68px; padding: 0.2rem 0.1rem; }
+  .icon-choice img { width: 44px; height: 44px; }
+  .icon-grid { gap: 0.3rem; }
   .actions img, .seat-pick img { width: 36px; height: 36px; }
   .actions em { font-size: 1rem; }
   .memo textarea { min-height: 2.6rem; }

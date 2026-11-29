@@ -2,7 +2,9 @@ import {
   applyPlayerAction,
   applyTimeout,
   advanceFiring,
+  chooseSeatIcon,
   createRoom,
+  ensureSeatIcons,
   extendTurn,
   EXTEND_MS,
   forcePass,
@@ -109,6 +111,17 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
+  setIcon(seat: number, icon: number): void {
+    if (!this.state) return;
+    const res = chooseSeatIcon(this.state, seat, icon);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
+  }
+
   release(seat: number): void {
     if (!this.state) return;
     this.state = releaseSeat(this.state, seat);
@@ -151,7 +164,7 @@ export class LocalHost implements HostHandle {
     if (!raw) return;
     try {
       const saved = JSON.parse(raw) as { state: GameState; keys: [string, string][] };
-      this.state = saved.state;
+      this.state = ensureSeatIcons(saved.state);
       this.keys = new Map(saved.keys);
       this.enqueue();
     } catch {
@@ -242,6 +255,31 @@ export class LocalHost implements HostHandle {
       const seat = this.state.seatTokens.findIndex((t) => t === msg.token);
       if (seat < 0) return;
       this.state = setMemo(this.state, seat, msg.memo);
+      this.enqueue();
+      return;
+    }
+    if (msg.kind === 'icon') {
+      const seat = this.state.seatTokens.findIndex((t) => t === msg.token);
+      if (seat < 0) {
+        this.channel.postMessage({
+          kind: 'notice',
+          code: this.state.public.roomCode,
+          token: msg.token,
+          message: '먼저 자리에 앉으세요.',
+        } satisfies LocalMessage);
+        return;
+      }
+      const res = chooseSeatIcon(this.state, seat, msg.icon);
+      if (res.error) {
+        this.channel.postMessage({
+          kind: 'notice',
+          code: this.state.public.roomCode,
+          token: msg.token,
+          message: res.error,
+        } satisfies LocalMessage);
+        return;
+      }
+      this.state = res.state;
       this.enqueue();
       return;
     }
@@ -360,6 +398,11 @@ export class LocalPlayer implements PlayerHandle {
   setMemo(memo: string): void {
     if (!this.code) return;
     this.channel.postMessage({ kind: 'memo', code: this.code, token: this.token, memo } satisfies LocalMessage);
+  }
+
+  chooseIcon(icon: number): void {
+    if (!this.code) return;
+    this.channel.postMessage({ kind: 'icon', code: this.code, token: this.token, icon } satisfies LocalMessage);
   }
 
   onPublic(cb: (state: PublicState) => void): () => void {

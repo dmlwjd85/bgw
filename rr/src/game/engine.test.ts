@@ -10,6 +10,8 @@ import {
   joinSeat,
   pauseGame,
   placeBullets,
+  chooseSeatIcon,
+  ICON_COUNT,
   releaseSeat,
   resumeGame,
   startGame,
@@ -334,5 +336,56 @@ describe('차례, 시간, 종료', () => {
     for (let i = 0; i < 6; i++) {
       expect(state.public.firing?.order[i]).toBe((state.public.muzzle + i) % 6);
     }
+  });
+});
+
+describe('자리 아이콘', () => {
+  it('고르지 않으면 자리 번호 아이콘이 기본이다', () => {
+    const room = createRoom('4400');
+    expect(room.public.seats.map((seat) => seat.icon)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(ICON_COUNT).toBe(18);
+  });
+
+  it('대기실에서 빈 아이콘으로 바꿀 수 있다', () => {
+    const room = createRoom('4401');
+    const picked = chooseSeatIcon(room, 1, 12);
+    expect(picked.error).toBeUndefined();
+    expect(picked.state.public.seats[1].icon).toBe(12);
+    expect(picked.state.public.seats.map((seat) => seat.icon)).toEqual([1, 12, 3, 4, 5, 6]);
+  });
+
+  it('이미 쓰인 아이콘은 나중에 고른 쪽이 거절된다', () => {
+    let state = createRoom('4402');
+    state = chooseSeatIcon(state, 0, 7).state;
+    const late = chooseSeatIcon(state, 3, 7);
+    expect(late.error).toMatch(/먼저/);
+    expect(late.state.public.seats[3].icon).toBe(4);
+    expect(late.state.public.seats[0].icon).toBe(7);
+    const freed = chooseSeatIcon(late.state, 3, 1);
+    expect(freed.error).toBeUndefined();
+    expect(freed.state.public.seats[3].icon).toBe(1);
+  });
+
+  it('시작한 뒤에는 아이콘을 바꿀 수 없다', () => {
+    const state = started();
+    const res = chooseSeatIcon(state, 0, 9);
+    expect(res.error).toMatch(/대기실/);
+    expect(res.state.public.seats[0].icon).toBe(1);
+  });
+
+  it('자리를 비우면 그 아이콘을 다른 모둠이 고를 수 있다', () => {
+    let state = readyRoom();
+    state = chooseSeatIcon(state, 2, 18).state;
+    state = releaseSeat(state, 2);
+    expect(state.public.seats[2].icon).not.toBe(18);
+    const again = chooseSeatIcon(state, 4, 18);
+    expect(again.error).toBeUndefined();
+    expect(again.state.public.seats[4].icon).toBe(18);
+  });
+
+  it('없는 번호는 거절한다', () => {
+    const room = createRoom('4403');
+    expect(chooseSeatIcon(room, 0, 0).error).toBeTruthy();
+    expect(chooseSeatIcon(room, 0, 19).error).toBeTruthy();
   });
 });
