@@ -164,18 +164,11 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const now = Date.now();
     if (pub.phase === 'lobby') {
       const blocked = startBlockReason(state);
-      const seats = pub.seats
-        .map((seat, index) => {
-          if (!seat.joined) return '';
-          return `<button type="button" class="tiny" data-release="${index}">${esc(seat.name)} 빼기</button>`;
-        })
-        .join('');
       return stageFrame(
         `<aside class="rail">
           <p class="phase">대기실</p>
           <h2>문을 연 사람</h2>
-          ${survivorHtml(pub)}
-          <div class="release-list">${seats}</div>
+          ${survivorHtml(pub, true)}
           ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
         </aside>
         <div class="narration lobby-code">
