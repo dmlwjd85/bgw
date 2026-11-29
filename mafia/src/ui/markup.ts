@@ -52,13 +52,16 @@ export function voteHtml(pub: PublicState): string {
   return `<div class="votes"><h3>드러난 표</h3>${progress}<ul>${rows}</ul></div>`;
 }
 
-export function survivorHtml(pub: PublicState): string {
+export function survivorHtml(pub: PublicState, withRelease = false): string {
   const rows = pub.seats
     .map((seat, index) => ({ seat, index }))
     .filter((item) => item.seat.joined)
     .map(({ seat, index }) => {
       const gone = pub.phase !== 'lobby' && !seat.alive;
-      return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt=""><span>${esc(seat.name)}</span><em>${pub.phase === 'lobby' ? '입장' : gone ? '떠남' : '남음'}</em></li>`;
+      const release = withRelease && pub.phase === 'lobby';
+      const status = release ? '' : `<em>${pub.phase === 'lobby' ? '입장' : gone ? '떠남' : '남음'}</em>`;
+      const button = release ? `<button type="button" class="tiny" data-release="${index}">빼기</button>` : '';
+      return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt=""><span>${esc(seat.name)}</span>${button}${status}</li>`;
     })
     .join('');
   return `<div class="survivors"><h3>이 밤의 사람들 <b>${pub.alive}</b></h3><ul>${rows}</ul></div>`;

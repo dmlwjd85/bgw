@@ -12,23 +12,32 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #07060a; color: var(--ink); }
+html, body { margin: 0; height: 100%; background: #07060a; color: var(--ink); overflow-x: hidden; }
 button, input { font: inherit; color: inherit; }
+body, button, input, p, h1, h2, h3, li, span, label, small, em, b {
+  word-break: keep-all;
+  line-break: strict;
+}
+.caption, .sub, .outcome, .directive, .warn, .log li, .reveal-orders li, .role-plate p, .pocket h2, .title-copy p, .quiet, .mode {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 img, canvas, .backdrop-art { image-rendering: pixelated; image-rendering: crisp-edges; }
 button {
   background: #1c1418;
   border: none;
   border-radius: 0;
-  padding: 0.7rem 0.9rem;
+  padding: 0.55rem 0.7rem;
   min-height: 48px;
   cursor: pointer;
   color: var(--ink);
+  white-space: nowrap;
   box-shadow: 4px 0 0 var(--edge), -4px 0 0 var(--edge), 0 4px 0 var(--edge), 0 -4px 0 var(--edge);
   text-shadow: 2px 2px 0 #000;
 }
 button.primary { background: #6e2c28; color: #fff8f2; box-shadow: 4px 0 0 #ffb088, -4px 0 0 #ffb088, 0 4px 0 #ffb088, 0 -4px 0 #ffb088; }
 button.big { min-height: 56px; font-size: 1.2rem; }
-button.tiny { min-height: 36px; font-size: 0.82rem; padding: 0.25rem 0.45rem; box-shadow: 2px 0 0 var(--edge), -2px 0 0 var(--edge), 0 2px 0 var(--edge), 0 -2px 0 var(--edge); }
+button.tiny { min-height: 34px; font-size: clamp(10px, 1.05cqw, 13px); padding: 0.2rem 0.35rem; box-shadow: 2px 0 0 var(--edge), -2px 0 0 var(--edge), 0 2px 0 var(--edge), 0 -2px 0 var(--edge); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--candle-hot); outline-offset: 3px; }
 img { max-width: 100%; }
@@ -152,19 +161,22 @@ img { max-width: 100%; }
 .scene-grid {
   z-index: 4;
   min-height: 0;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 18cqw minmax(0, 1fr) 22cqw;
+  grid-template-columns: minmax(0, 18cqw) minmax(0, 1fr) minmax(0, 22cqw);
   gap: 0.8cqw;
   padding: 1.2cqw 1cqw 0.3cqw;
-  align-items: start;
+  align-items: stretch;
 }
 .rail, .narration, .title-copy, .player-sheet, .pocket, .role-plate, .spectate, .cover-screen {
   background: rgba(12, 8, 12, 0.9);
   box-shadow: 4px 0 0 #000, -4px 0 0 #000, 0 4px 0 #000, 0 -4px 0 #000;
 }
 .rail, .narration {
-  padding: 0.65rem 0.7rem;
+  padding: 0.55rem 0.6rem;
   overflow: auto;
+  min-height: 0;
+  min-width: 0;
   max-height: 100%;
 }
 .narration {
@@ -180,8 +192,8 @@ img { max-width: 100%; }
 .scene-town .narration, .scene-mafia .narration { max-height: 100%; align-self: stretch; }
 .reveal-roles { width: min(100%, 18rem); }
 .reveal-orders li { line-height: 1.35; }
-.caption { font-size: clamp(1.25rem, 4.6cqh, 2.6rem); text-wrap: balance; }
-.sub, .outcome { margin: 0; font-size: clamp(0.95rem, 2.2cqh, 1.2rem); text-shadow: 2px 2px 0 #000; }
+.caption { font-size: clamp(1.05rem, 3.6cqh, 2.15rem); text-wrap: balance; }
+.sub, .outcome { margin: 0; font-size: clamp(0.82rem, 1.9cqh, 1.05rem); text-shadow: 2px 2px 0 #000; }
 .outcome { color: var(--candle-hot); }
 .code { font-size: clamp(2.4rem, 9cqh, 5.2rem); letter-spacing: 0.08em; }
 .qr { width: min(150px, 22cqh); height: auto; justify-self: center; background: #f4ecdf; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }
@@ -230,10 +242,9 @@ img { max-width: 100%; }
 .chip img { width: min(100%, 6.4cqh); aspect-ratio: 1; object-fit: contain; }
 .chip b, .chip span, .chip em {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: clamp(0.68rem, 1.7cqh, 0.95rem);
+  font-size: clamp(10px, 0.72cqw, 15px);
+  line-height: 1.2;
   text-shadow: 1px 1px 0 #000;
 }
 .chip em { color: var(--muted); font-style: normal; }
@@ -244,10 +255,12 @@ img { max-width: 100%; }
 .survivors li, .votes li, .fellows li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.4rem;
+  gap: 0.35rem;
   align-items: center;
   min-width: 0;
 }
+.survivors li:has(button) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.survivors li button.tiny { min-height: 28px; padding: 0.1rem 0.35rem; }
 .reveal-roles, .reveal-orders { width: min(100%, 34rem); margin-inline: auto; text-align: left; }
 .reveal-roles li {
   display: grid;
@@ -256,14 +269,18 @@ img { max-width: 100%; }
   align-items: center;
 }
 .survivors img, .fellows img { width: 28px; height: 28px; object-fit: contain; }
-.survivors span, .votes span, .fellows span, .reveal-roles span, .reveal-orders li { text-shadow: 1px 1px 0 #000; }
-.survivors span, .votes span, .fellows span, .reveal-roles span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.survivors h3, .votes h3, .settings h3 { margin: 0 0 0.35rem; font-size: 0.95rem; }
+.survivors span, .votes span, .fellows span, .reveal-roles span, .reveal-orders li, .fellows em, .survivors em { text-shadow: 1px 1px 0 #000; }
+.survivors span, .votes span, .fellows span, .fellows em, .reveal-roles span, .reveal-roles em, .survivors em, .phase, .eyebrow, .code, .role-name, .timer b, .citizen-count, .ask, .player-top h1 {
+  white-space: nowrap;
+}
+.survivors span, .fellows span, .votes span { font-size: clamp(11px, 1.5cqw, 15px); }
+.survivors h3, .votes h3, .settings h3 { margin: 0 0 0.35rem; font-size: clamp(12px, 1.6cqw, 16px); white-space: nowrap; }
 .votes strong { font-variant-numeric: tabular-nums; color: var(--candle-hot); }
 .is-gone { opacity: 0.55; }
 .release-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .settings { display: grid; gap: 0.4rem; }
-.settings label { display: grid; grid-template-columns: 1fr 5.2rem; gap: 0.4rem; align-items: center; font-size: 0.95rem; }
+.settings label { display: grid; grid-template-columns: minmax(0, 1fr) 4.6rem; gap: 0.35rem; align-items: center; font-size: clamp(11px, 1.35cqw, 15px); white-space: nowrap; }
+.citizen-count { margin: 0; font-size: clamp(11px, 1.25cqw, 14px); }
 .settings input, .seat-name input, #room-code-input {
   width: 100%;
   background: #120c10;
@@ -321,11 +338,16 @@ img { max-width: 100%; }
 .turn-pip { margin-left: 0.35rem; }
 .player-top { display: flex; gap: 0.8rem; align-items: center; background: rgba(12, 8, 12, 0.92); padding: 0.6rem; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }
 .player-top .chip { width: 72px; height: 72px; object-fit: contain; }
-.player-top h1 { font-size: clamp(1.35rem, 6vw, 2rem); }
+.player-top h1 { font-size: clamp(1.05rem, 4.6vw, 1.7rem); }
 .seat-grid, .icon-grid, .targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .seat-pick, .icon-choice, .target { display: grid; justify-items: center; gap: 0.15rem; min-width: 0; }
 .seat-pick img, .icon-choice img, .target img { width: 56px; height: 56px; object-fit: contain; }
-.seat-pick span, .target span, .icon-choice small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-pick span, .seat-pick small, .target span, .icon-choice small {
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: clamp(10px, 2.65vw, 15px);
+  line-height: 1.2;
+}
 .icon-choice.is-mine, .target.is-on { box-shadow: 4px 0 0 var(--candle-hot), -4px 0 0 var(--candle-hot), 0 4px 0 var(--candle-hot), 0 -4px 0 var(--candle-hot); }
 .role-plate {
   min-height: 140px;
@@ -341,7 +363,7 @@ img { max-width: 100%; }
 .spectate { display: grid; gap: 0.55rem; padding: 0.8rem; }
 .spectate .warn { background: #241418; padding: 0.8rem; box-shadow: 3px 0 0 #ffb088, -3px 0 0 #ffb088, 0 3px 0 #ffb088, 0 -3px 0 #ffb088; }
 .pocket { display: grid; gap: 0.55rem; padding: 0.8rem; }
-.pocket h2 { font-size: 1.55rem; }
+.pocket h2 { font-size: clamp(1.05rem, 4.8vw, 1.45rem); }
 .pip { margin: 0; color: var(--candle-hot); }
 .ask { margin: 0.2rem 0 0; }
 .log li { font-size: 0.95rem; }
