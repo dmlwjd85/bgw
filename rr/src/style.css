@@ -78,49 +78,54 @@ img { max-width: 100%; }
 .mode { color: var(--muted); margin: 0; }
 
 .stage {
+  position: relative;
   width: min(100%, calc(100dvh * 16 / 9));
   aspect-ratio: 16 / 9;
   max-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 19fr) minmax(0, 62fr) minmax(0, 19fr);
-  gap: 0.7%;
-  padding: 1%;
   overflow: hidden;
   container-type: size;
+  background: #05060a;
 }
 .side {
+  position: absolute;
+  top: 1%;
+  bottom: 1%;
+  z-index: 6;
+  width: clamp(228px, 17vw, 320px);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.7rem 0.75rem;
-  background: var(--panel);
+  gap: 0.35rem;
+  padding: 0.55rem 0.6rem;
+  background: rgba(8, 9, 14, 0.9);
   border: 1px solid var(--line);
   border-radius: 16px;
-  font-size: clamp(0.78rem, 2.05cqh, 1.05rem);
-  line-height: 1.3;
+  font-size: clamp(1rem, 2.35cqh, 1.35rem);
+  line-height: 1.25;
 }
-.side h2 { margin: 0; font-size: 1.05em; }
-.side .phase { margin: 0; color: var(--gold); }
+.side-left { left: 0.7%; }
+.side-right { right: 0.7%; }
+.side h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 4.4cqh, 2.65rem);
+  line-height: 1.12;
+  font-weight: 900;
+}
+.side .phase { margin: 0; color: var(--gold); font-size: 1.05em; font-weight: 800; }
 .side > h2:first-child, .side .phase { flex: none; }
 .board-slot {
-  min-width: 0;
-  min-height: 0;
-  container-type: size;
-  display: grid;
-  place-items: center;
+  position: absolute;
+  inset: 0;
 }
 .board {
   --cx: 49.9479%;
   --cy: 48.1481%;
   --gun: 36.4583%;
   --seat: 8.75%;
-  position: relative;
-  width: min(100cqw, calc(100cqh * 16 / 9));
-  aspect-ratio: 16 / 9;
-  container-type: size;
+  position: absolute;
+  inset: 0;
   background: #05060a;
 }
 .board-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
@@ -142,6 +147,7 @@ img { max-width: 100%; }
   width: var(--seat);
   transform: translate(-50%, -50%);
   z-index: 4;
+  container-type: inline-size;
 }
 .seat .badge {
   width: 100%;
@@ -178,7 +184,7 @@ img { max-width: 100%; }
   min-width: 1.15em;
   text-align: center;
   font-weight: 900;
-  font-size: 1.15cqw;
+  font-size: 17cqi;
   line-height: 1.1;
   color: #1a1206;
   background: #f6e2a8;
@@ -191,15 +197,15 @@ img { max-width: 100%; }
 
 .lobby-code { display: grid; justify-items: center; text-align: center; gap: 0.15rem; }
 .lobby-code img {
-  width: min(100%, 18cqh);
+  width: min(100%, 16cqh);
   height: auto;
   aspect-ratio: 1;
   background: #f6edd4;
   border-radius: 8px;
 }
-.lobby-code p, .joined { margin: 0; color: var(--gold); }
-.lobby-code strong { font-size: clamp(1.8rem, 6.2cqh, 3.4rem); letter-spacing: 0.12em; line-height: 1; }
-.join-url { color: var(--muted); font-size: 0.72em; overflow-wrap: anywhere; line-height: 1.25; }
+.lobby-code p, .joined { margin: 0; color: var(--gold); font-weight: 800; }
+.lobby-code strong { font-size: clamp(2.4rem, 7.4cqh, 4.6rem); letter-spacing: 0.08em; line-height: 0.95; }
+.join-url { color: var(--muted); font-size: 0.68em; overflow-wrap: anywhere; line-height: 1.2; }
 .name-grid, .status-list { display: grid; gap: 0.28rem; min-height: 0; }
 .seat-edit {
   display: grid;
@@ -208,7 +214,7 @@ img { max-width: 100%; }
   column-gap: 0.35rem;
   align-items: center;
 }
-.seat-edit img { grid-row: 1 / span 2; width: 1.7rem; height: 1.7rem; object-fit: contain; }
+.seat-edit img { grid-row: 1 / span 2; width: 1.85rem; height: 1.85rem; object-fit: contain; }
 .seat-edit input {
   min-width: 0;
   width: 100%;
@@ -220,12 +226,12 @@ img { max-width: 100%; }
 }
 .seat-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; min-width: 0; }
 .seat-meta em { font-style: normal; color: var(--muted); }
-.seat-edit button, .side button { min-height: 32px; padding: 0.15rem 0.45rem; border-radius: 8px; font-size: 0.92em; }
-.side button.primary.big { min-height: 42px; font-size: 1.05em; }
+.seat-edit button, .side button { min-height: 36px; padding: 0.2rem 0.45rem; border-radius: 10px; font-size: 0.95em; font-weight: 800; }
+.side button.primary.big { min-height: 46px; font-size: 1.15em; }
 .talk { margin: 0; color: var(--muted); font-size: 0.82em; line-height: 1.35; }
 
 .clock { display: flex; align-items: baseline; gap: 0.3rem; position: relative; min-height: 1.2em; padding-bottom: 0.35rem; }
-.clock b { font-size: clamp(2rem, 8cqh, 4rem); line-height: 0.9; font-variant-numeric: tabular-nums; }
+.clock b { font-size: clamp(3.6rem, 12.5cqh, 7.8rem); line-height: 0.85; font-variant-numeric: tabular-nums; }
 .clock.low b { color: var(--danger); }
 .clock i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--gold); border-radius: 99px; }
 .clock.low i { background: var(--danger); }
@@ -238,18 +244,21 @@ img { max-width: 100%; }
 .side-controls button { width: 100%; }
 .seat-status {
   display: grid;
-  grid-template-columns: 1.55rem minmax(0, 1fr) auto auto;
-  gap: 0.3rem;
+  grid-template-columns: 1.7em minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.35rem;
   align-items: center;
   min-width: 0;
-  padding: 0.12rem 0.2rem;
+  padding: 0.04rem 0.1rem;
   border-radius: 8px;
+  font-weight: 800;
 }
 .seat-status.is-now { background: rgba(226, 182, 87, 0.16); outline: 1px solid var(--line); }
-.seat-status img { width: 1.55rem; height: 1.55rem; object-fit: contain; }
-.seat-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-status img { grid-row: 1 / span 2; width: 1.7em; height: 1.7em; object-fit: contain; }
+.seat-status span { min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
 .seat-status b { color: var(--gold); }
-.seat-status em { font-style: normal; color: var(--safe); white-space: nowrap; }
+.seat-status em { grid-column: 2; font-style: normal; color: var(--safe); line-height: 1.1; }
+.seat-status .stars { grid-column: 2; justify-content: flex-start; }
 .stars { display: inline-flex; gap: 0.15rem; align-items: center; color: var(--gold); white-space: nowrap; }
 .stars img { width: 0.95em; height: 0.95em; }
 .toast {
