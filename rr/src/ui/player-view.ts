@@ -5,7 +5,8 @@ import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
 import { effectiveIcon, validateSeatName } from '../game/engine';
 import { ICON_NAMES, iconImage, seatIconImage } from './icons';
-import { clockOf, esc, TALK_RULE } from './text';
+import { aimedSeat, LAYOUT, seatCenter } from './layout';
+import { chamberWord, clockOf, esc, TALK_RULE } from './text';
 
 type Stage = 'actions' | 'public' | 'private' | 'tamper' | 'swap';
 
@@ -23,10 +24,18 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let nameDraft: string | null = null;
   let nameTimer = 0;
   let busy = false;
+  let face: 'self' | 'board' = 'self';
+  let buzzed = '';
 
   const onClick = (event: Event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-seat-pick], [data-icon]');
-    if (!target || busy) return;
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon]');
+    if (!target) return;
+    if (target.dataset.view === 'self' || target.dataset.view === 'board') {
+      face = target.dataset.view;
+      draw();
+      return;
+    }
+    if (busy || face === 'board') return;
     if (target.dataset.icon != null) {
       player.chooseIcon(Number(target.dataset.icon));
       return;
@@ -108,6 +117,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       seenTurn = pub.turnIndex;
       if (!priv?.pendingSwap) stage = 'actions';
     }
+    alertMyTurn();
     draw();
   });
   const offPrivate = player.onPrivate((state) => {
@@ -115,6 +125,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     busy = false;
     if (state.pendingSwap) stage = 'swap';
     remember();
+    alertMyTurn();
     draw();
   });
   const offNotice = player.onNotice((message) => {
@@ -223,12 +234,154 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     el.dataset.credits = priv ? String(priv.credits) : '';
     el.dataset.canAct = priv?.canAct ? 'true' : 'false';
     el.dataset.pendingSwap = priv?.pendingSwap ? 'true' : 'false';
+    el.dataset.view = pub ? face : '';
+  }
+
+  function isMyTurn(): boolean {
+    if (!pub || !priv) return false;
+    if (pub.phase !== 'playing' && pub.phase !== 'paused') return false;
+    return pub.currentTurn === priv.seat || pub.pendingSwapSeat === priv.seat;
+  }
+
+  function alertMyTurn() {
+    if (!isMyTurn()) {
+      buzzed = '';
+      return;
+    }
+    if (face !== 'board') return;
+    const key = `${pub?.turnIndex ?? ''}:${pub?.pendingSwapSeat ?? ''}`;
+    if (buzzed === key) return;
+    buzzed = key;
+    try {
+      navigator.vibrate?.(200);
+    } catch {
+      /* 진동을 지원하지 않는 기기 */
+    }
   }
 
   function body(): string {
-    if (!pub) return codeForm();
-    if (!priv) return seatPicker();
-    return playing();
+    const main = !pub ? codeForm() : face === 'board' ? pocketBoard() : !priv ? seatPicker() : playing();
+    return `${pub ? viewSwitch() : ''}${main}`;
+  }
+
+  function viewSwitch(): string {
+    const mine = isMyTurn();
+    const pip = mine ? '<b class="turn-pip">내 차례</b>' : '';
+    return `<nav class="view-switch" aria-label="화면 전환">
+      <button type="button" data-view="self" class="${face === 'self' ? 'is-on' : ''} ${mine && face === 'board' ? 'is-alert' : ''}" aria-pressed="${face === 'self'}">개인 화면${face === 'board' ? pip : ''}</button>
+      <button type="button" data-view="board" class="${face === 'board' ? 'is-on' : ''}" aria-pressed="${face === 'board'}">보드 화면</button>
+    </nav>`;
+  }
+
+  function pocketBoard(): string {
+    const state = pub;
+    if (!state) return '';
+    const clock = clockOf(state, Date.now());
+    const turnName = state.seats[state.currentTurn]?.name ?? '';
+    const phaseLabel =
+      state.phase === 'lobby'
+        ? '대기실'
+        : state.phase === 'paused'
+          ? '일시정지'
+          : state.phase === 'firing'
+            ? '격발'
+            : state.phase === 'ended'
+              ? '결과'
+              : `${state.round}라운드`;
+    const banner =
+      state.phase === 'lobby'
+        ? '자리가 모이는 중입니다.'
+        : state.phase === 'firing'
+          ? '총구가 가리킨 자리부터 시계 방향으로 밝힙니다.'
+          : state.phase === 'ended'
+            ? endedLine(state)
+            : state.pendingSwapSeat != null
+              ? `${state.seats[state.pendingSwapSeat].name} 비공개 행동 중`
+              : `${turnName} 차례`;
+    const angle = aimedSeat(state.muzzle, state.firing?.step ?? 0, state.firing?.order ?? null) * 60;
+    const vars = `--cx:${LAYOUT.centerX}%;--cy:${LAYOUT.centerY}%;--gun:${LAYOUT.revolver}%;--seat:${LAYOUT.seat}%`;
+    const aim = aimedSeat(state.muzzle, state.firing?.step ?? 0, state.firing?.order ?? null);
+    const seats = state.seats
+      .map((seat, index) => {
+        const pos = seatCenter(index);
+        const out = state.firing?.eliminated.includes(index) ?? false;
+        const safe = state.firing?.survivors.includes(index) ?? false;
+        const current = state.currentTurn === index && (state.phase === 'playing' || state.phase === 'paused');
+        const classes = [
+          'seat',
+          seat.joined ? 'is-joined' : '',
+          aim === index && state.phase !== 'lobby' ? 'is-aimed' : '',
+          current ? 'is-current' : '',
+          out ? 'is-out' : '',
+          safe ? 'is-safe' : '',
+          priv && priv.seat === index ? 'is-me' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const mark = out
+          ? `<img class="seat-mark" src="${ASSET.markOut}" alt="아웃">`
+          : safe
+            ? `<img class="seat-mark" src="${ASSET.markSurvive}" alt="생존">`
+            : '';
+        const ang = ((-90 + index * 60) * Math.PI) / 180;
+        const ox = (Math.cos(ang) * 58).toFixed(2);
+        const oy = (Math.sin(ang) * 58).toFixed(2);
+        return `<div class="${classes}" style="left:${pos.x}%;top:${pos.y}%">
+          <img class="badge" src="${seatIconImage(seat, index)}" alt="${esc(seat.name)}">
+          ${mark}
+          <span class="seat-no" style="left:calc(50% + ${ox}%);top:calc(50% + ${oy}%)">${index + 1}</span>
+        </div>`;
+      })
+      .join('');
+    const rows = state.seats
+      .map((seat, index) => {
+        const current = state.currentTurn === index && (state.phase === 'playing' || state.phase === 'paused');
+        const info =
+          state.phase === 'lobby'
+            ? seat.joined
+              ? '입장'
+              : '대기'
+            : state.firing?.eliminated.includes(index)
+              ? '아웃'
+              : state.firing?.survivors.includes(index)
+                ? '생존'
+                : chamberWord(state.publicChambers[index]);
+        return `<li class="${current ? 'is-now' : ''}"><img src="${seatIconImage(seat, index)}" alt=""><span>${esc(seat.name)}</span><em>${info}</em></li>`;
+      })
+      .join('');
+    const mine = isMyTurn() ? '<p class="pocket-alert">우리 차례입니다. 개인 화면에서 고르세요.</p>' : '';
+    return `<section class="pocket-board">
+      <header class="pocket-turn">
+        <p class="phase">${phaseLabel}</p>
+        <h2>${esc(banner)}</h2>
+        ${
+          clock
+            ? `<div class="clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b><span>초</span><i data-clock-bar style="width:${clock.ratio * 100}%"></i></div>`
+            : ''
+        }
+        ${mine}
+        <p class="last">${esc(state.lastEvent?.text ?? '')}</p>
+      </header>
+      <div class="pocket-stage">
+        <div class="board" style="${vars}">
+          <img class="board-bg" src="${ASSET.boardBg}" alt="">
+          ${seats}
+          ${
+            state.phase === 'lobby'
+              ? ''
+              : `<img class="revolver" src="${ASSET.revolver}" alt="" style="transform: translate(-50%, -50%) rotate(${angle}deg)">`
+          }
+        </div>
+      </div>
+      <ul class="pocket-names">${rows}</ul>
+    </section>`;
+  }
+
+  function endedLine(pub: PublicState): string {
+    const names = (seats: number[]) => seats.map((seat) => pub.seats[seat].name).join(', ');
+    const out = names(pub.firing?.eliminated ?? []);
+    const safe = names(pub.firing?.survivors ?? []);
+    return `아웃 ${out}. 생존 ${safe}.`;
   }
 
   function codeForm(): string {
@@ -407,8 +560,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub) return;
     const clock = clockOf(pub, Date.now());
     const node = el.querySelector<HTMLElement>('[data-clock]');
+    const bar = el.querySelector<HTMLElement>('[data-clock-bar]');
     if (!node || !clock) return;
     node.textContent = clock.text;
     node.parentElement?.classList.toggle('low', clock.low);
+    if (bar) bar.style.width = `${clock.ratio * 100}%`;
   }
 }

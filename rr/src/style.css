@@ -404,12 +404,78 @@ img { max-width: 100%; }
 #room-code-input { letter-spacing: 0.28em; text-align: center; font-size: clamp(1.6rem, 8vw, 2.4rem); }
 .muted { color: var(--muted); }
 .hint { margin: 0; color: var(--muted); }
+.view-switch {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  padding: 0.15rem 0 0.35rem;
+  background: rgba(7, 8, 13, 0.94);
+}
+.view-switch button { min-height: 52px; font-weight: 900; font-size: 1rem; }
+.view-switch button.is-on { background: linear-gradient(#f0d48a, #b8892e); color: #1a1206; }
+.view-switch .turn-pip {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.75rem;
+}
+.view-switch button.is-alert { animation: turn-alert 1s ease-in-out infinite; }
+.pocket-board { display: grid; gap: 0.5rem; min-width: 0; }
+.pocket-turn { display: grid; gap: 0.15rem; min-width: 0; }
+.pocket-turn .phase { margin: 0; color: var(--gold); font-weight: 800; }
+.pocket-turn h2 { margin: 0; font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
+.pocket-turn .clock { min-height: 0; }
+.pocket-turn .clock b { font-size: 2.6rem; }
+.pocket-alert {
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border-radius: 12px;
+  background: #3a140f;
+  border: 1px solid var(--danger);
+  font-weight: 900;
+}
+.pocket-stage {
+  width: 100%;
+  aspect-ratio: 1000 / 1040;
+  overflow: hidden;
+  position: relative;
+}
+.pocket-stage .board {
+  position: absolute;
+  inset: auto;
+  width: calc(100% * 1920 / 1000);
+  height: calc(100% * 1080 / 1040);
+  left: calc(100% * -460 / 1000);
+  top: calc(100% * -20 / 1040);
+}
+.pocket-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.28rem; }
+.pocket-names li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.08rem 0.15rem;
+}
+.pocket-names img { width: 1.6rem; height: 1.6rem; object-fit: contain; }
+.pocket-names span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pocket-names em { font-style: normal; color: var(--safe); white-space: nowrap; }
+.pocket-names .is-now { outline: 1px solid var(--line); border-radius: 8px; background: rgba(226, 182, 87, 0.16); }
 
 @keyframes pulse {
   50% { filter: drop-shadow(0 0 18px rgba(255, 214, 120, 1)); }
 }
+@keyframes turn-alert {
+  50% { box-shadow: 0 0 0 3px var(--danger); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .revolver, .seat.is-current .badge { transition: none; animation: none; }
+  .revolver, .seat.is-current .badge, .view-switch button.is-alert { transition: none; animation: none; }
 }
 @media (max-width: 500px) and (max-height: 900px) {
   .player-sheet { gap: 0.4rem; padding: 0.6rem 0.7rem 0.75rem; }
