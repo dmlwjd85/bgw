@@ -1,0 +1,3 @@
+둥근모꼴 (DungGeunMo)
+글꼴 파일 이름표: 제작자 김중태, Public Domain, 버전 1.200.
+이 앱의 woff2는 한글 음절과 기본 라틴 문자를 남긴 부분집합이며, rr/assets/dunggeunmo.woff2 와 같은 파일입니다.

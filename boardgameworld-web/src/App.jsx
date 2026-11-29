@@ -1904,6 +1904,9 @@ export default function App() {
             <a href={`${import.meta.env.BASE_URL}rr/`} className="kid-text block mt-2 text-amber-200 underline">
               우리 반 러시안 룰렛
             </a>
+            <a href={import.meta.env.BASE_URL} className="kid-text block mt-2 text-stone-300 underline">
+              게임 고르기
+            </a>
           </div>
           {resumeOffer && (
             <div className="relative flex py-2 items-center mb-5">
