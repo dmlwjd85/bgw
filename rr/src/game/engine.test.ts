@@ -12,7 +12,10 @@ import {
   placeBullets,
   chooseSeatIcon,
   ICON_COUNT,
+  NAME_MAX,
   releaseSeat,
+  renameSeat,
+  validateSeatName,
   resumeGame,
   startGame,
   TURN_MS,
@@ -387,5 +390,40 @@ describe('자리 아이콘', () => {
     const room = createRoom('4403');
     expect(chooseSeatIcon(room, 0, 0).error).toBeTruthy();
     expect(chooseSeatIcon(room, 0, 19).error).toBeTruthy();
+  });
+});
+
+describe('모둠 이름', () => {
+  it('앞뒤 공백을 정리하고 비어 있으면 기본 이름으로 되돌린다', () => {
+    let state = createRoom('4500');
+    state = renameSeat(state, 0, '  달  빛  ').state;
+    expect(state.public.seats[0].name).toBe('달 빛');
+    state = renameSeat(state, 0, '   ').state;
+    expect(state.public.seats[0].name).toBe('1모둠');
+    expect(NAME_MAX).toBe(8);
+  });
+
+  it('8글자까지 받고 더 긴 이름과 제어문자는 거절한다', () => {
+    const room = createRoom('4501');
+    expect(validateSeatName('가나다라마바사아', 0)).toEqual({ name: '가나다라마바사아' });
+    expect(renameSeat(room, 0, '가나다라마바사아자').error).toMatch(/8글자/);
+    expect(renameSeat(room, 0, '달빛\n모둠').error).toMatch(/쓸 수 없는/);
+    expect(room.public.seats[0].name).toBe('1모둠');
+  });
+
+  it('같은 이름은 나중에 정한 쪽이 거절된다', () => {
+    let state = createRoom('4502');
+    state = renameSeat(state, 0, '달빛').state;
+    const late = renameSeat(state, 2, '달빛');
+    expect(late.error).toMatch(/먼저/);
+    expect(late.state.public.seats[2].name).toBe('3모둠');
+    expect(late.state.public.seats[0].name).toBe('달빛');
+  });
+
+  it('시작한 뒤에는 이름을 바꿀 수 없다', () => {
+    const state = started();
+    const res = renameSeat(state, 1, '푸른');
+    expect(res.error).toMatch(/대기실/);
+    expect(res.state.public.seats[1].name).toBe('2모둠');
   });
 });

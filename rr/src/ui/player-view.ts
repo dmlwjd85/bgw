@@ -3,7 +3,7 @@ import { adjacentPairs, COSTS } from '../game/engine';
 import type { PlayerAction, PrivateState, PublicState } from '../game/types';
 import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
-import { effectiveIcon } from '../game/engine';
+import { effectiveIcon, validateSeatName } from '../game/engine';
 import { ICON_NAMES, iconImage, seatIconImage } from './icons';
 import { clockOf, esc, TALK_RULE } from './text';
 
@@ -20,6 +20,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let seenTurn = -1;
   let memoDraft: string | null = null;
   let memoTimer = 0;
+  let nameDraft: string | null = null;
+  let nameTimer = 0;
   let busy = false;
 
   const onClick = (event: Event) => {
@@ -75,18 +77,33 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
   };
   const onInput = (event: Event) => {
-    const target = event.target as HTMLTextAreaElement;
+    const target = event.target as HTMLInputElement;
+    if (target.dataset.seatName != null) {
+      nameDraft = target.value;
+      window.clearTimeout(nameTimer);
+      nameTimer = window.setTimeout(() => commitName(), 400);
+      return;
+    }
     if (!target.dataset.memo) return;
     memoDraft = target.value;
     window.clearTimeout(memoTimer);
     memoTimer = window.setTimeout(() => player.setMemo(target.value), 400);
   };
+  const onNameChange = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    if (target.dataset.seatName == null) return;
+    nameDraft = target.value;
+    window.clearTimeout(nameTimer);
+    commitName();
+  };
 
   el.addEventListener('click', onClick);
   el.addEventListener('input', onInput);
+  el.addEventListener('change', onNameChange);
   const offPublic = player.onPublic((state) => {
     pub = state;
     busy = false;
+    if (document.activeElement?.id !== 'seat-name') nameDraft = null;
     if (pub.turnIndex !== seenTurn) {
       seenTurn = pub.turnIndex;
       if (!priv?.pendingSwap) stage = 'actions';
@@ -103,6 +120,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   const offNotice = player.onNotice((message) => {
     notice = message;
     busy = false;
+    nameDraft = null;
     draw();
   });
   const clock = setInterval(() => paintClock(), 200);
@@ -112,8 +130,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   return () => {
     clearInterval(clock);
     window.clearTimeout(memoTimer);
+    window.clearTimeout(nameTimer);
     el.removeEventListener('click', onClick);
     el.removeEventListener('input', onInput);
+    el.removeEventListener('change', onNameChange);
     offPublic();
     offPrivate();
     offNotice();
@@ -165,7 +185,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function draw() {
     const memoFocus = document.activeElement?.id === 'memo' ? (document.activeElement as HTMLTextAreaElement) : null;
+    const nameFocus = document.activeElement?.id === 'seat-name' ? (document.activeElement as HTMLInputElement) : null;
     const caret: [number, number] | null = memoFocus ? [memoFocus.selectionStart, memoFocus.selectionEnd] : null;
+    const nameCaret = nameFocus?.selectionStart ?? null;
     el.className = 'screen screen-player';
     el.innerHTML = `<div class="player-bg" style="background-image:url('${ASSET.playerBg}')"></div><div class="player-sheet">${body()}</div>`;
     stamp();
@@ -175,6 +197,24 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       area.focus();
       area.setSelectionRange(caret[0], caret[1]);
     }
+    const nameInput = document.getElementById('seat-name') as HTMLInputElement | null;
+    if (nameInput && nameDraft != null) nameInput.value = nameDraft;
+    if (nameInput && nameCaret != null) {
+      nameInput.focus();
+      nameInput.setSelectionRange(nameCaret, nameCaret);
+    }
+  }
+
+  function commitName() {
+    if (!priv || nameDraft == null) return;
+    const checked = validateSeatName(nameDraft, priv.seat);
+    if ('error' in checked) {
+      notice = checked.error;
+      nameDraft = null;
+      draw();
+      return;
+    }
+    player.chooseName(checked.name);
   }
 
   function stamp() {
@@ -227,6 +267,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <div class="player-body">
         <div class="player-main">
           <p class="status">${esc(statusLine())}</p>
+          ${pub.phase === 'lobby' ? seatNameField(mine) : ''}
           ${pub.phase === 'lobby' ? iconPicker() : ''}
           ${pub.phase === 'lobby' ? note() : ''}
           ${showClock && clock ? `<p class="player-clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b>초</p>` : '<p class="player-clock" data-clock></p>'}
@@ -242,6 +283,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         </div>
       </div>
       ${pub.phase === 'lobby' ? '' : note()}`;
+  }
+
+  function seatNameField(mine: string): string {
+    return `<label class="seat-name">모둠 이름
+      <input id="seat-name" data-seat-name maxlength="8" value="${esc(mine)}" aria-label="모둠 이름" autocomplete="off">
+    </label>`;
   }
 
   function iconPicker(): string {

@@ -192,7 +192,7 @@ function lobbyRight(pub: PublicState): string {
     .map(
       (seat, index) => `<label class="seat-edit">
         <img src="${seatIconImage(seat, index)}" alt="">
-        <input id="name-${index}" data-name-seat="${index}" maxlength="12" value="${esc(seat.name)}" aria-label="${index + 1}번 모둠 이름">
+        <input id="name-${index}" data-name-seat="${index}" maxlength="8" value="${esc(seat.name)}" aria-label="${index + 1}번 모둠 이름">
         ${iconSelect(pub, index)}
         <span class="seat-meta">
           <em>${seat.joined ? '입장' : '대기'}</em>

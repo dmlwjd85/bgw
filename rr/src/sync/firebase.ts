@@ -59,6 +59,7 @@ export class FirebaseHost implements HostHandle {
   private stops: Array<() => void> = [];
   private queue: Promise<void> = Promise.resolve();
   private seenIconAt = new Map<string, number>();
+  private seenNameAt = new Map<string, number>();
 
   constructor(settings: FirebaseSettings) {
     this.app = initializeApp(settings, 'rr-host');
@@ -117,7 +118,14 @@ export class FirebaseHost implements HostHandle {
     this.patch((state, now) => forcePass(state, now));
   }
   rename(seat: number, name: string): void {
-    this.patch((state) => renameSeat(state, seat, name));
+    if (!this.state) return;
+    const res = renameSeat(this.state, seat, name);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
   }
 
   setIcon(seat: number, icon: number): void {
@@ -253,7 +261,37 @@ export class FirebaseHost implements HostHandle {
         this.queueIcon(code, uid, Number(raw?.icon), Number(raw?.at));
       }
     });
-    this.stops.push(() => joins(), () => actions(), () => memos(), () => icons());
+    const names = onValue(ref(this.db, `rooms/${code}/namePicks`), (snap) => {
+      const all = snap.val() as Record<string, { name?: string; at?: number }> | null;
+      if (!all) return;
+      for (const [uid, raw] of Object.entries(all)) {
+        this.queueName(code, uid, String(raw?.name ?? ''), Number(raw?.at));
+      }
+    });
+    this.stops.push(() => joins(), () => actions(), () => memos(), () => icons(), () => names());
+  }
+
+  private queueName(code: string, uid: string, name: string, at: number) {
+    if (!uid || !Number.isFinite(at)) return;
+    this.queue = this.queue.then(async () => {
+      if (!this.state || this.state.public.roomCode !== code) return;
+      if (this.seenNameAt.get(uid) === at) return;
+      this.seenNameAt.set(uid, at);
+      const seat = this.seatUids.indexOf(uid);
+      if (seat < 0) {
+        await set(ref(this.db, `rooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
+        return;
+      }
+      const res = renameSeat(this.state, seat, name);
+      if (res.error) {
+        await set(ref(this.db, `rooms/${code}/notices/${uid}`), res.error);
+        return;
+      }
+      this.state = res.state;
+      await this.flush();
+    }).catch((err: unknown) => {
+      this.tell(err instanceof Error ? err.message : '이름을 저장하지 못했습니다.');
+    });
   }
 
   private queueIcon(code: string, uid: string, icon: number, at: number) {
@@ -478,6 +516,13 @@ export class FirebasePlayer implements PlayerHandle {
     if (!this.code || !this.uid) return;
     void set(ref(this.db, `rooms/${this.code}/iconPicks/${this.uid}`), { icon, at: Date.now() }).catch(() => {
       for (const cb of this.noticeCb) cb('아이콘을 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+    });
+  }
+
+  chooseName(name: string): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `rooms/${this.code}/namePicks/${this.uid}`), { name, at: Date.now() }).catch(() => {
+      for (const cb of this.noticeCb) cb('이름을 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
     });
   }
 

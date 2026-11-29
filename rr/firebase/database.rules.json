@@ -48,6 +48,21 @@
             ".write": "auth != null && auth.uid === $uid"
           }
         },
+        "namePicks": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
+            ".write": "auth != null && auth.uid === $uid",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8 && newData.val() == newData.val().trim() && !newData.val().contains('\\n') && !newData.val().contains('\\r') && !newData.val().contains('\\t')"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "iconPicks": {
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
