@@ -12,6 +12,7 @@ import type {
 
 export const SEAT_COUNT = 6;
 export const ICON_COUNT = 18;
+export const NAME_MAX = 8;
 export const TURN_MS = 45_000;
 export const EXTEND_MS = 30_000;
 
@@ -122,8 +123,25 @@ export function privateSnapshot(state: GameState, seat: number): PrivateState {
   return structuredClone(state.privates[seat]);
 }
 
+export function defaultSeatName(seat: number): string {
+  return `${seat + 1}모둠`;
+}
+
+const NAME_CONTROL = /[\u0000-\u001f\u007f\u0080-\u009f\u200b-\u200f\u2028\u2029\ufeff]/;
+
+/** 앞뒤 공백을 정리한다. 제어문자나 8글자를 넘기면 거절하고, 비어 있으면 자리 기본 이름이다. */
+export function validateSeatName(raw: string, seat: number): { name: string } | { error: string } {
+  if (!Number.isInteger(seat) || seat < 0 || seat > 5) return { error: '자리를 다시 고르세요.' };
+  if (NAME_CONTROL.test(raw)) return { error: '이름에 쓸 수 없는 문자가 있습니다.' };
+  const trimmed = raw.normalize('NFC').replace(/[ \t\f\v\u3000]+/g, ' ').trim();
+  if (!trimmed) return { name: defaultSeatName(seat) };
+  if (Array.from(trimmed).length > NAME_MAX) return { error: '이름은 8글자까지입니다.' };
+  return { name: trimmed };
+}
+
 export function cleanName(name: string): string {
-  return name.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 12);
+  const checked = validateSeatName(name, 0);
+  return 'name' in checked ? checked.name : '';
 }
 
 export function placeBullets(rng: () => number): boolean[] {
@@ -151,8 +169,7 @@ export function joinSeat(
   if (existing >= 0) {
     const next = structuredClone(state);
     next.public.seats[existing].joined = true;
-    const trimmed = name ? cleanName(name) : '';
-    if (trimmed && next.public.phase === 'lobby') next.public.seats[existing].name = trimmed;
+    if (name && next.public.phase === 'lobby') applyJoinName(next, existing, name);
     return { state: next, seat: existing };
   }
   if (state.public.phase !== 'lobby') {
@@ -162,8 +179,7 @@ export function joinSeat(
   if (state.public.seats[seat].joined) return { state, seat, error: '이미 찬 자리입니다.' };
   const next = structuredClone(state);
   next.public.seats[seat].joined = true;
-  const trimmed = name ? cleanName(name) : '';
-  if (trimmed) next.public.seats[seat].name = trimmed;
+  if (name) applyJoinName(next, seat, name);
   next.seatTokens[seat] = token;
   return { state: next, seat };
 }
@@ -238,15 +254,38 @@ export function releaseSeat(state: GameState, seat: number): GameState {
     }
   }
   next.public.seats[seat].icon = icon;
+  next.public.seats[seat].name = freeSeatName(next, seat);
   return next;
 }
 
-export function renameSeat(state: GameState, seat: number, name: string): GameState {
-  const trimmed = cleanName(name);
-  if (!trimmed || seat < 0 || seat > 5) return state;
+function applyJoinName(state: GameState, seat: number, name: string) {
+  const checked = validateSeatName(name, seat);
+  if ('error' in checked) return;
+  const taken = state.public.seats.some((item, index) => index !== seat && item.name === checked.name);
+  if (!taken) state.public.seats[seat].name = checked.name;
+}
+
+function freeSeatName(state: GameState, seat: number): string {
+  const used = new Set(state.public.seats.filter((_, index) => index !== seat).map((item) => item.name));
+  const preferred = defaultSeatName(seat);
+  if (!used.has(preferred)) return preferred;
+  for (let n = 1; n <= SEAT_COUNT; n++) {
+    const candidate = `${n}모둠`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `${seat + 1}번`;
+}
+
+export function renameSeat(state: GameState, seat: number, name: string): ActionResult {
+  if (state.public.phase !== 'lobby') return { state, error: '대기실에서만 이름을 바꿀 수 있습니다.' };
+  const checked = validateSeatName(name, seat);
+  if ('error' in checked) return { state, error: checked.error };
+  const owner = state.public.seats.findIndex((item, index) => index !== seat && item.name === checked.name);
+  if (owner >= 0) return { state, error: '다른 모둠이 먼저 쓴 이름입니다.' };
+  if (state.public.seats[seat].name === checked.name) return { state };
   const next = structuredClone(state);
-  next.public.seats[seat].name = trimmed;
-  return next;
+  next.public.seats[seat].name = checked.name;
+  return { state: next };
 }
 
 export function setMemo(state: GameState, seat: number, memo: string): GameState {

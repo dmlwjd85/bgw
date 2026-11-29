@@ -107,7 +107,12 @@ export class LocalHost implements HostHandle {
 
   rename(seat: number, name: string): void {
     if (!this.state) return;
-    this.state = renameSeat(this.state, seat, name);
+    const res = renameSeat(this.state, seat, name);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
     this.enqueue();
   }
 
@@ -258,6 +263,31 @@ export class LocalHost implements HostHandle {
       this.enqueue();
       return;
     }
+    if (msg.kind === 'name') {
+      const seat = this.state.seatTokens.findIndex((t) => t === msg.token);
+      if (seat < 0) {
+        this.channel.postMessage({
+          kind: 'notice',
+          code: this.state.public.roomCode,
+          token: msg.token,
+          message: '먼저 자리에 앉으세요.',
+        } satisfies LocalMessage);
+        return;
+      }
+      const res = renameSeat(this.state, seat, msg.name);
+      if (res.error) {
+        this.channel.postMessage({
+          kind: 'notice',
+          code: this.state.public.roomCode,
+          token: msg.token,
+          message: res.error,
+        } satisfies LocalMessage);
+        return;
+      }
+      this.state = res.state;
+      this.enqueue();
+      return;
+    }
     if (msg.kind === 'icon') {
       const seat = this.state.seatTokens.findIndex((t) => t === msg.token);
       if (seat < 0) {
@@ -403,6 +433,11 @@ export class LocalPlayer implements PlayerHandle {
   chooseIcon(icon: number): void {
     if (!this.code) return;
     this.channel.postMessage({ kind: 'icon', code: this.code, token: this.token, icon } satisfies LocalMessage);
+  }
+
+  chooseName(name: string): void {
+    if (!this.code) return;
+    this.channel.postMessage({ kind: 'name', code: this.code, token: this.token, name } satisfies LocalMessage);
   }
 
   onPublic(cb: (state: PublicState) => void): () => void {

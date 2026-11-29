@@ -23,6 +23,7 @@ export interface PlayerHandle {
   watch(code: string): Promise<string | null>;
   join(seat: number, name: string): Promise<string | null>;
   chooseIcon(icon: number): void;
+  chooseName(name: string): void;
   submit(action: PlayerAction): void;
   setMemo(memo: string): void;
   onPublic(cb: (state: PublicState) => void): () => void;
@@ -37,6 +38,7 @@ export type LocalMessage =
   | { kind: 'action'; code: string; token: string; action: PlayerAction }
   | { kind: 'memo'; code: string; token: string; memo: string }
   | { kind: 'icon'; code: string; token: string; icon: number }
+  | { kind: 'name'; code: string; token: string; name: string }
   | { kind: 'public'; code: string; state: PublicState }
   | { kind: 'private'; code: string; token: string; payload: string }
   | { kind: 'notice'; code: string; token: string; message: string };

@@ -109,9 +109,11 @@ img { max-width: 100%; }
 .side-right { right: 0.7%; }
 .side h2 {
   margin: 0;
-  font-size: clamp(1.45rem, 4.4cqh, 2.65rem);
-  line-height: 1.12;
+  min-width: 0;
+  font-size: clamp(1.35rem, 3.4cqh, 2rem);
+  line-height: 1.15;
   font-weight: 900;
+  overflow-wrap: anywhere;
 }
 .side .phase { margin: 0; color: var(--gold); font-size: 1.05em; font-weight: 800; }
 .side > h2:first-child, .side .phase { flex: none; }
@@ -247,10 +249,10 @@ img { max-width: 100%; }
 .clock i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--gold); border-radius: 99px; }
 .clock.low i { background: var(--danger); }
 .clock.quiet { min-height: 0; padding: 0; }
-.last { margin: 0; }
+.last { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log { min-height: 0; overflow: hidden; }
 .log ol { margin: 0; padding-left: 1.1rem; }
-.log li { margin: 0.12rem 0; }
+.log li { margin: 0.12rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-controls { margin-top: auto; display: grid; gap: 0.35rem; }
 .side-controls button { width: 100%; }
 .seat-status {
@@ -266,7 +268,7 @@ img { max-width: 100%; }
 }
 .seat-status.is-now { background: rgba(226, 182, 87, 0.16); outline: 1px solid var(--line); }
 .seat-status img { grid-row: 1 / span 2; width: 1.7em; height: 1.7em; object-fit: contain; }
-.seat-status span { min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+.seat-status span { min-width: 0; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat-status b { color: var(--gold); }
 .seat-status em { grid-column: 2; font-style: normal; color: var(--safe); line-height: 1.1; }
 .seat-status .stars { grid-column: 2; justify-content: flex-start; }
@@ -309,7 +311,7 @@ img { max-width: 100%; }
 .player-body { display: grid; gap: 0.75rem; align-items: start; }
 .player-main, .player-extra { display: grid; gap: 0.7rem; min-width: 0; }
 .player-top { display: flex; gap: 0.75rem; align-items: center; margin: 0; min-width: 0; }
-.player-top p { margin: 0; color: var(--gold); font-size: 1.05rem; }
+.player-top p { margin: 0; color: var(--gold); font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-top h1 { margin: 0; font-size: clamp(1.8rem, 8vw, 3rem); line-height: 1; }
 .player-top h1 small { font-size: 1rem; color: var(--muted); font-weight: 700; }
 .player-top > div { min-width: 0; }
@@ -349,6 +351,16 @@ img { max-width: 100%; }
 .pairs, .amounts { grid-template-columns: 1fr 1fr; }
 .pairs button, .amounts button { min-height: 52px; width: 100%; }
 .seat-grid { grid-template-columns: 1fr 1fr; }
+.seat-name { display: grid; gap: 0.25rem; font-size: 0.95rem; font-weight: 800; }
+.seat-name input {
+  width: 100%;
+  margin: 0;
+  background: rgba(8, 9, 14, 0.85);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.55rem 0.7rem;
+  font-size: 1.25rem;
+}
 .icon-picker h2 { margin: 0; font-size: 1.05rem; }
 .icon-grid {
   display: grid;
@@ -409,9 +421,10 @@ img { max-width: 100%; }
   .player-clock { font-size: 1rem; }
   .player-clock b { font-size: 1.65rem; }
   .actions button, .seat-pick { min-height: 48px; padding: 0.2rem 0.55rem; }
-  .icon-choice { min-height: 68px; padding: 0.2rem 0.1rem; }
-  .icon-choice img { width: 44px; height: 44px; }
-  .icon-grid { gap: 0.3rem; }
+  .icon-choice { min-height: 60px; padding: 0.15rem 0.1rem; }
+  .icon-choice img { width: 40px; height: 40px; }
+  .icon-grid { gap: 0.25rem; }
+  .seat-name input { padding: 0.4rem 0.65rem; font-size: 1.15rem; }
   .actions img, .seat-pick img { width: 36px; height: 36px; }
   .actions em { font-size: 1rem; }
   .memo textarea { min-height: 2.6rem; }
