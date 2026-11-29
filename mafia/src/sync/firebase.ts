@@ -1,0 +1,564 @@
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
+import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, type Database } from 'firebase/database';
+import {
+  applyPlayerAction,
+  applyRecommendation,
+  buildDossier,
+  buildMafiaBoard,
+  buildPrivate,
+  chooseSeatIcon,
+  createRoom,
+  joinSeat,
+  publicSnapshot,
+  releaseSeat,
+  renameSeat,
+  returnToLobby,
+  setConfig,
+  skipPhase,
+  startGame,
+  tick,
+  SEAT_COUNT,
+  type ConfigPatch,
+} from '../game/engine';
+import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
+import type { FirebaseSettings } from './config';
+import type { HostHandle, PlayerHandle, SecretView } from './types';
+
+const HOST_CODE = 'mafia-host-code';
+
+interface SecretDoc extends SecretState {
+  seatTokens: (string | null)[];
+  seatUids: (string | null)[];
+}
+
+function unref(timer: ReturnType<typeof setInterval>) {
+  (timer as { unref?: () => void }).unref?.();
+}
+
+async function signIn(auth: Auth): Promise<User> {
+  const cred = await signInAnonymously(auth);
+  return cred.user;
+}
+
+function stripPublic(value: PublicState & { eliminated?: unknown }): PublicState {
+  const copy = { ...value };
+  delete copy.eliminated;
+  return copy;
+}
+
+export class FirebaseHost implements HostHandle {
+  readonly mode = 'firebase' as const;
+  private app: FirebaseApp;
+  private db: Database;
+  private uid = '';
+  private state: GameState | null = null;
+  private seatUids: (string | null)[] = Array(SEAT_COUNT).fill(null);
+  private listeners = new Set<(state: GameState) => void>();
+  private notices = new Set<(message: string) => void>();
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private stops: Array<() => void> = [];
+  private queue: Promise<void> = Promise.resolve();
+  private seenIconAt = new Map<string, number>();
+  private seenNameAt = new Map<string, number>();
+  private seenActionAt = new Map<string, number>();
+
+  constructor(settings: FirebaseSettings) {
+    this.app = initializeApp(settings, 'mafia-host');
+    this.db = getDatabase(this.app);
+  }
+
+  async ready(): Promise<void> {
+    const user = await signIn(getAuth(this.app));
+    this.uid = user.uid;
+    const code = localStorage.getItem(HOST_CODE);
+    if (code) await this.restoreRoom(code);
+    this.timer = setInterval(() => this.tick(), 250);
+    unref(this.timer);
+  }
+
+  getState(): GameState | null {
+    return this.state;
+  }
+
+  async createRoom(): Promise<void> {
+    for (let i = 0; i < 20; i++) {
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const claimed = await this.claim(code);
+      if (!claimed) continue;
+      this.state = createRoom(code);
+      this.seatUids = Array(SEAT_COUNT).fill(null);
+      localStorage.setItem(HOST_CODE, code);
+      this.listen(code);
+      this.enqueue();
+      return;
+    }
+    this.tell('방 코드를 만들지 못했습니다. 다시 눌러 주세요.');
+  }
+
+  setConfig(patch: ConfigPatch): void {
+    if (!this.state) return;
+    const res = setConfig(this.state, patch);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
+  }
+
+  applyRecommendation(): void {
+    if (!this.state) return;
+    this.state = applyRecommendation(this.state).state;
+    this.enqueue();
+  }
+
+  start(): void {
+    if (!this.state) return;
+    const res = startGame(this.state, () => Math.random(), Date.now());
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
+  }
+
+  skip(): void {
+    if (!this.state) return;
+    this.state = skipPhase(this.state, Date.now(), () => Math.random());
+    this.enqueue();
+  }
+
+  rename(seat: number, name: string): void {
+    if (!this.state) return;
+    const res = renameSeat(this.state, seat, name);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
+  }
+
+  setIcon(seat: number, icon: number): void {
+    if (!this.state) return;
+    const res = chooseSeatIcon(this.state, seat, icon);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
+  }
+
+  release(seat: number): void {
+    if (!this.state) return;
+    const uid = this.seatUids[seat];
+    this.seatUids[seat] = null;
+    this.state = releaseSeat(this.state, seat);
+    if (uid) void remove(ref(this.db, `mafiaRooms/${this.state.public.roomCode}/players/${uid}`));
+    this.enqueue();
+  }
+
+  rematch(): void {
+    if (!this.state) return;
+    this.state = returnToLobby(this.state);
+    this.enqueue();
+  }
+
+  onState(cb: (state: GameState) => void): () => void {
+    this.listeners.add(cb);
+    if (this.state) cb(this.state);
+    return () => this.listeners.delete(cb);
+  }
+
+  onNotice(cb: (message: string) => void): () => void {
+    this.notices.add(cb);
+    return () => this.notices.delete(cb);
+  }
+
+  destroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    for (const stop of this.stops) stop();
+    this.listeners.clear();
+    this.notices.clear();
+  }
+
+  private tell(message: string) {
+    for (const cb of this.notices) cb(message);
+  }
+
+  private async claim(code: string): Promise<boolean> {
+    const result = await runTransaction(ref(this.db, `mafiaRooms/${code}/hostUid`), (cur) => {
+      if (cur === null || cur === this.uid) return this.uid;
+      return;
+    });
+    return result.committed && result.snapshot.val() === this.uid;
+  }
+
+  private async restoreRoom(code: string) {
+    const hostUid = await this.once<string>(`mafiaRooms/${code}/hostUid`);
+    if (hostUid !== this.uid) return;
+    const [pub, secret] = await Promise.all([
+      this.once<PublicState & { eliminated?: unknown }>(`mafiaRooms/${code}/public`),
+      this.once<SecretDoc>(`mafiaRooms/${code}/secret`),
+    ]);
+    if (!pub || !secret) return;
+    this.seatUids = secret.seatUids ?? Array(SEAT_COUNT).fill(null);
+    const { seatTokens, seatUids: _uids, ...secretState } = secret;
+    void _uids;
+    this.state = {
+      public: stripPublic(pub),
+      secret: secretState,
+      seatTokens: seatTokens ?? Array(SEAT_COUNT).fill(null),
+    };
+    this.listen(code);
+    this.enqueue();
+  }
+
+  private once<T>(path: string): Promise<T | null> {
+    return new Promise((resolve) => {
+      const stop = onValue(
+        ref(this.db, path),
+        (snap) => {
+          stop();
+          resolve((snap.val() as T | null) ?? null);
+        },
+        () => resolve(null),
+        { onlyOnce: true },
+      );
+    });
+  }
+
+  private listen(code: string) {
+    for (const stop of this.stops) stop();
+    this.stops = [];
+    const joins = onChildAdded(ref(this.db, `mafiaRooms/${code}/joinRequests`), (snap) => {
+      void this.takeJoin(code, snap.key ?? '', snap.val());
+    });
+    const actions = onValue(ref(this.db, `mafiaRooms/${code}/actions`), (snap) => {
+      const all = snap.val() as Record<string, { type?: string; target?: number; at?: number }> | null;
+      if (!all) return;
+      for (const [uid, raw] of Object.entries(all)) this.queueAction(code, uid, raw);
+    });
+    const icons = onValue(ref(this.db, `mafiaRooms/${code}/iconPicks`), (snap) => {
+      const all = snap.val() as Record<string, { icon?: number; at?: number }> | null;
+      if (!all) return;
+      for (const [uid, raw] of Object.entries(all)) this.queueIcon(code, uid, Number(raw?.icon), Number(raw?.at));
+    });
+    const names = onValue(ref(this.db, `mafiaRooms/${code}/namePicks`), (snap) => {
+      const all = snap.val() as Record<string, { name?: string; at?: number }> | null;
+      if (!all) return;
+      for (const [uid, raw] of Object.entries(all)) this.queueName(code, uid, String(raw?.name ?? ''), Number(raw?.at));
+    });
+    this.stops.push(() => joins(), () => actions(), () => icons(), () => names());
+  }
+
+  private queueName(code: string, uid: string, name: string, at: number) {
+    if (!uid || !Number.isFinite(at)) return;
+    this.queue = this.queue
+      .then(async () => {
+        if (!this.state || this.state.public.roomCode !== code) return;
+        if (this.seenNameAt.get(uid) === at) return;
+        this.seenNameAt.set(uid, at);
+        const seat = this.seatUids.indexOf(uid);
+        if (seat < 0) {
+          await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
+          return;
+        }
+        const res = renameSeat(this.state, seat, name);
+        if (res.error) {
+          await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
+          return;
+        }
+        this.state = res.state;
+        await this.flush();
+      })
+      .catch((err: unknown) => {
+        this.tell(err instanceof Error ? err.message : '이름을 저장하지 못했습니다.');
+      });
+  }
+
+  private queueIcon(code: string, uid: string, icon: number, at: number) {
+    if (!uid || !Number.isFinite(at)) return;
+    this.queue = this.queue
+      .then(async () => {
+        if (!this.state || this.state.public.roomCode !== code) return;
+        if (this.seenIconAt.get(uid) === at) return;
+        this.seenIconAt.set(uid, at);
+        const seat = this.seatUids.indexOf(uid);
+        if (seat < 0) {
+          await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
+          return;
+        }
+        const res = chooseSeatIcon(this.state, seat, icon);
+        if (res.error) {
+          await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
+          return;
+        }
+        this.state = res.state;
+        await this.flush();
+      })
+      .catch((err: unknown) => {
+        this.tell(err instanceof Error ? err.message : '아이콘을 저장하지 못했습니다.');
+      });
+  }
+
+  private queueAction(code: string, uid: string, raw: { type?: string; target?: number; at?: number } | null) {
+    if (!uid || !raw || !Number.isFinite(raw.at)) return;
+    const at = Number(raw.at);
+    this.queue = this.queue
+      .then(async () => {
+        if (!this.state || this.state.public.roomCode !== code) return;
+        if (this.seenActionAt.get(uid) === at) return;
+        this.seenActionAt.set(uid, at);
+        await remove(ref(this.db, `mafiaRooms/${code}/actions/${uid}`));
+        const seat = this.seatUids.indexOf(uid);
+        if (seat < 0) return;
+        const type = raw.type === 'vote' ? 'vote' : raw.type === 'night' ? 'night' : null;
+        if (!type) return;
+        const res = applyPlayerAction(this.state, { type, seat, target: Number(raw.target) }, at);
+        if (res.error) {
+          await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
+          return;
+        }
+        this.state = res.state;
+        await this.flush();
+      })
+      .catch((err: unknown) => {
+        this.tell(err instanceof Error ? err.message : '행동을 저장하지 못했습니다.');
+      });
+  }
+
+  private async takeJoin(code: string, uid: string, raw: { seat?: number; token?: string; name?: string } | null) {
+    if (!this.state || !raw?.token || this.state.public.roomCode !== code) return;
+    const res = joinSeat(this.state, Number(raw.seat), raw.token, raw.name ?? '');
+    await remove(ref(this.db, `mafiaRooms/${code}/joinRequests/${uid}`));
+    if (res.error) {
+      await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
+      return;
+    }
+    this.seatUids[res.seat] = uid;
+    this.state = res.state;
+    this.enqueue();
+  }
+
+  private enqueue() {
+    this.queue = this.queue.then(() => this.flush()).catch((err: unknown) => {
+      this.tell(err instanceof Error ? err.message : '저장에 실패했습니다.');
+    });
+  }
+
+  private async flush() {
+    const state = this.state;
+    if (!state) return;
+    for (const cb of this.listeners) cb(state);
+    const code = state.public.roomCode;
+    const eliminated: Record<string, true> = {};
+    if (state.public.phase !== 'lobby') {
+      this.seatUids.forEach((uid, seat) => {
+        const row = state.public.seats[seat];
+        if (uid && row?.joined && !row.alive) eliminated[uid] = true;
+      });
+    }
+    const secret: SecretDoc = { ...state.secret, seatTokens: state.seatTokens, seatUids: this.seatUids };
+    await set(ref(this.db, `mafiaRooms/${code}/public`), { ...publicSnapshot(state), eliminated });
+    await set(ref(this.db, `mafiaRooms/${code}/config`), state.public.config);
+    for (let seat = 0; seat < SEAT_COUNT; seat++) {
+      const uid = this.seatUids[seat];
+      if (!uid) continue;
+      await set(ref(this.db, `mafiaRooms/${code}/players/${uid}`), buildPrivate(state, seat));
+    }
+    const board = buildMafiaBoard(state);
+    if (board) await set(ref(this.db, `mafiaRooms/${code}/mafiaBoard`), board);
+    else await remove(ref(this.db, `mafiaRooms/${code}/mafiaBoard`));
+    if (state.public.phase === 'lobby') await remove(ref(this.db, `mafiaRooms/${code}/dossier`));
+    else await set(ref(this.db, `mafiaRooms/${code}/dossier`), buildDossier(state));
+    await set(ref(this.db, `mafiaRooms/${code}/secret`), secret);
+  }
+
+  private tick() {
+    if (!this.state) return;
+    const next = tick(this.state, Date.now(), () => Math.random());
+    if (next === this.state) return;
+    this.state = next;
+    this.enqueue();
+  }
+}
+
+export class FirebasePlayer implements PlayerHandle {
+  readonly mode = 'firebase' as const;
+  private app: FirebaseApp;
+  private db: Database;
+  private uid = '';
+  private code = '';
+  private stops: Array<() => void> = [];
+  private extraStops: Array<() => void> = [];
+  private publicCb = new Set<(state: PublicState) => void>();
+  private secretCb = new Set<(view: SecretView) => void>();
+  private noticeCb = new Set<(message: string) => void>();
+  private latestPublic: PublicState | null = null;
+  private self: PrivateState | null = null;
+  private dossier: Dossier | null = null;
+  private mafiaBoard: MafiaBoard | null = null;
+  private watchingDossier = false;
+  private watchingBoard = false;
+
+  constructor(
+    settings: FirebaseSettings,
+    private token: string,
+  ) {
+    this.app = initializeApp(settings, 'mafia-player');
+    this.db = getDatabase(this.app);
+  }
+
+  async ready(): Promise<void> {
+    const user = await signIn(getAuth(this.app));
+    this.uid = user.uid;
+  }
+
+  watch(code: string): Promise<string | null> {
+    this.code = code.replace(/\D/g, '').slice(0, 4);
+    this.reset();
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (message: string | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(message);
+      };
+      const timer = setTimeout(() => finish('없는 방 코드이거나 선생님 화면이 아직 없습니다.'), 4000);
+      const stop = onValue(
+        ref(this.db, `mafiaRooms/${this.code}/public`),
+        (snap) => {
+          const value = snap.val() as (PublicState & { eliminated?: unknown }) | null;
+          if (!value) return;
+          this.latestPublic = stripPublic(value);
+          for (const cb of this.publicCb) cb(this.latestPublic);
+          clearTimeout(timer);
+          finish(null);
+        },
+        () => finish('방을 읽지 못했습니다. Firebase 규칙을 확인하세요.'),
+      );
+      this.stops.push(() => {
+        clearTimeout(timer);
+        stop();
+      });
+    });
+  }
+
+  async join(seat: number, name: string): Promise<string | null> {
+    if (!this.code || !this.uid) return '아직 연결되지 않았습니다.';
+    await set(ref(this.db, `mafiaRooms/${this.code}/joinRequests/${this.uid}`), { seat, token: this.token, name });
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (message: string | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(message);
+      };
+      const timer = setTimeout(() => finish('자리 입장 응답이 없습니다.'), 5000);
+      const stopPrivate = onValue(ref(this.db, `mafiaRooms/${this.code}/players/${this.uid}`), (snap) => {
+        const value = snap.val() as PrivateState | null;
+        if (!value) return;
+        this.self = value;
+        this.syncExtra();
+        this.emitSecret();
+        clearTimeout(timer);
+        finish(null);
+      });
+      const stopNotice = onValue(ref(this.db, `mafiaRooms/${this.code}/notices/${this.uid}`), (snap) => {
+        const message = snap.val() as string | null;
+        if (!message) return;
+        for (const cb of this.noticeCb) cb(message);
+        void remove(ref(this.db, `mafiaRooms/${this.code}/notices/${this.uid}`));
+        clearTimeout(timer);
+        finish(message);
+      });
+      this.stops.push(() => stopPrivate(), () => stopNotice(), () => clearTimeout(timer));
+    });
+  }
+
+  submit(action: PlayerAction): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `mafiaRooms/${this.code}/actions/${this.uid}`), {
+      type: action.type,
+      target: action.target,
+      at: Date.now(),
+    });
+  }
+
+  chooseIcon(icon: number): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `mafiaRooms/${this.code}/iconPicks/${this.uid}`), { icon, at: Date.now() }).catch(() => {
+      for (const cb of this.noticeCb) cb('아이콘을 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+    });
+  }
+
+  chooseName(name: string): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `mafiaRooms/${this.code}/namePicks/${this.uid}`), { name, at: Date.now() }).catch(() => {
+      for (const cb of this.noticeCb) cb('이름을 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+    });
+  }
+
+  onPublic(cb: (state: PublicState) => void): () => void {
+    this.publicCb.add(cb);
+    if (this.latestPublic) cb(this.latestPublic);
+    return () => this.publicCb.delete(cb);
+  }
+
+  onSecret(cb: (view: SecretView) => void): () => void {
+    this.secretCb.add(cb);
+    if (this.self) cb({ self: this.self, dossier: this.dossier, mafiaBoard: this.mafiaBoard });
+    return () => this.secretCb.delete(cb);
+  }
+
+  onNotice(cb: (message: string) => void): () => void {
+    this.noticeCb.add(cb);
+    return () => this.noticeCb.delete(cb);
+  }
+
+  destroy(): void {
+    this.reset();
+    this.publicCb.clear();
+    this.secretCb.clear();
+    this.noticeCb.clear();
+  }
+
+  private reset() {
+    for (const stop of this.stops) stop();
+    for (const stop of this.extraStops) stop();
+    this.stops = [];
+    this.extraStops = [];
+    this.watchingBoard = false;
+    this.watchingDossier = false;
+  }
+
+  private emitSecret() {
+    if (!this.self) return;
+    const view = { self: this.self, dossier: this.dossier, mafiaBoard: this.mafiaBoard };
+    for (const cb of this.secretCb) cb(view);
+  }
+
+  private syncExtra() {
+    if (!this.self || !this.code) return;
+    if ((this.self.spectate || this.latestPublic?.phase === 'ended') && !this.watchingDossier) {
+      this.watchingDossier = true;
+      const stop = onValue(ref(this.db, `mafiaRooms/${this.code}/dossier`), (snap) => {
+        this.dossier = (snap.val() as Dossier | null) ?? null;
+        this.emitSecret();
+      });
+      this.extraStops.push(() => stop());
+    }
+    if (this.self.role === 'mafia' && this.self.alive && !this.watchingBoard) {
+      this.watchingBoard = true;
+      const stop = onValue(ref(this.db, `mafiaRooms/${this.code}/mafiaBoard`), (snap) => {
+        this.mafiaBoard = (snap.val() as MafiaBoard | null) ?? null;
+        this.emitSecret();
+      });
+      this.extraStops.push(() => stop());
+    }
+  }
+}

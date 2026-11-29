@@ -1,0 +1,387 @@
+import { roleDef } from '../game/roles';
+import type { Dossier, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
+import { validateSeatName } from '../game/engine';
+import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
+import type { PlayerHandle } from '../sync/types';
+import { ICON_NAMES, iconImage, seatIcon } from './icons';
+import { boardPocket } from './markup';
+import { esc } from './text';
+
+export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean): () => void {
+  const ident = tabIdentity();
+  const saved = loadSavedSeat();
+  let code = (initialCode ?? saved?.code ?? '').replace(/\D/g, '').slice(0, 4);
+  let pub: PublicState | null = null;
+  let self: PrivateState | null = null;
+  let dossier: Dossier | null = null;
+  let board: MafiaBoard | null = null;
+  let notice = '';
+  let busy = false;
+  let face: 'self' | 'board' = 'self';
+  let cardOpen = false;
+  let covered = false;
+  let nameDraft: string | null = null;
+  let holdTimer = 0;
+
+  const onClick = (event: Event) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target]');
+    if (!target) return;
+    if (target.dataset.view === 'self' || target.dataset.view === 'board') {
+      face = target.dataset.view;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'cover') {
+      covered = true;
+      cardOpen = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'uncover') {
+      covered = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'close-card') {
+      cardOpen = false;
+      draw();
+      return;
+    }
+    if (busy || face === 'board' || covered) return;
+    if (target.dataset.icon != null) {
+      player.chooseIcon(Number(target.dataset.icon));
+      return;
+    }
+    if (target.dataset.act === 'enter-code') {
+      const input = el.querySelector<HTMLInputElement>('#room-code-input');
+      code = (input?.value ?? '').replace(/\D/g, '').slice(0, 4);
+      void connect(false);
+      return;
+    }
+    if (target.dataset.seatPick != null) {
+      void sit(Number(target.dataset.seatPick));
+      return;
+    }
+    if (target.dataset.target != null && self) {
+      const action: PlayerAction =
+        self.actKind === 'vote'
+          ? { type: 'vote', seat: self.seat, target: Number(target.dataset.target) }
+          : { type: 'night', seat: self.seat, target: Number(target.dataset.target) };
+      busy = true;
+      player.submit(action);
+      draw();
+    }
+  };
+  const onDown = (event: Event) => {
+    const plate = (event.target as HTMLElement).closest<HTMLElement>('[data-hold]');
+    if (!plate || cardOpen || covered || face === 'board') return;
+    window.clearTimeout(holdTimer);
+    holdTimer = window.setTimeout(() => {
+      cardOpen = true;
+      draw();
+    }, 450);
+  };
+  const onUp = () => window.clearTimeout(holdTimer);
+  const onInput = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    if (target.dataset.seatName == null) return;
+    nameDraft = target.value;
+    commitName();
+  };
+
+  const onKey = (event: KeyboardEvent) => {
+    if (cardOpen || covered || face === 'board') return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (!(event.target as HTMLElement).closest('[data-hold]')) return;
+    event.preventDefault();
+    cardOpen = true;
+    draw();
+  };
+  el.addEventListener('click', onClick);
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('keydown', onKey);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('input', onInput);
+  const offPublic = player.onPublic((state) => {
+    pub = state;
+    busy = false;
+    if (document.activeElement?.id !== 'seat-name') nameDraft = null;
+    draw();
+  });
+  const offSecret = player.onSecret((view) => {
+    self = view.self;
+    dossier = view.dossier;
+    board = view.mafiaBoard;
+    busy = false;
+    remember();
+    draw();
+  });
+  const offNotice = player.onNotice((message) => {
+    notice = message;
+    busy = false;
+    nameDraft = null;
+    draw();
+  });
+  const clock = window.setInterval(() => paintClock(), 200);
+  draw();
+  if (code.length === 4) void connect(returning);
+
+  return () => {
+    window.clearInterval(clock);
+    window.clearTimeout(holdTimer);
+    el.removeEventListener('click', onClick);
+    el.removeEventListener('pointerdown', onDown);
+    el.removeEventListener('keydown', onKey);
+    el.removeEventListener('pointerup', onUp);
+    el.removeEventListener('pointercancel', onUp);
+    el.removeEventListener('input', onInput);
+    offPublic();
+    offSecret();
+    offNotice();
+    player.destroy();
+  };
+
+  async function connect(autoSeat: boolean) {
+    notice = '';
+    busy = true;
+    draw();
+    const error = await player.watch(code);
+    busy = false;
+    if (error) {
+      notice = error;
+      draw();
+      return;
+    }
+    if (autoSeat) await sit(saved?.token === ident.token ? saved.seat : 0, saved?.name ?? '');
+    else draw();
+  }
+
+  async function sit(seat: number, name = '') {
+    busy = true;
+    notice = '';
+    draw();
+    const error = await player.join(seat, name);
+    busy = false;
+    if (error) notice = error;
+    draw();
+  }
+
+  function remember() {
+    if (!self?.joined || !code || !pub) return;
+    rememberSeat({
+      token: ident.token,
+      key: ident.key,
+      code,
+      seat: self.seat,
+      name: pub.seats[self.seat]?.name ?? `${self.seat + 1}번`,
+    });
+  }
+
+  function commitName() {
+    if (!self || nameDraft == null) return;
+    const checked = validateSeatName(nameDraft, self.seat);
+    if ('error' in checked) {
+      notice = checked.error;
+      nameDraft = null;
+      draw();
+      return;
+    }
+    player.chooseName(checked.name);
+  }
+
+  function draw() {
+    const nameFocus = document.activeElement?.id === 'seat-name' ? (document.activeElement as HTMLInputElement) : null;
+    const nameCaret = nameFocus?.selectionStart ?? null;
+    const ghost = self?.spectate === true;
+    el.className = `screen screen-player${ghost ? ' is-ghost' : ''}`;
+    el.innerHTML = `<div class="player-sheet">${body()}</div>`;
+    stamp();
+    const nameInput = document.getElementById('seat-name') as HTMLInputElement | null;
+    if (nameInput && nameDraft != null) nameInput.value = nameDraft;
+    if (nameInput && nameCaret != null) {
+      nameInput.focus();
+      nameInput.setSelectionRange(nameCaret, nameCaret);
+    }
+  }
+
+  function stamp() {
+    el.dataset.phase = pub?.phase ?? '';
+    el.dataset.seat = self ? String(self.seat) : '';
+    el.dataset.spectate = self?.spectate ? 'true' : 'false';
+    el.dataset.canAct = self?.canAct ? 'true' : 'false';
+    el.dataset.actKind = self?.actKind ?? '';
+    el.dataset.view = pub ? face : '';
+    el.dataset.alive = self?.alive ? 'true' : 'false';
+    el.dataset.card = cardOpen ? 'open' : 'closed';
+  }
+
+  function body(): string {
+    if (!pub) return codeForm();
+    const main = face === 'board' ? boardPocket(pub, Date.now(), self?.canAct ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
+    return `${viewSwitch()}${main}`;
+  }
+
+  function viewSwitch(): string {
+    const pip = self?.canAct && face === 'board' ? '<b class="turn-pip">확인</b>' : '';
+    return `<nav class="view-switch" aria-label="화면 전환">
+      <button type="button" data-view="self" class="${face === 'self' ? 'is-on' : ''}" aria-pressed="${face === 'self'}">개인 화면${pip}</button>
+      <button type="button" data-view="board" class="${face === 'board' ? 'is-on' : ''}" aria-pressed="${face === 'board'}">보드 화면</button>
+    </nav>`;
+  }
+
+  function codeForm(): string {
+    return `<header class="player-top"><p>학생 입장</p><h1>방 코드</h1></header>
+      <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 코드" placeholder="숫자 4자리">
+      <button class="primary big" data-act="enter-code">들어가기</button>
+      ${note()}`;
+  }
+
+  function seatPicker(): string {
+    if (!pub) return '';
+    const seats = pub.seats
+      .map((seat, index) => `<button class="seat-pick" data-seat-pick="${index}" ${seat.joined ? 'disabled' : ''}>
+          <img src="${seatIcon(seat, index)}" alt="">
+          <span>${index + 1}번</span>
+          <small>${seat.joined ? esc(seat.name) : '빈 자리'}</small>
+        </button>`)
+      .join('');
+    return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>자리 고르기</h1></header>
+      <div class="seat-grid">${seats}</div>
+      ${note()}`;
+  }
+
+  function cover(): string {
+    return `<section class="cover-screen"><p>화면을 가렸습니다.</p><button class="primary big" data-act="uncover">다시 보기</button></section>`;
+  }
+
+  function personal(): string {
+    if (!pub || !self) return '';
+    if (self.spectate) return spectator();
+    const mine = pub.seats[self.seat];
+    const lobby = pub.phase === 'lobby';
+    return `<header class="player-top">
+        <img class="chip" src="${seatIcon(mine, self.seat)}" alt="">
+        <div><p>${esc(mine?.name ?? '')}</p><h1>${esc(statusLine())}</h1></div>
+      </header>
+      ${lobby ? seatNameField(mine?.name ?? '') : ''}
+      ${lobby ? iconPicker() : ''}
+      ${lobby ? '' : rolePlate()}
+      ${self.actKind === 'vote' ? '<h2 class="ask">누구를 지목할까요</h2>' + targetButtons() : ''}
+      ${lobby ? '' : '<button type="button" data-act="cover">화면 가리기</button>'}
+      ${note()}`;
+  }
+
+  function rolePlate(): string {
+    if (!self) return '';
+    if (!cardOpen) {
+      return `<button type="button" class="role-plate" data-hold>
+        <strong>직업 카드</strong>
+        <span>길게 눌러 확인하세요. 옆 사람에게 보이지 않게 가리세요.</span>
+        ${self.canAct && self.actKind !== 'vote' ? '<em>지금 고를 수 있습니다.</em>' : ''}
+      </button>`;
+    }
+    const role = self.role ? roleDef(self.role) : null;
+    const directive = board?.directiveText ?? self.directive?.text ?? '';
+    const fellows = (board?.members ?? self.fellows)
+      .map((fellow) => `<li><img src="${iconImage(fellow.icon)}" alt=""><span>${esc(fellow.name)}</span><em>${fellow.pick == null ? '생각 중' : esc(pub?.seats[fellow.pick]?.name ?? '')}</em></li>`)
+      .join('');
+    const night = self.actKind === 'kill' || self.actKind === 'protect' || self.actKind === 'investigate';
+    return `<section class="role-plate is-open" data-hold>
+      <p class="role-name">${role ? esc(role.name) : '아직 밤이 아닙니다'}</p>
+      <p>${role ? esc(role.blurb) : ''}</p>
+      ${directive ? `<p class="directive" data-directive>${esc(directive)}</p>` : ''}
+      ${self.investigation ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
+      ${fellows ? `<h3>같은 편</h3><ul class="fellows">${fellows}</ul>` : ''}
+      ${night ? `<h3>${self.actKind === 'protect' ? '지킬 사람' : self.actKind === 'investigate' ? '조사할 사람' : '지목할 사람'}</h3>${targetButtons()}` : ''}
+      <button type="button" data-act="close-card">카드 닫기</button>
+    </section>`;
+  }
+
+  function targetButtons(): string {
+    if (!pub || !self) return '';
+    const mine = self;
+    const buttons = pub.seats
+      .map((seat, index) => {
+        if (!seat.joined || !seat.alive) return '';
+        if ((mine.actKind === 'kill' || mine.actKind === 'investigate') && index === mine.seat) return '';
+        const blocked = mine.actKind === 'protect' && mine.blockedTarget === index;
+        const picked = (mine.actKind === 'vote' ? mine.vote : mine.pick) === index;
+        return `<button type="button" class="target ${picked ? 'is-on' : ''}" data-target="${index}" ${blocked ? 'disabled' : ''}>
+          <img src="${seatIcon(seat, index)}" alt="">
+          <span>${esc(seat.name)}</span>
+          ${blocked ? '<small>어제 지킴</small>' : ''}
+        </button>`;
+      })
+      .join('');
+    return `<div class="targets">${buttons}</div>`;
+  }
+
+  function spectator(): string {
+    const roles = (dossier?.roles ?? [])
+      .map((row) => `<li class="${row.alive ? '' : 'is-gone'}"><img src="${iconImage(row.icon)}" alt=""><span>${esc(row.name)}</span><em>${esc(roleDef(row.role).name)}</em></li>`)
+      .join('');
+    const nights = (dossier?.nights ?? [])
+      .map((row) => `<li>${row.day}번째 밤 · ${esc(row.roleName)} ${esc(row.actorName)} → ${esc(row.targetName)} ${esc(row.action)}${row.note ? ` · ${esc(row.note)}` : ''}</li>`)
+      .join('');
+    const orders = (dossier?.directives ?? [])
+      .map((row) => `<li>${esc(row.text)} <em>${row.success ? '성공' : '실패'}</em></li>`)
+      .join('');
+    return `<section class="spectate">
+      <p class="warn">이곳은 관전입니다. 직업과 밤의 일을 소리 내어 말하지 마세요.</p>
+      <h2>모두의 직업</h2>
+      <ul class="fellows">${roles || '<li>기록을 불러오는 중입니다.</li>'}</ul>
+      <h2>밤의 일</h2>
+      <ul class="log">${nights || '<li>아직 없습니다.</li>'}</ul>
+      ${orders ? `<h2>판정된 지령</h2><ul class="log">${orders}</ul>` : ''}
+    </section>`;
+  }
+
+  function seatNameField(mine: string): string {
+    return `<label class="seat-name">이름
+      <input id="seat-name" data-seat-name maxlength="8" value="${esc(mine)}" aria-label="이름" autocomplete="off">
+    </label>`;
+  }
+
+  function iconPicker(): string {
+    if (!pub || !self || pub.phase !== 'lobby') return '';
+    const mine = pub.seats[self.seat]?.icon ?? self.seat + 1;
+    const buttons = ICON_NAMES.map((name, index) => {
+      const id = index + 1;
+      const taken = pub!.seats.some((seat, seatIndex) => seatIndex !== self!.seat && seat.icon === id);
+      return `<button type="button" class="icon-choice${id === mine ? ' is-mine' : ''}" data-icon="${id}" ${taken ? 'disabled' : ''} aria-label="${name}">
+        <img src="${iconImage(id)}" alt=""><small>${name}</small>
+      </button>`;
+    }).join('');
+    return `<section class="icon-picker"><h2>아이콘</h2><div class="icon-grid">${buttons}</div></section>`;
+  }
+
+  function statusLine(): string {
+    if (!pub || !self) return '';
+    if (cardOpen && self.role) return roleDef(self.role).name;
+    if (pub.phase === 'lobby') return '선생님을 기다립니다';
+    if (pub.phase === 'ended') return pub.winner === 'mafia' ? '마피아 승리' : '시민 승리';
+    if (self.canAct && self.actKind === 'vote') return '투표할 시간';
+    if (self.canAct) return '카드를 길게 누르세요';
+    if (pub.phase === 'night') return '눈을 감고 기다리세요';
+    if (pub.phase === 'day') return '낮 토론';
+    if (pub.phase === 'vote') return '투표를 마쳤습니다';
+    if (pub.phase === 'reveal') return '표가 드러납니다';
+    if (pub.phase === 'roulette') return '교실 화면을 보세요';
+    return '교실 화면을 보세요';
+  }
+
+  function note(): string {
+    return notice ? `<p class="warning">${esc(notice)}</p>` : '';
+  }
+
+  function paintClock() {
+    if (!pub) return;
+    const node = el.querySelector<HTMLElement>('[data-clock]');
+    const bar = el.querySelector<HTMLElement>('[data-clock-bar]');
+    if (!node || pub.phaseEndsAt == null || pub.phaseDurationMs <= 0) return;
+    const left = Math.max(0, pub.phaseEndsAt - Date.now());
+    node.textContent = String(Math.ceil(left / 1000));
+    if (bar) bar.style.width = `${Math.min(100, (left / pub.phaseDurationMs) * 100)}%`;
+  }
+}

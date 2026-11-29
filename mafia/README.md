@@ -1,0 +1,45 @@
+# 우리 반 마피아
+
+삼봉초 6학년 교실에서 쓰는 웹 마피아입니다. 선생님 화면이 교실 TV에서 사회를 보고, 학생은 폰이나 태블릿으로 들어옵니다. 놀이 규칙만 있고, 수업 질문 연결은 나중입니다. 자세한 판정 순서는 [RULES.md](RULES.md)에 있습니다.
+
+배포 주소는 [https://dmlwjd85.github.io/bgw/mafia/](https://dmlwjd85.github.io/bgw/mafia/) 입니다.
+
+## 실행
+
+```bash
+npm install
+npm run dev
+```
+
+개발 주소는 `http://localhost:5174/bgw/mafia/` 입니다. Vite `base`는 `/bgw/mafia/` 입니다.
+
+1. 선생님 화면에서 **교실 화면**을 열고 **방 만들기**를 누릅니다.
+2. TV의 방 코드나 QR로 학생이 들어옵니다.
+3. 이름(8글자, 서로 달라야 함)과 아이콘 18개 중 하나를 고릅니다.
+4. 선생님이 직업 수와 시간을 확인하고 **시작**을 누릅니다.
+
+`?local=1` 을 붙이거나 `src/firebase-config.ts`의 `useFirebase`가 꺼져 있으면 **이 컴퓨터 시험 모드**입니다. 같은 브라우저의 탭끼리 BroadcastChannel로 동기화됩니다. 저장소에 올라간 설정은 Firebase 모드입니다.
+
+```bash
+npm test
+npm run build
+npm run preview
+```
+
+미리보기도 `/bgw/mafia/` 경로입니다.
+
+## 배포
+
+이 폴더는 `bgw` 저장소 안에 있습니다. `main`에 푸시되면 `.github/workflows/deploy-pages.yml`이 이 폴더를 테스트하고 빌드해 `boardgameworld-web/dist/mafia/`에 넣습니다. 룰렛과 시하 스티커북도 같은 배포에 같이 들어갑니다.
+
+## Firebase
+
+교실의 여러 기기는 Firebase Realtime Database를 씁니다. 경로는 룰렛의 `rooms`와 겹치지 않는 `mafiaRooms/$code` 입니다. 규칙은 `rr/firebase/database.rules.json` 한 파일에 룰렛 규칙과 함께 있습니다. 콘솔에 올리는 일은 이 저장소 밖에서 합니다.
+
+웹에 들어가는 설정값은 `src/firebase-config.ts`에 있습니다.
+
+## 그림과 소리
+
+아이콘 18개는 `assets/`에 있고 경로는 `src/assets.ts`만 가리킵니다. 저택, 촛불, 실루엣은 아직 SVG와 CSS입니다. 같은 파일의 `ART.mansion`, `ART.candle`, `ART.silhouette`에 경로를 채우면 그 그림을 올릴 수 있습니다.
+
+비, 심장, 낮은 소리, 문, 천둥, 탄창, 총성은 WebAudio로 만들고 파일을 받지 않습니다. 음소거와 볼륨은 교실 TV에 있습니다.

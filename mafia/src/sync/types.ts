@@ -1,0 +1,50 @@
+import type { ConfigPatch } from '../game/engine';
+import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
+
+export interface HostHandle {
+  readonly mode: 'local' | 'firebase';
+  getState(): GameState | null;
+  createRoom(): Promise<void>;
+  setConfig(patch: ConfigPatch): void;
+  applyRecommendation(): void;
+  start(): void;
+  skip(): void;
+  rename(seat: number, name: string): void;
+  setIcon(seat: number, icon: number): void;
+  release(seat: number): void;
+  rematch(): void;
+  onState(cb: (state: GameState) => void): () => void;
+  onNotice(cb: (message: string) => void): () => void;
+  destroy(): void;
+}
+
+export interface SecretView {
+  self: PrivateState;
+  dossier: Dossier | null;
+  mafiaBoard: MafiaBoard | null;
+}
+
+export interface PlayerHandle {
+  readonly mode: 'local' | 'firebase';
+  watch(code: string): Promise<string | null>;
+  join(seat: number, name: string): Promise<string | null>;
+  chooseIcon(icon: number): void;
+  chooseName(name: string): void;
+  submit(action: PlayerAction): void;
+  onPublic(cb: (state: PublicState) => void): () => void;
+  onSecret(cb: (view: SecretView) => void): () => void;
+  onNotice(cb: (message: string) => void): () => void;
+  destroy(): void;
+}
+
+export type LocalMessage =
+  | { kind: 'snapshot'; code: string }
+  | { kind: 'join'; code: string; seat: number; token: string; key: string; name: string }
+  | { kind: 'action'; code: string; token: string; action: PlayerAction }
+  | { kind: 'icon'; code: string; token: string; icon: number }
+  | { kind: 'name'; code: string; token: string; name: string }
+  | { kind: 'public'; code: string; state: PublicState }
+  | { kind: 'private'; code: string; token: string; payload: string }
+  | { kind: 'notice'; code: string; token: string; message: string };
+
+export const LOCAL_CHANNEL = 'mafia-local-v1';

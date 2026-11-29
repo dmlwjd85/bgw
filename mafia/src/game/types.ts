@@ -1,0 +1,226 @@
+import type { RoleId } from './roles';
+
+export type { RoleId };
+
+export type Phase = 'lobby' | 'night' | 'morning' | 'day' | 'vote' | 'reveal' | 'roulette' | 'ended';
+
+export type NightStep = 'intro' | 'mafia' | 'doctor' | 'police';
+
+export type DirectiveKind =
+  | 'votes_on_citizen'
+  | 'night_target_list'
+  | 'vote_last_10'
+  | 'vote_unanimous'
+  | 'no_votes_on_mafia';
+
+export type DirectiveStatus = 'pending' | 'success' | 'fail';
+
+export type Winner = 'town' | 'mafia';
+
+export interface SeatPublic {
+  name: string;
+  joined: boolean;
+  alive: boolean;
+  /** 1~18 */
+  icon: number;
+}
+
+export interface RoomConfig {
+  daySeconds: number;
+  nightStepSeconds: number;
+  voteSeconds: number;
+  mafia: number;
+  police: number;
+  doctor: number;
+  /** 선생님이 직업 수를 직접 고치면 자동 추천을 멈춘다. */
+  rolesCustom: boolean;
+}
+
+export interface VoteCount {
+  seat: number;
+  count: number;
+}
+
+export interface RevealedRole {
+  seat: number;
+  role: RoleId;
+}
+
+export interface JudgedDirective {
+  day: number;
+  kind: DirectiveKind;
+  text: string;
+  success: boolean;
+  /** 아침 승리로 낮 판정 전에 끝난 지령. 실패 누적에는 넣지 않는다. */
+  unjudged?: boolean;
+}
+
+export interface RoulettePublic {
+  step: 'spin' | 'shot' | 'dark' | 'done';
+  victim: number | null;
+}
+
+export interface PublicState {
+  phase: Phase;
+  nightStep: NightStep | null;
+  roomCode: string;
+  seats: SeatPublic[];
+  day: number;
+  phaseEndsAt: number | null;
+  phaseDurationMs: number;
+  caption: string;
+  subcaption: string;
+  morningText: string;
+  /** 아침 결과나 낮 추방처럼, 다음 안내로 덮이기 전까지 남겨 두는 문장. */
+  outcome: string;
+  /** 드러난 표의 숫자만. 누가 던졌는지는 없다. */
+  voteCounts: VoteCount[] | null;
+  revealShown: number;
+  revealTotal: number;
+  roulette: RoulettePublic | null;
+  winner: Winner | null;
+  winReason: string;
+  revealedRoles: RevealedRole[] | null;
+  revealedDirectives: JudgedDirective[] | null;
+  config: RoomConfig;
+  warning: string;
+  joined: number;
+  alive: number;
+}
+
+export interface Directive {
+  day: number;
+  kind: DirectiveKind;
+  text: string;
+  /** 생존한 비마피아 자리. 마피아 자신은 넣지 않는다. */
+  targetIds: number[];
+  /** 문구용. 판정은 지목 대상만 본다. */
+  suspectRole: RoleId | null;
+  status: DirectiveStatus;
+}
+
+export interface NightLogEntry {
+  day: number;
+  actor: number;
+  role: RoleId;
+  action: '지목' | '보호' | '조사';
+  target: number;
+  note: string;
+}
+
+export interface VoteBallot {
+  target: number;
+  at: number;
+}
+
+export interface Investigation {
+  seat: number;
+  target: number;
+  mafia: boolean;
+  day: number;
+}
+
+export interface PendingWin {
+  winner: Winner;
+  reason: string;
+}
+
+export interface SecretState {
+  roles: (RoleId | null)[];
+  directive: Directive | null;
+  history: JudgedDirective[];
+  failCount: number;
+  picks: (number | null)[];
+  doctorLast: (number | null)[];
+  votes: (VoteBallot | null)[];
+  /** 투표 시작 때 정한 마감 시각. 넘어가기로 일찍 닫아도 바뀌지 않는다. */
+  voteDeadline: number | null;
+  ballots: number[];
+  revealShown: number;
+  revealHold: boolean;
+  revealDone: boolean;
+  logs: NightLogEntry[];
+  investigations: Investigation[];
+  /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
+  resolvedTarget: number | null;
+  pendingWin: PendingWin | null;
+  rouletteVictim: number | null;
+  rouletteStep: 0 | 1 | 2 | 3;
+  beatAt: number | null;
+  /** 이번 실패로 룰렛을 이미 소모했는지. 같은 실패 횟수에서 두 번 열리지 않게. */
+  rouletteArmed: boolean;
+}
+
+export interface FellowView {
+  seat: number;
+  name: string;
+  icon: number;
+  pick: number | null;
+}
+
+export interface InvestigationView {
+  seat: number;
+  name: string;
+  mafia: boolean;
+  day: number;
+}
+
+export interface DossierNight {
+  day: number;
+  actorName: string;
+  roleName: string;
+  action: string;
+  targetName: string;
+  note: string;
+}
+
+export interface DossierRole {
+  seat: number;
+  name: string;
+  icon: number;
+  role: RoleId;
+  alive: boolean;
+}
+
+export interface Dossier {
+  roles: DossierRole[];
+  nights: DossierNight[];
+  directives: JudgedDirective[];
+}
+
+export interface PrivateState {
+  seat: number;
+  joined: boolean;
+  role: RoleId | null;
+  alive: boolean;
+  spectate: boolean;
+  canAct: boolean;
+  actKind: 'none' | 'kill' | 'protect' | 'investigate' | 'vote';
+  fellows: FellowView[];
+  directive: { text: string; status: DirectiveStatus } | null;
+  pick: number | null;
+  blockedTarget: number | null;
+  investigation: InvestigationView | null;
+  vote: number | null;
+}
+
+export interface MafiaBoard {
+  day: number;
+  directiveText: string;
+  members: FellowView[];
+}
+
+export interface GameState {
+  seatTokens: (string | null)[];
+  public: PublicState;
+  secret: SecretState;
+}
+
+export type PlayerAction =
+  | { type: 'night'; seat: number; target: number }
+  | { type: 'vote'; seat: number; target: number };
+
+export interface ActionResult {
+  state: GameState;
+  error?: string;
+}

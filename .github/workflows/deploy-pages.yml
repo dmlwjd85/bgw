@@ -1,5 +1,5 @@
 # boardgameworld-web 폴더에서 빌드 후 gh-pages 브랜치로 배포합니다.
-# 시하 스티커북은 dist/siha/, 우리 반 러시안 룰렛은 dist/rr/ 로 넣습니다.
+# 시하 스티커북은 dist/siha/, 우리 반 러시안 룰렛은 dist/rr/, 우리 반 마피아는 dist/mafia/ 로 넣습니다.
 # 저장소 Settings → Pages → Source: Deploy from branch → gh-pages / (root)
 
 name: Deploy GitHub Pages
@@ -62,6 +62,21 @@ jobs:
           test -f boardgameworld-web/dist/rr/index.html
           test -f boardgameworld-web/dist/rr/assets/board-bg.webp
           test -f boardgameworld-web/dist/rr/assets/revolver.webp
+
+      - name: Install, test, and build mafia
+        working-directory: mafia
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Merge mafia into site
+        run: |
+          mkdir -p boardgameworld-web/dist/mafia
+          cp -a mafia/dist/. boardgameworld-web/dist/mafia/
+          test -f boardgameworld-web/dist/mafia/index.html
+          test -f boardgameworld-web/dist/mafia/assets/seat-1.webp
+          test -f boardgameworld-web/dist/mafia/assets/icon-18.webp
 
       - name: Deploy
         uses: JamesIves/github-pages-deploy-action@v4
