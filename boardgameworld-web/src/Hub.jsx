@@ -1,25 +1,42 @@
-import { comingSoon, games } from './games.js';
+import { hubRows } from './games.js';
 import './hub.css';
 
-function CardArt({ images }) {
-  if (!images?.length) return null;
-  return (
-    <>
-      <img className="card-art" src={images[0]} alt="" />
-      {images[1] ? <img className="card-art-side" src={images[1]} alt="" /> : null}
-      <span className="card-shade" />
-    </>
-  );
+function Thumb({ row }) {
+  if (row.images?.length) {
+    return (
+      <span className="row-thumb row-thumb-stack">
+        {row.images.slice(0, 2).map((src) => (
+          <img key={src} src={src} alt="" />
+        ))}
+      </span>
+    );
+  }
+  return <span className={`row-thumb row-mark row-mark-${row.theme || 'soon'}`} aria-hidden="true" />;
 }
 
-function CardCopy({ game, action }) {
+function Row({ row }) {
+  const className = `game-row game-row-${row.theme || 'soon'}${row.soon ? ' is-soon' : ''}`;
+  const body = (
+    <>
+      <Thumb row={row} />
+      <span className="row-text">
+        <span className="row-name">{row.name}</span>
+        <span className="row-blurb">{row.blurb}</span>
+      </span>
+      <span className="row-go">{row.soon ? '곧' : '시작'}</span>
+    </>
+  );
+  if (row.soon || !row.href) {
+    return (
+      <div className={className} aria-disabled="true">
+        {body}
+      </div>
+    );
+  }
   return (
-    <span className="card-copy">
-      <span className="card-name">{game.name}</span>
-      <span className="card-blurb">{game.blurb}</span>
-      <span className="card-meta">{game.meta}</span>
-      <span className="card-go">{action}</span>
-    </span>
+    <a className={className} href={row.href}>
+      {body}
+    </a>
   );
 }
 
@@ -31,18 +48,11 @@ export default function Hub() {
         <h1>보드게임 월드</h1>
       </header>
       <div className="hub-grid">
-        {games.map((game) => (
-          <a key={game.id} className={`card card-${game.theme || 'mansion'}`} href={game.href}>
-            <CardArt images={game.images} />
-            <CardCopy game={game} action="시작하기" />
-          </a>
+        {hubRows().map((row) => (
+          <Row key={row.id} row={row} />
         ))}
-        <div className="card card-soon" aria-disabled="true">
-          <CardCopy game={comingSoon} action="곧 열려요" />
-        </div>
       </div>
       <footer className="hub-foot">
-        <a className="hub-classic" href="#classic">우노 · 침묵의 1to100</a>
         <p className="hub-credit">글꼴 둥근모꼴 · 김중태 · Public Domain</p>
       </footer>
     </main>
