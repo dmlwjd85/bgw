@@ -1,8 +1,16 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
+import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, setPersistence, browserLocalPersistence } from 'firebase/auth';
 import { getFirestore, doc, setDoc, onSnapshot, updateDoc, getDoc, runTransaction } from 'firebase/firestore';
 import { resumeAudioContext, playSfx, setMuted as setAudioMutedGlobal, getMuted, initMutedFromStorage } from './gameAudio.js';
+import {
+  assessRoomForResume,
+  forgetResume,
+  inspectLocalResume,
+  kidMessage,
+  shouldSaveOnVisibility,
+  syncResumeBookmark
+} from './resumeGame.js';
 
 // --- Firebase 초기화 (Vite 환경 변수 또는 __firebase_config 폴백) ---
 function loadFirebaseConfig() {
@@ -21,6 +29,31 @@ const firebaseConfig = loadFirebaseConfig();
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+/** 개발 모드에서 효과가 두 번 돌아도 익명 로그인을 한 번만 하게 합니다. 자리를 가리키는 아이디가 바뀌지 않습니다. */
+let authBootPromise;
+function bootAuth() {
+  if (!authBootPromise) {
+    authBootPromise = (async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+        if (typeof auth.authStateReady === 'function') await auth.authStateReady();
+        const token =
+          import.meta.env.VITE_INITIAL_AUTH_TOKEN ||
+          (typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '');
+        if (token) {
+          await signInWithCustomToken(auth, token);
+        } else if (!auth.currentUser) {
+          await signInAnonymously(auth);
+        }
+      } catch (error) {
+        authBootPromise = null;
+        throw error;
+      }
+    })();
+  }
+  return authBootPromise;
+}
 const appId =
   import.meta.env.VITE_APP_ID ||
   (typeof __app_id !== 'undefined' ? __app_id : 'board-game-app');
@@ -409,6 +442,38 @@ const initUno = (players) => {
   };
 };
 
+function ResumePanel({ offer, note, busy, onResume }) {
+  if (!offer && !note) return null;
+  return (
+    <div className="mb-6">
+      {offer ? (
+        <>
+          <p className="kid-resume-kicker">진행 중인 게임이 있어요</p>
+          <button
+            type="button"
+            className="kid-resume-btn"
+            disabled={busy}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse') e.preventDefault();
+            }}
+            onClick={onResume}
+          >
+            이어하기
+          </button>
+          <p className="kid-resume-caption">
+            {offer.myTurn ? '내 차례인 게임으로 돌아가요' : '같은 방, 같은 자리로 돌아가요'}
+          </p>
+          <p className="kid-resume-game">{offer.gameLabel}</p>
+        </>
+      ) : (
+        <p className="kid-resume-caption" role="status">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // --- 메인 앱 컴포넌트 ---
 export default function App() {
   const [user, setUser] = useState(null);
@@ -417,6 +482,11 @@ export default function App() {
   const [inputCode, setInputCode] = useState('');
   const [roomData, setRoomData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [resumeOffer, setResumeOffer] = useState(null);
+  const [resumeNote, setResumeNote] = useState('');
+  const [resuming, setResuming] = useState(false);
+  /** 내가 일부러 나간 직후의 스냅샷은 '자리가 없어요'로 보지 않습니다. */
+  const leavingRef = useRef(false);
   const [wildColorSelector, setWildColorSelector] = useState(null);
   const hostAiTimerRef = useRef(null);
   const mindAiDelayRef = useRef(null);
@@ -662,27 +732,23 @@ export default function App() {
   }, [roomData, user?.uid, wildColorSelector]);
 
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        const token =
-          import.meta.env.VITE_INITIAL_AUTH_TOKEN ||
-          (typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '');
-        if (token) {
-          await signInWithCustomToken(auth, token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (error) {
-        console.error('인증 오류:', error);
-      }
-    };
-    initAuth();
-
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!active) return;
       setUser(currentUser);
-      setLoading(false);
+      if (currentUser) setLoading(false);
     });
-    return () => unsubscribe();
+    bootAuth()
+      .catch((error) => {
+        console.error('인증 오류:', error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -695,6 +761,9 @@ export default function App() {
         if (snapshot.exists()) {
           setRoomData(snapshot.data());
         } else {
+          forgetResume(localStorage);
+          setResumeOffer(null);
+          setResuming(false);
           setRoomData(null);
           setRoomCode('');
           alert('방이 존재하지 않거나 종료되었습니다.');
@@ -708,7 +777,126 @@ export default function App() {
     return () => unsubscribe();
   }, [user, roomCode]);
 
+  useEffect(() => {
+    if (!user?.uid || !roomCode || !roomData) return;
+    if (roomData.code && roomData.code !== roomCode) return;
+    const seated = (roomData.players || []).filter((p) => p && p.uid === user.uid && !p.isAi);
+    if (seated.length === 1) {
+      leavingRef.current = false;
+      return;
+    }
+    if (leavingRef.current) return;
+    forgetResume(localStorage);
+    setResumeOffer(null);
+    setResuming(false);
+    setRoomCode('');
+    setRoomData(null);
+    setResumeNote(seated.length > 1 ? kidMessage('duplicate') : kidMessage('seat-gone'));
+  }, [user?.uid, roomCode, roomData]);
+
+  useEffect(() => {
+    if (!user?.uid || !roomCode || !roomData) return;
+    if (roomData.code && roomData.code !== roomCode) return;
+    const save = () => {
+      syncResumeBookmark(localStorage, {
+        room: { ...roomData, code: roomCode },
+        uid: user.uid
+      });
+    };
+    save();
+    const onVisibility = () => {
+      if (shouldSaveOnVisibility(document.visibilityState)) save();
+    };
+    const onPageHide = () => save();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', onPageHide);
+    };
+  }, [user?.uid, roomCode, roomData]);
+
+  useEffect(() => {
+    if (loading || !user?.uid || roomCode) return undefined;
+    let cancelled = false;
+    (async () => {
+      const local = inspectLocalResume(localStorage, user.uid);
+      if (!local.record) {
+        if (local.clear) forgetResume(localStorage);
+        if (!cancelled) setResumeOffer(null);
+        return;
+      }
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', local.record.roomCode);
+        const snap = await getDoc(roomRef);
+        const room = snap.exists() ? snap.data() : null;
+        const verdict = assessRoomForResume(local.record, room, user.uid);
+        if (cancelled) return;
+        if (!verdict.ok) {
+          if (verdict.clear) forgetResume(localStorage);
+          setResumeOffer(null);
+          return;
+        }
+        setResumeNote('');
+        setResumeOffer({
+          roomCode: local.record.roomCode,
+          name: verdict.name,
+          gameLabel: verdict.gameLabel,
+          myTurn: verdict.myTurn
+        });
+      } catch (error) {
+        console.error('이어하기 확인 오류:', error);
+        if (!cancelled) setResumeOffer(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, user?.uid, roomCode]);
+
+  useEffect(() => {
+    if (resuming && roomData && roomCode && (!roomData.code || roomData.code === roomCode)) {
+      setResuming(false);
+    }
+  }, [resuming, roomData, roomCode]);
+
+  const handleResume = async () => {
+    if (!user?.uid || resuming) return;
+    const local = inspectLocalResume(localStorage, user.uid);
+    if (!local.record) {
+      if (local.clear) forgetResume(localStorage);
+      setResumeOffer(null);
+      setResumeNote(kidMessage(local.reason));
+      return;
+    }
+    setResuming(true);
+    try {
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', local.record.roomCode);
+      const snap = await getDoc(roomRef);
+      const room = snap.exists() ? snap.data() : null;
+      const verdict = assessRoomForResume(local.record, room, user.uid);
+      if (!verdict.ok) {
+        if (verdict.clear) forgetResume(localStorage);
+        setResumeOffer(null);
+        setResumeNote(verdict.message);
+        setResuming(false);
+        return;
+      }
+      leavingRef.current = false;
+      setResumeNote('');
+      setUserName(verdict.name);
+      setRoomCode(local.record.roomCode);
+    } catch (error) {
+      console.error('이어하기 오류:', error);
+      setResumeNote('인터넷을 확인한 뒤 다시 눌러 주세요.');
+      setResuming(false);
+    }
+  };
+
   const handleCreateRoom = async () => {
+    leavingRef.current = false;
     if (!userName.trim()) return alert('이름을 입력해주세요.');
     const code = generateRoomCode();
     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
@@ -724,6 +912,7 @@ export default function App() {
   };
 
   const handleJoinRoom = async () => {
+    leavingRef.current = false;
     if (!userName.trim()) return alert('이름을 입력해주세요.');
     if (!inputCode.trim()) return alert('방 코드를 입력해주세요.');
 
@@ -750,6 +939,7 @@ export default function App() {
 
   const handleLeaveRoom = async () => {
     if (!roomData) return;
+    leavingRef.current = true;
     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
     const newPlayers = roomData.players.filter((p) => p.uid !== user.uid);
 
@@ -761,6 +951,8 @@ export default function App() {
       }
       await updateDoc(roomRef, { players: newPlayers });
     }
+    forgetResume(localStorage);
+    setResumeOffer(null);
     setRoomCode('');
     setRoomData(null);
   };
@@ -798,15 +990,25 @@ export default function App() {
   const handleLeaveGameAsAi = async () => {
     if (!roomCode || !user?.uid) return;
     if (!window.confirm('게임에서 나갑니다. 이 자리는 AI가 이어갑니다. 계속할까요?')) return;
+    leavingRef.current = true;
 
     const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
     const snap = await getDoc(roomRef);
-    if (!snap.exists()) return;
+    if (!snap.exists()) {
+      leavingRef.current = false;
+      return;
+    }
     const rd = snap.data();
-    if (rd.status !== 'playing') return;
+    if (rd.status !== 'playing') {
+      leavingRef.current = false;
+      return;
+    }
 
     const idx = rd.players.findIndex((p) => p.uid === user.uid);
-    if (idx === -1) return;
+    if (idx === -1) {
+      leavingRef.current = false;
+      return;
+    }
 
     const leaving = rd.players[idx];
     const newUid = generateAiUid();
@@ -839,6 +1041,8 @@ export default function App() {
         game: 'none',
         gameState: {}
       });
+      forgetResume(localStorage);
+      setResumeOffer(null);
       setRoomCode('');
       setRoomData(null);
       alert('남은 플레이어가 모두 AI입니다. 테이블을 로비로 되돌렸습니다.');
@@ -849,6 +1053,8 @@ export default function App() {
       players: newPlayers,
       gameState: newGs
     });
+    forgetResume(localStorage);
+    setResumeOffer(null);
     setRoomCode('');
     setRoomData(null);
   };
@@ -1685,28 +1891,48 @@ export default function App() {
     return (
       <div className="nf-root nf-page-bg min-h-screen flex flex-col items-center justify-center p-4 text-stone-100">
         {muteFab}
-        <div className="nf-panel w-full max-w-md rounded-xl p-8">
+        <div className="nf-panel w-full max-w-md rounded-xl p-5 sm:p-8">
           <div className="nf-red-bar mb-6" />
+          <ResumePanel offer={resumeOffer} note={resumeNote} busy={resuming} onResume={() => void handleResume()} />
           <div className="text-center mb-6">
             <p className="text-xs uppercase tracking-[0.4em] text-red-500/90 mb-2">TABLETOP</p>
             <h1 className="nf-title text-4xl text-white">보드게임 월드</h1>
-            <p className="text-sm text-stone-400 mt-2">침묵의 1to100 · 남은 카드 한 장!을 같은 테이블에서 즐기세요.</p>
-            <a href={`${import.meta.env.BASE_URL}siha/`} className="inline-block mt-3 text-sm text-amber-200 underline">
+            <p className="kid-or mt-2">침묵의 1to100 · 남은 카드 한 장!을 같은 테이블에서 즐기세요.</p>
+            <a href={`${import.meta.env.BASE_URL}siha/`} className="kid-text inline-block mt-3 text-amber-200 underline">
               시하 스티커북
             </a>
           </div>
-          <p className="text-stone-300 text-sm mb-4 text-center">다른 플레이어에게 보일 닉네임을 입력하세요.</p>
+          {resumeOffer && (
+            <div className="relative flex py-2 items-center mb-5">
+              <div className="flex-grow border-t border-white/10" />
+              <span className="kid-or flex-shrink-0 mx-3">또는 새로 하기</span>
+              <div className="flex-grow border-t border-white/10" />
+            </div>
+          )}
+          <p className="kid-resume-caption mb-4">다른 플레이어에게 보일 닉네임을 입력하세요.</p>
           <input
             type="text"
-            className="w-full p-3 rounded-lg mb-4 text-center text-lg bg-zinc-900/90 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-red-600/70"
+            className="kid-name-input w-full p-3 rounded-lg mb-4 text-center bg-zinc-900/90 border border-white/10 text-white focus:outline-none focus:ring-2 focus:ring-red-600/70"
             placeholder="이름 (예: 민수)"
             onKeyDown={(e) => {
               if (e.key === 'Enter') setUserName(e.target.value);
             }}
-            onBlur={(e) => setUserName(e.target.value)}
+            onBlur={(e) => {
+              if (e.relatedTarget?.closest?.('.kid-resume-btn')) return;
+              setUserName(e.target.value);
+            }}
           />
-          <p className="text-xs text-stone-500 text-center">엔터 또는 입력란 밖을 누르면 저장됩니다.</p>
+          <p className="kid-or text-center mt-1">엔터 또는 입력란 밖을 누르면 저장됩니다.</p>
         </div>
+      </div>
+    );
+  }
+
+  if (resuming && roomCode && (!roomData || (roomData.code && roomData.code !== roomCode))) {
+    return (
+      <div className="nf-root nf-page-bg min-h-screen flex flex-col items-center justify-center p-4 text-stone-100">
+        {muteFab}
+        <p className="kid-resume-kicker">이어가는 중…</p>
       </div>
     );
   }
@@ -1715,8 +1941,9 @@ export default function App() {
     return (
       <div className="nf-root nf-page-bg min-h-screen flex flex-col items-center justify-center p-4 text-stone-100">
         {muteFab}
-        <div className="nf-panel w-full max-w-md rounded-xl p-8">
+        <div className="nf-panel w-full max-w-md rounded-xl p-5 sm:p-8">
           <div className="nf-red-bar mb-6" />
+          <ResumePanel offer={resumeOffer} note={resumeNote} busy={resuming} onResume={() => void handleResume()} />
           <h2 className="nf-title text-3xl text-center text-white mb-6">환영합니다, {userName}님</h2>
           <div className="space-y-6">
             <button
