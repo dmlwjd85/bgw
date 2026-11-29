@@ -1,0 +1,54 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        "hostUid": {
+          ".read": true,
+          ".write": "auth != null && (!data.exists() || data.val() === auth.uid)"
+        },
+        "config": {
+          ".read": true,
+          ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid"
+        },
+        "public": {
+          ".read": true,
+          ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid"
+        },
+        "secret": {
+          ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
+          ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid"
+        },
+        "private": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid"
+          }
+        },
+        "actions": {
+          "$uid": {
+            ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "joinRequests": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "notices": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)"
+          }
+        },
+        "memos": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    }
+  }
+}

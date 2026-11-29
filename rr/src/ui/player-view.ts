@@ -1,0 +1,338 @@
+import { ASSET } from '../assets';
+import { adjacentPairs, COSTS } from '../game/engine';
+import type { PlayerAction, PrivateState, PublicState } from '../game/types';
+import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
+import type { PlayerHandle } from '../sync/types';
+import { clockOf, esc, TALK_RULE } from './text';
+
+type Stage = 'actions' | 'public' | 'private' | 'tamper' | 'swap';
+
+export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean): () => void {
+  const ident = tabIdentity();
+  const saved = loadSavedSeat();
+  let code = (initialCode ?? saved?.code ?? '').replace(/\D/g, '').slice(0, 4);
+  let pub: PublicState | null = null;
+  let priv: PrivateState | null = null;
+  let notice = '';
+  let stage: Stage = 'actions';
+  let seenTurn = -1;
+  let memoDraft: string | null = null;
+  let memoTimer = 0;
+  let busy = false;
+
+  const onClick = (event: Event) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-seat-pick]');
+    if (!target || busy) return;
+    const act = target.dataset.act;
+    if (act === 'enter-code') {
+      const input = el.querySelector<HTMLInputElement>('#room-code-input');
+      code = (input?.value ?? '').replace(/\D/g, '').slice(0, 4);
+      void connect(false);
+      return;
+    }
+    if (target.dataset.seatPick != null) {
+      void sit(Number(target.dataset.seatPick));
+      return;
+    }
+    if (act === 'back') {
+      stage = 'actions';
+      draw();
+      return;
+    }
+    if (act === 'public_investigate' || act === 'private_investigate' || act === 'tamper') {
+      stage = act === 'public_investigate' ? 'public' : act === 'private_investigate' ? 'private' : 'tamper';
+      draw();
+      return;
+    }
+    if (act === 'rotate_1' || act === 'rotate_2' || act === 'pass') {
+      send({ type: act, seat: priv?.seat ?? 0, turnIndex: pub?.turnIndex ?? 0 });
+      return;
+    }
+    if (act === 'pair') {
+      const [a, b] = (target.dataset.pair ?? '').split(',').map(Number) as [number, number];
+      if (stage === 'swap' || priv?.pendingSwap) {
+        send({ type: 'tamper_swap', seat: priv?.seat ?? 0, turnIndex: pub?.turnIndex ?? 0, chambers: [a, b] });
+      } else if (stage === 'private') {
+        send({ type: 'private_investigate', seat: priv?.seat ?? 0, turnIndex: pub?.turnIndex ?? 0, chambers: [a, b] });
+      } else {
+        send({ type: 'public_investigate', seat: priv?.seat ?? 0, turnIndex: pub?.turnIndex ?? 0, chambers: [a, b] });
+      }
+      return;
+    }
+    if (act === 'amount') {
+      send({
+        type: 'tamper',
+        seat: priv?.seat ?? 0,
+        turnIndex: pub?.turnIndex ?? 0,
+        amount: Number(target.dataset.amount),
+      });
+    }
+  };
+  const onInput = (event: Event) => {
+    const target = event.target as HTMLTextAreaElement;
+    if (!target.dataset.memo) return;
+    memoDraft = target.value;
+    window.clearTimeout(memoTimer);
+    memoTimer = window.setTimeout(() => player.setMemo(target.value), 400);
+  };
+
+  el.addEventListener('click', onClick);
+  el.addEventListener('input', onInput);
+  const offPublic = player.onPublic((state) => {
+    pub = state;
+    busy = false;
+    if (pub.turnIndex !== seenTurn) {
+      seenTurn = pub.turnIndex;
+      if (!priv?.pendingSwap) stage = 'actions';
+    }
+    draw();
+  });
+  const offPrivate = player.onPrivate((state) => {
+    priv = state;
+    busy = false;
+    if (state.pendingSwap) stage = 'swap';
+    remember();
+    draw();
+  });
+  const offNotice = player.onNotice((message) => {
+    notice = message;
+    busy = false;
+    draw();
+  });
+  const clock = setInterval(() => paintClock(), 200);
+  draw();
+  if (code.length === 4) void connect(returning);
+
+  return () => {
+    clearInterval(clock);
+    window.clearTimeout(memoTimer);
+    el.removeEventListener('click', onClick);
+    el.removeEventListener('input', onInput);
+    offPublic();
+    offPrivate();
+    offNotice();
+    player.destroy();
+  };
+
+  async function connect(autoSeat: boolean) {
+    notice = '';
+    busy = true;
+    draw();
+    const error = await player.watch(code);
+    busy = false;
+    if (error) {
+      notice = error;
+      draw();
+      return;
+    }
+    if (autoSeat) await sit(saved?.token === ident.token ? saved.seat : 0, saved?.name ?? '');
+    else draw();
+  }
+
+  async function sit(seat: number, name = '') {
+    busy = true;
+    notice = '';
+    draw();
+    const error = await player.join(seat, name);
+    busy = false;
+    if (error) notice = error;
+    draw();
+  }
+
+  function remember() {
+    if (!priv || !code) return;
+    rememberSeat({
+      token: ident.token,
+      key: ident.key,
+      code,
+      seat: priv.seat,
+      name: pub?.seats[priv.seat]?.name ?? `${priv.seat + 1}모둠`,
+    });
+  }
+
+  function send(action: PlayerAction) {
+    busy = true;
+    stage = 'actions';
+    player.submit(action);
+    draw();
+  }
+
+  function draw() {
+    const memoFocus = document.activeElement?.id === 'memo' ? (document.activeElement as HTMLTextAreaElement) : null;
+    const caret: [number, number] | null = memoFocus ? [memoFocus.selectionStart, memoFocus.selectionEnd] : null;
+    el.className = 'screen screen-player';
+    el.innerHTML = `<div class="player-bg" style="background-image:url('${ASSET.playerBg}')"></div><div class="player-sheet">${body()}</div>`;
+    stamp();
+    const area = document.getElementById('memo') as HTMLTextAreaElement | null;
+    if (area && memoDraft != null) area.value = memoDraft;
+    if (area && caret) {
+      area.focus();
+      area.setSelectionRange(caret[0], caret[1]);
+    }
+  }
+
+  function stamp() {
+    el.dataset.phase = pub?.phase ?? 'none';
+    el.dataset.seat = priv ? String(priv.seat) : '';
+    el.dataset.credits = priv ? String(priv.credits) : '';
+    el.dataset.canAct = priv?.canAct ? 'true' : 'false';
+    el.dataset.pendingSwap = priv?.pendingSwap ? 'true' : 'false';
+  }
+
+  function body(): string {
+    if (!pub) return codeForm();
+    if (!priv) return seatPicker();
+    return playing();
+  }
+
+  function codeForm(): string {
+    return `<header class="player-top"><p>모둠 입장</p><h1>방 코드</h1></header>
+      <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 코드" placeholder="숫자 4자리">
+      <button class="primary big" data-act="enter-code">들어가기</button>
+      ${note()}`;
+  }
+
+  function seatPicker(): string {
+    if (!pub) return '';
+    const seats = pub.seats
+      .map((seat, index) => {
+        return `<button class="seat-pick" data-seat-pick="${index}" ${seat.joined ? 'disabled' : ''}>
+          <img src="${ASSET.seats[index]}" alt="">
+          <span>${index + 1}번</span>
+          <small>${seat.joined ? esc(seat.name) : '빈 자리'}</small>
+        </button>`;
+      })
+      .join('');
+    return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>자리 고르기</h1></header>
+      <div class="seat-grid">${seats}</div>
+      <p class="talk">모둠당 기기 한 대. 두 명이 같이 보고, 누르는 사람을 차례마다 바꾸세요.</p>
+      ${note()}`;
+  }
+
+  function playing(): string {
+    if (!pub || !priv) return '';
+    const mine = pub.seats[priv.seat]?.name ?? `${priv.seat + 1}모둠`;
+    const clock = clockOf(pub, Date.now());
+    const showClock = priv.canAct || priv.pendingSwap || pub.phase === 'paused';
+    return `<header class="player-top">
+        <img class="chip" src="${ASSET.creditChip}" alt="">
+        <div><p>${esc(mine)}</p><h1 data-credits-view>${priv.credits}<small> 크레딧</small></h1></div>
+      </header>
+      <p class="status">${esc(statusLine())}</p>
+      ${showClock && clock ? `<p class="player-clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b>초</p>` : '<p class="player-clock" data-clock></p>'}
+      ${resultCard()}
+      ${choices()}
+      <section class="notes"><h2>우리 모둠이 본 칸</h2>${seenList()}</section>
+      <label class="memo">우리 모둠 메모
+        <textarea id="memo" data-memo maxlength="500">${esc(memoDraft ?? priv.memo)}</textarea>
+      </label>
+      <p class="talk">${TALK_RULE}</p>
+      ${note()}`;
+  }
+
+  function statusLine(): string {
+    if (!pub || !priv) return '';
+    if (pub.phase === 'lobby') return '선생님이 시작하기를 기다립니다.';
+    if (pub.phase === 'paused') return '일시정지입니다.';
+    if (pub.phase === 'firing') return '격발 중입니다. 교실 화면을 보세요.';
+    if (pub.phase === 'ended') {
+      const out = pub.firing?.eliminated.includes(priv.seat);
+      return out ? '이번 판 아웃입니다. 다음 판에 다시 들어옵니다.' : '생존했습니다. 별 1개를 받습니다.';
+    }
+    if (priv.pendingSwap) return '바꿀 칸 두 개를 고르세요.';
+    if (priv.canAct) return '우리 모둠 차례입니다.';
+    return `지금은 ${pub.seats[pub.currentTurn]?.name ?? ''} 차례입니다.`;
+  }
+
+  function resultCard(): string {
+    if (!priv?.lastResult) return '';
+    const result = priv.lastResult;
+    const art =
+      pub?.phase === 'ended'
+        ? pub.firing?.eliminated.includes(priv.seat)
+          ? `<img class="result-mark" src="${ASSET.markOut}" alt="아웃">`
+          : `<img class="result-mark" src="${ASSET.markSurvive}" alt="생존">`
+        : result.revealed
+          ? `<img class="result-cylinder" src="${ASSET.cylinder}" alt="">`
+          : '';
+    return `<article class="result" data-last-result>${art}<p>${esc(result.message)}</p></article>`;
+  }
+
+  function choices(): string {
+    if (!pub || !priv || pub.phase !== 'playing' || busy) return '';
+    const mySwap = pub.pendingSwapSeat === priv.seat;
+    const myAct = pub.currentTurn === priv.seat && pub.pendingSwapSeat == null;
+    if (mySwap) return `${pairButtons()}<p class="hint">붙어 있는 두 칸만 바꿀 수 있습니다.</p>`;
+    if (!myAct) return '';
+    if (stage === 'public' || stage === 'private') {
+      return `${pairButtons()}<button data-act="back">뒤로</button>`;
+    }
+    if (stage === 'tamper') {
+      const amounts = [1, 2, 3]
+        .map(
+          (amount) =>
+            `<button class="big" data-act="amount" data-amount="${amount}" ${priv!.credits < amount ? 'disabled' : ''}>${amount}개</button>`,
+        )
+        .join('');
+      return `<div class="amounts">${amounts}</div><button data-act="back">뒤로</button>`;
+    }
+    return actionButtons();
+  }
+
+  function actionButtons(): string {
+    const credits = priv?.credits ?? 0;
+    const items: Array<{ act: string; label: string; cost: string; icon: string; disabled: boolean }> = [
+      { act: 'public_investigate', label: '공개 조사', cost: String(COSTS.public_investigate), icon: ASSET.actions.public_investigate, disabled: credits < 1 },
+      { act: 'private_investigate', label: '비공개 조사', cost: String(COSTS.private_investigate), icon: ASSET.actions.private_investigate, disabled: credits < 2 },
+      { act: 'rotate_1', label: '1칸 회전', cost: String(COSTS.rotate_1), icon: ASSET.actions.rotate_1, disabled: credits < 3 },
+      { act: 'rotate_2', label: '2칸 회전', cost: String(COSTS.rotate_2), icon: ASSET.actions.rotate_2, disabled: credits < 4 },
+      { act: 'tamper', label: '조작', cost: '1~3', icon: ASSET.actions.tamper, disabled: credits < 1 },
+      { act: 'pass', label: '패스', cost: '0', icon: ASSET.actions.pass, disabled: false },
+    ];
+    return `<div class="actions">${items
+      .map(
+        (item) => `<button data-act="${item.act}" ${item.disabled ? 'disabled' : ''}>
+          <img src="${item.icon}" alt="">
+          <span>${item.label}</span>
+          <em>${item.cost}</em>
+        </button>`,
+      )
+      .join('')}</div>`;
+  }
+
+  function pairButtons(): string {
+    return `<div class="pairs">${adjacentPairs()
+      .map(
+        ([a, b]) =>
+          `<button class="big" data-act="pair" data-pair="${a},${b}">${a + 1}번 · ${b + 1}번</button>`,
+      )
+      .join('')}</div>`;
+  }
+
+  function seenList(): string {
+    if (!priv?.seen.length) return '<p class="muted">아직 없습니다.</p>';
+    return `<ul class="seen">${priv.seen
+      .slice()
+      .reverse()
+      .map((item) => {
+        const kind = item.kind === 'public_investigate' ? '공개 조사' : item.kind === 'private_investigate' ? '비공개 조사' : '조작';
+        const text = `${item.chambers[0] + 1}번 ${item.revealed[0] === 'bullet' ? '탄환' : '빈칸'}, ${item.chambers[1] + 1}번 ${item.revealed[1] === 'bullet' ? '탄환' : '빈칸'}`;
+        const extra = item.kind === 'tamper_swap' ? (item.changed ? ' · 바뀜' : ' · 그대로') : '';
+        return `<li><b>${kind}</b> ${text}${extra}</li>`;
+      })
+      .join('')}</ul>`;
+  }
+
+  function note(): string {
+    return notice ? `<p class="toast">${esc(notice)}</p>` : '';
+  }
+
+  function paintClock() {
+    if (!pub) return;
+    const clock = clockOf(pub, Date.now());
+    const node = el.querySelector<HTMLElement>('[data-clock]');
+    if (!node || !clock) return;
+    node.textContent = clock.text;
+    node.parentElement?.classList.toggle('low', clock.low);
+  }
+}
