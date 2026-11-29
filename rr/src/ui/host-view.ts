@@ -309,8 +309,9 @@ function playLeft(state: GameState): string {
     .slice(0, 4)
     .map((event) => `<li>${esc(event.text)}</li>`)
     .join('');
+  const longBanner = pub.phase === 'firing' || pub.phase === 'ended';
   return `<p class="phase">${phaseLabel}</p>
-    <h2>${esc(banner)}</h2>
+    ${longBanner ? `<p class="banner">${esc(banner)}</p>` : `<h2 class="turn-name">${esc(banner)}</h2>`}
     ${
       clock
         ? `<div class="clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b><span>초</span><i data-clock-bar style="width:${clock.ratio * 100}%"></i></div>`
