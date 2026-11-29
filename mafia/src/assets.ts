@@ -1,9 +1,7 @@
 /**
- * 그림 경로는 이 파일만 가리킨다.
- * 아이콘은 러시안 룰렛과 같은 18개다.
- * 저택, 촛불, 실루엣은 아직 파일 없이 SVG와 CSS로 그린다.
- * 나중에 파일을 넣으면 아래 빈 경로를 asset('파일명')으로 바꾸고,
- * 화면 코드는 경로가 있을 때만 그 그림을 올린다.
+ * 그림과 글꼴 경로는 이 파일만 가리킨다.
+ * 배경 다섯 장은 public/art 의 도트 장면이다.
+ * 아이콘 18개는 러시안 룰렛과 같다.
  */
 const base = import.meta.env.BASE_URL;
 
@@ -11,13 +9,19 @@ function asset(name: string): string {
   return `${base}assets/${name}`;
 }
 
+function art(name: string): string {
+  return `${base}art/${name}`;
+}
+
 export const ART = {
-  /** 채우면 저택 배경 그림으로 쓴다. 비어 있으면 SVG 저택. */
-  mansion: '',
-  /** 채우면 촛불 그림으로 쓴다. 비어 있으면 CSS 불꽃. */
-  candle: '',
-  /** 채우면 사람 실루엣으로 쓴다. 비어 있으면 SVG 실루엣. */
-  silhouette: '',
+  scenes: {
+    lobby: art('lobby-mansion.webp'),
+    day: art('day-hall.webp'),
+    night: art('night-hall.webp'),
+    morning: art('morning-hall.webp'),
+    roulette: art('roulette-room.webp'),
+  },
+  font: `${base}fonts/neodgm.woff2`,
   icons: [
     asset('seat-1.webp'),
     asset('seat-2.webp'),
@@ -39,3 +43,21 @@ export const ART = {
     asset('icon-18.webp'),
   ],
 } as const;
+
+export type SceneKey = 'lobby' | 'day' | 'reveal' | 'night' | 'morning' | 'roulette' | 'town' | 'mafia';
+
+export function sceneSrc(key: SceneKey): string {
+  if (key === 'day' || key === 'reveal') return ART.scenes.day;
+  if (key === 'night' || key === 'mafia') return ART.scenes.night;
+  if (key === 'roulette') return ART.scenes.roulette;
+  if (key === 'morning' || key === 'town') return ART.scenes.morning;
+  return ART.scenes.lobby;
+}
+
+export function preloadArt() {
+  for (const src of Object.values(ART.scenes)) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+  }
+}

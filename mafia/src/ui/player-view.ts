@@ -5,6 +5,8 @@ import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
 import { ICON_NAMES, iconImage, seatIcon } from './icons';
 import { boardPocket } from './markup';
+import { cycleRain, mountRain, rainLabel } from './rain';
+import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { esc } from './text';
 
 export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean): () => void {
@@ -22,6 +24,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let covered = false;
   let nameDraft: string | null = null;
   let holdTimer = 0;
+  let lastScene = '';
 
   const onClick = (event: Event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target]');
@@ -44,6 +47,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'close-card') {
       cardOpen = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'rain') {
+      cycleRain();
       draw();
       return;
     }
@@ -194,8 +202,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const nameFocus = document.activeElement?.id === 'seat-name' ? (document.activeElement as HTMLInputElement) : null;
     const nameCaret = nameFocus?.selectionStart ?? null;
     const ghost = self?.spectate === true;
-    el.className = `screen screen-player${ghost ? ' is-ghost' : ''}`;
-    el.innerHTML = `<div class="player-sheet">${body()}</div>`;
+    const key = sceneKey(pub);
+    el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}`;
+    el.innerHTML = `${backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>`;
+    if (lastScene && lastScene !== key) runMosaic(el);
+    lastScene = key;
+    mountRain(el.querySelector('canvas[data-rain]'), key);
     stamp();
     const nameInput = document.getElementById('seat-name') as HTMLInputElement | null;
     if (nameInput && nameDraft != null) nameInput.value = nameDraft;
@@ -227,6 +239,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<nav class="view-switch" aria-label="화면 전환">
       <button type="button" data-view="self" class="${face === 'self' ? 'is-on' : ''}" aria-pressed="${face === 'self'}">개인 화면${pip}</button>
       <button type="button" data-view="board" class="${face === 'board' ? 'is-on' : ''}" aria-pressed="${face === 'board'}">보드 화면</button>
+      <button type="button" data-act="rain">${rainLabel()}</button>
     </nav>`;
   }
 

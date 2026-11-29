@@ -16,6 +16,11 @@ async function attr(page, name) {
   return page.locator('#app').getAttribute(name);
 }
 
+async function still(page) {
+  await page.locator('.mosaic').waitFor({ state: 'detached', timeout: 2500 }).catch(() => undefined);
+  await page.waitForTimeout(160);
+}
+
 async function skip() {
   const before = `${await attr(host, 'data-phase')}|${await attr(host, 'data-night-step')}|${await attr(host, 'data-roulette')}|${await attr(host, 'data-winner')}`;
   await host.getByRole('button', { name: '넘어가기' }).click();
@@ -79,10 +84,12 @@ try {
 
   await host.locator('#app[data-joined="6"]').waitFor();
   await host.getByRole('button', { name: '하늘 빼기' }).waitFor();
+  await still(host);
   await host.screenshot({ path: `${out}/mafia-tv-lobby.png` });
 
   await host.getByRole('button', { name: '시작' }).click();
   await host.locator('#app[data-phase="night"]').waitFor();
+  await still(host);
   await host.screenshot({ path: `${out}/mafia-tv-night.png` });
 
   await skip();
@@ -93,21 +100,30 @@ try {
   }
   if (mafiaPages.length < 1) throw new Error('마피아 화면을 찾지 못했습니다.');
   await openCard(mafiaPages[0]);
+  await still(mafiaPages[0]);
   await mafiaPages[0].screenshot({ path: `${out}/mafia-player-role.png` });
   const directive = (await mafiaPages[0].locator('[data-directive]').innerText()).trim();
   if (!directive) throw new Error('마피아 지령이 보이지 않습니다.');
   await mafiaPages[0].getByRole('button', { name: '카드 닫기' }).click();
 
+  let shotMorning = false;
   for (let guard = 0; guard < 6; guard++) {
     const phase = await attr(host, 'data-phase');
+    if (phase === 'morning' && !shotMorning) {
+      await still(host);
+      await host.screenshot({ path: `${out}/mafia-tv-morning.png` });
+      shotMorning = true;
+    }
     if (phase === 'day' || phase === 'ended') break;
     if (phase === 'night' || phase === 'morning') await skip();
     else break;
   }
   await host.locator('#app[data-phase="day"]').waitFor({ timeout: 8000 });
+  await still(host);
   await host.screenshot({ path: `${out}/mafia-tv-day.png` });
   await players[2].getByRole('button', { name: '보드 화면' }).click();
   await players[2].locator('#app[data-view="board"]').waitFor();
+  await still(players[2]);
   await players[2].screenshot({ path: `${out}/mafia-player-board.png` });
   await players[2].getByRole('button', { name: '개인 화면' }).click();
 
@@ -117,7 +133,10 @@ try {
     await cycleVote();
     await skip();
     await host.getByText('마지막 표').waitFor({ timeout: 20000 });
-    if (day === 0) await host.screenshot({ path: `${out}/mafia-tv-reveal.png` });
+    if (day === 0) {
+      await still(host);
+      await host.screenshot({ path: `${out}/mafia-tv-reveal.png` });
+    }
     await skip();
     roulette = (await attr(host, 'data-phase')) === 'roulette';
     if (!roulette && ((await attr(host, 'data-phase')) === 'night' || (await attr(host, 'data-phase')) === 'morning')) {
@@ -131,6 +150,7 @@ try {
   if ((await attr(host, 'data-phase')) !== 'roulette') {
     throw new Error(`룰렛이 열리지 않았습니다. 단계 ${await attr(host, 'data-phase')} 지령 ${directive}`);
   }
+  await still(host);
   await host.screenshot({ path: `${out}/mafia-tv-roulette.png` });
 
   await host.locator('#app[data-phase="night"], #app[data-phase="ended"]').waitFor({ timeout: 12000 });
@@ -139,6 +159,7 @@ try {
     if ((await attr(page, 'data-spectate')) === 'true') spectator = page;
   }
   if (!spectator) throw new Error('관전자가 없습니다.');
+  await still(spectator);
   await spectator.screenshot({ path: `${out}/mafia-player-spectate.png` });
   const spectateText = await spectator.locator('body').innerText();
   if (!spectateText.includes('소리 내어 말하지')) throw new Error('관전 안내가 없습니다.');
@@ -181,6 +202,7 @@ try {
   }
 
   await host.locator('#app[data-phase="ended"]').waitFor({ timeout: 8000 });
+  await still(host);
   await host.screenshot({ path: `${out}/mafia-tv-result.png` });
   const result = await host.locator('body').innerText();
   if (!result.includes('승리')) throw new Error('결과 화면에 승리가 없습니다.');

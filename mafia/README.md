@@ -40,6 +40,10 @@ npm run preview
 
 ## 그림과 소리
 
-아이콘 18개는 `assets/`에 있고 경로는 `src/assets.ts`만 가리킵니다. 저택, 촛불, 실루엣은 아직 SVG와 CSS입니다. 같은 파일의 `ART.mansion`, `ART.candle`, `ART.silhouette`에 경로를 채우면 그 그림을 올릴 수 있습니다.
+배경은 `public/art/`의 도트 장면 다섯 장입니다. 대기실은 비 오는 언덕의 벽돌 저택, 낮은 벽난로가 있는 식당 홀, 밤은 같은 홀의 촛불과 잔불, 아침은 새벽빛, 룰렛은 스포트라이트 아래 원탁입니다. 경로는 `src/assets.ts`의 `ART.scenes`만 가리킵니다.
 
-비, 심장, 낮은 소리, 문, 천둥, 탄창, 총성은 WebAudio로 만들고 파일을 받지 않습니다. 음소거와 볼륨은 교실 TV에 있습니다.
+아이콘 18개는 `assets/`에 있고 같은 파일의 `ART.icons`가 가리킵니다.
+
+글꼴은 [Neo둥근모](https://github.com/neodgm/neodgm) 1.601입니다. 1990년대 비트맵 글꼴 둥근모꼴을 은빈 정(Dalgona.)이 트루타입으로 옮긴 글꼴이고, SIL Open Font License 1.1로 상업적 이용이 됩니다. 파일은 `public/fonts/neodgm.woff2`, 라이선스 전문은 `public/fonts/OFL.txt`입니다. 예약된 글꼴 이름 Neo둥근모, NeoDunggeunmo는 바꾸지 않고 그대로 씁니다.
+
+비, 심장, 낮은 소리, 문, 천둥, 탄창, 총성은 WebAudio로 만들고 파일을 받지 않습니다. 음소거, 볼륨, 빗방울 개수는 각 기기에 있습니다. 약한 기기와 움직임 줄이기를 켠 브라우저는 빗방울을 적게 뿌리거나 끕니다.

@@ -77,6 +77,12 @@ jobs:
           test -f boardgameworld-web/dist/mafia/index.html
           test -f boardgameworld-web/dist/mafia/assets/seat-1.webp
           test -f boardgameworld-web/dist/mafia/assets/icon-18.webp
+          test -f boardgameworld-web/dist/mafia/art/lobby-mansion.webp
+          test -f boardgameworld-web/dist/mafia/art/day-hall.webp
+          test -f boardgameworld-web/dist/mafia/art/night-hall.webp
+          test -f boardgameworld-web/dist/mafia/art/morning-hall.webp
+          test -f boardgameworld-web/dist/mafia/art/roulette-room.webp
+          test -f boardgameworld-web/dist/mafia/fonts/neodgm.woff2
 
       - name: Deploy
         uses: JamesIves/github-pages-deploy-action@v4
