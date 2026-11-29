@@ -11,6 +11,7 @@ function classroomAssets(): Plugin {
     '.webp': 'image/webp',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
+    '.woff2': 'font/woff2',
   };
   return {
     name: 'rr-assets',

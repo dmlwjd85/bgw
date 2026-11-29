@@ -1,11 +1,13 @@
 import QRCode from 'qrcode';
+import { audioBarHtml, mansion, onAudioControl } from '../audio/mansion';
 import { ASSET } from '../assets';
 import { COSTS } from '../game/engine';
 import type { GameState, PublicState } from '../game/types';
 import type { HostHandle } from '../sync/types';
 import { effectiveIcon } from '../game/engine';
 import { ICON_NAMES, iconName, seatIconImage } from './icons';
-import { aimedSeat, LAYOUT, seatCenter } from './layout';
+import { aimedSeat, LAYOUT, seatAim, seatCenter, seatLabelOffset } from './layout';
+import { mountRain } from './rain';
 import { chamberWord, clockOf, esc, roomUrl, TALK_RULE } from './text';
 
 export function mountHost(el: HTMLElement, host: HostHandle): () => void {
@@ -13,7 +15,14 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let notice = '';
   let qrCode = '';
   let qrImage = '';
+  let stopRain = () => {};
+  let lastPhase = '';
+  let lastStep = -1;
+  let lastMuzzle = -1;
+  let blackoutTimer = 0;
   const onClick = (event: Event) => {
+    mansion.unlock();
+    if (onAudioControl(event)) return;
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!target) return;
     const act = target.dataset.act;
@@ -41,19 +50,34 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (target.dataset.nameSeat == null) return;
     host.rename(Number(target.dataset.nameSeat), target.value);
   };
+  const onInput = (event: Event) => {
+    onAudioControl(event);
+  };
   el.addEventListener('click', onClick);
   el.addEventListener('change', onChange);
+  el.addEventListener('input', onInput);
   const offState = host.onState(() => draw());
   const offNotice = host.onNotice((message) => {
     notice = message;
     draw();
   });
   const clock = setInterval(() => paintClock(el, host.getState()), 200);
+  const lightning = setInterval(() => {
+    const stage = el.querySelector<HTMLElement>('.stage, .title-screen');
+    if (!stage || (el.dataset.phase && el.dataset.phase !== 'lobby' && el.dataset.phase !== 'none')) return;
+    stage.classList.add('is-lightning');
+    window.setTimeout(() => stage.classList.remove('is-lightning'), 140);
+  }, 7000);
   draw();
   return () => {
     clearInterval(clock);
+    clearInterval(lightning);
+    window.clearTimeout(blackoutTimer);
+    stopRain();
+    mansion.silence();
     el.removeEventListener('click', onClick);
     el.removeEventListener('change', onChange);
+    el.removeEventListener('input', onInput);
     offState();
     offNotice();
     host.destroy();
@@ -64,8 +88,38 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const focusId = active?.id ?? '';
     const caret = active?.selectionStart ?? null;
     const state = host.getState();
+    const pub = state?.public;
+    const phase = pub?.phase ?? '';
+    const step = pub?.firing?.step ?? -1;
+    const muzzle = pub?.muzzle ?? -1;
+    const justFired = phase === 'firing' && step > lastStep && step > 0;
+    const firedSeat = justFired && pub?.firing ? pub.firing.order[step - 1] : -1;
+    const bullet = firedSeat >= 0 && pub?.publicChambers[firedSeat] === 'bullet';
+    if (phase === 'firing' && lastPhase !== 'firing') {
+      mansion.silence();
+      mansion.hammer();
+    } else if (phase === 'playing' && muzzle !== lastMuzzle && lastMuzzle >= 0) {
+      mansion.cylinder();
+    }
+    if (justFired) {
+      if (bullet) mansion.gunshot();
+      else mansion.dryFire();
+    }
+    if (phase === 'ended' && lastPhase === 'firing') {
+      window.clearTimeout(blackoutTimer);
+      const wait = bullet ? 380 : 0;
+      blackoutTimer = window.setTimeout(() => el.classList.add('is-blackout'), wait);
+      window.setTimeout(() => el.classList.remove('is-blackout'), wait + 1000);
+    }
+    if (phase !== 'playing' && phase !== 'paused') mansion.setHeart(0);
+    lastPhase = phase;
+    lastStep = phase === 'firing' || phase === 'ended' ? step : -1;
+    lastMuzzle = muzzle;
+    stopRain();
     el.className = 'screen screen-host';
     el.innerHTML = state ? boardHtml(state) : createHtml();
+    if (bullet) el.querySelector('.stage')?.classList.add('is-shot');
+    if (phase === 'lobby' || !state) stopRain = mountRain(el.querySelector('canvas.rain'));
     stamp(el, state);
     if (focusId) {
       const next = document.getElementById(focusId) as HTMLInputElement | null;
@@ -90,41 +144,59 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
 
   function createHtml(): string {
     return `<section class="title-screen">
-      <img class="title-bg" src="${ASSET.titleBg}" alt="">
-      <div class="title-copy">
+      <img class="title-bg" src="${ASSET.lobby}" alt="">
+      <canvas class="rain" aria-hidden="true"></canvas>
+      <div class="scanlines"></div>
+      <div class="title-copy pixel-panel">
+        <img class="room-still" src="${ASSET.rouletteRoom}" alt="">
         <p class="eyebrow">삼봉초 6학년</p>
         <h1>우리 반 러시안 룰렛</h1>
         <p>교실 화면에서 방을 만들면 모둠이 방 코드로 들어옵니다.</p>
         <button class="primary big" data-act="create-room">방 만들기</button>
         <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
+        ${audioBarHtml()}
       </div>
     </section>`;
   }
 
   function boardHtml(state: GameState): string {
     const pub = state.public;
-    const angle = aimedSeat(pub.muzzle, pub.firing?.step ?? 0, pub.firing?.order ?? null) * 60;
+    const angle = seatAim(aimedSeat(pub.muzzle, pub.firing?.step ?? 0, pub.firing?.order ?? null));
     const joined = pub.seats.filter((s) => s.joined).length;
     const vars = `--cx:${LAYOUT.centerX}%;--cy:${LAYOUT.centerY}%;--gun:${LAYOUT.revolver}%;--seat:${LAYOUT.seat}%`;
     const left = pub.phase === 'lobby' ? lobbyLeft(pub, qrImage, joined) : playLeft(state);
     const right = pub.phase === 'lobby' ? lobbyRight(pub) : playRight(state);
-    return `<div class="stage">
+    const lobby = pub.phase === 'lobby';
+    const ended = pub.phase === 'ended';
+    const firing = pub.phase === 'firing';
+    return `<div class="stage${lobby ? ' is-lobby' : ''}${ended ? ' is-ended' : ''}">
+      ${lobby ? `<img class="mansion" src="${ASSET.lobby}" alt="">` : ''}
+      ${ended ? `<img class="dawn" src="${ASSET.morning}" alt="">` : ''}
+      ${firing ? `<img class="night" src="${ASSET.night}" alt="">` : ''}
+      <canvas class="rain" aria-hidden="true"></canvas>
       <aside class="side side-left">
         ${notice ? `<p class="toast">${esc(notice)} <button data-act="close-notice">확인</button></p>` : ''}
         ${replay ? replayHtml(state) : left}
+        ${audioBarHtml()}
       </aside>
       <div class="board-slot">
         <div class="board" style="${vars}">
           <img class="board-bg" src="${ASSET.boardBg}" alt="">
           ${seatsHtml(pub)}
           ${
-            pub.phase === 'lobby'
+            lobby
               ? ''
               : `<img class="revolver" src="${ASSET.revolver}" alt="총구" style="transform: translate(-50%, -50%) rotate(${angle}deg)">`
           }
         </div>
       </div>
       <aside class="side side-right">${right}</aside>
+      <img class="shot" src="${ASSET.shot}" alt="">
+      <div class="flash"></div>
+      <div class="vignette"></div>
+      <div class="candles" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="scanlines"></div>
+      <div class="blackout"></div>
     </div>`;
   }
 }
@@ -158,14 +230,10 @@ function seatsHtml(pub: PublicState): string {
       ]
         .filter(Boolean)
         .join(' ');
-      const mark = out
-        ? `<img class="seat-mark" src="${ASSET.markOut}" alt="아웃">`
-        : safe
-          ? `<img class="seat-mark" src="${ASSET.markSurvive}" alt="생존">`
-          : '';
-      const ang = ((-90 + index * 60) * Math.PI) / 180;
-      const ox = (Math.cos(ang) * 58).toFixed(2);
-      const oy = (Math.sin(ang) * 58).toFixed(2);
+      const mark = safe ? `<img class="seat-mark" src="${ASSET.markSurvive}" alt="생존">` : '';
+      const label = seatLabelOffset(index);
+      const ox = label.x.toFixed(2);
+      const oy = label.y.toFixed(2);
       return `<div class="${classes}" style="left:${pos.x}%;top:${pos.y}%">
         <img class="badge" src="${seatIconImage(seat, index)}" alt="${index + 1}번 ${esc(iconName(effectiveIcon(seat, index)))} ${esc(seat.name)}">
         ${mark}
@@ -311,6 +379,14 @@ function paintClock(el: HTMLElement, state: GameState | null) {
   const clock = clockOf(state.public, Date.now());
   const node = el.querySelector<HTMLElement>('[data-clock]');
   const bar = el.querySelector<HTMLElement>('[data-clock-bar]');
+  const stage = el.querySelector('.stage');
+  stage?.classList.toggle('is-low', Boolean(clock?.low));
+  if (state.public.phase === 'playing' && clock) {
+    const bpm = 58 + (1 - clock.ratio) * 108;
+    mansion.setHeart(bpm);
+  } else if (state.public.phase !== 'paused') {
+    mansion.setHeart(0);
+  }
   if (!node || !clock) return;
   node.textContent = clock.text;
   node.parentElement?.classList.toggle('low', clock.low);

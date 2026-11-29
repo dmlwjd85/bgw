@@ -1,16 +1,21 @@
 /**
- * board-bg.webp (1920×1080) 자리 발판에 맞춘 좌표.
- * 금색 원 중심 (959, 520). 자리 발판 중심은 그 점에서 반지름 400,
- * 12시(1번)부터 시계 방향 60도. 발판 지름은 약 180px이라 아이콘은 168px.
- * 리볼버는 이미지 정중앙이 회전 축이고 총구가 12시를 향한다.
- * 총구 끝이 맞은편 손잡이와 함께 발판 안쪽에 닿고, 자리 아이콘은 덮지 않게 한 변을 700px로 둔다.
- * 퍼센트는 보드판 너비·높이 기준이라, 고정 비율 무대 안에서 보드와 같이 커지고 작아진다.
+ * board-bg.webp (1280×720) 식탁 가장자리의 어두운 원형 자리 6개.
+ * 좌표는 그 원들의 중심이다. 위·아래 자리는 화면 원근 때문에 가운데에 더 가깝다.
+ * 리볼버 그림은 총구가 위이고, 약실이 그림 한가운데라 그 점을 축으로 돌린다.
  */
-export const BOARD_PX = { width: 1920, height: 1080 };
-export const TABLE_CENTER = { x: 959, y: 520 };
-export const PAD_RADIUS = 400;
-export const REVOLVER_SIZE = 700;
-export const SEAT_SIZE = 168;
+export const BOARD_PX = { width: 1280, height: 720 };
+export const TABLE_CENTER = { x: 639.7, y: 336.8 };
+export const REVOLVER_HEIGHT = 300;
+export const SEAT_SIZE = 118;
+
+const SEAT_PX = [
+  { x: 639.4, y: 99.3 },
+  { x: 887.4, y: 207.5 },
+  { x: 894.6, y: 470.4 },
+  { x: 640.2, y: 566.0 },
+  { x: 385.9, y: 470.4 },
+  { x: 390.8, y: 207.2 },
+];
 
 export interface PctPoint {
   x: number;
@@ -25,17 +30,29 @@ function pctY(px: number): number {
 }
 
 export function seatCenter(index: number): PctPoint {
-  const ang = ((-90 + index * 60) * Math.PI) / 180;
-  return {
-    x: pctX(TABLE_CENTER.x + PAD_RADIUS * Math.cos(ang)),
-    y: pctY(TABLE_CENTER.y + PAD_RADIUS * Math.sin(ang)),
-  };
+  const seat = SEAT_PX[index] ?? SEAT_PX[0];
+  return { x: pctX(seat.x), y: pctY(seat.y) };
+}
+
+/** 총구(그림의 위)가 그 자리를 향하는 CSS rotate 각도. */
+export function seatAim(index: number): number {
+  const seat = SEAT_PX[index] ?? SEAT_PX[0];
+  const deg = (Math.atan2(seat.y - TABLE_CENTER.y, seat.x - TABLE_CENTER.x) * 180) / Math.PI;
+  return deg + 90;
+}
+
+export function seatLabelOffset(index: number): PctPoint {
+  const seat = SEAT_PX[index] ?? SEAT_PX[0];
+  const dx = seat.x - TABLE_CENTER.x;
+  const dy = seat.y - TABLE_CENTER.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: (dx / len) * 62, y: (dy / len) * 62 };
 }
 
 export const LAYOUT = {
   centerX: pctX(TABLE_CENTER.x),
   centerY: pctY(TABLE_CENTER.y),
-  revolver: pctX(REVOLVER_SIZE),
+  revolver: pctY(REVOLVER_HEIGHT),
   seat: pctX(SEAT_SIZE),
 };
 

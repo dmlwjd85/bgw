@@ -1,3 +1,4 @@
+import { audioBarHtml, mansion, onAudioControl } from '../audio/mansion';
 import { ASSET } from '../assets';
 import { adjacentPairs, COSTS } from '../game/engine';
 import type { PlayerAction, PrivateState, PublicState } from '../game/types';
@@ -5,7 +6,8 @@ import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
 import { effectiveIcon, validateSeatName } from '../game/engine';
 import { ICON_NAMES, iconImage, seatIconImage } from './icons';
-import { aimedSeat, LAYOUT, seatCenter } from './layout';
+import { aimedSeat, LAYOUT, seatAim, seatCenter, seatLabelOffset } from './layout';
+import { mountRain } from './rain';
 import { chamberWord, clockOf, esc, TALK_RULE } from './text';
 
 type Stage = 'actions' | 'public' | 'private' | 'tamper' | 'swap';
@@ -26,8 +28,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let busy = false;
   let face: 'self' | 'board' = 'self';
   let buzzed = '';
+  let stopRain = () => {};
+  let lastPhase = '';
+  let lastStep = -1;
+  let lastMuzzle = -1;
 
   const onClick = (event: Event) => {
+    mansion.unlock();
+    if (onAudioControl(event)) {
+      draw();
+      return;
+    }
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon]');
     if (!target) return;
     if (target.dataset.view === 'self' || target.dataset.view === 'board') {
@@ -106,9 +117,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     commitName();
   };
 
+  const onVolume = (event: Event) => {
+    onAudioControl(event);
+  };
   el.addEventListener('click', onClick);
   el.addEventListener('input', onInput);
   el.addEventListener('change', onNameChange);
+  el.addEventListener('input', onVolume);
   const offPublic = player.onPublic((state) => {
     pub = state;
     busy = false;
@@ -142,9 +157,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     clearInterval(clock);
     window.clearTimeout(memoTimer);
     window.clearTimeout(nameTimer);
+    stopRain();
+    mansion.silence();
     el.removeEventListener('click', onClick);
     el.removeEventListener('input', onInput);
     el.removeEventListener('change', onNameChange);
+    el.removeEventListener('input', onVolume);
     offPublic();
     offPrivate();
     offNotice();
@@ -199,8 +217,35 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const nameFocus = document.activeElement?.id === 'seat-name' ? (document.activeElement as HTMLInputElement) : null;
     const caret: [number, number] | null = memoFocus ? [memoFocus.selectionStart, memoFocus.selectionEnd] : null;
     const nameCaret = nameFocus?.selectionStart ?? null;
-    el.className = 'screen screen-player';
-    el.innerHTML = `<div class="player-bg" style="background-image:url('${ASSET.playerBg}')"></div><div class="player-sheet">${body()}</div>`;
+    const phase = pub?.phase ?? '';
+    const step = pub?.firing?.step ?? -1;
+    const muzzle = pub?.muzzle ?? -1;
+    const justFired = phase === 'firing' && step > lastStep && step > 0;
+    const firedSeat = justFired && pub?.firing ? pub.firing.order[step - 1] : -1;
+    const bullet = firedSeat >= 0 && pub?.publicChambers[firedSeat] === 'bullet';
+    if (phase === 'firing' && lastPhase !== 'firing') {
+      mansion.silence();
+      mansion.hammer();
+    } else if (phase === 'playing' && muzzle !== lastMuzzle && lastMuzzle >= 0) {
+      mansion.cylinder();
+    }
+    if (justFired) {
+      if (bullet) mansion.gunshot();
+      else mansion.dryFire();
+    }
+    if (phase !== 'playing') mansion.setHeart(0);
+    lastPhase = phase;
+    lastStep = phase === 'firing' || phase === 'ended' ? step : -1;
+    lastMuzzle = muzzle;
+    const lobby = !pub || pub.phase === 'lobby';
+    const bg = lobby ? ASSET.lobby : pub?.phase === 'ended' ? ASSET.morning : ASSET.playerBg;
+    stopRain();
+    el.className = `screen screen-player${bullet ? ' is-shot' : ''}${pub?.phase === 'ended' ? ' is-ended' : ''}`;
+    el.innerHTML = `<div class="player-bg ${lobby ? 'is-lobby' : pub?.phase === 'ended' ? 'is-dawn' : 'is-phone'}" style="background-image:url('${bg}')"></div>
+      ${lobby ? '<canvas class="rain" aria-hidden="true"></canvas>' : ''}
+      <div class="scanlines"></div>
+      <div class="player-sheet">${body()}${audioBarHtml()}</div>`;
+    if (lobby) stopRain = mountRain(el.querySelector('canvas.rain'));
     stamp();
     const area = document.getElementById('memo') as HTMLTextAreaElement | null;
     if (area && memoDraft != null) area.value = memoDraft;
@@ -298,7 +343,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             : state.pendingSwapSeat != null
               ? `${state.seats[state.pendingSwapSeat].name} 비공개 행동 중`
               : `${turnName} 차례`;
-    const angle = aimedSeat(state.muzzle, state.firing?.step ?? 0, state.firing?.order ?? null) * 60;
+    const angle = seatAim(aimedSeat(state.muzzle, state.firing?.step ?? 0, state.firing?.order ?? null));
     const vars = `--cx:${LAYOUT.centerX}%;--cy:${LAYOUT.centerY}%;--gun:${LAYOUT.revolver}%;--seat:${LAYOUT.seat}%`;
     const aim = aimedSeat(state.muzzle, state.firing?.step ?? 0, state.firing?.order ?? null);
     const seats = state.seats
@@ -318,14 +363,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         ]
           .filter(Boolean)
           .join(' ');
-        const mark = out
-          ? `<img class="seat-mark" src="${ASSET.markOut}" alt="아웃">`
-          : safe
-            ? `<img class="seat-mark" src="${ASSET.markSurvive}" alt="생존">`
-            : '';
-        const ang = ((-90 + index * 60) * Math.PI) / 180;
-        const ox = (Math.cos(ang) * 58).toFixed(2);
-        const oy = (Math.sin(ang) * 58).toFixed(2);
+        const mark = safe ? `<img class="seat-mark" src="${ASSET.markSurvive}" alt="생존">` : '';
+        const label = seatLabelOffset(index);
+        const ox = label.x.toFixed(2);
+        const oy = label.y.toFixed(2);
         return `<div class="${classes}" style="left:${pos.x}%;top:${pos.y}%">
           <img class="badge" src="${seatIconImage(seat, index)}" alt="${esc(seat.name)}">
           ${mark}
@@ -428,7 +469,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           ${choices()}
         </div>
         <div class="player-extra">
-          <section class="notes"><h2>우리 모둠이 본 칸</h2>${seenList()}</section>
+          ${pub.phase === 'lobby' ? '' : `<section class="notes"><h2>우리 모둠이 본 칸</h2>${seenList()}</section>`}
           <label class="memo">우리 모둠 메모
             <textarea id="memo" data-memo maxlength="500">${esc(memoDraft ?? priv.memo)}</textarea>
           </label>
@@ -559,6 +600,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function paintClock() {
     if (!pub) return;
     const clock = clockOf(pub, Date.now());
+    el.classList.toggle('is-low', Boolean(clock?.low));
+    if (pub.phase === 'playing' && clock) mansion.setHeart(58 + (1 - clock.ratio) * 108);
     const node = el.querySelector<HTMLElement>('[data-clock]');
     const bar = el.querySelector<HTMLElement>('[data-clock-bar]');
     if (!node || !clock) return;
