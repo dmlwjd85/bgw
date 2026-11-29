@@ -158,8 +158,8 @@ function seatsHtml(pub: PublicState): string {
           ? `<img class="seat-mark" src="${ASSET.markSurvive}" alt="생존">`
           : '';
       const ang = ((-90 + index * 60) * Math.PI) / 180;
-      const ox = (Math.cos(ang) * 64).toFixed(2);
-      const oy = (Math.sin(ang) * 64).toFixed(2);
+      const ox = (Math.cos(ang) * 58).toFixed(2);
+      const oy = (Math.sin(ang) * 58).toFixed(2);
       return `<div class="${classes}" style="left:${pos.x}%;top:${pos.y}%">
         <img class="badge" src="${ASSET.seats[index]}" alt="${index + 1}번 ${esc(seat.name)}">
         ${mark}
