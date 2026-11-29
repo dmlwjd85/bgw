@@ -17,7 +17,7 @@ npm run dev
 2. TV에 나온 방 코드나 QR로 모둠 기기가 들어옵니다.
 3. 빈 자리 1번부터 6번을 고르고, 6자리가 차면 선생님이 **시작**을 누릅니다.
 
-Firebase 설정 파일이 없으면 **이 컴퓨터 시험 모드**입니다. 같은 브라우저의 탭끼리 동기화되므로, 탭 7개(호스트 1, 모둠 6)로 한 판을 끝까지 해볼 수 있습니다.
+`src/firebase-config.ts`의 `useFirebase`가 false이거나 그 파일이 없으면 **이 컴퓨터 시험 모드**입니다. 같은 브라우저의 탭끼리 동기화되므로, 탭 7개(호스트 1, 모둠 6)로 한 판을 끝까지 해볼 수 있습니다. 저장소에 올라간 설정은 Firebase 모드입니다.
 
 ```bash
 npm test
@@ -49,15 +49,13 @@ npm run preview
 
 ## Firebase 연결
 
-교실의 여러 기기를 묶을 때는 Firebase Realtime Database를 씁니다. 설정값은 코드에 적지 않습니다.
+교실의 여러 기기를 묶을 때는 Firebase Realtime Database를 씁니다. 웹에 들어가는 `apiKey`, `authDomain`, `databaseURL`, `projectId`는 클라이언트에 공개되는 값이라 `src/firebase-config.ts`에 적어 저장소에 올립니다. GitHub Actions(`.github/workflows/deploy-pages.yml`)가 이 파일을 포함해 빌드하기 때문입니다.
 
-1. Firebase 콘솔에서 프로젝트를 만들고 Realtime Database를 켭니다.
-2. Authentication에서 **익명** 로그인을 켭니다.
-3. `firebase/database.rules.json`의 규칙을 데이터베이스 규칙에 붙여 넣습니다.
-4. `src/firebase-config.example.ts`를 `src/firebase-config.ts`로 복사하고 `useFirebase`를 `true`로 한 뒤, `apiKey`, `authDomain`, `databaseURL`, `projectId`를 채웁니다.
-5. 다시 빌드합니다. `src/firebase-config.ts`는 git에 올라가지 않습니다.
+배포 프로젝트는 `sambong-world-2026`입니다. Realtime Database, 익명 로그인, `firebase/database.rules.json` 규칙은 이미 연결되어 있습니다. `useFirebase`가 `true`이면 교실 화면에 **Firebase 연결됨**이 나옵니다.
 
-파일이 없거나 `useFirebase`가 false이면 로컬 시험 모드로 동작합니다.
+다른 프로젝트로 바꿀 때만 `src/firebase-config.example.ts`를 참고해 `src/firebase-config.ts`의 값을 바꿉니다. 데이터베이스 규칙을 바꿀 때는 `firebase/database.rules.json`을 콘솔 규칙과 같이 맞춥니다.
+
+`src/firebase-config.ts`가 없거나 `useFirebase`가 false이면 로컬 시험 모드로 동작합니다.
 
 ### 비밀을 나누는 방법
 
