@@ -46,7 +46,7 @@ export function seatLabelOffset(index: number): PctPoint {
   const dx = seat.x - TABLE_CENTER.x;
   const dy = seat.y - TABLE_CENTER.y;
   const len = Math.hypot(dx, dy) || 1;
-  return { x: (dx / len) * 62, y: (dy / len) * 62 };
+  return { x: (dx / len) * 92, y: (dy / len) * 92 };
 }
 
 export const LAYOUT = {

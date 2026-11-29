@@ -65,7 +65,7 @@ function homeHtml(): string {
     <div class="scanlines"></div>
     <div class="title-copy pixel-panel">
       <p class="eyebrow">삼봉초 6학년 · 6모둠</p>
-      <h1>우리 반<br>러시안 룰렛</h1>
+      <h1>우리 반 러시안 룰렛</h1>
       <p>교실 TV에는 보드판, 모둠 기기에서는 조사와 선택을 합니다.</p>
       <div class="home-actions">
         <button class="primary big" data-act="go-host">교실 화면 (선생님)</button>
