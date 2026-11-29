@@ -218,15 +218,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <img class="chip" src="${ASSET.creditChip}" alt="">
         <div><p>${esc(mine)}</p><h1 data-credits-view>${priv.credits}<small> 크레딧</small></h1></div>
       </header>
-      <p class="status">${esc(statusLine())}</p>
-      ${showClock && clock ? `<p class="player-clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b>초</p>` : '<p class="player-clock" data-clock></p>'}
-      ${resultCard()}
-      ${choices()}
-      <section class="notes"><h2>우리 모둠이 본 칸</h2>${seenList()}</section>
-      <label class="memo">우리 모둠 메모
-        <textarea id="memo" data-memo maxlength="500">${esc(memoDraft ?? priv.memo)}</textarea>
-      </label>
-      <p class="talk">${TALK_RULE}</p>
+      <div class="player-body">
+        <div class="player-main">
+          <p class="status">${esc(statusLine())}</p>
+          ${showClock && clock ? `<p class="player-clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b>초</p>` : '<p class="player-clock" data-clock></p>'}
+          ${resultCard()}
+          ${choices()}
+        </div>
+        <div class="player-extra">
+          <section class="notes"><h2>우리 모둠이 본 칸</h2>${seenList()}</section>
+          <label class="memo">우리 모둠 메모
+            <textarea id="memo" data-memo maxlength="500">${esc(memoDraft ?? priv.memo)}</textarea>
+          </label>
+          <p class="talk">${TALK_RULE}</p>
+        </div>
+      </div>
       ${note()}`;
   }
 

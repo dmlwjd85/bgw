@@ -1,14 +1,16 @@
 /**
- * board-bg.webp (1920×1080) 위에서 맞춘 좌표.
- * 금색 원 중심 (959, 522), 자리 패드 중심은 그 점에서 반지름 430, 12시부터 시계 방향 60도.
- * 리볼버 이미지는 정중앙이 회전 축이고 총구가 12시를 향한다.
- * 총구 끝이 자리 패드 안쪽에 닿도록 한 변을 795px로 둔다.
+ * board-bg.webp (1920×1080) 자리 발판에 맞춘 좌표.
+ * 금색 원 중심 (959, 520). 자리 발판 중심은 그 점에서 반지름 400,
+ * 12시(1번)부터 시계 방향 60도. 발판 지름은 약 180px이라 아이콘은 168px.
+ * 리볼버는 이미지 정중앙이 회전 축이고 총구가 12시를 향한다.
+ * 총구 끝이 맞은편 손잡이와 함께 발판 안쪽에 닿고, 자리 아이콘은 덮지 않게 한 변을 700px로 둔다.
+ * 퍼센트는 보드판 너비·높이 기준이라, 고정 비율 무대 안에서 보드와 같이 커지고 작아진다.
  */
 export const BOARD_PX = { width: 1920, height: 1080 };
-export const TABLE_CENTER = { x: 959, y: 522 };
-export const PAD_RADIUS = 430;
-export const REVOLVER_SIZE = 795;
-export const SEAT_SIZE = 210;
+export const TABLE_CENTER = { x: 959, y: 520 };
+export const PAD_RADIUS = 400;
+export const REVOLVER_SIZE = 700;
+export const SEAT_SIZE = 168;
 
 export interface PctPoint {
   x: number;
@@ -28,20 +30,6 @@ export function seatCenter(index: number): PctPoint {
     x: pctX(TABLE_CENTER.x + PAD_RADIUS * Math.cos(ang)),
     y: pctY(TABLE_CENTER.y + PAD_RADIUS * Math.sin(ang)),
   };
-}
-
-/** 이름표가 총구·화면 밖으로 나가지 않게 자리마다 밀어 둔 방향. 자리 아이콘 크기 대비 비율. */
-const LABEL_NUDGE: PctPoint[] = [
-  { x: 78, y: 8 },
-  { x: 8, y: -78 },
-  { x: 8, y: 82 },
-  { x: -78, y: 18 },
-  { x: -78, y: 8 },
-  { x: -78, y: -8 },
-];
-
-export function seatLabelNudge(index: number): PctPoint {
-  return LABEL_NUDGE[index] ?? { x: 0, y: 70 };
 }
 
 export const LAYOUT = {

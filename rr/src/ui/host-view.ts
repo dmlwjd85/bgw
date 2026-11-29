@@ -3,7 +3,7 @@ import { ASSET } from '../assets';
 import { COSTS } from '../game/engine';
 import type { GameState, PublicState } from '../game/types';
 import type { HostHandle } from '../sync/types';
-import { aimedSeat, seatCenter, seatLabelNudge } from './layout';
+import { aimedSeat, LAYOUT, seatCenter } from './layout';
 import { chamberWord, clockOf, esc, roomUrl, TALK_RULE } from './text';
 
 export function mountHost(el: HTMLElement, host: HostHandle): () => void {
@@ -99,17 +99,26 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const pub = state.public;
     const angle = aimedSeat(pub.muzzle, pub.firing?.step ?? 0, pub.firing?.order ?? null) * 60;
     const joined = pub.seats.filter((s) => s.joined).length;
-    return `<div class="board">
-      <img class="board-bg" src="${ASSET.boardBg}" alt="">
-      ${seatsHtml(pub)}
-      ${
-        pub.phase === 'lobby'
-          ? lobbyCard(pub, qrImage, joined)
-          : `<img class="revolver" src="${ASSET.revolver}" alt="총구" style="transform: translate(-50%, -50%) rotate(${angle}deg)">`
-      }
-      ${pub.phase === 'lobby' ? '' : playHud(state)}
-      ${replay ? replayHtml(state) : ''}
-      ${notice ? `<p class="toast">${esc(notice)} <button data-act="close-notice">확인</button></p>` : ''}
+    const vars = `--cx:${LAYOUT.centerX}%;--cy:${LAYOUT.centerY}%;--gun:${LAYOUT.revolver}%;--seat:${LAYOUT.seat}%`;
+    const left = pub.phase === 'lobby' ? lobbyLeft(pub, qrImage, joined) : playLeft(state);
+    const right = pub.phase === 'lobby' ? lobbyRight(pub) : playRight(state);
+    return `<div class="stage">
+      <aside class="side side-left">
+        ${notice ? `<p class="toast">${esc(notice)} <button data-act="close-notice">확인</button></p>` : ''}
+        ${replay ? replayHtml(state) : left}
+      </aside>
+      <div class="board-slot">
+        <div class="board" style="${vars}">
+          <img class="board-bg" src="${ASSET.boardBg}" alt="">
+          ${seatsHtml(pub)}
+          ${
+            pub.phase === 'lobby'
+              ? ''
+              : `<img class="revolver" src="${ASSET.revolver}" alt="총구" style="transform: translate(-50%, -50%) rotate(${angle}deg)">`
+          }
+        </div>
+      </div>
+      <aside class="side side-right">${right}</aside>
     </div>`;
   }
 }
@@ -130,7 +139,6 @@ function seatsHtml(pub: PublicState): string {
   return pub.seats
     .map((seat, index) => {
       const pos = seatCenter(index);
-      const nudge = seatLabelNudge(index);
       const out = pub.firing?.eliminated.includes(index) ?? false;
       const safe = pub.firing?.survivors.includes(index) ?? false;
       const current = pub.currentTurn === index && (pub.phase === 'playing' || pub.phase === 'paused');
@@ -149,58 +157,54 @@ function seatsHtml(pub: PublicState): string {
         : safe
           ? `<img class="seat-mark" src="${ASSET.markSurvive}" alt="생존">`
           : '';
-      const info =
-        pub.phase === 'lobby'
-          ? seat.joined
-            ? '입장'
-            : '빈 자리'
-          : chamberWord(pub.publicChambers[index]);
-      const stars =
-        pub.stars[index] > 0
-          ? `<small class="stars"><img src="${ASSET.markSurvive}" alt=""> ${pub.stars[index]}</small>`
-          : '';
+      const ang = ((-90 + index * 60) * Math.PI) / 180;
+      const ox = (Math.cos(ang) * 64).toFixed(2);
+      const oy = (Math.sin(ang) * 64).toFixed(2);
       return `<div class="${classes}" style="left:${pos.x}%;top:${pos.y}%">
-        <img class="badge" src="${ASSET.seats[index]}" alt="">
+        <img class="badge" src="${ASSET.seats[index]}" alt="${index + 1}번 ${esc(seat.name)}">
         ${mark}
-        <div class="tag" style="left:calc(50% + ${nudge.x}%);top:calc(50% + ${nudge.y}%)">
-          <b>${index + 1}</b>
-          <span>${esc(seat.name)}</span>
-          <em>${info}</em>
-          ${stars}
-        </div>
+        <span class="seat-no" style="left:calc(50% + ${ox}%);top:calc(50% + ${oy}%)">${index + 1}</span>
       </div>`;
     })
     .join('');
 }
 
-function lobbyCard(pub: PublicState, qrImage: string, joined: number): string {
+function lobbyLeft(pub: PublicState, qrImage: string, joined: number): string {
+  return `<div class="lobby-code">
+      <img data-qr src="${qrImage}" alt="입장용 QR 코드">
+      <p>방 코드</p>
+      <strong data-room-code>${esc(pub.roomCode)}</strong>
+      <span class="join-url">${esc(roomUrl(pub.roomCode))}</span>
+    </div>
+    <p class="joined" data-joined-count>${joined}/6 자리가 찼습니다</p>
+    <button class="primary big" data-act="start" ${joined === 6 ? '' : 'disabled'}>시작</button>
+    <p class="talk">${TALK_RULE}</p>`;
+}
+
+function lobbyRight(pub: PublicState): string {
   const rows = pub.seats
     .map(
       (seat, index) => `<label class="seat-edit">
         <img src="${ASSET.seats[index]}" alt="">
         <input id="name-${index}" data-name-seat="${index}" maxlength="12" value="${esc(seat.name)}" aria-label="${index + 1}번 모둠 이름">
-        <em>${seat.joined ? '입장' : '대기'}</em>
-        ${seat.joined ? `<button type="button" data-act="release" data-seat="${index}">비우기</button>` : ''}
+        <span class="seat-meta">
+          <em>${seat.joined ? '입장' : '대기'}</em>
+          ${seat.joined ? `<button type="button" data-act="release" data-seat="${index}">비우기</button>` : ''}
+        </span>
       </label>`,
     )
     .join('');
-  return `<section class="lobby-card">
-    <div class="lobby-code">
-      <img data-qr src="${qrImage}" alt="입장용 QR 코드">
-      <div>
-        <p>방 코드</p>
-        <strong data-room-code>${esc(pub.roomCode)}</strong>
-        <span class="join-url">${esc(roomUrl(pub.roomCode))}</span>
-      </div>
-    </div>
-    <p class="joined" data-joined-count>${joined}/6 자리가 찼습니다</p>
-    <div class="name-grid">${rows}</div>
-    <button class="primary big" data-act="start" ${joined === 6 ? '' : 'disabled'}>시작</button>
-    <p class="talk">${TALK_RULE}</p>
-  </section>`;
+  return `<h2>모둠 입장</h2><div class="name-grid">${rows}</div>`;
 }
 
-function playHud(state: GameState): string {
+function seatInfo(pub: PublicState, index: number): string {
+  if (pub.phase === 'lobby') return pub.seats[index].joined ? '입장' : '대기';
+  if (pub.firing?.eliminated.includes(index)) return '아웃';
+  if (pub.firing?.survivors.includes(index)) return '생존';
+  return chamberWord(pub.publicChambers[index]);
+}
+
+function playLeft(state: GameState): string {
   const pub = state.public;
   const clock = clockOf(pub, Date.now());
   const turnName = pub.seats[pub.currentTurn]?.name ?? '';
@@ -217,27 +221,51 @@ function playHud(state: GameState): string {
   const log = pub.eventLog
     .slice()
     .reverse()
-    .slice(0, 8)
+    .slice(0, 4)
     .map((event) => `<li>${esc(event.text)}</li>`)
     .join('');
-  const controls =
-    pub.phase === 'ended'
-      ? `<button data-act="replay">다시보기</button><button class="primary" data-act="rematch">다음 판 준비</button>`
-      : `<button data-act="${pub.phase === 'paused' ? 'resume' : 'pause'}">${pub.phase === 'paused' ? '계속' : '일시정지'}</button>
-         <button data-act="extend">30초 연장</button>
-         <button data-act="force-pass">강제 패스</button>`;
-  return `<aside class="hud hud-turn">
-      <p class="phase">${phaseLabel}</p>
-      <h2>${esc(banner)}</h2>
-      ${
-        clock
-          ? `<div class="clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b><span>초</span><i data-clock-bar style="width:${clock.ratio * 100}%"></i></div>`
-          : '<div class="clock quiet" data-clock></div>'
-      }
-      <p class="last" data-last-event>${esc(pub.lastEvent?.text ?? '행동을 기다립니다')}</p>
-    </aside>
-    <aside class="hud hud-log"><ol>${log}</ol><p class="talk">옆자리만 작게 말하기</p></aside>
-    <aside class="hud hud-controls">${controls}</aside>`;
+  return `<p class="phase">${phaseLabel}</p>
+    <h2>${esc(banner)}</h2>
+    ${
+      clock
+        ? `<div class="clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b><span>초</span><i data-clock-bar style="width:${clock.ratio * 100}%"></i></div>`
+        : '<div class="clock quiet" data-clock></div>'
+    }
+    <p class="last" data-last-event>${esc(pub.lastEvent?.text ?? '행동을 기다립니다')}</p>
+    <div class="log"><ol>${log}</ol></div>
+    <p class="talk">옆자리만 작게 말하기</p>`;
+}
+
+function playRight(state: GameState): string {
+  const pub = state.public;
+  const rows = pub.seats
+    .map((seat, index) => {
+      const current = pub.currentTurn === index && (pub.phase === 'playing' || pub.phase === 'paused');
+      const stars =
+        pub.stars[index] > 0
+          ? `<small class="stars"><img src="${ASSET.markSurvive}" alt=""> ${pub.stars[index]}</small>`
+          : '';
+      return `<div class="seat-status${current ? ' is-now' : ''}">
+        <img src="${ASSET.seats[index]}" alt="">
+        <span><b>${index + 1}</b> ${esc(seat.name)}</span>
+        <em>${seatInfo(pub, index)}</em>
+        ${stars}
+      </div>`;
+    })
+    .join('');
+  return `<h2>자리 상태</h2>
+    <div class="status-list">${rows}</div>
+    <div class="side-controls">${controls(pub)}</div>`;
+}
+
+function controls(pub: PublicState): string {
+  if (pub.phase === 'ended') {
+    return `<button data-act="replay">다시보기</button><button class="primary" data-act="rematch">다음 판 준비</button>`;
+  }
+  if (pub.phase === 'firing') return `<p class="talk">결과를 교실 화면에서 확인합니다.</p>`;
+  return `<button data-act="${pub.phase === 'paused' ? 'resume' : 'pause'}">${pub.phase === 'paused' ? '계속' : '일시정지'}</button>
+    <button data-act="extend">30초 연장</button>
+    <button data-act="force-pass">강제 패스</button>`;
 }
 
 function endedLine(pub: PublicState): string {
@@ -252,13 +280,13 @@ function replayHtml(state: GameState): string {
   const truth = state.secret.chambers
     .map((bullet, index) => `${index + 1}번 ${bullet ? '탄환' : '빈칸'}`)
     .join(' · ');
-  return `<section class="replay">
+  return `<div class="replay">
     <h2>호스트 다시보기</h2>
     <p class="warn">이 화면은 학생에게 보이지 않게 하세요. 조작 내역은 여기서만 보입니다.</p>
     <p>약실: ${esc(truth)}. 마지막 적립 ${state.secret.tamperPool}/${COSTS.tamperGoal}.</p>
     <ol>${lines}</ol>
     <button data-act="replay">닫기</button>
-  </section>`;
+  </div>`;
 }
 
 function paintClock(el: HTMLElement, state: GameState | null) {
