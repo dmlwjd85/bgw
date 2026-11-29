@@ -53,7 +53,7 @@
             ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
             ".write": "auth != null && auth.uid === $uid",
             "name": {
-              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8 && newData.val() == newData.val().trim() && !newData.val().contains('\\n') && !newData.val().contains('\\r') && !newData.val().contains('\\t')"
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8 && newData.val().matches(/^[^ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff\u000b\u000c](.*[^ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff\u000b\u000c])?$/) && !newData.val().contains('\\n') && !newData.val().contains('\\r') && !newData.val().contains('\\t') && !newData.val().contains('\\u2028') && !newData.val().contains('\\u2029')"
             },
             "at": {
               ".validate": "newData.isNumber()"
