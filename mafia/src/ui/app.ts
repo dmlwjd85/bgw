@@ -1,13 +1,19 @@
+import { preloadArt, sceneSrc } from '../assets';
+import { MansionAudio } from '../audio/mansion';
 import { connectHost, connectPlayer } from '../sync';
 import { mountHost } from './host-view';
 import { mountPlayer } from './player-view';
-import { mansionSvg } from './markup';
+import { mountRain } from './rain';
 
 export function boot(root: HTMLElement) {
+  preloadArt();
   let cleanup = () => {};
+  let homeAudio: MansionAudio | null = null;
 
   const go = () => {
     cleanup();
+    homeAudio?.stop();
+    homeAudio = null;
     cleanup = () => {};
     const params = new URLSearchParams(location.search);
     const room = params.get('room');
@@ -21,7 +27,15 @@ export function boot(root: HTMLElement) {
     }
     root.className = 'screen screen-home';
     root.innerHTML = homeHtml();
+    mountRain(root.querySelector('canvas[data-rain]'), 'lobby');
+    homeAudio = new MansionAudio();
+    homeAudio.onFlash = () => {
+      root.querySelector('[data-flash]')?.classList.add('is-on');
+      window.setTimeout(() => root.querySelector('[data-flash]')?.classList.remove('is-on'), 160);
+    };
+    homeAudio.setScene('lobby');
     root.onclick = (event) => {
+      homeAudio?.unlock();
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (target?.dataset.act === 'go-host') location.hash = '#host';
       if (target?.dataset.act === 'go-play') location.hash = '#play';
@@ -47,12 +61,16 @@ export function boot(root: HTMLElement) {
 }
 
 function homeHtml(): string {
-  return `<section class="title-screen">
-    <div class="mansion">${mansionSvg()}</div>
+  return `<section class="title-screen scene-lobby" data-scene="lobby">
+    <div class="backdrop"><img class="backdrop-art" src="${sceneSrc('lobby')}" alt=""></div>
+    <canvas class="rain" data-rain aria-hidden="true"></canvas>
+    <div class="flash" data-flash></div>
+    <div class="scan"></div>
+    <div class="vignette"></div>
     <div class="title-copy">
       <p class="eyebrow">삼봉초 6학년 · 12명</p>
       <h1>우리 반<br>마피아</h1>
-      <p>비 오는 밤의 낡은 저택. 교실 TV가 사회자이고, 직업은 자기 기기에서만 봅니다.</p>
+      <p>비 오는 밤, 언덕 위 벽돌 저택. 교실 TV가 사회자이고, 직업은 자기 기기에서만 봅니다.</p>
       <div class="home-actions">
         <button class="primary big" data-act="go-host">교실 화면 (선생님)</button>
         <button class="big" data-act="go-play">학생 입장</button>

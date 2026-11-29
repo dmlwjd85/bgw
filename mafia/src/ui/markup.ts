@@ -1,35 +1,9 @@
-import { ART } from '../assets';
 import { citizenCount, clockOf, tensionOf } from '../game/engine';
 import { roleName } from '../game/roles';
 import type { PublicState, SeatPublic } from '../game/types';
 import { seatIcon } from './icons';
+import { backdropHtml, sceneKey } from './scene';
 import { esc, phaseLabel } from './text';
-
-export function mansionSvg(): string {
-  const art = ART.mansion
-    ? `<img class="mansion-art" src="${esc(ART.mansion)}" alt="">`
-    : `<svg class="mansion-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="1600" height="900" fill="#141218"/>
-        <path d="M0 620 L180 470 L360 620 L540 430 L760 620 L980 390 L1240 620 L1420 500 L1600 620 V900 H0 Z" fill="#221e28"/>
-        <path d="M220 470 L460 250 L700 470" fill="#2a2432"/>
-        <path d="M860 390 L1120 180 L1400 390" fill="#2a2432"/>
-        <rect x="430" y="500" width="70" height="120" fill="#070608"/>
-        <rect x="1180" y="470" width="90" height="150" fill="#070608"/>
-        <path d="M40 700 C80 640 90 760 130 700 C170 640 160 780 220 700" fill="none" stroke="#1c1a20" stroke-width="18"/>
-        <path d="M1480 680 C1520 620 1510 760 1560 690" fill="none" stroke="#1c1a20" stroke-width="16"/>
-        <g class="window" transform="translate(980 250)">
-          <rect width="46" height="70" rx="8" fill="#5a3030"/>
-          <rect x="8" y="10" width="12" height="22" fill="#c47a70"/>
-        </g>
-        <g class="window dim" transform="translate(560 310)">
-          <rect width="36" height="54" rx="6" fill="#2a1c1c"/>
-        </g>
-      </svg>`;
-  const candles = ART.candle
-    ? `<img class="candle-art" src="${esc(ART.candle)}" alt="">`
-    : `<div class="candles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>`;
-  return `${art}${candles}`;
-}
 
 function chipState(seat: SeatPublic, inGame: boolean): string {
   if (!seat.joined) return '빈 자리';
@@ -116,7 +90,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
 
 function cylinderHtml(step: string): string {
   const cells = Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
-  return `<div class="cylinder ${step === 'spin' ? 'is-spin' : ''}" aria-hidden="true">${cells}</div>`;
+  return `<div class="cylinder ${step === 'spin' ? 'is-spin' : ''}" aria-label="탄창 여섯 칸">${cells}</div>`;
 }
 
 export function boardPocket(pub: PublicState, now: number, note = ''): string {
@@ -153,10 +127,13 @@ export function settingsHtml(pub: PublicState): string {
 
 export function stageFrame(inner: string, pub: PublicState, now: number, dark: boolean): string {
   const gloom = tensionOf(pub, now);
-  return `<div class="stage ${dark ? 'is-dark' : ''} ${pub.roulette?.step === 'shot' ? 'is-shot' : ''}" style="--gloom:${gloom.toFixed(3)}">
+  const key = sceneKey(pub);
+  return `<div class="stage scene-${key} ${dark ? 'is-dark' : ''} ${pub.roulette?.step === 'shot' ? 'is-shot' : ''}" data-scene="${key}" style="--gloom:${gloom.toFixed(3)}">
+    ${backdropHtml(key)}
     <canvas class="rain" data-rain aria-hidden="true"></canvas>
     <div class="flash" data-flash></div>
-    <div class="mansion">${mansionSvg()}</div>
+    <div class="scan"></div>
+    <div class="vignette"></div>
     <div class="scene-grid">${inner}</div>
     ${rosterHtml(pub)}
   </div>`;

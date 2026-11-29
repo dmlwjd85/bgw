@@ -1,11 +1,13 @@
 import QRCode from 'qrcode';
+import { sceneSrc } from '../assets';
 import { MansionAudio } from '../audio/mansion';
 import { startBlockReason, tensionOf, type ConfigPatch } from '../game/engine';
 import type { GameState } from '../game/types';
 import type { HostHandle } from '../sync/types';
 import { narrationHtml, settingsHtml, stageFrame, survivorHtml, voteHtml } from './markup';
+import { cycleRain, mountRain, rainLabel } from './rain';
+import { runMosaic } from './scene';
 import { esc } from './text';
-import { mountRain } from './rain';
 
 const VOLUME_KEY = 'mafia-volume';
 const MUTE_KEY = 'mafia-muted';
@@ -31,6 +33,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let lastScene = '';
   let lastStep = '';
   let lastRoulette = '';
+  let lastBackdrop = '';
 
   audio.onFlash = () => {
     el.querySelector('[data-flash]')?.classList.add('is-on');
@@ -51,6 +54,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       muted = !muted;
       audio.setMuted(muted);
       localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+      draw();
+    }
+    if (act === 'rain') {
+      cycleRain();
       draw();
     }
     if (target.dataset.release != null) host.release(Number(target.dataset.release));
@@ -112,7 +119,13 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       next?.focus();
       if (caret != null && next && next.type !== 'number') next.setSelectionRange(caret, caret);
     }
-    mountRain(el.querySelector('canvas[data-rain]'));
+    const painted = el.querySelector<HTMLElement>('.stage, .title-screen');
+    const backdrop = painted?.dataset.scene ?? 'lobby';
+    if (painted && backdrop !== lastBackdrop) {
+      if (lastBackdrop) runMosaic(painted);
+      lastBackdrop = backdrop;
+    }
+    mountRain(el.querySelector('canvas[data-rain]'), backdrop);
     const code = state?.public.roomCode;
     if (code && code !== qrCode) {
       qrCode = code;
@@ -129,14 +142,19 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   }
 
   function createHtml(): string {
-    return `<section class="title-screen">
-      <div class="mansion">${mansionQuiet()}</div>
+    return `<section class="title-screen scene-lobby" data-scene="lobby">
+      ${lobbyArt()}
+      <canvas class="rain" data-rain aria-hidden="true"></canvas>
+      <div class="flash" data-flash></div>
+      <div class="scan"></div>
+      <div class="vignette"></div>
       <div class="title-copy">
         <p class="eyebrow">삼봉초 6학년</p>
         <h1>우리 반 마피아</h1>
         <p>교실 TV가 사회자입니다. 학생은 자기 기기에서만 직업을 봅니다.</p>
         <button class="primary big" data-act="create-room">방 만들기</button>
         <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
+        ${soundHtml()}
       </div>
     </section>`;
   }
@@ -191,6 +209,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   function soundHtml(): string {
     return `<div class="sound">
       <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
+      <button type="button" data-act="rain">${rainLabel()}</button>
       <label>TV 볼륨 <input data-volume type="range" min="0" max="100" value="${volume}"></label>
     </div>`;
   }
@@ -206,9 +225,25 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   }
 
   function syncAudio(state: GameState | null) {
-    if (!state) return;
+    if (!state) {
+      if (lastScene !== 'lobby') {
+        lastScene = 'lobby';
+        audio.unlock();
+        audio.setScene('lobby');
+      }
+      return;
+    }
     const phase = state.public.phase;
-    const scene = phase === 'night' || phase === 'reveal' || phase === 'morning' ? 'night' : phase === 'day' || phase === 'vote' ? 'day' : phase === 'roulette' ? 'roulette' : phase === 'ended' ? 'ended' : 'idle';
+    const scene =
+      phase === 'lobby'
+        ? 'lobby'
+        : phase === 'night' || (phase === 'ended' && state.public.winner === 'mafia')
+          ? 'night'
+          : phase === 'day' || phase === 'vote' || phase === 'reveal'
+            ? 'day'
+            : phase === 'roulette'
+              ? 'roulette'
+              : 'ended';
     if (scene !== lastScene) {
       lastScene = scene;
       audio.unlock();
@@ -265,6 +300,6 @@ function clockOfSafe(state: GameState): { text: string; ratio: number } | null {
   return { text: String(Math.ceil(left / 1000)), ratio: Math.min(1, left / duration) };
 }
 
-function mansionQuiet(): string {
-  return `<svg class="mansion-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1600" height="900" fill="#100e12"/><path d="M220 640 L460 300 L700 640" fill="#0c0b0e"/><path d="M900 640 L1140 220 L1400 640" fill="#0c0b0e"/></svg>`;
+function lobbyArt(): string {
+  return `<div class="backdrop" data-scene="lobby"><img class="backdrop-art" src="${sceneSrc('lobby')}" alt=""></div>`;
 }

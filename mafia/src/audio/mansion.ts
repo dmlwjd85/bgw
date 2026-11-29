@@ -10,7 +10,7 @@ export class MansionAudio {
   private thunderTimer = 0;
   private cylinderTimer = 0;
   private bpm = 0;
-  private scene: 'idle' | 'night' | 'day' | 'roulette' | 'ended' = 'idle';
+  private scene: 'idle' | 'lobby' | 'night' | 'day' | 'roulette' | 'ended' = 'idle';
   onFlash: (() => void) | null = null;
 
   setVolume(value: number) {
@@ -33,12 +33,12 @@ export class MansionAudio {
     this.startBeds();
   }
 
-  setScene(scene: 'idle' | 'night' | 'day' | 'roulette' | 'ended') {
+  setScene(scene: 'idle' | 'lobby' | 'night' | 'day' | 'roulette' | 'ended') {
     this.scene = scene;
     this.ensure();
     this.startBeds();
     if (scene !== 'day') this.setHeart(0);
-    if (scene === 'night') this.scheduleThunder();
+    if (scene === 'night' || scene === 'lobby') this.scheduleThunder();
     else this.stopThunder();
     if (scene !== 'roulette') this.stopCylinder();
   }
@@ -186,7 +186,7 @@ export class MansionAudio {
       low.start();
       wide.start();
     }
-    const rain = this.scene === 'ended' ? 0.04 : this.scene === 'day' ? 0.08 : 0.16;
+    const rain = this.scene === 'ended' || this.scene === 'roulette' ? 0.03 : this.scene === 'day' ? 0.08 : 0.16;
     const drone = this.scene === 'ended' ? 0.03 : 0.05;
     this.rainGain.gain.setTargetAtTime(rain, ctx.currentTime, 0.4);
     this.droneGain?.gain.setTargetAtTime(drone, ctx.currentTime, 0.4);
@@ -229,7 +229,7 @@ export class MansionAudio {
     const wait = 8000 + Math.random() * 14000;
     this.thunderTimer = window.setTimeout(() => {
       this.thunderTimer = 0;
-      if (this.scene === 'night') {
+      if (this.scene === 'night' || this.scene === 'lobby') {
         this.thunder();
         this.scheduleThunder();
       }
