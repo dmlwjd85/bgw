@@ -1,0 +1,58 @@
+/** 대기실 빗방울. 움직임 줄이기를 켜거나 약한 기기면 적게 그린다. */
+export function rainDensity(): number {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
+  const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const cores = navigator.hardwareConcurrency ?? 8;
+  if (save || cores <= 4) return 40;
+  return 110;
+}
+
+export function mountRain(canvas: HTMLCanvasElement | null): () => void {
+  if (!canvas) return () => {};
+  const count = rainDensity();
+  if (count <= 0) {
+    canvas.remove();
+    return () => {};
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return () => {};
+  const drops = Array.from({ length: count }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    z: 0.6 + Math.random() * 1.4,
+  }));
+  let frame = 0;
+  let running = true;
+  const fit = () => {
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(rect.width));
+    const height = Math.max(1, Math.floor(rect.height));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+  };
+  const draw = () => {
+    if (!running || !canvas.isConnected) return;
+    fit();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(214, 222, 232, 0.55)';
+    for (const drop of drops) {
+      drop.y += 0.012 * drop.z;
+      if (drop.y > 1.05) {
+        drop.y = -0.05;
+        drop.x = Math.random();
+      }
+      const x = Math.round(drop.x * canvas.width);
+      const y = Math.round(drop.y * canvas.height);
+      const len = Math.round(8 * drop.z);
+      ctx.fillRect(x, y, 2, len);
+    }
+    frame = requestAnimationFrame(draw);
+  };
+  frame = requestAnimationFrame(draw);
+  return () => {
+    running = false;
+    cancelAnimationFrame(frame);
+  };
+}

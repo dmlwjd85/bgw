@@ -1,7 +1,9 @@
+import { audioBarHtml, onAudioControl } from '../audio/mansion';
 import { ASSET } from '../assets';
 import { connectHost, connectPlayer } from '../sync';
 import { mountHost } from './host-view';
 import { mountPlayer } from './player-view';
+import { mountRain } from './rain';
 
 export function boot(root: HTMLElement) {
   let cleanup = () => {};
@@ -21,10 +23,20 @@ export function boot(root: HTMLElement) {
     }
     root.className = 'screen screen-home';
     root.innerHTML = homeHtml();
+    const stopRain = mountRain(root.querySelector('canvas.rain'));
+    cleanup = stopRain;
     root.onclick = (event) => {
+      if (onAudioControl(event)) {
+        const button = root.querySelector<HTMLButtonElement>('[data-audio="mute"]');
+        if (button && event.target === button) return;
+        return;
+      }
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (target?.dataset.act === 'go-host') location.hash = '#host';
       if (target?.dataset.act === 'go-play') location.hash = '#play';
+    };
+    root.oninput = (event) => {
+      onAudioControl(event);
     };
   };
 
@@ -48,8 +60,10 @@ export function boot(root: HTMLElement) {
 
 function homeHtml(): string {
   return `<section class="title-screen">
-    <img class="title-bg" src="${ASSET.titleBg}" alt="">
-    <div class="title-copy">
+    <img class="title-bg" src="${ASSET.lobby}" alt="">
+    <canvas class="rain" aria-hidden="true"></canvas>
+    <div class="scanlines"></div>
+    <div class="title-copy pixel-panel">
       <p class="eyebrow">삼봉초 6학년 · 6모둠</p>
       <h1>우리 반<br>러시안 룰렛</h1>
       <p>교실 TV에는 보드판, 모둠 기기에서는 조사와 선택을 합니다.</p>
@@ -57,6 +71,7 @@ function homeHtml(): string {
         <button class="primary big" data-act="go-host">교실 화면 (선생님)</button>
         <button class="big" data-act="go-play">모둠 입장</button>
       </div>
+      ${audioBarHtml()}
     </div>
   </section>`;
 }
