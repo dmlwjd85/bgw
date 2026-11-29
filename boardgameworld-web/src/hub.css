@@ -1,0 +1,175 @@
+@font-face {
+  font-family: "DungGeunMo";
+  src: url("./fonts/dunggeunmo.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.hub {
+  --ink: #fff8ee;
+  --brown: #3a2418;
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.8rem;
+  padding: 1rem 1.2rem 0.7rem;
+  box-sizing: border-box;
+  color: var(--ink);
+  font-family: "DungGeunMo", "Apple SD Gothic Neo", sans-serif;
+  font-weight: 400;
+  word-break: keep-all;
+  background:
+    linear-gradient(180deg, rgba(8, 6, 10, 0.55), rgba(8, 6, 10, 0.82)),
+    #100c0b;
+}
+
+.hub-head, .hub-foot, .card-name, .card-blurb, .card-meta, .card-go, .hub-classic {
+  white-space: nowrap;
+}
+
+.hub-head { text-align: center; }
+.hub-kicker {
+  margin: 0;
+  color: #f0d7a2;
+  font-size: clamp(0.75rem, 1.6vh, 1rem);
+}
+.hub-head h1 {
+  margin: 0.1rem 0 0;
+  font-size: clamp(1.5rem, 4.2vh, 3.2rem);
+  font-weight: 400;
+  line-height: 1.15;
+  text-shadow: 0 2px 0 #000;
+}
+
+.hub-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(9rem, 0.62fr);
+  gap: 0.9rem;
+}
+
+.card {
+  container-type: inline-size;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--ink);
+  box-shadow: 0 0 0 3px #1a100c, 0 0 0 6px #e7c27a;
+  background: #1a120e center / cover no-repeat;
+}
+.card:focus-visible {
+  outline: 4px solid #fff1c9;
+  outline-offset: 3px;
+}
+.card-art, .card-art-side {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.card-art-side {
+  left: 58%;
+  opacity: 0.9;
+  mask-image: linear-gradient(90deg, transparent, #000 28%);
+}
+.card-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 20%, rgba(0, 0, 0, 0.78) 100%);
+  pointer-events: none;
+}
+.card-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.28rem;
+  padding: 0.9rem 0.85rem 0.85rem;
+  background: rgba(10, 7, 6, 0.78);
+}
+.card-name {
+  font-size: clamp(1.2rem, 9cqw, 2.5rem);
+  line-height: 1.15;
+  text-shadow: 0 2px 0 #000;
+}
+.card-blurb, .card-meta {
+  margin: 0;
+  font-size: clamp(0.72rem, 3.5cqw, 1rem);
+  line-height: 1.25;
+  color: #fff6ea;
+  text-shadow: 0 1px 0 #000;
+}
+.card-go {
+  justify-self: start;
+  margin-top: 0.35rem;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  background: #8d3a32;
+  color: #fff8ee;
+  box-shadow: 0 0 0 3px #1a100c;
+  font-size: clamp(0.9rem, 4cqw, 1.15rem);
+}
+
+.card-pastel {
+  background:
+    radial-gradient(circle at 18% 18%, #ffe08a 0 18%, transparent 19%),
+    radial-gradient(circle at 78% 22%, #ffb4d0 0 16%, transparent 17%),
+    radial-gradient(circle at 60% 70%, #b7f0d8 0 22%, transparent 23%),
+    linear-gradient(160deg, #fff7fb, #ffe8c2);
+  color: #3a2418;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px #ff8fab;
+}
+.card-pastel .card-shade { display: none; }
+.card-pastel .card-copy { background: rgba(255, 248, 240, 0.9); }
+.card-pastel .card-name,
+.card-pastel .card-blurb,
+.card-pastel .card-meta {
+  color: #3a2418;
+  text-shadow: none;
+}
+.card-pastel .card-go { background: #ff6b8a; color: #fff; }
+
+.card-soon {
+  opacity: 0.5;
+  background: #2a2420;
+  box-shadow: 0 0 0 3px #1a100c, 0 0 0 6px #8d7a62;
+  cursor: default;
+}
+.card-soon .card-go { background: #4a4038; }
+
+.hub-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: center;
+  min-width: 0;
+  font-size: clamp(0.68rem, 1.5vh, 0.85rem);
+  color: #f0e2d0;
+}
+.hub-classic { color: #f0d7a2; }
+.hub-credit { flex: none; }
+
+@media (max-width: 860px) {
+  .hub {
+    height: auto;
+    overflow: auto;
+    padding-bottom: 1rem;
+  }
+  .hub-grid { grid-template-columns: 1fr; }
+  .card { min-height: 34vh; height: auto; }
+  .card-soon { min-height: 18vh; }
+  .hub-foot { flex-direction: column; align-items: flex-start; }
+}
