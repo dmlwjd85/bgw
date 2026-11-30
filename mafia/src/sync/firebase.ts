@@ -15,6 +15,7 @@ import {
   renameSeat,
   returnToLobby,
   setConfig,
+  setSeatReady,
   skipPhase,
   startGame,
   tick,
@@ -25,6 +26,7 @@ import {
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
 import type { FirebaseSettings } from './config';
 import { noUndef, padList } from './fb-clean';
+import { applyNamePick, seatIndexOfUid } from './name-pick';
 import { privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle, SecretView } from './types';
 
@@ -64,7 +66,9 @@ export class FirebaseHost implements HostHandle {
   private queue: Promise<void> = Promise.resolve();
   private seenIconAt = new Map<string, number>();
   private seenNameAt = new Map<string, number>();
+  private seenReadyAt = new Map<string, number>();
   private seenActionAt = new Map<string, number>();
+  private seenLeaveAt = new Map<string, number>();
 
   constructor(settings: FirebaseSettings) {
     this.app = initializeApp(settings, 'mafia-host');
@@ -147,7 +151,7 @@ export class FirebaseHost implements HostHandle {
       return;
     }
     this.state = res.state;
-    this.tell('이름을 저장했습니다.');
+    this.tell('정해졌어요');
     this.enqueue();
   }
 
@@ -167,7 +171,7 @@ export class FirebaseHost implements HostHandle {
     const uid = this.seatUids[seat];
     this.seatUids[seat] = null;
     this.state = releaseSeat(this.state, seat);
-    if (uid) void remove(ref(this.db, `mafiaRooms/${this.state.public.roomCode}/players/${uid}`));
+    if (uid) void this.forgetPlayer(this.state.public.roomCode, uid);
     this.enqueue();
   }
 
@@ -240,7 +244,11 @@ export class FirebaseHost implements HostHandle {
     for (const stop of this.stops) stop();
     this.stops = [];
     const joins = onChildAdded(ref(this.db, `mafiaRooms/${code}/joinRequests`), (snap) => {
-      void this.takeJoin(code, snap.key ?? '', snap.val());
+      this.queue = this.queue
+        .then(() => this.takeJoin(code, snap.key ?? '', snap.val()))
+        .catch((err: unknown) => {
+          this.tell(err instanceof Error ? err.message : '입장을 처리하지 못했습니다.');
+        });
     });
     const actions = onValue(ref(this.db, `mafiaRooms/${code}/actions`), (snap) => {
       const all = snap.val() as Record<string, { type?: string; target?: number; at?: number }> | null;
@@ -257,7 +265,19 @@ export class FirebaseHost implements HostHandle {
       if (!all) return;
       for (const [uid, raw] of Object.entries(all)) this.queueName(code, uid, String(raw?.name ?? ''), Number(raw?.at));
     });
-    this.stops.push(() => joins(), () => actions(), () => icons(), () => names());
+    const readies = onValue(ref(this.db, `mafiaRooms/${code}/readyPicks`), (snap) => {
+      const all = snap.val() as Record<string, { ready?: boolean; at?: number }> | null;
+      if (!all) return;
+      for (const [uid, raw] of Object.entries(all)) this.queueReady(code, uid, raw?.ready === true, Number(raw?.at));
+    });
+    const leaves = onChildAdded(ref(this.db, `mafiaRooms/${code}/leaveRequests`), (snap) => {
+      this.queue = this.queue
+        .then(() => this.takeLeave(code, snap.key ?? '', snap.val()))
+        .catch((err: unknown) => {
+          this.tell(err instanceof Error ? err.message : '나가기를 처리하지 못했습니다.');
+        });
+    });
+    this.stops.push(() => joins(), () => actions(), () => icons(), () => names(), () => readies(), () => leaves());
   }
 
   private queueName(code: string, uid: string, name: string, at: number) {
@@ -267,22 +287,41 @@ export class FirebaseHost implements HostHandle {
         if (!this.state || this.state.public.roomCode !== code) return;
         if (this.seenNameAt.get(uid) === at) return;
         this.seenNameAt.set(uid, at);
-        const seat = this.seatUids.indexOf(uid);
+        this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
+        const res = applyNamePick(this.state, this.seatUids, uid, name);
+        await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.notice);
+        if (!res.applied) return;
+        this.state = res.state;
+        await this.flush();
+      })
+      .catch((err: unknown) => {
+        this.tell(err instanceof Error ? err.message : '이름을 저장하지 못했습니다.');
+      });
+  }
+
+  private queueReady(code: string, uid: string, ready: boolean, at: number) {
+    if (!uid || !Number.isFinite(at)) return;
+    this.queue = this.queue
+      .then(async () => {
+        if (!this.state || this.state.public.roomCode !== code) return;
+        if (this.seenReadyAt.get(uid) === at) return;
+        this.seenReadyAt.set(uid, at);
+        this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
+        const seat = seatIndexOfUid(this.seatUids, uid);
         if (seat < 0) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
           return;
         }
-        const res = renameSeat(this.state, seat, name);
+        const res = setSeatReady(this.state, seat, ready);
         if (res.error) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
           return;
         }
         this.state = res.state;
-        await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '이름을 저장했습니다.');
         await this.flush();
       })
       .catch((err: unknown) => {
-        this.tell(err instanceof Error ? err.message : '이름을 저장하지 못했습니다.');
+        this.tell(err instanceof Error ? err.message : '준비를 저장하지 못했습니다.');
       });
   }
 
@@ -293,7 +332,8 @@ export class FirebaseHost implements HostHandle {
         if (!this.state || this.state.public.roomCode !== code) return;
         if (this.seenIconAt.get(uid) === at) return;
         this.seenIconAt.set(uid, at);
-        const seat = this.seatUids.indexOf(uid);
+        this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
+        const seat = seatIndexOfUid(this.seatUids, uid);
         if (seat < 0) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
           return;
@@ -320,7 +360,8 @@ export class FirebaseHost implements HostHandle {
         if (this.seenActionAt.get(uid) === at) return;
         this.seenActionAt.set(uid, at);
         await remove(ref(this.db, `mafiaRooms/${code}/actions/${uid}`));
-        const seat = this.seatUids.indexOf(uid);
+        this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
+        const seat = seatIndexOfUid(this.seatUids, uid);
         if (seat < 0) return;
         const type = raw.type === 'vote' ? 'vote' : raw.type === 'night' ? 'night' : null;
         if (!type) return;
@@ -339,6 +380,7 @@ export class FirebaseHost implements HostHandle {
 
   private async takeJoin(code: string, uid: string, raw: { seat?: number; token?: string; name?: string } | null) {
     if (!this.state || !raw?.token || this.state.public.roomCode !== code) return;
+    this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
     const res = joinSeat(this.state, Number(raw.seat), raw.token, raw.name ?? '');
     await remove(ref(this.db, `mafiaRooms/${code}/joinRequests/${uid}`));
     if (res.error) {
@@ -348,6 +390,45 @@ export class FirebaseHost implements HostHandle {
     this.seatUids[res.seat] = uid;
     this.state = res.state;
     this.enqueue();
+  }
+
+  private async takeLeave(code: string, uid: string, raw: { token?: string; at?: number } | null) {
+    if (!this.state || this.state.public.roomCode !== code) return;
+    await remove(ref(this.db, `mafiaRooms/${code}/leaveRequests/${uid}`));
+    const at = Number(raw?.at);
+    if (uid && Number.isFinite(at)) {
+      if (this.seenLeaveAt.get(uid) === at) return;
+      this.seenLeaveAt.set(uid, at);
+    }
+    this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
+    const seat = seatIndexOfUid(this.seatUids, uid);
+    if (seat < 0) {
+      await this.forgetPlayer(code, uid);
+      return;
+    }
+    if (this.state.public.phase !== 'lobby') {
+      await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '게임이 시작된 뒤에는 나갈 수 없습니다.');
+      return;
+    }
+    if (raw?.token && this.state.seatTokens[seat] && raw.token !== this.state.seatTokens[seat]) {
+      await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '자리를 비우지 못했습니다.');
+      return;
+    }
+    this.seatUids[seat] = null;
+    this.state = releaseSeat(this.state, seat);
+    await this.forgetPlayer(code, uid);
+    this.enqueue();
+  }
+
+  private async forgetPlayer(code: string, uid: string) {
+    await Promise.all([
+      remove(ref(this.db, `mafiaRooms/${code}/players/${uid}`)),
+      remove(ref(this.db, `mafiaRooms/${code}/namePicks/${uid}`)),
+      remove(ref(this.db, `mafiaRooms/${code}/iconPicks/${uid}`)),
+      remove(ref(this.db, `mafiaRooms/${code}/readyPicks/${uid}`)),
+      remove(ref(this.db, `mafiaRooms/${code}/leaveRequests/${uid}`)),
+      remove(ref(this.db, `mafiaRooms/${code}/actions/${uid}`)),
+    ]);
   }
 
   private enqueue() {
@@ -374,6 +455,7 @@ export class FirebaseHost implements HostHandle {
       ...state.secret,
       roles: padList(state.secret.roles, SEAT_COUNT, null),
       picks: padList(state.secret.picks, SEAT_COUNT, null),
+      acks: padList(state.secret.acks, SEAT_COUNT, null),
       doctorLast: padList(state.secret.doctorLast, SEAT_COUNT, null),
       votes: padList(state.secret.votes, SEAT_COUNT, null),
       seatTokens: padList(state.seatTokens, SEAT_COUNT, null),
@@ -493,7 +575,13 @@ export class FirebasePlayer implements PlayerHandle {
       const timer = setTimeout(() => finish('자리 입장 응답이 없습니다.'), 5000);
       const stopPrivate = onValue(ref(this.db, `mafiaRooms/${this.code}/players/${this.uid}`), (snap) => {
         const value = privateFromRtdb(snap.val());
-        if (!value) return;
+        if (!value) {
+          if (this.self?.joined) {
+            this.self = { ...this.self, joined: false };
+            this.emitSecret();
+          }
+          return;
+        }
         this.self = value;
         this.syncExtra();
         this.emitSecret();
@@ -532,6 +620,23 @@ export class FirebasePlayer implements PlayerHandle {
     if (!this.code || !this.uid) return;
     void set(ref(this.db, `mafiaRooms/${this.code}/namePicks/${this.uid}`), { name, at: Date.now() }).catch(() => {
       for (const cb of this.noticeCb) cb('이름을 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+    });
+  }
+
+  setReady(ready: boolean): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `mafiaRooms/${this.code}/readyPicks/${this.uid}`), { ready, at: Date.now() }).catch(() => {
+      for (const cb of this.noticeCb) cb('준비를 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+    });
+  }
+
+  leave(): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `mafiaRooms/${this.code}/leaveRequests/${this.uid}`), {
+      token: this.token,
+      at: Date.now(),
+    }).catch(() => {
+      for (const cb of this.noticeCb) cb('나가기를 보내지 못했습니다. 데이터베이스 규칙을 확인하세요.');
     });
   }
 

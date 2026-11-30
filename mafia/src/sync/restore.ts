@@ -25,6 +25,7 @@ function mergeSeat(row: unknown, fallback: SeatPublic): SeatPublic {
     joined: src.joined === true,
     alive: src.alive === true,
     icon: Number.isInteger(src.icon) ? (src.icon as number) : fallback.icon,
+    ready: src.ready === true,
   };
 }
 
@@ -70,6 +71,7 @@ export function restoreHostState(
     ...(secretRest as Partial<SecretState>),
     roles: padList(loadedSecret.roles, SEAT_COUNT, null),
     picks: padList(loadedSecret.picks, SEAT_COUNT, null),
+    acks: padList(loadedSecret.acks, SEAT_COUNT, null),
     doctorLast: padList(loadedSecret.doctorLast, SEAT_COUNT, null),
     votes: padList(loadedSecret.votes, SEAT_COUNT, null),
     history: asList(loadedSecret.history, defaults.history),
@@ -117,6 +119,7 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
     fellows: Array.isArray(src.fellows) ? src.fellows : src.fellows && typeof src.fellows === 'object' ? Object.assign([], src.fellows) : [],
     directive: src.directive ?? null,
     pick: src.pick ?? null,
+    ack: Number.isInteger(src.ack) ? (src.ack as number) : null,
     blockedTarget: src.blockedTarget ?? null,
     investigation: src.investigation ?? null,
     vote: src.vote ?? null,

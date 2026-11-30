@@ -23,6 +23,8 @@ export interface SeatPublic {
   alive: boolean;
   /** 1~18 */
   icon: number;
+  /** 대기실에서 학생이 시작해도 된다고 표시했는지. 게임이 시작되면 보지 않는다. */
+  ready: boolean;
 }
 
 export interface RoomConfig {
@@ -75,6 +77,8 @@ export interface PublicState {
   outcome: string;
   /** 드러난 표의 숫자만. 누가 던졌는지는 없다. */
   voteCounts: VoteCount[] | null;
+  /** 살아 있는 사람 가운데 표를 던진 수. 누구에게 줬는지는 없다. */
+  voteCast: number;
   revealShown: number;
   revealTotal: number;
   roulette: RoulettePublic | null;
@@ -131,6 +135,8 @@ export interface SecretState {
   history: JudgedDirective[];
   failCount: number;
   picks: (number | null)[];
+  /** 능력이 없는 사람이 밤에 고른 값. 판정에는 쓰지 않는다. */
+  acks: (number | null)[];
   doctorLast: (number | null)[];
   votes: (VoteBallot | null)[];
   /** 투표 시작 때 정한 마감 시각. 넘어가기로 일찍 닫아도 바뀌지 않는다. */
@@ -195,10 +201,12 @@ export interface PrivateState {
   alive: boolean;
   spectate: boolean;
   canAct: boolean;
-  actKind: 'none' | 'kill' | 'protect' | 'investigate' | 'vote';
+  actKind: 'none' | 'kill' | 'protect' | 'investigate' | 'vote' | 'ack';
   fellows: FellowView[];
   directive: { text: string; status: DirectiveStatus } | null;
   pick: number | null;
+  /** 더미 밤 확인에서 고른 자리. 판정에는 쓰지 않는다. */
+  ack: number | null;
   blockedTarget: number | null;
   investigation: InvestigationView | null;
   vote: number | null;

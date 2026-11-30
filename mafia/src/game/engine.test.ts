@@ -16,10 +16,12 @@ import {
   joinSeat,
   publicSnapshot,
   recommendRoles,
+  releaseSeat,
   renameSeat,
   returnToLobby,
   roleWarning,
   setConfig,
+  setSeatReady,
   skipPhase,
   startBlockReason,
   startGame,
@@ -27,6 +29,7 @@ import {
   hydrateGameState,
   forceAdvance,
   validateSeatName,
+  ABSTAIN_TARGET,
 } from './engine';
 import { recommendRoles as recommendFromRoles } from './roles';
 import type { DirectiveKind, GameState, RoleId } from './types';
@@ -49,8 +52,16 @@ function sit(count: number, config?: { mafia: number; police: number; doctor: nu
   return state;
 }
 
+function markReady(state: GameState): GameState {
+  let next = state;
+  next.public.seats.forEach((seat, index) => {
+    if (seat.joined) next = setSeatReady(next, index, true).state;
+  });
+  return next;
+}
+
 function begin(count: number, config: { mafia: number; police: number; doctor: number }, now = 1_000_000, rng = zero): GameState {
-  const started = startGame(sit(count, config), rng, now);
+  const started = startGame(markReady(sit(count, config)), rng, now);
   if (started.error) throw new Error(started.error);
   return started.state;
 }
@@ -151,8 +162,9 @@ describe('직업 배정', () => {
     expect(even.public.warning).toMatch(/많거나 같/);
     const few = sit(8, { mafia: 1, police: 1, doctor: 1 });
     expect(few.public.warning).toMatch(/적습/);
-    expect(startBlockReason(few)).toBeNull();
-    expect(startGame(few, zero, 10).error).toBeUndefined();
+    expect(startBlockReason(few)).toMatch(/준비/);
+    expect(startBlockReason(markReady(few))).toBeNull();
+    expect(startGame(markReady(few), zero, 10).error).toBeUndefined();
     expect(roleWarning(0, { mafia: 0, police: 0, doctor: 0 })).toMatch(/없습니다/);
     expect(MIN_PLAYERS).toBe(4);
     expect(SEAT_COUNT).toBe(15);
@@ -169,7 +181,8 @@ describe('직업 배정', () => {
     }
     const fifteen = sit(15);
     expect(fifteen.public.config).toMatchObject({ mafia: 4, police: 1, doctor: 1 });
-    expect(startBlockReason(fifteen)).toBeNull();
+    expect(startBlockReason(fifteen)).toMatch(/준비/);
+    expect(startBlockReason(markReady(fifteen))).toBeNull();
   });
 
   it('추천 적용은 직접 고친 직업 수를 비율로 되돌린다', () => {
@@ -696,5 +709,132 @@ describe('RTDB가 버린 자리 배열', () => {
     const closed = forceAdvance(locked, now, zero);
     expect(closed.public.phase).not.toBe('vote');
     expect(closed.public.seats[mafia].alive).toBe(false);
+  });
+});
+
+describe('대기실 준비', () => {
+  it('앉아 있는 학생이 모두 준비해야 시작한다', () => {
+    let state = sit(4);
+    expect(startBlockReason(state)).toMatch(/준비하지 않은 학생이 4명/);
+    state = setSeatReady(state, 0, true).state;
+    state = setSeatReady(state, 1, true).state;
+    state = setSeatReady(state, 2, true).state;
+    expect(startBlockReason(state)).toMatch(/1명/);
+    expect(startGame(state, zero, 10).error).toMatch(/1명/);
+    state = setSeatReady(state, 3, true).state;
+    expect(startBlockReason(state)).toBeNull();
+    expect(startGame(state, zero, 10).error).toBeUndefined();
+  });
+
+  it('준비 취소하면 다시 막힌다', () => {
+    let state = markReady(sit(4));
+    expect(startBlockReason(state)).toBeNull();
+    state = setSeatReady(state, 1, false).state;
+    expect(state.public.seats[1].ready).toBe(false);
+    expect(startBlockReason(state)).toMatch(/1명/);
+  });
+});
+
+describe('대기실 나가기', () => {
+  it('자리를 비우면 이름·준비·토큰이 돌아가고 다른 사람이 앉는다', () => {
+    let state = sit(2);
+    state = setSeatReady(state, 0, true).state;
+    state = renameSeat(state, 0, '하늘빛').state;
+    expect(state.public.seats[0].joined).toBe(true);
+    expect(state.seatTokens[0]).toBe('tok-0');
+    state = releaseSeat(state, 0);
+    expect(state.public.seats[0].joined).toBe(false);
+    expect(state.public.seats[0].ready).toBe(false);
+    expect(state.public.seats[0].name).toBe('1번');
+    expect(state.seatTokens[0]).toBeNull();
+    const reuse = joinSeat(state, 0, 'tok-new', '민수');
+    expect(reuse.error).toBeUndefined();
+    expect(reuse.state.public.seats[0].joined).toBe(true);
+    expect(reuse.state.public.seats[0].name).toBe('민수');
+    expect(reuse.state.public.seats[0].ready).toBe(false);
+    expect(reuse.state.seatTokens[0]).toBe('tok-new');
+  });
+
+  it('게임이 시작된 뒤에는 자리를 비우지 않는다', () => {
+    const started = begin(4, { mafia: 1, police: 0, doctor: 0 });
+    const next = releaseSeat(started, 0);
+    expect(next.public.seats[0].joined).toBe(true);
+    expect(next.seatTokens[0]).toBe('tok-0');
+  });
+});
+
+describe('밤 더미 확인', () => {
+  it('살아 있는 모두가 밤 단계마다 고를 수 있고, 더미는 지목에 쓰이지 않는다', () => {
+    const now = 21_000_000;
+    let state = begin(5, { mafia: 1, police: 1, doctor: 1 }, now);
+    const mafia = seatsOf(state, 'mafia')[0];
+    const doctor = seatsOf(state, 'doctor')[0];
+    const police = seatsOf(state, 'police')[0];
+    const citizen = seatsOf(state, 'citizen')[0];
+    const living = () => state.public.seats.flatMap((seat, index) => (seat.joined && seat.alive ? [index] : []));
+
+    expect(state.public.nightStep).toBe('intro');
+    expect(state.public.subcaption).toMatch(/같은 확인/);
+    for (const seat of living()) {
+      expect(buildPrivate(state, seat).actKind).toBe('ack');
+      state = act(state, seat, living().find((item) => item !== seat) ?? seat, now);
+      expect(buildPrivate(state, seat).ack).not.toBeNull();
+      expect(state.secret.picks[seat]).toBeNull();
+    }
+
+    state = go(state, 'mafia', now);
+    expect(buildPrivate(state, mafia).actKind).toBe('kill');
+    expect(buildPrivate(state, citizen).actKind).toBe('ack');
+    expect(buildPrivate(state, doctor).actKind).toBe('ack');
+    state = act(state, mafia, citizen, now);
+    state = act(state, citizen, mafia, now);
+    state = act(state, doctor, police, now);
+    state = act(state, police, doctor, now);
+    expect(state.secret.picks[mafia]).toBe(citizen);
+    expect(state.secret.picks[citizen]).toBeNull();
+    expect(state.secret.picks[doctor]).toBeNull();
+    expect(state.secret.acks[citizen]).toBe(mafia);
+
+    state = go(state, 'doctor', now);
+    expect(buildPrivate(state, doctor).actKind).toBe('protect');
+    expect(buildPrivate(state, mafia).actKind).toBe('ack');
+    state = act(state, doctor, mafia, now);
+    state = act(state, citizen, police, now);
+    expect(state.secret.picks[doctor]).toBe(mafia);
+    expect(state.secret.picks[citizen]).toBeNull();
+
+    state = go(state, 'police', now);
+    state = act(state, police, mafia, now);
+    state = act(state, citizen, doctor, now);
+    expect(state.secret.picks[police]).toBe(mafia);
+    expect(state.secret.acks[citizen]).toBe(doctor);
+    state = skipPhase(state, now, zero);
+    expect(state.public.seats[citizen].alive).toBe(false);
+    expect(state.secret.resolvedTarget).toBe(citizen);
+  });
+});
+
+describe('투표 메아리', () => {
+  it('표를 바꾸거나 기권하면 공개 숫자만 올라가고 대상은 숨긴다', () => {
+    const now = 22_000_000;
+    let state = begin(4, { mafia: 1, police: 0, doctor: 0 }, now);
+    const mafia = seatsOf(state, 'mafia')[0];
+    const town = seatsOf(state, 'citizen');
+    state = resolveNight(state, { kill: [[mafia, town[0]]] }, now);
+    state = openVote(state, now);
+    expect(state.public.voteCast).toBe(0);
+    const voter = town[1];
+    state = vote(state, voter, mafia, now);
+    expect(buildPrivate(state, voter).vote).toBe(mafia);
+    expect(state.public.voteCast).toBe(1);
+    expect(publicSnapshot(state).voteCounts).toEqual([]);
+    state = vote(state, voter, town.find((seat) => seat !== voter && state.public.seats[seat].alive) ?? voter, now);
+    expect(buildPrivate(state, voter).vote).not.toBe(mafia);
+    expect(state.public.voteCast).toBe(1);
+    state = vote(state, voter, ABSTAIN_TARGET, now);
+    expect(buildPrivate(state, voter).vote).toBe(ABSTAIN_TARGET);
+    expect(state.public.voteCast).toBe(1);
+    const closed = closeVote(state, now);
+    expect(closed.secret.ballots).not.toContain(ABSTAIN_TARGET);
   });
 });
