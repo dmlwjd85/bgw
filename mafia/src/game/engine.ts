@@ -66,7 +66,7 @@ function clampInt(value: number, min: number, max: number, fallback: number): nu
   return Math.min(max, Math.max(min, value));
 }
 
-function emptySecret(): SecretState {
+export function emptySecret(): SecretState {
   return {
     roles: Array(SEAT_COUNT).fill(null),
     directive: null,
@@ -165,7 +165,7 @@ export function effectiveIcon(seat: { icon?: number }, index: number): number {
   return (index % ICON_COUNT) + 1;
 }
 
-function refreshRoster(state: GameState) {
+export function refreshRoster(state: GameState) {
   const joined = state.public.seats.filter((seat) => seat.joined).length;
   state.public.joined = joined;
   state.public.alive =
