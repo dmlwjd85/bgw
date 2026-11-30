@@ -14,7 +14,7 @@ export function drawPool(pool: Pool, persona: Persona): string[] {
   return [...pool.all, ...own, ...own];
 }
 
-export const LINES = {
+const BASE_LINES = {
   // ── 게임 시작(직업을 막 받은 첫 낮) ──
   hello: (): Pool => ({
     all: [
@@ -536,3 +536,24 @@ export const LINES = {
   endKing: (): Pool => ({ all: ['제가 추리왕이에요! 봤죠?', '추리왕은 저예요. 감이 좋았어요!'] }),
   endGG: (): Pool => ({ all: ['재밌었어요! 한 판 더 해요!', '다시 하기 눌러 줘요!', '다음 판엔 다른 직업 하고 싶어요.', '수고했어요, 다들!'] }),
 };
+
+import { MORE } from './bot-lines-more';
+
+function mergePool(a: Pool, b: Pool): Pool {
+  const out: Pool = { all: [...a.all, ...b.all] };
+  for (const persona of PERSONAS) {
+    const both = [...(a[persona] ?? []), ...(b[persona] ?? [])];
+    if (both.length) out[persona] = both;
+  }
+  return out;
+}
+
+type Lines = typeof BASE_LINES;
+/** 1차 대사에 2차분을 합친 전체 대사. */
+export const LINES = Object.fromEntries(
+  Object.entries(BASE_LINES).map(([key, make]) => {
+    const extra = (MORE as Record<string, (...args: unknown[]) => Pool>)[key];
+    const base = make as (...args: unknown[]) => Pool;
+    return [key, extra ? (...args: unknown[]) => mergePool(base(...args), extra(...args)) : base];
+  }),
+) as Lines;

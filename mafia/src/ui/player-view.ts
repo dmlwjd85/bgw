@@ -18,7 +18,7 @@ import {
   onNameTyped,
   shownSeatName,
 } from './name-commit';
-import { boardPocket, botChatHtml, guessBoardHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
+import { boardPocket, guessBoardHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
 import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
@@ -47,6 +47,63 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let holdTimer = 0;
   let lastScene = '';
   let roleSeenKey = '';
+  /** 기록창: 진행 해설·지난밤 일·내 조사 결과·AI 대화를 시간 순서로 모은다. */
+  type FeedRow = { at: number; kind: 'sys' | 'me'; text: string };
+  const feed: FeedRow[] = [];
+  let lastFeedKey = '';
+  let lastInvestigation = '';
+  let logHidden = (() => {
+    try {
+      return localStorage.getItem('mafia-log-hidden') === '1';
+    } catch {
+      return false;
+    }
+  })();
+  let seenWhileHidden = 0;
+  function pushFeed(kind: FeedRow['kind'], text: string) {
+    if (!text) return;
+    const last = feed[feed.length - 1];
+    if (last && last.text === text) return;
+    feed.push({ at: Date.now(), kind, text });
+    if (feed.length > 80) feed.splice(0, feed.length - 80);
+  }
+  /** 단계가 바뀌거나 결과 문장이 바뀌면 해설 줄을 남긴다. */
+  function noteProgress(state: PublicState) {
+    const key = `${state.phase}:${state.day}`;
+    if (key !== lastFeedKey) {
+      lastFeedKey = key;
+      if (state.phase !== 'lobby') pushFeed('sys', `${phaseLabel(state)} · ${state.caption}`);
+      if (state.phase === 'morning' && state.morningText) pushFeed('sys', state.morningText);
+      if (state.phase === 'day' && state.day === 1) pushFeed('sys', '테이블 위에서 의심 가는 사람을 찍으세요.');
+      if (state.phase === 'ended' && state.winReason) pushFeed('sys', state.winReason);
+    }
+    if (state.outcome && state.phase !== 'morning') pushFeed('sys', state.outcome);
+    if (state.phase === 'roulette' && state.roulette?.step === 'shot' && state.subcaption) pushFeed('sys', state.subcaption);
+  }
+  function feedRows(): Array<{ at: number; html: string }> {
+    const rows = feed.map((row) => ({
+      at: row.at,
+      html: `<li class="log-${row.kind}">${esc(row.text)}</li>`,
+    }));
+    for (const line of pub?.botTalk ?? []) {
+      const seat = pub!.seats[line.seat];
+      rows.push({
+        at: line.at,
+        html: `<li class="log-talk"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${esc(line.text)}</li>`,
+      });
+    }
+    return rows.sort((a, b) => a.at - b.at).slice(-60);
+  }
+  function logPanel(): string {
+    if (logHidden) {
+      return `<aside class="me-log is-hidden"><button type="button" class="log-toggle" data-act="log-toggle" aria-expanded="false">기록<br>보기${seenWhileHidden ? `<i>${Math.min(99, seenWhileHidden)}</i>` : ''}</button></aside>`;
+    }
+    const rows = feedRows();
+    return `<aside class="me-log" aria-label="기록">
+      <header><b>기록 · 채팅</b><button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
+      <ol class="log-feed" data-log-feed>${rows.map((row) => row.html).join('') || '<li class="log-sys">아직 기록이 없어요.</li>'}</ol>
+    </aside>`;
+  }
   /** 화면 전체를 덮는 연출(밤의 경고·유령 선고)과 작은 경고창. 시간이 지나거나 누르면 사라진다. */
   let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
   let omenTimer = 0;
@@ -137,6 +194,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.view === 'self' || target.dataset.view === 'board') {
       face = target.dataset.view;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'log-toggle') {
+      logHidden = !logHidden;
+      seenWhileHidden = 0;
+      try {
+        localStorage.setItem('mafia-log-hidden', logHidden ? '1' : '0');
+      } catch {
+        /* 사생활 보호 모드 */
+      }
       draw();
       return;
     }
@@ -293,7 +361,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
     const turned = pub != null && pub.phase !== state.phase && ALERT_PHASES.includes(state.phase);
     const prev = pub;
+    const talkBefore = prev?.botTalk?.length ?? 0;
     pub = state;
+    noteProgress(state);
+    if (logHidden) seenWhileHidden += Math.max(0, (state.botTalk?.length ?? 0) - talkBefore);
     if (turned) window.setTimeout(alertPhase, 0);
     if (self?.joined && prev) {
       const seat = self.seat;
@@ -331,6 +402,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   const offSecret = player.onSecret((view) => {
     const wasJoined = self?.joined === true;
     self = view.self;
+    const found = self?.investigation;
+    const foundKey = found ? `${found.day}:${found.name}:${found.mafia}` : '';
+    if (found && foundKey !== lastInvestigation) {
+      lastInvestigation = foundKey;
+      feed.push({ at: Date.now(), kind: 'me', text: `🔍 내 조사: ${found.name} 님은 ${found.mafia ? '마피아입니다!' : '마피아가 아닙니다.'}` });
+    }
     dossier = view.dossier;
     board = view.mafiaBoard;
     busy = false;
@@ -489,6 +566,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function draw() {
+    const oldFeed = el.querySelector<HTMLElement>('[data-log-feed]');
+    const stick = !oldFeed || oldFeed.scrollHeight - oldFeed.scrollTop - oldFeed.clientHeight < 40;
+    const oldTop = oldFeed?.scrollTop ?? 0;
     const nameFocus = document.activeElement?.id === 'seat-name' ? (document.activeElement as HTMLInputElement) : null;
     const nameCaret = nameFocus?.selectionStart ?? null;
     const ghost = self?.spectate === true;
@@ -508,6 +588,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       nameInput.setSelectionRange(nameCaret, nameCaret);
     }
     syncManualDialog(el, manual);
+    const newFeed = el.querySelector<HTMLElement>('[data-log-feed]');
+    if (newFeed) newFeed.scrollTop = stick ? newFeed.scrollHeight : oldTop;
   }
 
   function stamp() {
@@ -541,8 +623,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         ${backdropHtml(sceneKey(pub))}
         ${pub.phase === 'roulette' ? `<div class="board-roulette">${rouletteSceneHtml(pub)}<p class="board-roulette-cap"><b>${esc(pub.caption)}</b><span>${esc(pub.subcaption)}</span></p></div>` : roundTable()}
       </section>
-      <section class="split-me" aria-label="내 화면">
-        ${gate ? `${meHead()}${roleReveal()}` : covered ? `${meHead()}${cover()}` : myPanel()}
+      <section class="split-me ${logHidden || gate ? 'is-log-hidden' : ''}" aria-label="내 화면">
+        ${gate ? '' : logPanel()}
+        <div class="me-info" aria-label="내 정보">
+          ${gate ? `${meHead()}${roleReveal()}` : covered ? `${meHead()}${cover()}` : myPanel()}
+        </div>
       </section>
     </div>`;
   }
@@ -662,7 +747,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function bubbleFor(index: number, where: string): string {
     if (!pub) return '';
     const now = Date.now();
-    const fresh = (pub.botTalk ?? []).filter((line) => now - line.at <= 6000 && line.key.endsWith(`:${pub!.day}`)).slice(-2);
+    const fresh = (pub.botTalk ?? []).filter((line) => now - line.at <= 5000 && line.key.endsWith(`:${pub!.day}`)).slice(-1);
     const last = [...fresh].reverse().find((line) => line.seat === index);
     if (!last) return '';
     return `<i class="talk-bubble ${where}">${esc(last.text)}</i>`;
@@ -732,15 +817,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub) return '';
     const show = pub.phase === 'morning' || pub.phase === 'day' || pub.phase === 'vote' || pub.phase === 'reveal' || pub.phase === 'roulette' || pub.phase === 'ended';
     if (!show) return '';
-    if (pub.phase === 'vote') return botChatHtml(pub, 3);
-    const source =
-      pub.phase === 'ended'
-        ? [pub.caption, pub.winReason]
-        : [pub.phase === 'day' ? '' : pub.caption, pub.phase === 'day' ? '' : pub.subcaption, pub.outcome];
-    const lines = source
-      .filter((line, index, all) => line && all.indexOf(line) === index)
-      .map((line, index) => (index === 0 ? `<b>${esc(line)}</b>` : `<span>${esc(line)}</span>`))
-      .join('');
+    // 해설·대화는 왼쪽 기록창에 있다. 여기에는 표 숫자와 공개된 직업만 둔다.
+    const lines = pub.phase === 'ended' ? `<b>${esc(pub.caption)}</b><span>${esc(pub.winReason)}</span>` : '';
     const votes = pub.phase === 'reveal' ? voteHtml(pub) : '';
     const roles =
       pub.phase === 'ended'
@@ -748,9 +826,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             .map((row) => `<li><span>${esc(pub!.seats[row.seat]?.name ?? '')}</span><em>${esc(roleName(row.role))}</em></li>`)
             .join('')}</ul>`
         : '';
-    const chat = botChatHtml(pub, 4);
-    if (!lines && !votes && !roles) return chat;
-    return `<section class="news" data-news>${lines}${votes}${roles}</section>${chat}`;
+    if (!lines && !votes && !roles) return '';
+    return `<section class="news" data-news>${lines}${votes}${roles}</section>`;
   }
 
   function guideLine(): string {

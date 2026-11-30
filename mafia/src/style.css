@@ -1194,3 +1194,74 @@ img { max-width: 100%; }
   .omen-night { background-image: linear-gradient(90deg, rgba(10, 0, 2, 0.15) 0%, rgba(10, 0, 2, 0.4) 45%, rgba(10, 0, 2, 0.88) 100%), var(--omen-art); }
   .omen-ghost { background-image: linear-gradient(90deg, rgba(8, 8, 10, 0.1) 0%, rgba(8, 8, 10, 0.4) 45%, rgba(8, 8, 10, 0.88) 100%), var(--omen-art); }
 }
+
+/* ── 내 화면 3: 왼쪽 기록·채팅, 오른쪽 내 정보 ──
+   세로: 아래쪽 칸을 좌우로 나눈다. 가로: 이 칸을 그대로 오른쪽에 둔다. */
+.split-me {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  align-content: stretch;
+  justify-items: stretch;
+}
+.split-me > * { width: auto; }
+.split-me.is-log-hidden { grid-template-columns: 2.6rem minmax(0, 1fr); }
+.split.is-gate .split-me { grid-template-columns: minmax(0, 1fr); }
+.me-info {
+  min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  display: grid; align-content: start; gap: 0.45rem;
+  padding: 0.5rem max(0.5rem, env(safe-area-inset-right, 0px)) max(0.8rem, env(safe-area-inset-bottom, 0px)) 0.5rem;
+}
+.me-info > * { width: 100%; box-sizing: border-box; }
+.me-log {
+  min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr);
+  background: rgba(6, 4, 6, 0.75); border-right: 3px solid var(--edge);
+}
+.me-log > header { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; padding: 0.35rem 0.4rem 0.3rem 0.5rem; background: rgba(20, 12, 14, 0.95); }
+.me-log > header b { font-weight: 400; font-size: 0.78rem; color: var(--candle-hot); white-space: nowrap; }
+.me-log > header button { min-height: 28px; padding: 0.05rem 0.45rem; font-size: 0.72rem; }
+.log-feed {
+  list-style: none; margin: 0; padding: 0.35rem 0.45rem 0.8rem;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 0.32rem;
+}
+.log-feed li { display: block; font-size: 0.8rem; line-height: 1.42; word-break: keep-all; overflow-wrap: anywhere; white-space: normal; }
+.log-feed .log-sys { color: #f0d7a2; padding: 0.2rem 0.35rem; background: rgba(60, 30, 20, 0.55); border-left: 3px solid #b6763c; }
+.log-feed .log-me { color: #fff; padding: 0.2rem 0.35rem; background: rgba(20, 40, 70, 0.7); border-left: 3px solid #8fd0ff; }
+.log-feed .log-talk { color: #efe4d4; }
+.log-feed .log-talk img { width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin-right: 0.2em; }
+.log-feed .log-talk b { font-weight: 400; color: var(--candle-hot); }
+.me-log.is-hidden { display: grid; grid-template-rows: none; place-items: stretch; }
+.log-toggle { position: relative; min-height: 0; height: 100%; width: 100%; padding: 0.3rem 0.1rem; font-size: 0.72rem; line-height: 1.3; writing-mode: horizontal-tb; background: rgba(20, 12, 14, 0.95); }
+.log-toggle i { position: absolute; top: 0.3rem; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 0.66rem; padding: 0 0.3em; background: #d2453a; color: #fff; }
+/* 좁은 정보 칸: 단계 표시와 단추를 두 줄로 */
+.me-info .me-head { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+.me-info .me-name { justify-self: start; }
+.me-info .step-track li { font-size: 0.64rem; }
+.me-info .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.me-info .guide { font-size: 0.86rem; padding: 0.35rem 0.45rem; }
+.me-info .agree-next b { font-size: 0.92rem; }
+.me-info .agree-next small { font-size: 0.64rem; }
+.me-info .echo { font-size: 0.9rem; padding: 0.35rem; }
+.me-info .echo b { font-size: 1rem; }
+/* 표 공개·결과 칸은 정보 칸 안에 */
+.me-info .news { padding: 0.4rem 0.45rem; }
+/* 세로: 아래쪽 칸 높이 */
+.split-me { max-height: none; height: 44svh; }
+.split.is-gate .split-me, .split.is-card .split-me { height: 70svh; max-height: none; }
+@media (orientation: landscape) and (min-width: 520px) {
+  .split { grid-template-columns: minmax(0, 1fr) clamp(340px, 42vw, 600px); }
+  .split-me { height: auto; border-left: 4px solid var(--edge); }
+  .split.is-gate .split-me, .split.is-card .split-me { height: auto; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .log-feed li { font-size: 0.72rem; }
+  .me-info .guide { font-size: 0.78rem; }
+}
+@media (min-height: 700px) and (orientation: landscape) {
+  .log-feed li { font-size: clamp(0.82rem, 1.7vh, 1.05rem); }
+  .me-log > header b { font-size: 0.9rem; }
+}
