@@ -67,7 +67,7 @@ function homeHtml(): string {
     <canvas class="rain" aria-hidden="true"></canvas>
     <div class="scanlines"></div>
     <div class="title-copy pixel-panel">
-      <p class="eyebrow">삼봉초 6학년 · 6모둠</p>
+      <p class="eyebrow">6모둠 · 모둠마다 기기 한 대</p>
       <h1>우리 반 러시안 룰렛</h1>
       <p>교실 TV에는 보드판, 모둠 기기에서는 조사와 선택을 합니다.</p>
       <div class="home-actions">

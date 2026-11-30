@@ -113,6 +113,8 @@ export interface PublicState {
   suspectCounts: number[];
   /** 아침·낮에 "다음 단계로"를 누른 자리. 살아 있는 사람의 80%가 누르면 바로 넘어간다. */
   nextReady: boolean[];
+  /** AI 참가자가 아침·낮·투표에 한 말. 최근 것만 남긴다. */
+  botTalk: BotLine[];
   /** 게임이 끝난 뒤에만 채운다. 진행 중에는 맞았는지를 숨긴다. */
   guessScores: GuessScorePublic[] | null;
   /** 시민 승리일 때 추리왕 자리. 동점이면 여러 명. 마피아 승리나 0점이면 빈 배열. */
@@ -121,6 +123,14 @@ export interface PublicState {
   warning: string;
   joined: number;
   alive: number;
+}
+
+export interface BotLine {
+  seat: number;
+  text: string;
+  at: number;
+  /** 'day:2'처럼 어느 단계에서 한 말인지. 단계마다 말 수를 세는 데 쓴다. */
+  key: string;
 }
 
 export interface Directive {

@@ -149,7 +149,6 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       <div class="scanlines"></div>
       <div class="title-copy pixel-panel">
         <img class="room-still" src="${ASSET.rouletteRoom}" alt="">
-        <p class="eyebrow">삼봉초 6학년</p>
         <h1>우리 반 러시안 룰렛</h1>
         <p>교실 화면에서 방을 만들면 모둠이 방 코드로 들어옵니다.</p>
         <button class="primary big" data-act="create-room">방 만들기</button>

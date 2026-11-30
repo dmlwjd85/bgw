@@ -1,3 +1,4 @@
+import { addBot, clearBots, runBots } from '../game/bots';
 import {
   applyPlayerAction,
   applyRecommendation,
@@ -144,6 +145,23 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
+  addBot(): void {
+    if (!this.state) return;
+    const res = addBot(this.state);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
+  }
+
+  clearBots(): void {
+    if (!this.state) return;
+    this.state = clearBots(this.state);
+    this.enqueue();
+  }
+
   rematch(): void {
     if (!this.state) return;
     this.state = returnToLobby(this.state);
@@ -245,7 +263,8 @@ export class LocalHost implements HostHandle {
     if (!this.state) return;
     try {
       hydrateGameState(this.state);
-      const next = tick(this.state, Date.now(), () => Math.random());
+      const now = Date.now();
+      const next = runBots(tick(this.state, now, () => Math.random()), now);
       if (next === this.state) return;
       this.state = next;
       this.enqueue();

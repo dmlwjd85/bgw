@@ -12,6 +12,10 @@ export interface HostHandle {
   rename(seat: number, name: string): void;
   setIcon(seat: number, icon: number): void;
   release(seat: number): void;
+  /** 시험용 AI 참가자를 빈 자리에 하나 앉힌다(대기실). */
+  addBot(): void;
+  /** 대기실의 AI를 모두 뺀다. */
+  clearBots(): void;
   rematch(): void;
   /** 방을 지우고 교실 화면을 처음으로 되돌린다. */
   endGame(): Promise<void>;
