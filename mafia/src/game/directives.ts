@@ -1,5 +1,5 @@
 import { roleName, type RoleId } from './roles';
-import type { Directive, DirectiveKind, GameState } from './types';
+import type { Directive, DirectiveKind, GameState, VoteBallot } from './types';
 
 export const DIRECTIVE_KINDS: readonly DirectiveKind[] = [
   'votes_on_citizen',
@@ -33,8 +33,11 @@ function euro(word: string): string {
 
 export function livingIndexes(state: GameState): number[] {
   const out: number[] = [];
-  state.public.seats.forEach((seat, index) => {
-    if (seat.joined && seat.alive) out.push(index);
+  const seats = Array.isArray(state.public.seats)
+    ? state.public.seats
+    : (Object.assign([], state.public.seats ?? []) as typeof state.public.seats);
+  seats.forEach((seat, index) => {
+    if (seat?.joined && seat.alive) out.push(index);
   });
   return out;
 }
@@ -118,11 +121,17 @@ export function createDirective(state: GameState, rng: () => number): Directive 
   };
 }
 
+function voteList(state: GameState): (VoteBallot | null)[] {
+  const votes = state.secret.votes;
+  if (Array.isArray(votes)) return votes;
+  return Object.assign([], votes ?? []) as (VoteBallot | null)[];
+}
+
 export function directiveSucceeds(state: GameState): boolean {
   const directive = state.secret.directive;
   if (!directive) return false;
   const mafia = livingMafia(state);
-  const votes = state.secret.votes;
+  const votes = voteList(state);
   if (directive.kind === 'votes_on_citizen') {
     const target = directive.targetIds[0];
     const count = votes.filter((vote) => vote && vote.target === target).length;

@@ -24,6 +24,8 @@ import {
   startBlockReason,
   startGame,
   tick,
+  hydrateGameState,
+  forceAdvance,
   validateSeatName,
 } from './engine';
 import { recommendRoles as recommendFromRoles } from './roles';
@@ -153,7 +155,21 @@ describe('직업 배정', () => {
     expect(startGame(few, zero, 10).error).toBeUndefined();
     expect(roleWarning(0, { mafia: 0, police: 0, doctor: 0 })).toMatch(/없습니다/);
     expect(MIN_PLAYERS).toBe(4);
-    expect(SEAT_COUNT).toBe(12);
+    expect(SEAT_COUNT).toBe(15);
+  });
+
+  it('13~15명 권장 직업 수는 마피아가 나머지보다 적다', () => {
+    expect(recommendRoles(13)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 8 });
+    expect(recommendRoles(14)).toEqual({ mafia: 4, police: 1, doctor: 1, citizen: 8 });
+    expect(recommendRoles(15)).toEqual({ mafia: 4, police: 1, doctor: 1, citizen: 9 });
+    for (const n of [13, 14, 15]) {
+      const rec = recommendRoles(n);
+      expect(rec.mafia).toBeLessThan(n - rec.mafia);
+      expect(rec.mafia + rec.police + rec.doctor + rec.citizen).toBe(n);
+    }
+    const fifteen = sit(15);
+    expect(fifteen.public.config).toMatchObject({ mafia: 4, police: 1, doctor: 1 });
+    expect(startBlockReason(fifteen)).toBeNull();
   });
 
   it('추천 적용은 직접 고친 직업 수를 비율로 되돌린다', () => {
@@ -656,5 +672,29 @@ describe('자리 아이콘', () => {
     const icon = chooseSeatIcon(state, 1, 18);
     expect(icon.error).toBeUndefined();
     expect(icon.state.public.seats[1].icon).toBe(18);
+  });
+});
+
+describe('RTDB가 버린 자리 배열', () => {
+  it('투표 목록이 듬성듬성한 객체여도 마감되고 죽은 자리 표를 기다리지 않는다', () => {
+    const now = 11_000_000;
+    let state = begin(5, { mafia: 1, police: 0, doctor: 0 }, now);
+    const mafia = seatsOf(state, 'mafia')[0];
+    const town = seatsOf(state, 'citizen');
+    state = resolveNight(state, { kill: [[mafia, town[0]]] }, now);
+    state = openVote(state, now);
+    state = setDirective(state, 'no_votes_on_mafia');
+    const voter = town[1];
+    state = vote(state, voter, mafia, now);
+    const sparse = structuredClone(state);
+    sparse.secret.votes = { [voter]: sparse.secret.votes[voter] } as unknown as typeof sparse.secret.votes;
+    hydrateGameState(sparse);
+    expect(sparse.secret.votes).toHaveLength(SEAT_COUNT);
+    const locked = forceAdvance(sparse, now, zero);
+    expect(locked.public.phase).toBe('reveal');
+    expect(locked.secret.ballots).toContain(mafia);
+    const closed = forceAdvance(locked, now, zero);
+    expect(closed.public.phase).not.toBe('vote');
+    expect(closed.public.seats[mafia].alive).toBe(false);
   });
 });

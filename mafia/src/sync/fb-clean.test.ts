@@ -72,7 +72,7 @@ describe('방 복원', () => {
     });
     expect(payload.seatTokens).toEqual(Array(SEAT_COUNT).fill(null));
     expect(payload.seatUids).toEqual(Array(SEAT_COUNT).fill(null));
-    expect(payload.seatTokens).toHaveLength(12);
+    expect(payload.seatTokens).toHaveLength(SEAT_COUNT);
     expect(containsUndefined(payload)).toBe(false);
   });
 });

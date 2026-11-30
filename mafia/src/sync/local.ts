@@ -16,6 +16,7 @@ import {
   skipPhase,
   startGame,
   tick,
+  hydrateGameState,
   type ConfigPatch,
 } from '../game/engine';
 import type { GameState, PlayerAction } from '../game/types';
@@ -98,7 +99,13 @@ export class LocalHost implements HostHandle {
 
   skip(): void {
     if (!this.state) return;
-    this.state = skipPhase(this.state, Date.now(), () => Math.random());
+    try {
+      hydrateGameState(this.state);
+      this.state = skipPhase(this.state, Date.now(), () => Math.random());
+    } catch {
+      this.tell('이 단계를 넘기지 못했습니다. 다시 눌러 주세요.');
+      return;
+    }
     this.enqueue();
   }
 
@@ -110,6 +117,7 @@ export class LocalHost implements HostHandle {
       return;
     }
     this.state = res.state;
+    this.tell('이름을 저장했습니다.');
     this.enqueue();
   }
 
@@ -209,10 +217,21 @@ export class LocalHost implements HostHandle {
 
   private tick() {
     if (!this.state) return;
-    const next = tick(this.state, Date.now(), () => Math.random());
-    if (next === this.state) return;
-    this.state = next;
-    this.enqueue();
+    try {
+      hydrateGameState(this.state);
+      const next = tick(this.state, Date.now(), () => Math.random());
+      if (next === this.state) return;
+      this.state = next;
+      this.enqueue();
+    } catch {
+      this.tell('진행이 멈춘 것 같아 다음 단계로 넘깁니다.');
+      try {
+        this.state = skipPhase(this.state, Date.now(), () => Math.random());
+        this.enqueue();
+      } catch {
+        this.tell('진행에 실패했습니다. 넘어가기를 눌러 주세요.');
+      }
+    }
   }
 
   private notice(token: string, message: string) {
@@ -254,6 +273,7 @@ export class LocalHost implements HostHandle {
         return;
       }
       this.state = res.state;
+      this.notice(msg.token, '이름을 저장했습니다.');
       this.enqueue();
       return;
     }

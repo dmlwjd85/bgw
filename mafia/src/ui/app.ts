@@ -68,7 +68,7 @@ function homeHtml(): string {
     <div class="scan"></div>
     <div class="vignette"></div>
     <div class="title-copy">
-      <p class="eyebrow">삼봉초 6학년 · 12명</p>
+      <p class="eyebrow">삼봉초 6학년 · 최대 15명</p>
       <h1>우리 반<br>마피아</h1>
       <p>비 오는 밤, 언덕 위 벽돌 저택. 교실 TV가 사회자이고, 직업은 자기 기기에서만 봅니다.</p>
       <div class="home-actions">

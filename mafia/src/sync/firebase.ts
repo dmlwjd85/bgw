@@ -18,13 +18,14 @@ import {
   skipPhase,
   startGame,
   tick,
+  hydrateGameState,
   SEAT_COUNT,
   type ConfigPatch,
 } from '../game/engine';
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
 import type { FirebaseSettings } from './config';
 import { noUndef, padList } from './fb-clean';
-import { restoreHostState } from './restore';
+import { privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle, SecretView } from './types';
 
 const HOST_CODE = 'mafia-host-code';
@@ -128,7 +129,13 @@ export class FirebaseHost implements HostHandle {
 
   skip(): void {
     if (!this.state) return;
-    this.state = skipPhase(this.state, Date.now(), () => Math.random());
+    try {
+      hydrateGameState(this.state);
+      this.state = skipPhase(this.state, Date.now(), () => Math.random());
+    } catch (err: unknown) {
+      this.tell(err instanceof Error ? err.message : '이 단계를 넘기지 못했습니다. 다시 눌러 주세요.');
+      return;
+    }
     this.enqueue();
   }
 
@@ -140,6 +147,7 @@ export class FirebaseHost implements HostHandle {
       return;
     }
     this.state = res.state;
+    this.tell('이름을 저장했습니다.');
     this.enqueue();
   }
 
@@ -270,6 +278,7 @@ export class FirebaseHost implements HostHandle {
           return;
         }
         this.state = res.state;
+        await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '이름을 저장했습니다.');
         await this.flush();
       })
       .catch((err: unknown) => {
@@ -350,6 +359,8 @@ export class FirebaseHost implements HostHandle {
   private async flush() {
     const state = this.state;
     if (!state) return;
+    hydrateGameState(state);
+    this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
     for (const cb of this.listeners) cb(state);
     const code = state.public.roomCode;
     const eliminated: Record<string, true> = {};
@@ -368,13 +379,18 @@ export class FirebaseHost implements HostHandle {
       seatTokens: padList(state.seatTokens, SEAT_COUNT, null),
       seatUids: padList(this.seatUids, SEAT_COUNT, null),
     };
-    await set(ref(this.db, `mafiaRooms/${code}/public`), noUndef({ ...publicSnapshot(state), eliminated }));
-    await set(ref(this.db, `mafiaRooms/${code}/config`), noUndef(state.public.config));
+    // 개인 문서를 공개 단계보다 먼저 써서, 투표 화면이 늦게 뜨거나 안 뜨는 일을 막는다.
     for (let seat = 0; seat < SEAT_COUNT; seat++) {
       const uid = this.seatUids[seat];
       if (!uid) continue;
-      await set(ref(this.db, `mafiaRooms/${code}/players/${uid}`), noUndef(buildPrivate(state, seat)));
+      try {
+        await set(ref(this.db, `mafiaRooms/${code}/players/${uid}`), noUndef(buildPrivate(state, seat)));
+      } catch (err: unknown) {
+        this.tell(err instanceof Error ? err.message : '학생 화면을 저장하지 못했습니다.');
+      }
     }
+    await set(ref(this.db, `mafiaRooms/${code}/public`), noUndef({ ...publicSnapshot(state), eliminated }));
+    await set(ref(this.db, `mafiaRooms/${code}/config`), noUndef(state.public.config));
     const board = buildMafiaBoard(state);
     if (board) await set(ref(this.db, `mafiaRooms/${code}/mafiaBoard`), noUndef(board));
     else await remove(ref(this.db, `mafiaRooms/${code}/mafiaBoard`));
@@ -385,10 +401,21 @@ export class FirebaseHost implements HostHandle {
 
   private tick() {
     if (!this.state) return;
-    const next = tick(this.state, Date.now(), () => Math.random());
-    if (next === this.state) return;
-    this.state = next;
-    this.enqueue();
+    try {
+      hydrateGameState(this.state);
+      const next = tick(this.state, Date.now(), () => Math.random());
+      if (next === this.state) return;
+      this.state = next;
+      this.enqueue();
+    } catch (err: unknown) {
+      this.tell('진행이 멈춘 것 같아 다음 단계로 넘깁니다.');
+      try {
+        this.state = skipPhase(this.state, Date.now(), () => Math.random());
+        this.enqueue();
+      } catch {
+        this.tell(err instanceof Error ? err.message : '진행에 실패했습니다. 넘어가기를 눌러 주세요.');
+      }
+    }
   }
 }
 
@@ -439,7 +466,7 @@ export class FirebasePlayer implements PlayerHandle {
         (snap) => {
           const value = snap.val() as (PublicState & { eliminated?: unknown }) | null;
           if (!value) return;
-          this.latestPublic = stripPublic(value);
+          this.latestPublic = publicFromRtdb(stripPublic(value)) ?? stripPublic(value);
           for (const cb of this.publicCb) cb(this.latestPublic);
           clearTimeout(timer);
           finish(null);
@@ -465,7 +492,7 @@ export class FirebasePlayer implements PlayerHandle {
       };
       const timer = setTimeout(() => finish('자리 입장 응답이 없습니다.'), 5000);
       const stopPrivate = onValue(ref(this.db, `mafiaRooms/${this.code}/players/${this.uid}`), (snap) => {
-        const value = snap.val() as PrivateState | null;
+        const value = privateFromRtdb(snap.val());
         if (!value) return;
         this.self = value;
         this.syncExtra();

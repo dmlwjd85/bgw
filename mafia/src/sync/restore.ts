@@ -4,7 +4,7 @@ import {
   refreshRoster,
   SEAT_COUNT,
 } from '../game/engine';
-import type { GameState, PublicState, SeatPublic, SecretState } from '../game/types';
+import type { GameState, PrivateState, PublicState, SeatPublic, SecretState } from '../game/types';
 import { padList } from './fb-clean';
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -13,7 +13,9 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 function asList<T>(value: unknown, fallback: T[]): T[] {
-  return Array.isArray(value) ? (value as T[]) : fallback;
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === 'object') return Object.assign([], value) as T[];
+  return fallback;
 }
 
 function mergeSeat(row: unknown, fallback: SeatPublic): SeatPublic {
@@ -28,7 +30,7 @@ function mergeSeat(row: unknown, fallback: SeatPublic): SeatPublic {
 
 /**
  * RTDB가 버린 로비 비밀 필드(roles/picks/votes/doctorLast 등)를
- * emptySecret·기본 공개 상태와 합치고, 자리 배열을 12칸으로 채웁니다.
+ * emptySecret·기본 공개 상태와 합치고, 자리 배열을 SEAT_COUNT칸으로 채웁니다.
  */
 export function restoreHostState(
   pub: unknown,
@@ -57,6 +59,8 @@ export function restoreHostState(
       ...base.public.config,
       ...(loadedConfig && typeof loadedConfig === 'object' ? loadedConfig : {}),
     },
+    voteCounts:
+      loadedPub.voteCounts == null ? null : asList(loadedPub.voteCounts, []),
   };
 
   const { seatTokens: rawTokens, seatUids: rawUids, ...secretRest } = loadedSecret;
@@ -83,5 +87,38 @@ export function restoreHostState(
   return {
     state,
     seatUids: padList(rawUids, SEAT_COUNT, null),
+  };
+}
+
+/** 학생 기기가 RTDB에서 받은 공개 보드. 자리 배열이 객체로 오면 칸을 채운다. */
+export function publicFromRtdb(raw: unknown): PublicState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { state } = restoreHostState(raw, {});
+  const pub = state.public;
+  const src = raw as Partial<PublicState> & { eliminated?: unknown };
+  if (typeof src.phase === 'string') pub.phase = src.phase as PublicState['phase'];
+  if (src.nightStep === null || typeof src.nightStep === 'string') pub.nightStep = src.nightStep as PublicState['nightStep'];
+  return pub;
+}
+
+/** 학생 개인 문서. 빈 배열이 RTDB에서 빠지면 fellows 등이 없다. */
+export function privateFromRtdb(raw: unknown): PrivateState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = raw as Partial<PrivateState>;
+  if (!Number.isInteger(src.seat)) return null;
+  return {
+    seat: src.seat as number,
+    joined: src.joined === true,
+    role: src.role ?? null,
+    alive: src.alive === true,
+    spectate: src.spectate === true,
+    canAct: src.canAct === true,
+    actKind: src.actKind ?? 'none',
+    fellows: Array.isArray(src.fellows) ? src.fellows : src.fellows && typeof src.fellows === 'object' ? Object.assign([], src.fellows) : [],
+    directive: src.directive ?? null,
+    pick: src.pick ?? null,
+    blockedTarget: src.blockedTarget ?? null,
+    investigation: src.investigation ?? null,
+    vote: src.vote ?? null,
   };
 }

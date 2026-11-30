@@ -3,7 +3,9 @@ import type { Dossier, MafiaBoard, PlayerAction, PrivateState, PublicState } fro
 import { validateSeatName } from '../game/engine';
 import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
+import { effectiveActKind } from './act';
 import { ICON_NAMES, iconImage, seatIcon } from './icons';
+import { manualButtonHtml, manualDialogHtml, openManual } from './manual';
 import { boardPocket } from './markup';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
@@ -23,7 +25,6 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let cardOpen = false;
   let covered = false;
   let nameDraft: string | null = null;
-  let nameTimer = 0;
   let holdTimer = 0;
   let lastScene = '';
 
@@ -56,6 +57,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
+    if (target.dataset.act === 'manual') {
+      openManual(el);
+      return;
+    }
+    if (target.dataset.act === 'name-commit') {
+      commitName();
+      return;
+    }
     if (busy || face === 'board' || covered) return;
     if (target.dataset.icon != null) {
       player.chooseIcon(Number(target.dataset.icon));
@@ -72,8 +81,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (target.dataset.target != null && self) {
+      const kind = effectiveActKind(pub, self);
       const action: PlayerAction =
-        self.actKind === 'vote'
+        kind === 'vote'
           ? { type: 'vote', seat: self.seat, target: Number(target.dataset.target) }
           : { type: 'night', seat: self.seat, target: Number(target.dataset.target) };
       busy = true;
@@ -95,18 +105,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const target = event.target as HTMLInputElement;
     if (target.dataset.seatName == null) return;
     nameDraft = target.value;
-    window.clearTimeout(nameTimer);
-    nameTimer = window.setTimeout(() => commitName(), 400);
-  };
-  const onNameChange = (event: Event) => {
-    const target = event.target as HTMLInputElement;
-    if (target.dataset.seatName == null) return;
-    nameDraft = target.value;
-    window.clearTimeout(nameTimer);
-    commitName();
   };
 
   const onKey = (event: KeyboardEvent) => {
+    const nameInput = (event.target as HTMLElement).closest('[data-seat-name]');
+    if (nameInput && event.key === 'Enter') {
+      event.preventDefault();
+      commitName();
+      return;
+    }
     if (cardOpen || covered || face === 'board') return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     if (!(event.target as HTMLElement).closest('[data-hold]')) return;
@@ -120,11 +127,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
   el.addEventListener('input', onInput);
-  el.addEventListener('change', onNameChange);
   const offPublic = player.onPublic((state) => {
     pub = state;
     busy = false;
-    if (document.activeElement?.id !== 'seat-name') nameDraft = null;
+    if (self && nameDraft != null && state.seats[self.seat]?.name === nameDraft) {
+      nameDraft = null;
+      if (notice === '이름을 저장하는 중…') notice = '이름을 저장했습니다.';
+    }
     draw();
   });
   const offSecret = player.onSecret((view) => {
@@ -138,7 +147,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   const offNotice = player.onNotice((message) => {
     notice = message;
     busy = false;
-    nameDraft = null;
+    // 저장에 성공했을 때만 입력 초안을 지운다. 거절 메시지는 쓴 값을 남긴다.
+    if (message === '이름을 저장했습니다.') nameDraft = null;
     draw();
   });
   const clock = window.setInterval(() => paintClock(), 200);
@@ -148,14 +158,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   return () => {
     window.clearInterval(clock);
     window.clearTimeout(holdTimer);
-    window.clearTimeout(nameTimer);
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onDown);
     el.removeEventListener('keydown', onKey);
     el.removeEventListener('pointerup', onUp);
     el.removeEventListener('pointercancel', onUp);
     el.removeEventListener('input', onInput);
-    el.removeEventListener('change', onNameChange);
     offPublic();
     offSecret();
     offNotice();
@@ -199,15 +207,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function commitName() {
-    if (!self || nameDraft == null) return;
-    const checked = validateSeatName(nameDraft, self.seat);
+    if (!self) return;
+    const input = el.querySelector<HTMLInputElement>('#seat-name');
+    const raw = nameDraft ?? input?.value ?? '';
+    nameDraft = raw;
+    const checked = validateSeatName(raw, self.seat);
     if ('error' in checked) {
       notice = checked.error;
-      nameDraft = null;
       draw();
       return;
     }
+    notice = '이름을 저장하는 중…';
     player.chooseName(checked.name);
+    draw();
   }
 
   function draw() {
@@ -216,7 +228,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const ghost = self?.spectate === true;
     const key = sceneKey(pub);
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}`;
-    el.innerHTML = `${backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>`;
+    el.innerHTML = `${backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${manualDialogHtml()}`;
     if (lastScene && lastScene !== key) runMosaic(el);
     lastScene = key;
     mountRain(el.querySelector('canvas[data-rain]'), key);
@@ -233,8 +245,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     el.dataset.phase = pub?.phase ?? '';
     el.dataset.seat = self ? String(self.seat) : '';
     el.dataset.spectate = self?.spectate ? 'true' : 'false';
-    el.dataset.canAct = self?.canAct ? 'true' : 'false';
-    el.dataset.actKind = self?.actKind ?? '';
+    const kind = effectiveActKind(pub, self);
+    el.dataset.canAct = kind !== 'none' ? 'true' : 'false';
+    el.dataset.actKind = kind;
     el.dataset.view = pub ? face : '';
     el.dataset.alive = self?.alive ? 'true' : 'false';
     el.dataset.card = cardOpen ? 'open' : 'closed';
@@ -242,16 +255,18 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function body(): string {
     if (!pub) return codeForm();
-    const main = face === 'board' ? boardPocket(pub, Date.now(), self?.canAct ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
+    const acting = effectiveActKind(pub, self) !== 'none';
+    const main = face === 'board' ? boardPocket(pub, Date.now(), acting ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
     return `${viewSwitch()}${main}`;
   }
 
   function viewSwitch(): string {
-    const pip = self?.canAct && face === 'board' ? '<b class="turn-pip">확인</b>' : '';
+    const pip = effectiveActKind(pub, self) !== 'none' && face === 'board' ? '<b class="turn-pip">확인</b>' : '';
     return `<nav class="view-switch" aria-label="화면 전환">
       <button type="button" data-view="self" class="${face === 'self' ? 'is-on' : ''}" aria-pressed="${face === 'self'}">개인 화면${pip}</button>
       <button type="button" data-view="board" class="${face === 'board' ? 'is-on' : ''}" aria-pressed="${face === 'board'}">보드 화면</button>
       <button type="button" data-act="rain">${rainLabel()}</button>
+      ${manualButtonHtml()}
     </nav>`;
   }
 
@@ -259,13 +274,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<header class="player-top"><p>학생 입장</p><h1>방 코드</h1></header>
       <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 코드" placeholder="숫자 4자리">
       <button class="primary big" data-act="enter-code">들어가기</button>
+      ${manualButtonHtml()}
       ${note()}`;
   }
 
   function seatPicker(): string {
     if (!pub) return '';
-    const seats = pub.seats
-      .map((seat, index) => `<button class="seat-pick" data-seat-pick="${index}" ${seat.joined ? 'disabled' : ''}>
+    const seats = (Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []))
+      .map((seat, index) => `<button class="seat-pick" data-seat-pick="${index}" ${seat?.joined ? 'disabled' : ''}>
           <img src="${seatIcon(seat, index)}" alt="">
           <span>${index + 1}번</span>
           <small>${seat.joined ? esc(seat.name) : '빈 자리'}</small>
@@ -292,7 +308,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${lobby ? seatNameField(mine?.name ?? '') : ''}
       ${lobby ? iconPicker() : ''}
       ${lobby ? '' : rolePlate()}
-      ${self.actKind === 'vote' ? '<h2 class="ask">누구를 지목할까요</h2>' + targetButtons() : ''}
+      ${effectiveActKind(pub, self) === 'vote' ? '<h2 class="ask">누구를 지목할까요</h2>' + targetButtons() : ''}
       ${lobby ? '' : '<button type="button" data-act="cover">화면 가리기</button>'}
       ${note()}`;
   }
@@ -303,22 +319,23 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return `<button type="button" class="role-plate" data-hold>
         <strong>직업 카드</strong>
         <span>길게 눌러 확인하세요. 옆 사람에게 보이지 않게 가리세요.</span>
-        ${self.canAct && self.actKind !== 'vote' ? '<em>지금 고를 수 있습니다.</em>' : ''}
+        ${effectiveActKind(pub, self) !== 'none' && effectiveActKind(pub, self) !== 'vote' ? '<em>지금 고를 수 있습니다.</em>' : ''}
       </button>`;
     }
     const role = self.role ? roleDef(self.role) : null;
     const directive = board?.directiveText ?? self.directive?.text ?? '';
-    const fellows = (board?.members ?? self.fellows)
+    const fellows = (board?.members ?? self.fellows ?? [])
       .map((fellow) => `<li><img src="${iconImage(fellow.icon)}" alt=""><span>${esc(fellow.name)}</span><em>${fellow.pick == null ? '생각 중' : esc(pub?.seats[fellow.pick]?.name ?? '')}</em></li>`)
       .join('');
-    const night = self.actKind === 'kill' || self.actKind === 'protect' || self.actKind === 'investigate';
+    const nightKind = effectiveActKind(pub, self);
+    const night = nightKind === 'kill' || nightKind === 'protect' || nightKind === 'investigate';
     return `<section class="role-plate is-open" data-hold>
       <p class="role-name">${role ? esc(role.name) : '아직 밤이 아닙니다'}</p>
       <p>${role ? esc(role.blurb) : ''}</p>
       ${directive ? `<p class="directive" data-directive>${esc(directive)}</p>` : ''}
       ${self.investigation ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
       ${fellows ? `<h3>같은 편</h3><ul class="fellows">${fellows}</ul>` : ''}
-      ${night ? `<h3>${self.actKind === 'protect' ? '지킬 사람' : self.actKind === 'investigate' ? '조사할 사람' : '지목할 사람'}</h3>${targetButtons()}` : ''}
+      ${night ? `<h3>${nightKind === 'protect' ? '지킬 사람' : nightKind === 'investigate' ? '조사할 사람' : '지목할 사람'}</h3>${targetButtons()}` : ''}
       <button type="button" data-act="close-card">카드 닫기</button>
     </section>`;
   }
@@ -326,12 +343,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function targetButtons(): string {
     if (!pub || !self) return '';
     const mine = self;
-    const buttons = pub.seats
+    const kind = effectiveActKind(pub, self);
+    const seats = Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []);
+    const buttons = seats
       .map((seat, index) => {
-        if (!seat.joined || !seat.alive) return '';
-        if ((mine.actKind === 'kill' || mine.actKind === 'investigate') && index === mine.seat) return '';
-        const blocked = mine.actKind === 'protect' && mine.blockedTarget === index;
-        const picked = (mine.actKind === 'vote' ? mine.vote : mine.pick) === index;
+        if (!seat?.joined || !seat.alive) return '';
+        if ((kind === 'kill' || kind === 'investigate') && index === mine.seat) return '';
+        const blocked = kind === 'protect' && mine.blockedTarget === index;
+        const picked = (kind === 'vote' ? mine.vote : mine.pick) === index;
         return `<button type="button" class="target ${picked ? 'is-on' : ''}" data-target="${index}" ${blocked ? 'disabled' : ''}>
           <img src="${seatIcon(seat, index)}" alt="">
           <span>${esc(seat.name)}</span>
@@ -363,8 +382,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function seatNameField(mine: string): string {
+    const shown = nameDraft ?? mine;
     return `<label class="seat-name">이름
-      <input id="seat-name" data-seat-name maxlength="8" value="${esc(mine)}" aria-label="이름" autocomplete="off">
+      <span class="name-row">
+        <input id="seat-name" data-seat-name value="${esc(shown)}" aria-label="이름" autocomplete="off">
+        <button type="button" class="primary" data-act="name-commit">정하기</button>
+      </span>
     </label>`;
   }
 
@@ -373,7 +396,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const mine = pub.seats[self.seat]?.icon ?? self.seat + 1;
     const buttons = ICON_NAMES.map((name, index) => {
       const id = index + 1;
-      const taken = pub!.seats.some((seat, seatIndex) => seatIndex !== self!.seat && seat.icon === id);
+      const taken = (Array.isArray(pub!.seats) ? pub!.seats : []).some((seat, seatIndex) => seatIndex !== self!.seat && seat?.icon === id);
       return `<button type="button" class="icon-choice${id === mine ? ' is-mine' : ''}" data-icon="${id}" ${taken ? 'disabled' : ''} aria-label="${name}">
         <img src="${iconImage(id)}" alt=""><small>${name}</small>
       </button>`;
@@ -386,8 +409,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (cardOpen && self.role) return roleDef(self.role).name;
     if (pub.phase === 'lobby') return '선생님을 기다립니다';
     if (pub.phase === 'ended') return pub.winner === 'mafia' ? '마피아 승리' : '시민 승리';
-    if (self.canAct && self.actKind === 'vote') return '투표할 시간';
-    if (self.canAct) return '카드를 길게 누르세요';
+    const kind = effectiveActKind(pub, self);
+    if (kind === 'vote') return '투표할 시간';
+    if (kind !== 'none') return '카드를 길게 누르세요';
     if (pub.phase === 'night') return '눈을 감고 기다리세요';
     if (pub.phase === 'day') return '낮 토론';
     if (pub.phase === 'vote') return '투표를 마쳤습니다';
