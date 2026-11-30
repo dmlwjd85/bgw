@@ -6,10 +6,12 @@ import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
 import { backdropHtml } from './scene';
 import { startAmbience } from './scene';
+import { keepScreenAwake } from './wake';
 
 export function boot(root: HTMLElement) {
   preloadArt();
   startAmbience();
+  keepScreenAwake();
   let cleanup = () => {};
   let homeAudio: MansionAudio | null = null;
 

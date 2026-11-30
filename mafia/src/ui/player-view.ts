@@ -288,7 +288,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   window.addEventListener('keydown', onEsc);
   const clock = window.setInterval(() => paintClock(), 200);
   draw();
-  if (code.length === 4) void connect(returning);
+  // Firebase 기기는 열쇠 없이 토큰만 있어 returning이 거짓으로 온다.
+  // 이 방에 앉았던 기록이 있으면 새로고침·화면 잠금 뒤에도 그 자리로 되돌린다.
+  const sameRoomSeat = !!saved && saved.token === ident.token && saved.code === code;
+  if (code.length === 4) void connect(returning || sameRoomSeat);
 
   return () => {
     window.clearInterval(clock);

@@ -39,18 +39,9 @@ export function normalizePrivates(value: unknown): PrivateState[] {
   }));
 }
 
-/**
- * RTDB가 버린 null 자리 배열을 기본 방 상태와 합치고, 자리 배열을 6칸으로 채웁니다.
- */
-export function restoreHostState(
-  pub: unknown,
-  secret: unknown,
-): { state: GameState; seatUids: (string | null)[] } {
-  const loadedPub = asRecord(pub);
-  const loadedSecret = asRecord(secret);
-  const code = typeof loadedPub.roomCode === 'string' && loadedPub.roomCode ? loadedPub.roomCode : '0000';
+/** RTDB가 버린 빈 배열·null 칸을 기본 방 상태로 다시 채웁니다. */
+function normalizePublic(loadedPub: Record<string, unknown>, code: string): PublicState {
   const base = createRoom(code);
-
   const seats = padList(loadedPub.seats, SEAT_COUNT, (index) => base.public.seats[index]).map((row, index) =>
     mergeSeat(row, base.public.seats[index]),
   );
@@ -71,6 +62,46 @@ export function restoreHostState(
       ...(loadedConfig && typeof loadedConfig === 'object' ? loadedConfig : {}),
     },
   };
+
+  return publicState;
+}
+
+/** 폰이 읽은 공개 상태. Firebase는 빈 배열과 null을 지우므로 다시 채운다. */
+export function publicFromRtdb(value: unknown): PublicState | null {
+  const loaded = asRecord(value);
+  if (!Object.keys(loaded).length) return null;
+  const code = typeof loaded.roomCode === 'string' && loaded.roomCode ? loaded.roomCode : '0000';
+  return normalizePublic(loaded, code);
+}
+
+/** 폰이 읽은 내 자리 비공개 상태. 빈 seen 목록이 지워져 와도 화면이 깨지지 않게 한다. */
+export function privateFromRtdb(value: unknown): PrivateState | null {
+  const row = asRecord(value) as Partial<PrivateState>;
+  if (!Object.keys(row).length || !Number.isInteger(row.seat)) return null;
+  const seat = row.seat as number;
+  return {
+    ...emptyPrivate(seat),
+    ...row,
+    seat,
+    seen: Array.isArray(row.seen) ? row.seen : [],
+    lastResult: row.lastResult ?? null,
+    memo: typeof row.memo === 'string' ? row.memo : '',
+  };
+}
+
+/**
+ * RTDB가 버린 null 자리 배열을 기본 방 상태와 합치고, 자리 배열을 6칸으로 채웁니다.
+ */
+export function restoreHostState(
+  pub: unknown,
+  secret: unknown,
+): { state: GameState; seatUids: (string | null)[] } {
+  const loadedPub = asRecord(pub);
+  const loadedSecret = asRecord(secret);
+  const code = typeof loadedPub.roomCode === 'string' && loadedPub.roomCode ? loadedPub.roomCode : '0000';
+  const base = createRoom(code);
+
+  const publicState = normalizePublic(loadedPub, code);
 
   const { seatTokens: rawTokens, seatUids: rawUids, privates: rawPrivates, ...secretRest } = loadedSecret;
 

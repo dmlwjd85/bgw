@@ -25,7 +25,7 @@ import type { GameState, PlayerAction, PrivateState, PublicState, SecretState } 
 import { afterAction, beforeAction } from '../game/question-hook';
 import type { FirebaseSettings } from './config';
 import { noUndef, padList } from './fb-clean';
-import { normalizePrivates, restoreHostState } from './restore';
+import { normalizePrivates, privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle } from './types';
 
 const HOST_CODE = 'rr-host-code';
@@ -444,7 +444,7 @@ export class FirebasePlayer implements PlayerHandle {
       const stop = onValue(
         ref(this.db, `rooms/${this.code}/public`),
         (snap) => {
-          const value = snap.val() as PublicState | null;
+          const value = publicFromRtdb(snap.val());
           if (!value) return;
           this.latestPublic = value;
           for (const cb of this.publicCb) cb(value);
@@ -476,7 +476,7 @@ export class FirebasePlayer implements PlayerHandle {
       };
       const timer = setTimeout(() => finish('자리 입장 응답이 없습니다.'), 5000);
       const stopPrivate = onValue(ref(this.db, `rooms/${this.code}/private/${this.uid}`), (snap) => {
-        const value = snap.val() as PrivateState | null;
+        const value = privateFromRtdb(snap.val());
         if (!value) return;
         for (const cb of this.privateCb) cb(value);
         clearTimeout(timer);

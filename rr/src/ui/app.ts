@@ -4,9 +4,11 @@ import { connectHost, connectPlayer } from '../sync';
 import { mountHost } from './host-view';
 import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
+import { keepScreenAwake } from './wake';
 
 export function boot(root: HTMLElement) {
   mansion.arm();
+  keepScreenAwake();
   let cleanup = () => {};
 
   const go = () => {
