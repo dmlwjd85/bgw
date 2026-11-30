@@ -1,4 +1,4 @@
-import { audioBarHtml, onAudioControl } from '../audio/mansion';
+import { audioBarHtml, mansion, onAudioControl } from '../audio/mansion';
 import { ASSET } from '../assets';
 import { connectHost, connectPlayer } from '../sync';
 import { mountHost } from './host-view';
@@ -6,6 +6,7 @@ import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
 
 export function boot(root: HTMLElement) {
+  mansion.arm();
   let cleanup = () => {};
 
   const go = () => {

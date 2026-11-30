@@ -648,6 +648,7 @@ img { max-width: 100%; }
   align-items: center;
   flex-wrap: nowrap;
   margin-top: auto;
+  flex-shrink: 0;
 }
 .audio-bar button { min-height: 36px; padding: 0.2rem 0.4rem; white-space: nowrap; font-size: 0.78em; }
 .audio-bar input { width: 4.2rem; min-width: 0; accent-color: var(--gold); }
