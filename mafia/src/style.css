@@ -458,7 +458,20 @@ img { max-width: 100%; }
 .pocket { display: grid; gap: 0.55rem; padding: 0.8rem; }
 .pocket h2 { font-size: clamp(1.05rem, 4.8vw, 1.45rem); }
 .pip { margin: 0; color: var(--candle-hot); }
-.ask { margin: 0.2rem 0 0; }
+.ask { margin: 0.2rem 0 0; min-height: 1.6em; }
+.night-peers, .morning-kicker, .morning-detail {
+  margin: 0;
+  min-height: 1.35em;
+}
+.morning-card {
+  min-height: 7.5rem;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.8rem;
+  background: #1a1014;
+  box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000;
+}
+.night-confirm { min-height: 48px; }
 .vote-echo, .vote-cast {
   margin: 0;
   color: var(--candle-hot);

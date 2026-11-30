@@ -28,6 +28,8 @@ import {
   onNameTyped,
   shownSeatName,
 } from '../ui/name-commit';
+import { NIGHT_CONFIRM_TARGET } from '../game/night';
+import { isRoomGone } from './end-game';
 import type { GameState, PlayerAction, PrivateState, PublicState } from '../game/types';
 import { canVoteNow, voteConfirmLabel } from '../ui/act';
 import { noUndef, padList } from './fb-clean';
@@ -175,55 +177,45 @@ function dummyTarget(room: SimRoom, seat: number): number {
   return room.living().find((item) => item !== seat) ?? seat;
 }
 
-function nightTapAll(room: SimRoom, realTarget?: number) {
+function nightTapAll(room: SimRoom, killTarget?: number) {
   expect(room.state.public.phase).toBe('night');
-  const step = room.state.public.nightStep;
+  expect(room.state.public.nightStep).toBe('all');
+  const doctorSave = killTarget == null ? undefined : room.living().find((item) => item !== killTarget);
   for (const seat of room.living()) {
     const view = room.playerView(seat);
     expect(view.self.canAct).toBe(true);
     expect(view.self.actKind).not.toBe('none');
+    expect(view.self.investigation).toBeNull();
+    expect(view.self.morningCard).toBeNull();
+    if (room.state.secret.acks[seat] != null) continue;
     const role = room.state.secret.roles[seat];
-    const acting =
-      (step === 'mafia' && role === 'mafia') ||
-      (step === 'doctor' && role === 'doctor') ||
-      (step === 'police' && role === 'police');
-    let target = dummyTarget(room, seat);
-    if (acting && realTarget != null) {
-      target = realTarget === seat ? dummyTarget(room, seat) : realTarget;
-      if (role === 'doctor' && room.state.secret.doctorLast[seat] === target) {
-        target = room.living().find((item) => item !== target && item !== seat) ?? dummyTarget(room, seat);
+    let target = room.state.secret.picks[seat] ?? dummyTarget(room, seat);
+    if (room.state.secret.picks[seat] == null) {
+      if (role === 'mafia' && killTarget != null) {
+        target = killTarget === seat ? dummyTarget(room, seat) : killTarget;
+      } else if (role === 'doctor' && doctorSave != null) {
+        target = doctorSave;
       }
+      room.act(seat, 'night', target);
     }
-    const pickBefore = room.state.secret.picks[seat];
-    room.act(seat, 'night', target);
+    const picked = room.playerView(seat);
+    expect(picked.self.pick).toBe(target);
+    expect(picked.self.investigation).toBeNull();
+    room.act(seat, 'night', NIGHT_CONFIRM_TARGET);
     const after = room.playerView(seat);
-    if (acting) expect(after.self.pick).toBe(target);
-    else {
-      expect(after.self.ack).toBe(target);
-      expect(room.state.secret.picks[seat]).toBe(pickBefore);
-    }
+    expect(after.self.ack).not.toBeNull();
+    expect(after.self.pick).toBe(target);
   }
+  expect(room.state.public.nightCast).toBe(room.living().length);
 }
 
 function nightKill(room: SimRoom, target: number) {
-  if (room.state.public.phase !== 'night') room.advanceTo('night', 'intro');
-  while (room.state.public.phase === 'night') {
-    const step = room.state.public.nightStep;
-    const real =
-      step === 'mafia'
-        ? target
-        : step === 'doctor'
-          ? room.living().find((item) => item !== target)
-          : undefined;
-    nightTapAll(room, real);
-    if (step === 'police') {
-      room.advanceTo('morning');
-      break;
-    }
-    room.now += Math.max(1, room.state.public.phaseDurationMs || 1000);
-    room.state = tick(room.state, room.now, room.rng);
-    room.flush();
-  }
+  if (room.state.public.phase !== 'night') room.advanceTo('night');
+  expect(room.state.public.phase).toBe('night');
+  nightTapAll(room, target);
+  room.state = tick(room.state, room.now, room.rng);
+  room.flush();
+  if (room.state.public.phase === 'night') room.advanceTo('morning');
 }
 
 function dayVote(room: SimRoom, target: number, skipSeats: number[] = []) {
@@ -315,6 +307,49 @@ describe('가짜 RTDB 전체 판', () => {
       expect(room.state.public.winner).toBe(n === 12 ? 'town' : 'mafia');
       expect(room.state.public.revealedRoles).toHaveLength(n);
     }
+  });
+
+  it('호스트가 방을 끝내면 루트와 비밀이 사라진다', () => {
+    const room = new SimRoom('1122');
+    room.sit(4);
+    room.readyAll();
+    room.start();
+    const code = room.state.public.roomCode;
+    expect(room.db.get(`mafiaRooms/${code}/secret`)).toBeTruthy();
+    expect(room.db.get(`mafiaRooms/${code}/players/uid-0`)).toBeTruthy();
+    room.db.remove(`mafiaRooms/${code}`);
+    expect(room.db.get(`mafiaRooms/${code}`)).toBeNull();
+    expect(isRoomGone(room.db.get(`mafiaRooms/${code}/public`))).toBe(true);
+    expect(publicFromRtdb(room.db.get(`mafiaRooms/${code}/public`))).toBeNull();
+  });
+
+  it('밤 중간에 호스트를 복원해도 같은 밤 지목·확인이 남는다', () => {
+    const room = new SimRoom('3311', () => 0.19);
+    room.sit(4);
+    room.readyAll();
+    room.start();
+    expect(room.state.public.nightStep).toBe('all');
+    const mafia = room.rolesOf('mafia')[0];
+    const mark = room.living().find((seat) => seat !== mafia) ?? 1;
+    room.act(mafia, 'night', mark);
+    room.act(mafia, 'night', NIGHT_CONFIRM_TARGET);
+    expect(room.state.secret.picks[mafia]).toBe(mark);
+    expect(room.state.public.nightCast).toBe(1);
+    room.restore();
+    expect(room.state.public.phase).toBe('night');
+    expect(room.state.public.nightStep).toBe('all');
+    expect(room.state.secret.picks).toHaveLength(SEAT_COUNT);
+    expect(room.state.secret.acks).toHaveLength(SEAT_COUNT);
+    expect(room.state.secret.picks[mafia]).toBe(mark);
+    expect(room.state.secret.acks[mafia]).not.toBeNull();
+    const view = room.playerView(mafia);
+    expect(view.self.pick).toBe(mark);
+    expect(view.self.ack).not.toBeNull();
+    expect(view.self.investigation).toBeNull();
+    nightKill(room, mark);
+    expect(room.state.public.phase).toBe('morning');
+    playUntilEnd(room, 'town');
+    expect(room.state.public.winner).toBeTruthy();
   });
 
   it('게임 중간에 호스트를 복원해도 투표 화면이 열리고 끝난다', () => {

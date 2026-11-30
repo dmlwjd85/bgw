@@ -1,11 +1,12 @@
 import QRCode from 'qrcode';
 import { sceneSrc } from '../assets';
+import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
 import { readyTally, startBlockReason, tensionOf, validateSeatName, type ConfigPatch } from '../game/engine';
 import type { GameState } from '../game/types';
 import type { HostHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
-import { narrationHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
+import { narrationHtml, nightCastHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
 import { announceOnce } from './narrate';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { runMosaic } from './scene';
@@ -33,7 +34,6 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let qrImage = '';
   let notice = '';
   let lastScene = '';
-  let lastStep = '';
   let lastRoulette = '';
   let lastBackdrop = '';
   let lastNarration = '';
@@ -53,6 +53,11 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'create-room') void host.createRoom();
     if (act === 'start') host.start();
     if (act === 'skip') host.skip();
+    if (act === 'end-game') {
+      if (typeof window.confirm === 'function' && !window.confirm(END_GAME_CONFIRM)) return;
+      void host.endGame();
+      return;
+    }
     if (act === 'recommend') host.applyRecommendation();
     if (act === 'rematch') host.rematch();
     if (act === 'manual') {
@@ -238,6 +243,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
           <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big" data-act="start" ${blocked ? 'disabled' : ''}>시작</button>
           ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
+          <button type="button" data-act="end-game">게임 끝내기</button>
           ${manualButtonHtml()}
         </div>
         <aside class="rail">${settingsHtml(pub)}${soundHtml()}</aside>`,
@@ -248,6 +254,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     const controls = `<div class="host-actions">
       ${pub.phase === 'ended' ? '<button class="primary" data-act="rematch">다시 하기</button>' : '<button data-act="skip">넘어가기</button>'}
+      <button type="button" data-act="end-game">게임 끝내기</button>
       ${pub.phase === 'ended' ? '' : '<p class="quiet">화면이 멈추면 이 단추로 다음 단계로 강제 진행합니다.</p>'}
       ${manualButtonHtml()}
       ${soundHtml()}
@@ -256,7 +263,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     return stageFrame(
       `<aside class="rail">${survivorHtml(pub)}</aside>
       ${narrationHtml(pub, now)}
-      <aside class="rail">${voteCastHtml(pub)}${voteHtml(pub)}${controls}</aside>`,
+      <aside class="rail">${nightCastHtml(pub)}${voteCastHtml(pub)}${voteHtml(pub)}${controls}</aside>`,
       pub,
       now,
       pub.roulette?.step === 'dark',
@@ -305,14 +312,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       lastScene = scene;
       audio.unlock();
       audio.setScene(scene);
-      if (phase === 'night' && state.public.nightStep === 'intro') audio.creak();
+      if (phase === 'night') audio.creak();
     }
-    const step = state.public.nightStep ?? '';
-    if (phase === 'night' && step && step !== lastStep) {
-      if (lastStep) audio.creak();
-      lastStep = step;
-    }
-    if (phase !== 'night') lastStep = '';
     const roulette = state.public.roulette?.step ?? '';
     if (roulette !== lastRoulette) {
       if (roulette === 'spin') audio.startCylinder();

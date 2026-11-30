@@ -42,6 +42,11 @@ export function voteCastHtml(pub: PublicState): string {
   return `<p class="vote-cast">${pub.voteCast ?? 0}/${pub.alive} 투표 완료</p>`;
 }
 
+export function nightCastHtml(pub: PublicState): string {
+  if (pub.phase !== 'night') return '';
+  return `<p class="vote-cast" data-night-cast>${pub.nightCast ?? 0}/${pub.alive} 완료</p>`;
+}
+
 export function voteHtml(pub: PublicState): string {
   if (!pub.voteCounts || pub.voteCounts.length === 0) {
     if (pub.phase === 'reveal') return '<p class="quiet">아직 드러난 표가 없습니다.</p>';
@@ -103,6 +108,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${pub.subcaption ? `<p class="sub">${esc(pub.subcaption)}</p>` : ''}
     ${pub.outcome && pub.phase !== 'lobby' ? `<p class="outcome">${esc(pub.outcome)}</p>` : ''}
     ${clockHtml(pub, now)}
+    ${nightCastHtml(pub)}
     ${voteCastHtml(pub)}
     ${pub.phase === 'roulette' ? cylinderHtml(pub.roulette?.step ?? 'spin') : ''}
     ${roles}
@@ -122,6 +128,7 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
     ${pub.subcaption ? `<p class="sub">${esc(pub.subcaption)}</p>` : ''}
     ${pub.outcome ? `<p class="outcome">${esc(pub.outcome)}</p>` : ''}
     ${clockHtml(pub, now)}
+    ${nightCastHtml(pub)}
     ${voteCastHtml(pub)}
     ${note}
     ${survivorHtml(pub)}
@@ -141,7 +148,7 @@ export function settingsHtml(pub: PublicState): string {
     <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="${SEAT_COUNT}" value="${config.doctor}"></label>
     <p class="citizen-count">주민 ${citizens}명 · 앉은 사람 ${n}명</p>
     <label>낮 토론(초) <input id="cfg-day" data-cfg="day" type="number" min="30" max="600" value="${config.daySeconds}"></label>
-    <label>밤 단계(초) <input id="cfg-night" data-cfg="night" type="number" min="8" max="90" value="${config.nightStepSeconds}"></label>
+    <label>밤(초) <input id="cfg-night" data-cfg="night" type="number" min="8" max="180" value="${config.nightStepSeconds}"></label>
     <label>투표(초) <input id="cfg-vote" data-cfg="vote" type="number" min="15" max="180" value="${config.voteSeconds}"></label>
     <button type="button" data-act="recommend">추천 적용</button>
     ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : `<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 주민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 주민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}

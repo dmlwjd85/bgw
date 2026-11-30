@@ -13,7 +13,9 @@ export interface HostHandle {
   setIcon(seat: number, icon: number): void;
   release(seat: number): void;
   rematch(): void;
-  onState(cb: (state: GameState) => void): () => void;
+  /** 방을 지우고 교실 화면을 처음으로 되돌린다. */
+  endGame(): Promise<void>;
+  onState(cb: (state: GameState | null) => void): () => void;
   onNotice(cb: (message: string) => void): () => void;
   destroy(): void;
 }
@@ -33,7 +35,7 @@ export interface PlayerHandle {
   setReady(ready: boolean): void;
   leave(): void;
   submit(action: PlayerAction): void;
-  onPublic(cb: (state: PublicState) => void): () => void;
+  onPublic(cb: (state: PublicState | null) => void): () => void;
   onSecret(cb: (view: SecretView) => void): () => void;
   onNotice(cb: (message: string) => void): () => void;
   destroy(): void;
@@ -49,6 +51,7 @@ export type LocalMessage =
   | { kind: 'leave'; code: string; token: string }
   | { kind: 'public'; code: string; state: PublicState }
   | { kind: 'private'; code: string; token: string; payload: string }
-  | { kind: 'notice'; code: string; token: string; message: string };
+  | { kind: 'notice'; code: string; token: string; message: string }
+  | { kind: 'closed'; code: string };
 
 export const LOCAL_CHANNEL = 'mafia-local-v1';

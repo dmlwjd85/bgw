@@ -25,12 +25,11 @@ import {
 } from '../game/engine';
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
 import type { FirebaseSettings } from './config';
+import { clearHostRestore, HOST_CODE_KEY, ROOM_ENDED, writeHostRestore } from './end-game';
 import { noUndef, padList } from './fb-clean';
 import { applyNamePick, seatIndexOfUid } from './name-pick';
 import { privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle, SecretView } from './types';
-
-const HOST_CODE = 'mafia-host-code';
 
 interface SecretDoc extends SecretState {
   seatTokens: (string | null)[];
@@ -59,7 +58,7 @@ export class FirebaseHost implements HostHandle {
   private uid = '';
   private state: GameState | null = null;
   private seatUids: (string | null)[] = Array(SEAT_COUNT).fill(null);
-  private listeners = new Set<(state: GameState) => void>();
+  private listeners = new Set<(state: GameState | null) => void>();
   private notices = new Set<(message: string) => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private stops: Array<() => void> = [];
@@ -78,7 +77,13 @@ export class FirebaseHost implements HostHandle {
   async ready(): Promise<void> {
     const user = await signIn(getAuth(this.app));
     this.uid = user.uid;
-    const code = localStorage.getItem(HOST_CODE);
+    const code = (() => {
+      try {
+        return localStorage.getItem(HOST_CODE_KEY);
+      } catch {
+        return null;
+      }
+    })();
     if (code) await this.restoreRoom(code);
     this.timer = setInterval(() => this.tick(), 250);
     unref(this.timer);
@@ -95,7 +100,7 @@ export class FirebaseHost implements HostHandle {
       if (!claimed) continue;
       this.state = createRoom(code);
       this.seatUids = Array(SEAT_COUNT).fill(null);
-      localStorage.setItem(HOST_CODE, code);
+      writeHostRestore(code);
       this.listen(code);
       this.enqueue();
       return;
@@ -181,7 +186,29 @@ export class FirebaseHost implements HostHandle {
     this.enqueue();
   }
 
-  onState(cb: (state: GameState) => void): () => void {
+  async endGame(): Promise<void> {
+    const code = this.state?.public.roomCode;
+    this.state = null;
+    this.seatUids = Array(SEAT_COUNT).fill(null);
+    for (const stop of this.stops) stop();
+    this.stops = [];
+    this.seenIconAt.clear();
+    this.seenNameAt.clear();
+    this.seenReadyAt.clear();
+    this.seenActionAt.clear();
+    this.seenLeaveAt.clear();
+    clearHostRestore();
+    if (code) {
+      try {
+        await remove(ref(this.db, `mafiaRooms/${code}`));
+      } catch (err: unknown) {
+        this.tell(err instanceof Error ? err.message : '방을 지우지 못했습니다.');
+      }
+    }
+    for (const cb of this.listeners) cb(null);
+  }
+
+  onState(cb: (state: GameState | null) => void): () => void {
     this.listeners.add(cb);
     if (this.state) cb(this.state);
     return () => this.listeners.delete(cb);
@@ -509,7 +536,7 @@ export class FirebasePlayer implements PlayerHandle {
   private code = '';
   private stops: Array<() => void> = [];
   private extraStops: Array<() => void> = [];
-  private publicCb = new Set<(state: PublicState) => void>();
+  private publicCb = new Set<(state: PublicState | null) => void>();
   private secretCb = new Set<(view: SecretView) => void>();
   private noticeCb = new Set<(message: string) => void>();
   private latestPublic: PublicState | null = null;
@@ -547,7 +574,10 @@ export class FirebasePlayer implements PlayerHandle {
         ref(this.db, `mafiaRooms/${this.code}/public`),
         (snap) => {
           const value = snap.val() as (PublicState & { eliminated?: unknown }) | null;
-          if (!value) return;
+          if (!value) {
+            if (settled) this.emitRoomGone();
+            return;
+          }
           this.latestPublic = publicFromRtdb(stripPublic(value)) ?? stripPublic(value);
           for (const cb of this.publicCb) cb(this.latestPublic);
           clearTimeout(timer);
@@ -640,7 +670,7 @@ export class FirebasePlayer implements PlayerHandle {
     });
   }
 
-  onPublic(cb: (state: PublicState) => void): () => void {
+  onPublic(cb: (state: PublicState | null) => void): () => void {
     this.publicCb.add(cb);
     if (this.latestPublic) cb(this.latestPublic);
     return () => this.publicCb.delete(cb);
@@ -662,6 +692,15 @@ export class FirebasePlayer implements PlayerHandle {
     this.publicCb.clear();
     this.secretCb.clear();
     this.noticeCb.clear();
+  }
+
+  private emitRoomGone() {
+    this.latestPublic = null;
+    this.self = null;
+    this.dossier = null;
+    this.mafiaBoard = null;
+    for (const cb of this.noticeCb) cb(ROOM_ENDED);
+    for (const cb of this.publicCb) cb(null);
   }
 
   private reset() {

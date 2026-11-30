@@ -1,8 +1,9 @@
 import { roleDef } from '../game/roles';
 import type { Dossier, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
+import { ROOM_ENDED } from '../sync/end-game';
 import { forgetSeat, loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
-import { ABSTAIN_TARGET, effectiveActKind, voteConfirmLabel } from './act';
+import { ABSTAIN_TARGET, NIGHT_CONFIRM_TARGET, effectiveActKind, nightConfirmLabel, nightTitleOf, voteConfirmLabel } from './act';
 import { ICON_NAMES, iconImage, seatIcon } from './icons';
 import { ManualSession, closeManual, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import {
@@ -96,6 +97,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (busy || face === 'board' || covered) return;
+    if (target.dataset.act === 'night-confirm' && self) {
+      busy = true;
+      player.submit({ type: 'night', seat: self.seat, target: NIGHT_CONFIRM_TARGET });
+      draw();
+      return;
+    }
     if (target.dataset.icon != null) {
       player.chooseIcon(Number(target.dataset.icon));
       return;
@@ -166,6 +173,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   el.addEventListener('pointercancel', onCancel);
   el.addEventListener('input', onInput);
   const offPublic = player.onPublic((state) => {
+    if (!state) {
+      forgetSeat();
+      pub = null;
+      self = null;
+      dossier = null;
+      board = null;
+      nameUi = emptyNameUi();
+      code = '';
+      busy = false;
+      if (!notice) notice = ROOM_ENDED;
+      draw();
+      return;
+    }
     pub = state;
     busy = false;
     const publicName = self ? state.seats[self.seat]?.name ?? '' : '';
@@ -368,6 +388,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${lobby ? iconPicker() : ''}
       ${lobby ? leaveButton() : ''}
       ${lobby ? '' : rolePlate()}
+      ${morningCard()}
       ${nightPrompt()}
       ${votePrompt()}
       ${lobby ? '' : '<button type="button" data-act="cover">화면 가리기</button>'}
@@ -392,9 +413,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <p class="role-name">${role ? esc(role.name) : '아직 밤이 아닙니다'}</p>
       <p>${role ? esc(role.blurb) : ''}</p>
       ${directive ? `<p class="directive" data-directive>${esc(directive)}</p>` : ''}
-      ${self.investigation ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
+      ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
       ${fellows ? `<h3>같은 편</h3><ul class="fellows">${fellows}</ul>` : ''}
       <button type="button" data-act="close-card">카드 닫기</button>
+    </section>`;
+  }
+
+  function morningCard(): string {
+    if (!pub || !self || pub.phase !== 'morning' || !self.morningCard) return '';
+    const card = self.morningCard;
+    return `<section class="morning-card" data-morning-card>
+      <h2 class="ask">${esc(card.title)}</h2>
+      <p class="morning-kicker">${esc(card.kicker)}</p>
+      <p class="morning-detail">${esc(card.detail)}</p>
     </section>`;
   }
 
@@ -402,10 +433,27 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || !self) return '';
     const kind = effectiveActKind(pub, self);
     if (kind !== 'kill' && kind !== 'protect' && kind !== 'investigate' && kind !== 'ack') return '';
-    const title =
-      kind === 'protect' ? '지킬 사람' : kind === 'investigate' ? '조사할 사람' : kind === 'kill' ? '지목할 사람' : '아무나 고르세요';
-    const done = kind === 'ack' && self.ack != null ? '<p class="vote-echo">확인했습니다</p>' : '';
-    return `<h2 class="ask">${title}</h2>${done}${targetButtons()}`;
+    const title = nightTitleOf(pub, self);
+    const echo = nightConfirmLabel(pub, self);
+    const peers = nightPeerLine();
+    const confirmed = self.ack != null;
+    return `<h2 class="ask">${esc(title)}</h2>
+      <p class="night-peers">${peers}</p>
+      ${echo ? `<p class="vote-echo" data-night-echo>${esc(echo)}</p>` : '<p class="vote-echo is-empty">&nbsp;</p>'}
+      ${targetButtons()}
+      <button type="button" class="primary night-confirm" data-act="night-confirm" ${self.pick == null || confirmed ? 'disabled' : ''}>확인</button>`;
+  }
+
+  function nightPeerLine(): string {
+    if (!pub || !self || self.role !== 'mafia') return '&nbsp;';
+    const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
+    if (!fellows.length) return '&nbsp;';
+    return fellows
+      .map((fellow) => {
+        const mark = fellow.pick == null ? '생각 중' : pub!.seats[fellow.pick]?.name ?? '';
+        return `${esc(fellow.name)} → ${esc(mark)}`;
+      })
+      .join(' · ');
   }
 
   function votePrompt(): string {
@@ -425,14 +473,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const buttons = seats
       .map((seat, index) => {
         if (!seat?.joined || !seat.alive) return '';
-        if ((kind === 'kill' || kind === 'investigate') && index === mine.seat) return '';
-        const blocked = kind === 'protect' && mine.blockedTarget === index;
-        const selected =
-          kind === 'vote' ? mine.vote === index : kind === 'ack' ? mine.ack === index : mine.pick === index;
-        return `<button type="button" class="target ${selected ? 'is-on' : ''}" data-target="${index}" ${blocked ? 'disabled' : ''}>
+        const selected = kind === 'vote' ? mine.vote === index : mine.pick === index;
+        const locked = kind !== 'vote' && mine.ack != null;
+        return `<button type="button" class="target ${selected ? 'is-on' : ''}" data-target="${index}" ${locked ? 'disabled' : ''}>
           <img src="${seatIcon(seat, index)}" alt="">
           <span>${esc(seat.name)}</span>
-          ${blocked ? '<small>어제 지킴</small>' : ''}
         </button>`;
       })
       .join('');
