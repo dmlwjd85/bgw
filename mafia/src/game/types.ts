@@ -131,6 +131,10 @@ export interface BotLine {
   at: number;
   /** 'day:2'처럼 어느 단계에서 한 말인지. 단계마다 말 수를 세는 데 쓴다. */
   key: string;
+  /** 누구에게 한 말인지(지목·대답). 없으면 모두에게. */
+  to?: number;
+  /** 말의 종류. 'accuse'·'defend'·'police-mafia'처럼 AI끼리 주고받는 맥락을 잇는 데 쓴다. */
+  tag?: string;
 }
 
 export interface Directive {
@@ -194,6 +198,8 @@ export interface SecretState {
   suspects: (number | null)[];
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
   resolvedTarget: number | null;
+  /** 바로 앞 낮 투표로 떠난 자리. 표가 갈려 아무도 안 떠났으면 -1, 아직 투표가 없었으면 null. */
+  lastExiled: number | null;
   pendingWin: PendingWin | null;
   rouletteVictim: number | null;
   rouletteStep: 0 | 1 | 2 | 3;

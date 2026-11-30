@@ -119,6 +119,7 @@ export function hydrateGameState(state: GameState): GameState {
   secret.doctorLast = padList(secret.doctorLast, SEAT_COUNT, null);
   secret.votes = padList(secret.votes, SEAT_COUNT, null);
   secret.suspects = padList(secret.suspects, SEAT_COUNT, null);
+  if (secret.lastExiled === undefined) secret.lastExiled = null;
   secret.history = asHistory(secret.history, []);
   secret.ballots = asHistory(secret.ballots, []);
   secret.logs = asHistory(secret.logs, []);
@@ -175,6 +176,7 @@ export function emptySecret(): SecretState {
     guessLog: [],
     suspects: Array(SEAT_COUNT).fill(null),
     resolvedTarget: null,
+    lastExiled: null,
     pendingWin: null,
     rouletteVictim: null,
     rouletteStep: 0,
@@ -1000,8 +1002,10 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   if (leaders.length === 1) {
     const seat = leaders[0].seat;
     state.public.seats[seat].alive = false;
+    state.secret.lastExiled = seat;
     state.public.subcaption = `${seatName(state, seat)} 님이 마을을 떠났습니다.`;
   } else {
+    state.secret.lastExiled = -1;
     state.public.subcaption = '표가 갈려, 아무도 떠나지 않았습니다.';
   }
   state.public.outcome = state.public.subcaption;

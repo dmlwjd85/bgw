@@ -225,7 +225,7 @@ export function stageFrame(inner: string, pub: PublicState, now: number, dark: b
 
 /** 이번 날의 AI 대화. 아침·낮·투표·결과에서 최근 줄만 보인다. */
 export function botChatLines(pub: PublicState, max = 5): { seat: number; name: string; text: string }[] {
-  const talking = pub.phase === 'morning' || pub.phase === 'day' || pub.phase === 'vote' || pub.phase === 'ended';
+  const talking = pub.phase !== 'lobby';
   if (!talking) return [];
   const lines = (pub.botTalk ?? []).filter((line) =>
     pub.phase === 'ended' ? line.key.startsWith('ended:') : !line.key.startsWith('ended:') && line.key.endsWith(`:${pub.day}`),

@@ -424,8 +424,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const nameCaret = nameFocus?.selectionStart ?? null;
     const ghost = self?.spectate === true;
     const key = sceneKey(pub);
-    el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}`;
-    el.innerHTML = `${backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${manualDialogHtml()}`;
+    // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
+    const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
+    el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
+    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${manualDialogHtml()}`;
     if (lastScene && lastScene !== key) runMosaic(el);
     lastScene = key;
     mountRain(el.querySelector('canvas[data-rain]'), key);
@@ -466,12 +468,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const gate = needsRoleCheck();
     return `<div class="split" data-split>
       <section class="split-board" aria-label="참가자">
-        ${phaseBar()}
-        ${stepTrack()}
+        ${backdropHtml(sceneKey(pub))}
         ${roundTable()}
       </section>
       <section class="split-me" aria-label="내 화면">
-        ${gate ? roleReveal() : covered ? cover() : myPanel()}
+        ${gate ? `${meHead()}${roleReveal()}` : covered ? `${meHead()}${cover()}` : myPanel()}
       </section>
     </div>`;
   }
@@ -488,7 +489,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         const angle = Math.PI / 2 + ((order - mine) * 2 * Math.PI) / n;
         const x = 50 + 41 * Math.cos(angle);
         const y = 50 + 40 * Math.sin(angle);
-        return seatCard(index, `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`);
+        // 말풍선은 탁자 칸 밖으로 나가지 않게: 위쪽 자리는 아래로, 가장자리 자리는 안쪽으로 연다.
+        const bubble = `${y < 45 ? 'is-below' : 'is-above'} ${x < 32 ? 'is-from-left' : x > 68 ? 'is-from-right' : ''}`;
+        return seatCard(index, `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`, bubble);
       })
       .join('');
     const clock = clockOf(pub, Date.now());
@@ -516,13 +519,28 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return seats.flatMap((seat, index) => (seat?.joined ? [index] : []));
   }
 
-  function phaseBar(): string {
-    if (!pub) return '';
-    const name = self ? pub.seats[self.seat]?.name ?? '' : '';
-    return `<header class="phase-bar">
-      <b>${esc(name)}</b>
-      <span class="bar-tools"><button type="button" class="tiny" data-act="phone-sound" aria-pressed="${!phoneMuted}">${phoneMuted ? '소리 꺼짐' : '소리 켜짐'}</button>${manualButtonHtml()}</span>
+  /** 내 이름과 하루의 흐름을 한 덩어리로. */
+  function meHead(): string {
+    if (!pub || !self) return '';
+    const seat = pub.seats[self.seat];
+    return `<header class="me-head">
+      <span class="me-name"><img src="${seatIcon(seat, self.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b></span>
+      ${stepTrack()}
     </header>`;
+  }
+
+  /** 자주 쓰는 단추를 한곳에 모은 묶음. */
+  function toolGrid(): string {
+    if (!self) return '';
+    const role = self.role && !self.spectate
+      ? `<button type="button" data-act="toggle-card" aria-pressed="${cardOpen}">${cardOpen ? '직업 접기' : '내 직업·지령'}</button>
+         <button type="button" data-act="cover">화면 가리기</button>`
+      : '';
+    return `<div class="tool-grid">
+      ${role}
+      <button type="button" data-act="phone-sound" aria-pressed="${!phoneMuted}">${phoneMuted ? '소리 꺼짐' : '소리 켜짐'}</button>
+      ${manualButtonHtml()}
+    </div>`;
   }
 
   /** 하루의 흐름. 지금 어디쯤인지 보여 준다. */
@@ -540,7 +558,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       .join('')}</ol>`;
   }
 
-  function seatCard(index: number, place = ''): string {
+  function seatCard(index: number, place = '', bubble = ''): string {
     if (!pub || !self) return '';
     const seat = pub.seats[index];
     const kind = effectiveActKind(pub, self);
@@ -562,7 +580,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const marks = suspectMarksHtml(pub, index);
     return `<button type="button" class="seat-card ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
       ${marks}
-      ${bubbleFor(index)}
+      ${bubbleFor(index, bubble)}
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
       <img src="${seatIcon(seat, index)}" alt="">
       <span>${esc(seat.name)}</span>
@@ -570,12 +588,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     </button>`;
   }
 
-  /** 방금 말한 AI 카드 위의 말풍선(8초). */
-  function bubbleFor(index: number): string {
+  /** 방금 말한 AI 카드 옆의 말풍선. 가장 최근 두 마디만, 6초 동안. */
+  function bubbleFor(index: number, where: string): string {
     if (!pub) return '';
-    const last = [...(pub.botTalk ?? [])].reverse().find((line) => line.seat === index);
-    if (!last || Date.now() - last.at > 8000 || !last.key.endsWith(`:${pub.day}`)) return '';
-    return `<i class="talk-bubble">${esc(last.text)}</i>`;
+    const now = Date.now();
+    const fresh = (pub.botTalk ?? []).filter((line) => now - line.at <= 6000 && line.key.endsWith(`:${pub!.day}`)).slice(-2);
+    const last = [...fresh].reverse().find((line) => line.seat === index);
+    if (!last) return '';
+    return `<i class="talk-bubble ${where}">${esc(last.text)}</i>`;
   }
 
   function cardTappable(index: number): boolean {
@@ -608,17 +628,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 아래 내 화면: 지금 할 일 한 줄 → 내 선택 → 버튼 → 내 직업 카드. */
   function myPanel(): string {
     if (!pub || !self) return '';
-    if (self.spectate) return `${guideLine()}${spectator()}`;
-    return `${guideLine()}
-      ${newsHtml()}
+    if (self.spectate) return `${meHead()}${guideLine()}${toolGrid()}${spectator()}`;
+    return `${meHead()}
+      ${guideLine()}
       ${choiceEcho()}
-      ${morningCard()}
-      ${nightCard()}
       ${actionButtons()}
       ${agreeButton()}
+      ${roleMini()}
+      ${toolGrid()}
+      ${newsHtml()}
+      ${morningCard()}
+      ${nightCard()}
       ${endedBanner()}
       ${endedGuesses()}
-      ${roleMini()}
       ${note()}`;
   }
 
@@ -660,11 +682,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub.phase === 'night') {
       if (self.ack != null) return '확인 완료! 다른 친구들을 기다려요.';
       const title = nightTitleOf(pub, self);
-      const first = pub.day === 1 ? ' 첫날 밤에는 아무도 사라지지 않아요.' : '';
-      return self.pick == null ? `위에서 ${title} 카드를 누르세요.${first}` : '골랐으면 아래 확인을 누르세요. 바꾸려면 다른 카드를 누르세요.';
+      const first = pub.day === 1 ? ' (첫날 밤은 아무도 안 사라져요)' : '';
+      return self.pick == null ? `${title} 카드를 누르세요.${first}` : '확인을 누르세요. 바꾸려면 다른 카드.';
     }
-    if (pub.phase === 'morning') return '아침 결과를 확인하세요. 다 봤으면 아래 \'다음 단계로\'를 눌러요.';
-    if (pub.phase === 'day') return self.alive ? '서로 이야기하고 의심 가는 친구 카드를 누르세요. 충분히 얘기했으면 \'다음 단계로\'.' : '조용히 지켜봐요.';
+    if (pub.phase === 'morning') return '아침 결과를 보고 \'다음 단계로\'.';
+    if (pub.phase === 'day') return self.alive ? '이야기하고, 의심 가는 카드를 누르세요.' : '조용히 지켜봐요.';
     if (kind === 'vote') return self.vote == null ? '떠나보낼 사람 카드를 누르세요.' : '투표했어요. 다른 카드를 누르면 바뀌어요.';
     if (pub.phase === 'vote') return '투표가 끝나기를 기다려요.';
     if (pub.phase === 'reveal') return '표가 하나씩 공개돼요.';
@@ -719,12 +741,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function roleMini(): string {
     if (!self || !self.role) return '';
     const role = roleDef(self.role);
-    if (!cardOpen) {
-      return `<div class="role-mini">
-        <button type="button" data-act="toggle-card">내 직업·지령 보기</button>
-        <button type="button" data-act="cover">화면 가리기</button>
-      </div>`;
-    }
+    if (!cardOpen) return '';
     const directive = board?.directiveText ?? self.directive?.text ?? '';
     const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
     return `<section class="role-face role-${self.role}" data-role-card>
@@ -733,7 +750,6 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
       ${directive ? `<p class="directive" data-directive>오늘의 지령: ${esc(directive)}</p>` : ''}
       ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
-      <button type="button" data-act="toggle-card">접기</button>
     </section>`;
   }
 
@@ -770,7 +786,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function cover(): string {
-    return `<section class="cover-screen"><p>내 화면을 가렸어요. 위 카드는 그대로 보여요.</p><button class="primary big" data-act="uncover">다시 보기</button></section>`;
+    return `<section class="cover-screen"><p>내 화면을 가렸어요. 탁자는 그대로 보여요.</p><button class="primary big" data-act="uncover">다시 보기</button></section>`;
   }
 
   function personal(): string {
