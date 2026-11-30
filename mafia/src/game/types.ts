@@ -4,7 +4,8 @@ export type { RoleId };
 
 export type Phase = 'lobby' | 'night' | 'morning' | 'day' | 'vote' | 'reveal' | 'roulette' | 'ended';
 
-export type NightStep = 'intro' | 'mafia' | 'doctor' | 'police';
+/** 밤은 한 단계뿐이다. 옛 intro/mafia/doctor/police 값은 복원 때 all로 돌린다. */
+export type NightStep = 'all';
 
 export type DirectiveKind =
   | 'votes_on_citizen'
@@ -79,6 +80,8 @@ export interface PublicState {
   voteCounts: VoteCount[] | null;
   /** 살아 있는 사람 가운데 표를 던진 수. 누구에게 줬는지는 없다. */
   voteCast: number;
+  /** 살아 있는 사람 가운데 밤 확인을 누른 수. 누구를 골랐는지는 없다. */
+  nightCast: number;
   revealShown: number;
   revealTotal: number;
   roulette: RoulettePublic | null;
@@ -107,7 +110,7 @@ export interface NightLogEntry {
   day: number;
   actor: number;
   role: RoleId;
-  action: '지목' | '보호' | '조사';
+  action: '지목' | '보호' | '조사' | '의심';
   target: number;
   note: string;
 }
@@ -135,7 +138,7 @@ export interface SecretState {
   history: JudgedDirective[];
   failCount: number;
   picks: (number | null)[];
-  /** 능력이 없는 사람이 밤에 고른 값. 판정에는 쓰지 않는다. */
+  /** 밤에 확인을 누른 시각. 자리 번호가 아니라 시각이며, 판정에는 쓰지 않는다. */
   acks: (number | null)[];
   doctorLast: (number | null)[];
   votes: (VoteBallot | null)[];
@@ -169,6 +172,13 @@ export interface InvestigationView {
   name: string;
   mafia: boolean;
   day: number;
+}
+
+/** 아침이 될 때 살아 있는 모두가 같은 모양으로 받는 개인 카드. */
+export interface MorningCard {
+  title: string;
+  kicker: string;
+  detail: string;
 }
 
 export interface DossierNight {
@@ -205,10 +215,11 @@ export interface PrivateState {
   fellows: FellowView[];
   directive: { text: string; status: DirectiveStatus } | null;
   pick: number | null;
-  /** 더미 밤 확인에서 고른 자리. 판정에는 쓰지 않는다. */
+  /** 밤 확인 시각. 없으면 아직 확인 전. */
   ack: number | null;
   blockedTarget: number | null;
   investigation: InvestigationView | null;
+  morningCard: MorningCard | null;
   vote: number | null;
 }
 

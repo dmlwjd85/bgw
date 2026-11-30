@@ -32,6 +32,7 @@ import {
   ABSTAIN_TARGET,
 } from './engine';
 import { recommendRoles as recommendFromRoles } from './roles';
+import { NIGHT_CAPTION, NIGHT_CONFIRM_TARGET } from './night';
 import type { DirectiveKind, GameState, RoleId } from './types';
 
 const zero = () => 0;
@@ -66,11 +67,10 @@ function begin(count: number, config: { mafia: number; police: number; doctor: n
   return started.state;
 }
 
-function go(state: GameState, step: GameState['public']['nightStep'], now: number, rng = zero): GameState {
-  let guard = 0;
-  let next = state;
-  while (next.public.nightStep !== step && guard++ < 6) next = skipPhase(next, now, rng);
-  return next;
+function confirm(state: GameState, seat: number, now: number): GameState {
+  const res = applyPlayerAction(state, { type: 'night', seat, target: NIGHT_CONFIRM_TARGET }, now);
+  if (res.error) throw new Error(res.error);
+  return res.state;
 }
 
 function act(state: GameState, seat: number, target: number, now: number): GameState {
@@ -85,18 +85,16 @@ function vote(state: GameState, seat: number, target: number, at: number): GameS
   return res.state;
 }
 
-/** 밤 행동을 마치고 아침 화면까지. */
+/** 밤 행동을 마치고 아침 화면까지. 확인을 안 눌러도 지목은 반영된다. */
 function resolveNight(
   state: GameState,
   plan: { kill?: [number, number][]; save?: [number, number][]; look?: [number, number][] },
   now: number,
   rng = zero,
 ): GameState {
-  let next = go(state, 'mafia', now, rng);
+  let next = state;
   for (const [seat, target] of plan.kill ?? []) next = act(next, seat, target, now);
-  next = go(next, 'doctor', now, rng);
   for (const [seat, target] of plan.save ?? []) next = act(next, seat, target, now);
-  next = go(next, 'police', now, rng);
   for (const [seat, target] of plan.look ?? []) next = act(next, seat, target, now);
   return skipPhase(next, now, rng);
 }
@@ -153,7 +151,8 @@ describe('직업 배정', () => {
     expect(seatsOf(state, 'citizen')).toHaveLength(4);
     expect(state.secret.roles.slice(8).every((role) => role == null)).toBe(true);
     expect(state.public.phase).toBe('night');
-    expect(state.public.nightStep).toBe('intro');
+    expect(state.public.nightStep).toBe('all');
+    expect(state.public.caption).toBe(NIGHT_CAPTION);
   });
 
   it('마피아가 너무 많으면 막고, 너무 적으면 경고만 한다', () => {
@@ -194,20 +193,18 @@ describe('직업 배정', () => {
 });
 
 describe('밤 처리', () => {
-  it('능력이 없는 직업이 없어도 밤 단계 길이와 자막은 같다', () => {
-    const state = begin(6, { mafia: 1, police: 0, doctor: 0 });
-    const seen: string[] = [];
-    const durations: number[] = [];
-    let cursor = state;
-    for (let i = 0; i < 4; i++) {
-      seen.push(cursor.public.caption);
-      durations.push(cursor.public.phaseDurationMs);
-      cursor = skipPhase(cursor, 5_000, zero);
-    }
-    expect(seen).toEqual(['모두 눈을 감으세요…', '마피아가 눈을 뜹니다…', '의사가 눈을 뜹니다…', '경찰이 눈을 뜹니다…']);
-    expect(new Set(durations).size).toBe(1);
-    expect(cursor.public.phase).toBe('morning');
-    expect(cursor.public.caption).toBe('아침이 밝았습니다…');
+  it('직업이 없어도 밤은 한 화면이고 길이가 같다', () => {
+    const withRoles = begin(6, { mafia: 1, police: 1, doctor: 1 });
+    const noRoles = begin(6, { mafia: 1, police: 0, doctor: 0 });
+    expect(withRoles.public.caption).toBe(NIGHT_CAPTION);
+    expect(noRoles.public.caption).toBe(NIGHT_CAPTION);
+    expect(withRoles.public.nightStep).toBe('all');
+    expect(withRoles.public.phaseDurationMs).toBe(noRoles.public.phaseDurationMs);
+    expect(withRoles.public.caption).not.toMatch(/눈을/);
+    const morning = skipPhase(withRoles, 5_000, zero);
+    expect(morning.public.phase).toBe('morning');
+    expect(morning.public.caption).toBe('아침이 밝았습니다.');
+    expect(skipPhase(morning, 5_000, zero).public.phase).toBe('day');
   });
 
   it('마피아 지목이 갈리면 난수로 정하고, 의사가 지키면 아무도 사라지지 않는다', () => {
@@ -216,10 +213,9 @@ describe('밤 처리', () => {
     const mafia = seatsOf(state, 'mafia');
     const doctor = seatsOf(state, 'doctor')[0];
     const town = seatsOf(state, 'citizen');
-    state = go(state, 'mafia', now);
     state = act(state, mafia[0], town[0], now);
     state = act(state, mafia[1], town[1], now);
-    state = skipPhase(skipPhase(skipPhase(state, now, high), now, high), now, high);
+    state = skipPhase(state, now, high);
     expect([town[0], town[1]]).toContain(state.secret.resolvedTarget);
     expect(state.public.phase).toBe('morning');
 
@@ -227,13 +223,11 @@ describe('밤 처리', () => {
     const killers = seatsOf(saved, 'mafia');
     const doc = seatsOf(saved, 'doctor')[0];
     const marks = seatsOf(saved, 'citizen');
-    saved = go(saved, 'mafia', now);
     saved = act(saved, killers[0], marks[0], now);
     saved = act(saved, killers[1], marks[0], now);
-    saved = go(saved, 'doctor', now);
     saved = act(saved, doc, marks[0], now);
-    saved = skipPhase(skipPhase(saved, now, zero), now, zero);
-    expect(saved.public.morningText).toBe('아무도 사라지지 않았다.');
+    saved = skipPhase(saved, now, zero);
+    expect(saved.public.morningText).toBe('아무도 사라지지 않았습니다.');
     expect(saved.public.seats[marks[0]].alive).toBe(true);
     expect(saved.secret.pendingWin).toBeNull();
 
@@ -244,24 +238,39 @@ describe('밤 처리', () => {
       again = vote(again, seat, alive[index % 2], now);
     });
     again = closeVote(again, now);
-    again = go(again, 'doctor', now);
-    const blocked = applyPlayerAction(again, { type: 'night', seat: doc, target: marks[0] }, now);
-    expect(blocked.error).toMatch(/같은 사람/);
-    const self = applyPlayerAction(again, { type: 'night', seat: doc, target: doc }, now);
-    expect(self.error).toBeUndefined();
+    expect(again.public.phase).toBe('night');
+    const same = applyPlayerAction(again, { type: 'night', seat: doc, target: marks[0] }, now);
+    expect(same.error).toBeUndefined();
+    const selfPick = applyPlayerAction(same.state, { type: 'night', seat: doc, target: doc }, now);
+    expect(selfPick.error).toBeUndefined();
     expect(doctor).toBeGreaterThanOrEqual(0);
   });
 
-  it('경찰은 마피아 여부만 알고, 그 결과는 공개 상태에 없다', () => {
+  it('경찰 결과는 밤이 아니라 아침에 같은 모양의 카드로 온다', () => {
     const now = 3_000_000;
     let state = begin(5, { mafia: 1, police: 1, doctor: 0 }, now);
     const mafia = seatsOf(state, 'mafia')[0];
     const police = seatsOf(state, 'police')[0];
     const citizen = seatsOf(state, 'citizen')[0];
-    state = resolveNight(state, { look: [[police, mafia]] }, now);
+    state = act(state, police, mafia, now);
+    expect(buildPrivate(state, police).investigation).toBeNull();
+    expect(buildPrivate(state, police).morningCard).toBeNull();
+    expect(buildPrivate(state, citizen).morningCard).toBeNull();
+    state = skipPhase(state, now, zero);
     const priv = buildPrivate(state, police);
     expect(priv.investigation).toMatchObject({ seat: mafia, mafia: true });
-    state = skipPhase(state, now, zero);
+    expect(priv.morningCard?.title).toBe('아침 보고');
+    expect(priv.morningCard?.detail).toMatch(/마피아/);
+    const other = buildPrivate(state, citizen);
+    expect(other.morningCard?.title).toBe(priv.morningCard?.title);
+    expect(other.morningCard?.kicker).toBe(priv.morningCard?.kicker);
+    expect(other.morningCard?.detail).toBe('특이 사항 없음');
+    expect(other.investigation).toBeNull();
+    let guard = 0;
+    while (state.public.phase !== 'night' && state.public.phase !== 'ended' && guard++ < 12) {
+      state = skipPhase(state, now, zero);
+    }
+    expect(state.public.phase).toBe('night');
     state = resolveNight(state, { look: [[police, citizen]] }, now);
     expect(buildPrivate(state, police).investigation?.mafia).toBe(false);
     const pub = JSON.stringify(publicSnapshot(state));
@@ -621,7 +630,6 @@ describe('비밀 화면', () => {
     const mafia = seatsOf(state, 'mafia');
     const police = seatsOf(state, 'police')[0];
     const town = seatsOf(state, 'citizen');
-    state = go(state, 'mafia', now);
     state = act(state, mafia[0], town[0], now);
     const board = buildMafiaBoard(state);
     expect(board?.members.map((member) => member.seat).sort()).toEqual([...mafia].sort());
@@ -763,8 +771,8 @@ describe('대기실 나가기', () => {
   });
 });
 
-describe('밤 더미 확인', () => {
-  it('살아 있는 모두가 밤 단계마다 고를 수 있고, 더미는 지목에 쓰이지 않는다', () => {
+describe('동시 밤 확인', () => {
+  it('살아 있는 모두가 같은 밤에 고르고 확인하며, 주민 선택은 지목에 쓰이지 않는다', () => {
     const now = 21_000_000;
     let state = begin(5, { mafia: 1, police: 1, doctor: 1 }, now);
     const mafia = seatsOf(state, 'mafia')[0];
@@ -773,44 +781,53 @@ describe('밤 더미 확인', () => {
     const citizen = seatsOf(state, 'citizen')[0];
     const living = () => state.public.seats.flatMap((seat, index) => (seat.joined && seat.alive ? [index] : []));
 
-    expect(state.public.nightStep).toBe('intro');
-    expect(state.public.subcaption).toMatch(/같은 확인/);
-    for (const seat of living()) {
-      expect(buildPrivate(state, seat).actKind).toBe('ack');
-      state = act(state, seat, living().find((item) => item !== seat) ?? seat, now);
-      expect(buildPrivate(state, seat).ack).not.toBeNull();
-      expect(state.secret.picks[seat]).toBeNull();
-    }
-
-    state = go(state, 'mafia', now);
+    expect(state.public.nightStep).toBe('all');
+    expect(state.public.caption).toBe(NIGHT_CAPTION);
     expect(buildPrivate(state, mafia).actKind).toBe('kill');
-    expect(buildPrivate(state, citizen).actKind).toBe('ack');
-    expect(buildPrivate(state, doctor).actKind).toBe('ack');
-    state = act(state, mafia, citizen, now);
-    state = act(state, citizen, mafia, now);
-    state = act(state, doctor, police, now);
-    state = act(state, police, doctor, now);
-    expect(state.secret.picks[mafia]).toBe(citizen);
-    expect(state.secret.picks[citizen]).toBeNull();
-    expect(state.secret.picks[doctor]).toBeNull();
-    expect(state.secret.acks[citizen]).toBe(mafia);
-
-    state = go(state, 'doctor', now);
     expect(buildPrivate(state, doctor).actKind).toBe('protect');
-    expect(buildPrivate(state, mafia).actKind).toBe('ack');
-    state = act(state, doctor, mafia, now);
-    state = act(state, citizen, police, now);
-    expect(state.secret.picks[doctor]).toBe(mafia);
-    expect(state.secret.picks[citizen]).toBeNull();
+    expect(buildPrivate(state, police).actKind).toBe('investigate');
+    expect(buildPrivate(state, citizen).actKind).toBe('ack');
 
-    state = go(state, 'police', now);
-    state = act(state, police, mafia, now);
-    state = act(state, citizen, doctor, now);
-    expect(state.secret.picks[police]).toBe(mafia);
-    expect(state.secret.acks[citizen]).toBe(doctor);
-    state = skipPhase(state, now, zero);
+    state = act(state, mafia, citizen, now);
+    state = act(state, doctor, mafia, now);
+    state = act(state, police, doctor, now);
+    for (const seat of living()) {
+      if (state.secret.picks[seat] == null) {
+        state = act(state, seat, mafia, now);
+      }
+      expect(buildPrivate(state, seat).investigation).toBeNull();
+    }
+    expect(state.secret.picks[mafia]).toBe(citizen);
+    expect(state.secret.picks[citizen]).toBe(mafia);
+    expect(state.public.nightCast).toBe(0);
+    for (const seat of living()) state = confirm(state, seat, now);
+    expect(state.public.nightCast).toBe(living().length);
+    state = tick(state, now, zero);
+    expect(state.public.phase).toBe('morning');
     expect(state.public.seats[citizen].alive).toBe(false);
     expect(state.secret.resolvedTarget).toBe(citizen);
+    expect(state.secret.picks[citizen]).toBe(mafia);
+    expect(buildPrivate(state, police).morningCard?.title).toBe(buildPrivate(state, citizen).morningCard?.title);
+  });
+
+  it('모두 확인하면 타이머 전에 아침이 되고, 호스트 넘어가기도 된다', () => {
+    const now = 21_500_000;
+    let state = begin(4, { mafia: 1, police: 0, doctor: 0 }, now);
+    const mafia = seatsOf(state, 'mafia')[0];
+    const town = seatsOf(state, 'citizen');
+    const ends = state.public.phaseEndsAt ?? now + 60_000;
+    for (const seat of [mafia, ...town]) {
+      state = act(state, seat, town[0] === seat ? town[1] : town[0], now);
+      state = confirm(state, seat, now);
+    }
+    expect(state.public.nightCast).toBe(4);
+    const early = tick(state, now + 10, zero);
+    expect(early.public.phase).toBe('morning');
+    expect(ends).toBeGreaterThan(now + 10);
+
+    let forced = begin(4, { mafia: 1, police: 0, doctor: 0 }, now);
+    forced = forceAdvance(forced, now, zero);
+    expect(forced.public.phase).toBe('morning');
   });
 });
 

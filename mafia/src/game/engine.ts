@@ -1,5 +1,14 @@
 import { padList } from '../sync/fb-clean';
 import { createDirective, directiveSucceeds, livingIndexes, livingMafia } from './directives';
+import {
+  doctorSavedTarget,
+  morningCardOf,
+  nightActKind,
+  NIGHT_CAPTION,
+  NIGHT_CONFIRM_TARGET,
+  policeInvestigations,
+  resolveMafiaTarget,
+} from './night';
 import { recommendRoles, roleName, type RoleId } from './roles';
 
 export { recommendRoles };
@@ -30,7 +39,8 @@ export const ABSTAIN_TARGET = -1;
 
 export const LIMITS = {
   day: { min: 30, max: 600, def: 180 },
-  night: { min: 8, max: 90, def: 20 },
+  /** 밤은 한 단계이므로, 옛 단계 길이보다 길게 둔다. */
+  night: { min: 8, max: 180, def: 45 },
   vote: { min: 15, max: 180, def: 40 },
 } as const;
 
@@ -41,15 +51,6 @@ const ROULETTE_SHOT_MS = 700;
 const ROULETTE_DARK_MS = 1300;
 
 const NAME_CONTROL = /[\u0000-\u001f\u007f\u0080-\u009f\u200b-\u200f\u2028\u2029\ufeff]/;
-
-const NIGHT_ORDER = ['intro', 'mafia', 'doctor', 'police'] as const;
-
-const CAPTION: Record<(typeof NIGHT_ORDER)[number], string> = {
-  intro: '모두 눈을 감으세요…',
-  mafia: '마피아가 눈을 뜹니다…',
-  doctor: '의사가 눈을 뜹니다…',
-  police: '경찰이 눈을 뜹니다…',
-};
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -118,6 +119,9 @@ export function hydrateGameState(state: GameState): GameState {
   if (!Array.isArray(state.public.voteCounts) && state.public.voteCounts && typeof state.public.voteCounts === 'object') {
     state.public.voteCounts = Object.assign([], state.public.voteCounts);
   }
+  if (state.public.phase === 'night') state.public.nightStep = 'all';
+  if (!Number.isInteger(state.public.nightCast)) state.public.nightCast = 0;
+  if (!Number.isInteger(state.public.voteCast)) state.public.voteCast = 0;
   return state;
 }
 
@@ -180,6 +184,7 @@ export function createRoom(code: string): GameState {
       outcome: '',
       voteCounts: null,
       voteCast: 0,
+      nightCast: 0,
       revealShown: 0,
       revealTotal: 0,
       roulette: null,
@@ -423,6 +428,7 @@ export function vacantPrivate(seat: number): PrivateState {
     ack: null,
     blockedTarget: null,
     investigation: null,
+    morningCard: null,
     vote: null,
   };
 }
@@ -522,8 +528,9 @@ export function startGame(state: GameState, rng: () => number, now: number): Act
   next.public.morningText = '';
   next.public.voteCounts = null;
   next.public.voteCast = 0;
+  next.public.nightCast = 0;
   next.secret.directive = createDirective(next, rng);
-  beginNightStep(next, 'intro', now);
+  beginNight(next, now);
   refreshRoster(next);
   return { state: next };
 }
@@ -540,17 +547,18 @@ function nightMs(state: GameState): number {
   return state.public.config.nightStepSeconds * 1000;
 }
 
-function beginNightStep(state: GameState, step: (typeof NIGHT_ORDER)[number], now: number) {
+function beginNight(state: GameState, now: number) {
   state.public.phase = 'night';
-  state.public.nightStep = step;
-  state.public.caption = CAPTION[step];
-  state.public.subcaption = '모두가 자기 폰에서 같은 확인을 합니다. 시간이 끝나면 함께 넘어갑니다.';
+  state.public.nightStep = 'all';
+  state.public.caption = NIGHT_CAPTION;
+  state.public.subcaption = '각자 폰에서 한 명을 고른 뒤 확인하세요.';
   state.public.phaseDurationMs = nightMs(state);
   state.public.phaseEndsAt = now + nightMs(state);
   state.public.roulette = null;
+  state.public.nightCast = 0;
   state.secret.beatAt = null;
   state.secret.acks = Array(SEAT_COUNT).fill(null);
-  if (step === 'intro') state.secret.picks = Array(SEAT_COUNT).fill(null);
+  state.secret.picks = Array(SEAT_COUNT).fill(null);
 }
 
 function upsertLog(state: GameState, entry: NightLogEntry) {
@@ -567,51 +575,22 @@ export function applyPlayerAction(state: GameState, action: PlayerAction, now: n
   return applyVote(state, action.seat, action.target, now);
 }
 
-function applyNight(state: GameState, seat: number, target: number, _now: number): ActionResult {
+function applyNight(state: GameState, seat: number, target: number, now: number): ActionResult {
   if (state.public.phase !== 'night') return { state, error: '지금은 밤이 아닙니다.' };
   const role = state.secret.roles[seat];
   if (!role || !isLiving(state, seat)) return { state, error: '지금은 행동할 수 없습니다.' };
-  if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구는 고를 수 없습니다.' };
-  const step = state.public.nightStep;
-  const expected =
-    step === 'mafia' ? 'mafia' : step === 'doctor' ? 'doctor' : step === 'police' ? 'police' : null;
-  const acting = expected != null && role === expected;
-  if (!acting) {
-    // 직업과 관계없이 같은 탭을 받는다. 더미 선택은 지목·보호·조사에 쓰지 않는다.
+  if (state.secret.acks[seat] != null) return { state, error: '이미 확인했습니다.' };
+  if (target === NIGHT_CONFIRM_TARGET) {
+    if (state.secret.picks[seat] == null) return { state, error: '먼저 고르세요.' };
     const next = clone(state);
-    next.secret.acks[seat] = target;
+    next.secret.acks[seat] = now;
+    refreshNightCast(next);
     return { state: next };
   }
-  if ((role === 'mafia' || role === 'police') && target === seat) return { state, error: '다른 사람을 고르세요.' };
-  if (role === 'doctor' && state.secret.doctorLast[seat] === target) {
-    return { state, error: '바로 다음 밤에는 같은 사람을 지킬 수 없습니다.' };
-  }
+  if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구는 고를 수 없습니다.' };
+  // 자리 격자를 직업마다 다르게 막지 않는다. 자기 자신·어제 지킨 사람은 밤이 끝날 때 무시한다.
   const next = clone(state);
   next.secret.picks[seat] = target;
-  if (role === 'police') {
-    const mafia = next.secret.roles[target] === 'mafia';
-    const found = next.secret.investigations.findIndex((item) => item.seat === seat && item.day === next.public.day);
-    const row = { seat, target, mafia, day: next.public.day };
-    if (found >= 0) next.secret.investigations[found] = row;
-    else next.secret.investigations.push(row);
-    upsertLog(next, {
-      day: next.public.day,
-      actor: seat,
-      role,
-      action: '조사',
-      target,
-      note: mafia ? '마피아' : '마피아 아님',
-    });
-  } else {
-    upsertLog(next, {
-      day: next.public.day,
-      actor: seat,
-      role,
-      action: role === 'mafia' ? '지목' : '보호',
-      target,
-      note: '',
-    });
-  }
   return { state: next };
 }
 
@@ -639,7 +618,22 @@ function refreshVoteCast(state: GameState) {
   state.public.voteCast = cast;
 }
 
+function refreshNightCast(state: GameState) {
+  let cast = 0;
+  for (const seat of living(state)) {
+    if (state.secret.acks[seat] != null) cast += 1;
+  }
+  state.public.nightCast = cast;
+}
+
+function allNightConfirmed(state: GameState): boolean {
+  const seats = living(state);
+  if (seats.length === 0) return false;
+  return seats.every((seat) => state.secret.acks[seat] != null);
+}
+
 function due(state: GameState, now: number): boolean {
+  if (state.public.phase === 'night' && allNightConfirmed(state)) return true;
   if (state.public.phaseEndsAt != null && now >= state.public.phaseEndsAt) {
     if (state.public.phase === 'night' || state.public.phase === 'morning' || state.public.phase === 'day' || state.public.phase === 'vote') {
       return true;
@@ -689,50 +683,85 @@ function advance(state: GameState, now: number, rng: () => number): GameState {
 }
 
 function advanceNight(state: GameState, now: number, rng: () => number): GameState {
-  const index = NIGHT_ORDER.indexOf(state.public.nightStep ?? 'intro');
-  if (index >= 0 && index < NIGHT_ORDER.length - 1) {
-    beginNightStep(state, NIGHT_ORDER[index + 1], now);
-    return state;
-  }
   resolveNight(state, rng);
   beginMorning(state, now);
   return state;
 }
 
+function livingSetOf(state: GameState): Set<number> {
+  return new Set(living(state));
+}
+
 function resolveNight(state: GameState, rng: () => number) {
-  const picks = livingMafia(state)
-    .map((seat) => state.secret.picks[seat])
-    .filter((target): target is number => target != null && isLiving(state, target));
-  const tally = new Map<number, number>();
-  for (const target of picks) tally.set(target, (tally.get(target) ?? 0) + 1);
-  let max = 0;
-  for (const count of tally.values()) max = Math.max(max, count);
-  const leaders = [...tally.keys()].filter((seat) => tally.get(seat) === max).sort((a, b) => a - b);
-  const chosen = leaders.length === 0 ? null : leaders.length === 1 ? leaders[0] : shuffle(leaders, rng)[0];
+  const alive = livingSetOf(state);
+  const mafiaSeats = livingMafia(state);
+  const doctorSeats = living(state).filter((seat) => state.secret.roles[seat] === 'doctor');
+  const policeSeats = living(state).filter((seat) => state.secret.roles[seat] === 'police');
+  const chosen = resolveMafiaTarget(state.secret.picks, mafiaSeats, alive, rng);
   state.secret.resolvedTarget = chosen;
-  const saved =
-    chosen != null &&
-    living(state).some((seat) => state.secret.roles[seat] === 'doctor' && state.secret.picks[seat] === chosen);
-  living(state)
-    .filter((seat) => state.secret.roles[seat] === 'doctor' && state.secret.picks[seat] != null)
-    .forEach((seat) => {
-      state.secret.doctorLast[seat] = state.secret.picks[seat];
-    });
+  const saved = doctorSavedTarget(state.secret.picks, doctorSeats, state.secret.doctorLast, chosen, alive);
+  const found = policeInvestigations(state.secret.picks, policeSeats, state.secret.roles, alive, state.public.day);
+  for (const row of found) {
+    const index = state.secret.investigations.findIndex((item) => item.seat === row.seat && item.day === row.day);
+    if (index >= 0) state.secret.investigations[index] = row;
+    else state.secret.investigations.push(row);
+  }
+  writeNightLogs(state, alive);
+  for (const seat of doctorSeats) {
+    const pick = state.secret.picks[seat];
+    if (pick == null || state.secret.doctorLast[seat] === pick) continue;
+    state.secret.doctorLast[seat] = pick;
+  }
   if (chosen != null && !saved) {
     state.public.seats[chosen].alive = false;
-    state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 저택에서 사라졌습니다.`;
+    state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
   } else {
-    state.public.morningText = '아무도 사라지지 않았다.';
+    state.public.morningText = '아무도 사라지지 않았습니다.';
   }
   state.public.outcome = state.public.morningText;
   state.secret.pendingWin = evaluateWinner(state);
   refreshRoster(state);
 }
 
+function writeNightLogs(state: GameState, alive: ReadonlySet<number>) {
+  for (const seat of alive) {
+    const role = state.secret.roles[seat];
+    const target = state.secret.picks[seat];
+    if (!role || target == null || !alive.has(target)) continue;
+    if (role === 'mafia') {
+      if (target === seat) continue;
+      upsertLog(state, { day: state.public.day, actor: seat, role, action: '지목', target, note: '' });
+    } else if (role === 'doctor') {
+      const ignored = state.secret.doctorLast[seat] === target;
+      upsertLog(state, {
+        day: state.public.day,
+        actor: seat,
+        role,
+        action: '보호',
+        target,
+        note: ignored ? '연속 보호' : '',
+      });
+    } else if (role === 'police') {
+      if (target === seat) continue;
+      const mafia = state.secret.roles[target] === 'mafia';
+      upsertLog(state, {
+        day: state.public.day,
+        actor: seat,
+        role,
+        action: '조사',
+        target,
+        note: mafia ? '마피아' : '마피아 아님',
+      });
+    } else {
+      upsertLog(state, { day: state.public.day, actor: seat, role, action: '의심', target, note: '' });
+    }
+  }
+}
+
 function beginMorning(state: GameState, now: number) {
   state.public.phase = 'morning';
   state.public.nightStep = null;
-  state.public.caption = '아침이 밝았습니다…';
+  state.public.caption = '아침이 밝았습니다.';
   state.public.subcaption = state.public.morningText;
   state.public.phaseDurationMs = nightMs(state);
   state.public.phaseEndsAt = now + nightMs(state);
@@ -910,7 +939,7 @@ function openNextNight(state: GameState, now: number, rng: () => number): GameSt
   state.public.morningText = '';
   state.public.roulette = null;
   state.secret.directive = createDirective(state, rng);
-  beginNightStep(state, 'intro', now);
+  beginNight(state, now);
   refreshRoster(state);
   return state;
 }
@@ -1051,16 +1080,28 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
   const role = state.secret.roles[seat];
   const alive = isLiving(state, seat);
   const spectate = state.public.phase !== 'lobby' && state.public.seats[seat]?.joined === true && !alive;
-  const step = state.public.nightStep;
   let actKind: PrivateState['actKind'] = 'none';
-  if (alive && state.public.phase === 'night') {
-    if (role === 'mafia' && step === 'mafia') actKind = 'kill';
-    else if (role === 'doctor' && step === 'doctor') actKind = 'protect';
-    else if (role === 'police' && step === 'police') actKind = 'investigate';
-    else actKind = 'ack';
-  } else if (alive && state.public.phase === 'vote') actKind = 'vote';
+  if (alive && state.public.phase === 'night') actKind = nightActKind(role);
+  else if (alive && state.public.phase === 'vote') actKind = 'vote';
   const showMafia = alive && role === 'mafia' && state.public.phase !== 'lobby';
-  const investigation = [...state.secret.investigations].reverse().find((item) => item.seat === seat) ?? null;
+  const investigationRow =
+    state.public.phase === 'night' || state.public.phase === 'lobby'
+      ? null
+      : [...state.secret.investigations].reverse().find((item) => item.seat === seat) ?? null;
+  const investigation = investigationRow
+    ? { seat: investigationRow.target, name: seatName(state, investigationRow.target), mafia: investigationRow.mafia, day: investigationRow.day }
+    : null;
+  const todayLook =
+    [...state.secret.investigations].reverse().find((item) => item.seat === seat && item.day === state.public.day) ?? null;
+  const morningCard =
+    state.public.phase === 'morning' && state.public.seats[seat]?.joined === true
+      ? morningCardOf({
+          role,
+          investigation: todayLook
+            ? { name: seatName(state, todayLook.target), mafia: todayLook.mafia }
+            : null,
+        })
+      : null;
   const vote = state.secret.votes[seat];
   return {
     seat,
@@ -1077,9 +1118,8 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     pick: alive ? state.secret.picks[seat] : null,
     ack: alive ? state.secret.acks[seat] : null,
     blockedTarget: role === 'doctor' ? state.secret.doctorLast[seat] : null,
-    investigation: investigation
-      ? { seat: investigation.target, name: seatName(state, investigation.target), mafia: investigation.mafia, day: investigation.day }
-      : null,
+    investigation,
+    morningCard,
     vote: vote ? vote.target : null,
   };
 }

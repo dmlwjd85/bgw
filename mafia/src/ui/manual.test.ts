@@ -31,8 +31,13 @@ describe('설명서 모달', () => {
     expect(html).toMatch(/준비/);
     expect(html).toMatch(/나가기/);
     expect(html).toMatch(/정해졌어요/);
-    expect(html).toMatch(/아무나 고르세요/);
+    expect(html).toMatch(/눈을 감지 않습니다/);
+    expect(html).toMatch(/제거할 사람/);
+    expect(html).toMatch(/의심가는 사람/);
+    expect(html).toMatch(/아침 보고/);
     expect(html).toMatch(/투표 완료/);
+    expect(html).toMatch(/게임 끝내기/);
+    expect(html).toMatch(/게임이 끝났어요/);
     expect(html).toMatch(/기권/);
     expect(html).toContain('data-act="manual-close"');
   });

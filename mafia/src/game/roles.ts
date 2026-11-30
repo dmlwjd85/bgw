@@ -10,7 +10,7 @@ export interface RoleDef {
   id: RoleId;
   name: string;
   team: TeamId;
-  /** 밤 자막 단계에서 눈을 뜨는 직업인가 */
+  /** 밤 지목이 판정에 쓰이는가. 주민은 같은 화면을 쓰지만 결과는 무시한다. */
   wakesAtNight: boolean;
   blurb: string;
 }
@@ -21,14 +21,14 @@ export const ROLES: readonly RoleDef[] = [
     name: '마피아',
     team: 'mafia',
     wakesAtNight: true,
-    blurb: '밤마다 한 명을 지목합니다. 같은 편은 서로의 지목을 보고 맞춥니다.',
+    blurb: '밤마다 한 명을 지목합니다. 같은 편은 서로의 지목을 폰에서 바로 보고, 다수결로 정합니다. 동점이면 무작위로 고릅니다.',
   },
   {
     id: 'police',
     name: '경찰',
     team: 'town',
     wakesAtNight: true,
-    blurb: '밤마다 한 명을 조사해, 마피아인지 아닌지만 압니다.',
+    blurb: '밤마다 한 명을 조사합니다. 마피아인지 아닌지는 아침 카드에서만 압니다.',
   },
   {
     id: 'doctor',
@@ -42,7 +42,7 @@ export const ROLES: readonly RoleDef[] = [
     name: '주민',
     team: 'town',
     wakesAtNight: false,
-    blurb: '특별한 밤 능력은 없습니다. 낮의 이야기와 투표로 마을을 지킵니다.',
+    blurb: '특별한 밤 능력은 없습니다. 밤에도 다른 사람과 같이 한 명을 고르지만, 그 선택은 쓰이지 않습니다.',
   },
 ] as const;
 

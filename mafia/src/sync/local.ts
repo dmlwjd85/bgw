@@ -24,6 +24,7 @@ import {
 import type { GameState, PlayerAction } from '../game/types';
 import { decryptJson, encryptJson } from './crypto';
 import { NAME_SAVED } from './name-pick';
+import { ROOM_ENDED } from './end-game';
 import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, type SecretView } from './types';
 
 const HOST_SESSION = 'mafia-host-v1';
@@ -45,7 +46,7 @@ export class LocalHost implements HostHandle {
   private state: GameState | null = null;
   private keys = new Map<string, string>();
   private channel: BroadcastChannel;
-  private listeners = new Set<(state: GameState) => void>();
+  private listeners = new Set<(state: GameState | null) => void>();
   private notices = new Set<(message: string) => void>();
   private timer: ReturnType<typeof setInterval>;
   private queue: Promise<void> = Promise.resolve();
@@ -148,7 +149,18 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
-  onState(cb: (state: GameState) => void): () => void {
+  async endGame(): Promise<void> {
+    const code = this.state?.public.roomCode;
+    this.state = null;
+    this.keys.clear();
+    this.parting = [];
+    const store = sessionStore();
+    store?.removeItem(HOST_SESSION);
+    if (code) this.channel.postMessage({ kind: 'closed', code } satisfies LocalMessage);
+    for (const cb of this.listeners) cb(null);
+  }
+
+  onState(cb: (state: GameState | null) => void): () => void {
     this.listeners.add(cb);
     if (this.state) cb(this.state);
     return () => this.listeners.delete(cb);
@@ -355,7 +367,7 @@ export class LocalPlayer implements PlayerHandle {
   token: string;
   private key = '';
   private channel: BroadcastChannel;
-  private publicCb = new Set<(state: import('../game/types').PublicState) => void>();
+  private publicCb = new Set<(state: import('../game/types').PublicState | null) => void>();
   private secretCb = new Set<(view: SecretView) => void>();
   private noticeCb = new Set<(message: string) => void>();
   private waitPublic: (() => void) | null = null;
@@ -439,7 +451,7 @@ export class LocalPlayer implements PlayerHandle {
     this.channel.postMessage({ kind: 'leave', code: this.code, token: this.token } satisfies LocalMessage);
   }
 
-  onPublic(cb: (state: import('../game/types').PublicState) => void): () => void {
+  onPublic(cb: (state: import('../game/types').PublicState | null) => void): () => void {
     this.publicCb.add(cb);
     return () => this.publicCb.delete(cb);
   }
@@ -463,6 +475,11 @@ export class LocalPlayer implements PlayerHandle {
 
   private async onMessage(msg: LocalMessage) {
     if (!msg || msg.code !== this.code) return;
+    if (msg.kind === 'closed') {
+      for (const cb of this.noticeCb) cb(ROOM_ENDED);
+      for (const cb of this.publicCb) cb(null);
+      return;
+    }
     if (msg.kind === 'public') {
       for (const cb of this.publicCb) cb(msg.state);
       this.waitPublic?.();

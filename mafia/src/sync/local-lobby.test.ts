@@ -74,4 +74,28 @@ describe('대기실 준비와 나가기', () => {
     await waitUntil(() => host.getState()?.public.seats[0].name === '민수');
     expect(host.getState()!.public.seats[0].joined).toBe(true);
   });
+
+  it('게임 끝내기를 하면 교실은 처음 화면이고 학생은 방이 없어진다', async () => {
+    const host = new LocalHost();
+    hosts.push(host);
+    await host.createRoom();
+    const code = host.getState()!.public.roomCode;
+    const player = new LocalPlayer('tok-end', await newKeyB64());
+    players.push(player);
+    expect(await player.watch(code)).toBeNull();
+    expect(await player.join(0, '하늘빛')).toBeNull();
+    await waitUntil(() => host.getState()?.public.seats[0].joined === true);
+    let gone = false;
+    let ended = '';
+    player.onPublic((pub) => {
+      if (pub == null) gone = true;
+    });
+    player.onNotice((message) => {
+      ended = message;
+    });
+    await host.endGame();
+    await waitUntil(() => gone);
+    expect(host.getState()).toBeNull();
+    expect(ended).toBe('게임이 끝났어요');
+  });
 });

@@ -4,7 +4,7 @@ import {
   refreshRoster,
   SEAT_COUNT,
 } from '../game/engine';
-import type { GameState, PrivateState, PublicState, SeatPublic, SecretState } from '../game/types';
+import type { GameState, MorningCard, PrivateState, PublicState, SeatPublic, SecretState } from '../game/types';
 import { padList } from './fb-clean';
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -62,6 +62,9 @@ export function restoreHostState(
     },
     voteCounts:
       loadedPub.voteCounts == null ? null : asList(loadedPub.voteCounts, []),
+    nightCast: Number.isInteger(loadedPub.nightCast) ? (loadedPub.nightCast as number) : 0,
+    voteCast: Number.isInteger(loadedPub.voteCast) ? (loadedPub.voteCast as number) : 0,
+    nightStep: loadedPub.phase === 'night' ? 'all' : null,
   };
 
   const { seatTokens: rawTokens, seatUids: rawUids, ...secretRest } = loadedSecret;
@@ -92,6 +95,13 @@ export function restoreHostState(
   };
 }
 
+function morningCardFrom(value: unknown): MorningCard | null {
+  if (!value || typeof value !== 'object') return null;
+  const src = value as Partial<MorningCard>;
+  if (typeof src.title !== 'string' || typeof src.kicker !== 'string' || typeof src.detail !== 'string') return null;
+  return { title: src.title, kicker: src.kicker, detail: src.detail };
+}
+
 /** 학생 기기가 RTDB에서 받은 공개 보드. 자리 배열이 객체로 오면 칸을 채운다. */
 export function publicFromRtdb(raw: unknown): PublicState | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -99,7 +109,8 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   const pub = state.public;
   const src = raw as Partial<PublicState> & { eliminated?: unknown };
   if (typeof src.phase === 'string') pub.phase = src.phase as PublicState['phase'];
-  if (src.nightStep === null || typeof src.nightStep === 'string') pub.nightStep = src.nightStep as PublicState['nightStep'];
+  if (pub.phase === 'night') pub.nightStep = 'all';
+  else if (src.nightStep === null || typeof src.nightStep === 'string') pub.nightStep = src.nightStep as PublicState['nightStep'];
   return pub;
 }
 
@@ -122,6 +133,7 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
     ack: Number.isInteger(src.ack) ? (src.ack as number) : null,
     blockedTarget: src.blockedTarget ?? null,
     investigation: src.investigation ?? null,
+    morningCard: morningCardFrom(src.morningCard),
     vote: src.vote ?? null,
   };
 }

@@ -87,6 +87,7 @@
     },
     "mafiaRooms": {
       "$code": {
+        ".write": "!newData.exists() && auth != null && data.child('hostUid').val() === auth.uid",
         "hostUid": {
           ".read": true,
           ".write": "auth != null && (!data.exists() || data.val() === auth.uid)"
