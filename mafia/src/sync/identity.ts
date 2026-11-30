@@ -68,3 +68,12 @@ export function rememberSeat(saved: SavedSeat) {
     /* 저장 실패여도 이번 탭 접속은 유지된다 */
   }
 }
+
+/** 대기실에서 나가면 새로고침이 같은 자리에 다시 앉히지 않게 저장을 지운다. */
+export function forgetSeat() {
+  try {
+    localStorage.removeItem(SAVED);
+  } catch {
+    /* 사생활 보호 모드 */
+  }
+}

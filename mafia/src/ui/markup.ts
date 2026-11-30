@@ -8,7 +8,7 @@ import { esc, phaseLabel } from './text';
 
 function chipState(seat: SeatPublic, inGame: boolean): string {
   if (!seat.joined) return '빈 자리';
-  if (!inGame) return '입장';
+  if (!inGame) return seat.ready ? '준비완료' : '대기';
   return seat.alive ? '남음' : '떠남';
 }
 
@@ -37,6 +37,11 @@ export function clockHtml(pub: PublicState, now: number): string {
   return `<div class="timer ${clock.low ? 'is-low' : ''}"><b data-clock>${clock.text}</b><span>초</span><i data-clock-bar style="width:${clock.ratio * 100}%"></i></div>`;
 }
 
+export function voteCastHtml(pub: PublicState): string {
+  if (pub.phase !== 'vote') return '';
+  return `<p class="vote-cast">${pub.voteCast ?? 0}/${pub.alive} 투표 완료</p>`;
+}
+
 export function voteHtml(pub: PublicState): string {
   if (!pub.voteCounts || pub.voteCounts.length === 0) {
     if (pub.phase === 'reveal') return '<p class="quiet">아직 드러난 표가 없습니다.</p>';
@@ -54,13 +59,16 @@ export function voteHtml(pub: PublicState): string {
 }
 
 export function survivorHtml(pub: PublicState, withRelease = false): string {
+  const seated = pub.seats.filter((seat) => seat.joined);
+  const readyN = seated.filter((seat) => seat.ready).length;
   const rows = pub.seats
     .map((seat, index) => ({ seat, index }))
     .filter((item) => item.seat.joined)
     .map(({ seat, index }) => {
       const gone = pub.phase !== 'lobby' && !seat.alive;
       const release = withRelease && pub.phase === 'lobby';
-      const status = release ? '' : `<em>${pub.phase === 'lobby' ? '입장' : gone ? '떠남' : '남음'}</em>`;
+      const lobbyReady = pub.phase === 'lobby' ? `<em class="${seat.ready ? 'is-ready' : ''}">${seat.ready ? '준비완료' : '대기'}</em>` : '';
+      const status = release ? lobbyReady : `<em>${pub.phase === 'lobby' ? (seat.ready ? '준비완료' : '대기') : gone ? '떠남' : '남음'}</em>`;
       const name = release
         ? `<span class="name-row"><input id="name-${index}" data-name-seat="${index}" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off"><button type="button" class="tiny" data-name-commit="${index}">정하기</button></span>`
         : `<span>${esc(seat.name)}</span>`;
@@ -70,7 +78,11 @@ export function survivorHtml(pub: PublicState, withRelease = false): string {
       return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt="">${name}${button}${status}</li>`;
     })
     .join('');
-  return `<div class="survivors"><h3>이 밤의 사람들 <b>${pub.alive}</b></h3><ul>${rows}</ul></div>`;
+  const heading =
+    pub.phase === 'lobby'
+      ? `이 밤의 사람들 <b>${pub.alive}</b><small class="ready-count">${readyN}/${seated.length} 준비</small>`
+      : `이 밤의 사람들 <b>${pub.alive}</b>`;
+  return `<div class="survivors"><h3>${heading}</h3><ul>${rows}</ul></div>`;
 }
 
 export function narrationHtml(pub: PublicState, now: number): string {
@@ -91,6 +103,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${pub.subcaption ? `<p class="sub">${esc(pub.subcaption)}</p>` : ''}
     ${pub.outcome && pub.phase !== 'lobby' ? `<p class="outcome">${esc(pub.outcome)}</p>` : ''}
     ${clockHtml(pub, now)}
+    ${voteCastHtml(pub)}
     ${pub.phase === 'roulette' ? cylinderHtml(pub.roulette?.step ?? 'spin') : ''}
     ${roles}
     ${directives}
@@ -109,6 +122,7 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
     ${pub.subcaption ? `<p class="sub">${esc(pub.subcaption)}</p>` : ''}
     ${pub.outcome ? `<p class="outcome">${esc(pub.outcome)}</p>` : ''}
     ${clockHtml(pub, now)}
+    ${voteCastHtml(pub)}
     ${note}
     ${survivorHtml(pub)}
     ${voteHtml(pub)}

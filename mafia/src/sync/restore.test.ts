@@ -8,6 +8,7 @@ describe('방 복원', () => {
     const defaults = emptySecret();
     expect(state.secret.roles).toEqual(defaults.roles);
     expect(state.secret.picks).toEqual(defaults.picks);
+    expect(state.secret.acks).toEqual(defaults.acks);
     expect(state.secret.votes).toEqual(defaults.votes);
     expect(state.secret.doctorLast).toEqual(defaults.doctorLast);
     expect(state.secret.roles).toHaveLength(SEAT_COUNT);
@@ -50,6 +51,7 @@ describe('방 복원', () => {
     expect(state.public.seats[0].name).toBe('하늘빛');
     expect(state.public.seats[0].joined).toBe(true);
     expect(state.public.seats[0].icon).toBe(3);
+    expect(state.public.seats[0].ready).toBe(false);
     expect(state.public.seats[1].name).toBe('2번');
     expect(state.seatTokens[0]).toBe('tok-a');
     expect(seatUids[0]).toBe('uid-a');

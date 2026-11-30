@@ -8,6 +8,7 @@ import type {
   Dossier,
   GameState,
   JudgedDirective,
+  SeatPublic,
   MafiaBoard,
   NightLogEntry,
   PendingWin,
@@ -24,6 +25,8 @@ export const SEAT_COUNT = 15;
 export const ICON_COUNT = 18;
 export const NAME_MAX = 8;
 export const MIN_PLAYERS = 4;
+/** 투표 기권. 비밀 표의 target으로만 쓰고, 공개 숫자에는 넣지 않는다. */
+export const ABSTAIN_TARGET = -1;
 
 export const LIMITS = {
   day: { min: 30, max: 600, def: 180 },
@@ -74,6 +77,17 @@ function fallbackSeat(index: number): PublicState['seats'][number] {
     joined: false,
     alive: false,
     icon: index + 1,
+    ready: false,
+  };
+}
+
+function normalizeSeat(row: Partial<SeatPublic> | null | undefined, index: number): SeatPublic {
+  return {
+    name: typeof row?.name === 'string' && row.name ? row.name : defaultSeatName(index),
+    joined: row?.joined === true,
+    alive: row?.alive === true,
+    icon: typeof row?.icon === 'number' && Number.isInteger(row.icon) ? row.icon : index + 1,
+    ready: row?.ready === true,
   };
 }
 
@@ -91,6 +105,7 @@ export function hydrateGameState(state: GameState): GameState {
   const secret = state.secret;
   secret.roles = padList(secret.roles, SEAT_COUNT, null);
   secret.picks = padList(secret.picks, SEAT_COUNT, null);
+  secret.acks = padList(secret.acks, SEAT_COUNT, null);
   secret.doctorLast = padList(secret.doctorLast, SEAT_COUNT, null);
   secret.votes = padList(secret.votes, SEAT_COUNT, null);
   secret.history = asHistory(secret.history, []);
@@ -99,12 +114,7 @@ export function hydrateGameState(state: GameState): GameState {
   secret.investigations = asHistory(secret.investigations, []);
   state.seatTokens = padList(state.seatTokens, SEAT_COUNT, null);
   const seats = padList(state.public.seats, SEAT_COUNT, fallbackSeat);
-  state.public.seats = seats.map((row, index) => ({
-    name: typeof row?.name === 'string' && row.name ? row.name : defaultSeatName(index),
-    joined: row?.joined === true,
-    alive: row?.alive === true,
-    icon: Number.isInteger(row?.icon) ? (row.icon as number) : index + 1,
-  }));
+  state.public.seats = seats.map((row, index) => normalizeSeat(row, index));
   if (!Array.isArray(state.public.voteCounts) && state.public.voteCounts && typeof state.public.voteCounts === 'object') {
     state.public.voteCounts = Object.assign([], state.public.voteCounts);
   }
@@ -118,6 +128,7 @@ export function emptySecret(): SecretState {
     history: [],
     failCount: 0,
     picks: Array(SEAT_COUNT).fill(null),
+    acks: Array(SEAT_COUNT).fill(null),
     doctorLast: Array(SEAT_COUNT).fill(null),
     votes: Array(SEAT_COUNT).fill(null),
     voteDeadline: null,
@@ -159,12 +170,7 @@ export function createRoom(code: string): GameState {
       phase: 'lobby',
       nightStep: null,
       roomCode: code,
-      seats: Array.from({ length: SEAT_COUNT }, (_, index) => ({
-        name: defaultSeatName(index),
-        joined: false,
-        alive: false,
-        icon: index + 1,
-      })),
+      seats: Array.from({ length: SEAT_COUNT }, (_, index) => fallbackSeat(index)),
       day: 0,
       phaseEndsAt: null,
       phaseDurationMs: 0,
@@ -173,6 +179,7 @@ export function createRoom(code: string): GameState {
       morningText: '',
       outcome: '',
       voteCounts: null,
+      voteCast: 0,
       revealShown: 0,
       revealTotal: 0,
       roulette: null,
@@ -248,6 +255,14 @@ export function citizenCount(playerCount: number, config: Pick<RoomConfig, 'mafi
   return playerCount - config.mafia - config.police - config.doctor;
 }
 
+export function readyTally(state: GameState): { ready: number; joined: number } {
+  const seated = state.public.seats.filter((seat) => seat.joined);
+  return {
+    joined: seated.length,
+    ready: seated.filter((seat) => seat.ready).length,
+  };
+}
+
 export function startBlockReason(state: GameState): string | null {
   if (state.public.phase !== 'lobby') return '대기실에서만 시작할 수 있습니다.';
   const n = state.public.joined;
@@ -258,6 +273,13 @@ export function startBlockReason(state: GameState): string | null {
   if (police < 0 || doctor < 0) return '직업 수를 다시 확인하세요.';
   if (mafia + police + doctor > n) return '직업 수가 참여 인원보다 많습니다.';
   if (mafia >= n - mafia) return '마피아가 나머지보다 많거나 같아서 시작할 수 없습니다.';
+  const tally = readyTally(state);
+  if (tally.ready < tally.joined) {
+    const waiting = tally.joined - tally.ready;
+    return waiting === 1
+      ? '아직 준비하지 않은 학생이 1명 있습니다.'
+      : `아직 준비하지 않은 학생이 ${waiting}명 있습니다.`;
+  }
   return null;
 }
 
@@ -376,6 +398,35 @@ export function renameSeat(state: GameState, seat: number, name: string): Action
   return { state: next };
 }
 
+export function setSeatReady(state: GameState, seat: number, ready: boolean): ActionResult {
+  if (state.public.phase !== 'lobby') return { state, error: '대기실에서만 준비할 수 있습니다.' };
+  if (!Number.isInteger(seat) || seat < 0 || seat >= SEAT_COUNT) return { state, error: '자리를 다시 고르세요.' };
+  if (!state.public.seats[seat]?.joined) return { state, error: '먼저 자리에 앉으세요.' };
+  if (state.public.seats[seat].ready === ready) return { state };
+  const next = clone(state);
+  next.public.seats[seat].ready = ready;
+  return { state: next };
+}
+
+export function vacantPrivate(seat: number): PrivateState {
+  return {
+    seat,
+    joined: false,
+    role: null,
+    alive: false,
+    spectate: false,
+    canAct: false,
+    actKind: 'none',
+    fellows: [],
+    directive: null,
+    pick: null,
+    ack: null,
+    blockedTarget: null,
+    investigation: null,
+    vote: null,
+  };
+}
+
 export function joinSeat(
   state: GameState,
   seat: number,
@@ -399,6 +450,7 @@ export function joinSeat(
   const next = clone(state);
   next.public.seats[seat].joined = true;
   next.public.seats[seat].alive = false;
+  next.public.seats[seat].ready = false;
   if (name) applyJoinName(next, seat, name);
   next.seatTokens[seat] = token;
   refreshRoster(next);
@@ -411,6 +463,7 @@ export function releaseSeat(state: GameState, seat: number): GameState {
   const next = clone(ensureIcons(state));
   next.public.seats[seat].joined = false;
   next.public.seats[seat].alive = false;
+  next.public.seats[seat].ready = false;
   next.seatTokens[seat] = null;
   const used = new Set(next.public.seats.filter((_, index) => index !== seat).map((item) => item.icon));
   let icon = (seat % ICON_COUNT) + 1;
@@ -468,6 +521,7 @@ export function startGame(state: GameState, rng: () => number, now: number): Act
   next.public.revealedDirectives = null;
   next.public.morningText = '';
   next.public.voteCounts = null;
+  next.public.voteCast = 0;
   next.secret.directive = createDirective(next, rng);
   beginNightStep(next, 'intro', now);
   refreshRoster(next);
@@ -490,12 +544,12 @@ function beginNightStep(state: GameState, step: (typeof NIGHT_ORDER)[number], no
   state.public.phase = 'night';
   state.public.nightStep = step;
   state.public.caption = CAPTION[step];
-  state.public.subcaption =
-    step === 'intro' ? '능력이 없는 직업이 남아 있어도, 같은 시간만큼 기다립니다.' : '교실 화면의 자막이 끝날 때까지 기다립니다.';
+  state.public.subcaption = '모두가 자기 폰에서 같은 확인을 합니다. 시간이 끝나면 함께 넘어갑니다.';
   state.public.phaseDurationMs = nightMs(state);
   state.public.phaseEndsAt = now + nightMs(state);
   state.public.roulette = null;
   state.secret.beatAt = null;
+  state.secret.acks = Array(SEAT_COUNT).fill(null);
   if (step === 'intro') state.secret.picks = Array(SEAT_COUNT).fill(null);
 }
 
@@ -517,11 +571,17 @@ function applyNight(state: GameState, seat: number, target: number, _now: number
   if (state.public.phase !== 'night') return { state, error: '지금은 밤이 아닙니다.' };
   const role = state.secret.roles[seat];
   if (!role || !isLiving(state, seat)) return { state, error: '지금은 행동할 수 없습니다.' };
+  if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구는 고를 수 없습니다.' };
   const step = state.public.nightStep;
   const expected =
     step === 'mafia' ? 'mafia' : step === 'doctor' ? 'doctor' : step === 'police' ? 'police' : null;
-  if (!expected || role !== expected) return { state, error: '지금은 이 직업의 시간이 아닙니다.' };
-  if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구는 고를 수 없습니다.' };
+  const acting = expected != null && role === expected;
+  if (!acting) {
+    // 직업과 관계없이 같은 탭을 받는다. 더미 선택은 지목·보호·조사에 쓰지 않는다.
+    const next = clone(state);
+    next.secret.acks[seat] = target;
+    return { state: next };
+  }
   if ((role === 'mafia' || role === 'police') && target === seat) return { state, error: '다른 사람을 고르세요.' };
   if (role === 'doctor' && state.secret.doctorLast[seat] === target) {
     return { state, error: '바로 다음 밤에는 같은 사람을 지킬 수 없습니다.' };
@@ -558,10 +618,25 @@ function applyNight(state: GameState, seat: number, target: number, _now: number
 function applyVote(state: GameState, seat: number, target: number, now: number): ActionResult {
   if (state.public.phase !== 'vote') return { state, error: '지금은 투표 시간이 아닙니다.' };
   if (!isLiving(state, seat)) return { state, error: '마을을 떠난 뒤에는 투표할 수 없습니다.' };
+  if (target === ABSTAIN_TARGET) {
+    const next = clone(state);
+    next.secret.votes[seat] = { target: ABSTAIN_TARGET, at: now };
+    refreshVoteCast(next);
+    return { state: next };
+  }
   if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구에게는 투표할 수 없습니다.' };
   const next = clone(state);
   next.secret.votes[seat] = { target, at: now };
+  refreshVoteCast(next);
   return { state: next };
+}
+
+function refreshVoteCast(state: GameState) {
+  let cast = 0;
+  for (const seat of living(state)) {
+    if (state.secret.votes[seat] != null) cast += 1;
+  }
+  state.public.voteCast = cast;
 }
 
 function due(state: GameState, now: number): boolean {
@@ -693,6 +768,7 @@ function enterVote(state: GameState, now: number): GameState {
   state.secret.voteDeadline = state.public.phaseEndsAt;
   state.secret.votes = Array(SEAT_COUNT).fill(null);
   state.public.voteCounts = [];
+  state.public.voteCast = 0;
   state.secret.beatAt = null;
   return state;
 }
@@ -700,8 +776,10 @@ function enterVote(state: GameState, now: number): GameState {
 function lockVotes(state: GameState, now: number, rng: () => number): GameState {
   const votes = padList<VoteBallot | null>(state.secret.votes, SEAT_COUNT, null);
   state.secret.votes = votes;
-  // 죽은 자리·빈 자리·접속이 끊긴 생존자는 표를 안 던져도 마감한다.
-  const ballots = votes.filter((vote): vote is VoteBallot => vote != null).map((vote) => vote.target);
+  // 죽은 자리·빈 자리·접속이 끊긴 생존자는 표를 안 던져도 마감한다. 기권은 숫자에 넣지 않는다.
+  const ballots = votes
+    .filter((vote): vote is VoteBallot => vote != null && vote.target >= 0)
+    .map((vote) => vote.target);
   state.secret.ballots = shuffle(ballots, rng);
   state.secret.revealShown = 0;
   state.secret.revealHold = false;
@@ -772,7 +850,9 @@ function fastReveal(state: GameState, now: number, rng: () => number): GameState
 function finishDay(state: GameState, now: number, rng: () => number): GameState {
   // 지령은 투표로 누군가 떠나기 전에 판정한다. 낮에 살아 있던 마피아 전원을 기준으로 본다.
   judgeDirective(state);
-  const counts = countsFrom(state.secret.votes.filter((vote) => vote).map((vote) => vote!.target));
+  const counts = countsFrom(
+    state.secret.votes.filter((vote): vote is VoteBallot => vote != null && vote.target >= 0).map((vote) => vote.target),
+  );
   const max = counts.reduce((best, row) => Math.max(best, row.count), 0);
   const leaders = counts.filter((row) => row.count === max && max > 0);
   if (leaders.length === 1) {
@@ -815,6 +895,7 @@ function shouldRoulette(state: GameState): boolean {
 function openNextNight(state: GameState, now: number, rng: () => number): GameState {
   state.public.day += 1;
   state.secret.picks = Array(SEAT_COUNT).fill(null);
+  state.secret.acks = Array(SEAT_COUNT).fill(null);
   state.secret.votes = Array(SEAT_COUNT).fill(null);
   state.secret.ballots = [];
   state.secret.resolvedTarget = null;
@@ -976,6 +1057,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     if (role === 'mafia' && step === 'mafia') actKind = 'kill';
     else if (role === 'doctor' && step === 'doctor') actKind = 'protect';
     else if (role === 'police' && step === 'police') actKind = 'investigate';
+    else actKind = 'ack';
   } else if (alive && state.public.phase === 'vote') actKind = 'vote';
   const showMafia = alive && role === 'mafia' && state.public.phase !== 'lobby';
   const investigation = [...state.secret.investigations].reverse().find((item) => item.seat === seat) ?? null;
@@ -993,6 +1075,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
       ? { text: state.secret.directive.text, status: state.secret.directive.status }
       : null,
     pick: alive ? state.secret.picks[seat] : null,
+    ack: alive ? state.secret.acks[seat] : null,
     blockedTarget: role === 'doctor' ? state.secret.doctorLast[seat] : null,
     investigation: investigation
       ? { seat: investigation.target, name: seatName(state, investigation.target), mafia: investigation.mafia, day: investigation.day }

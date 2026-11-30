@@ -93,7 +93,7 @@ describe('대기실 이름 바꾸기', () => {
     });
     host.rename(0, '바다');
     await waitUntil(() => host.getState()?.public.seats[0].name === '바다');
-    expect(notice).toMatch(/저장/);
+    expect(notice).toMatch(/정해졌어요/);
   });
 
   it('8글자를 넘기거나 제어문자가 있으면 정하기 뒤에 알린다', async () => {

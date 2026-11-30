@@ -13,14 +13,17 @@ import {
   renameSeat,
   returnToLobby,
   setConfig,
+  setSeatReady,
   skipPhase,
   startGame,
   tick,
   hydrateGameState,
+  vacantPrivate,
   type ConfigPatch,
 } from '../game/engine';
 import type { GameState, PlayerAction } from '../game/types';
 import { decryptJson, encryptJson } from './crypto';
+import { NAME_SAVED } from './name-pick';
 import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, type SecretView } from './types';
 
 const HOST_SESSION = 'mafia-host-v1';
@@ -46,6 +49,7 @@ export class LocalHost implements HostHandle {
   private notices = new Set<(message: string) => void>();
   private timer: ReturnType<typeof setInterval>;
   private queue: Promise<void> = Promise.resolve();
+  private parting: { token: string; key: string; seat: number }[] = [];
 
   constructor() {
     this.channel = new BroadcastChannel(LOCAL_CHANNEL);
@@ -117,7 +121,7 @@ export class LocalHost implements HostHandle {
       return;
     }
     this.state = res.state;
-    this.tell('이름을 저장했습니다.');
+    this.tell(NAME_SAVED);
     this.enqueue();
   }
 
@@ -213,6 +217,15 @@ export class LocalHost implements HostHandle {
       } satisfies SecretView);
       this.channel.postMessage({ kind: 'private', code, token, payload } satisfies LocalMessage);
     }
+    for (const row of this.parting) {
+      const payload = await encryptJson(row.key, {
+        self: vacantPrivate(row.seat),
+        dossier: null,
+        mafiaBoard: null,
+      } satisfies SecretView);
+      this.channel.postMessage({ kind: 'private', code, token: row.token, payload } satisfies LocalMessage);
+    }
+    this.parting = [];
   }
 
   private tick() {
@@ -273,7 +286,36 @@ export class LocalHost implements HostHandle {
         return;
       }
       this.state = res.state;
-      this.notice(msg.token, '이름을 저장했습니다.');
+      this.notice(msg.token, NAME_SAVED);
+      this.enqueue();
+      return;
+    }
+    if (msg.kind === 'ready') {
+      const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
+      if (seat < 0) {
+        this.notice(msg.token, '먼저 자리에 앉으세요.');
+        return;
+      }
+      const res = setSeatReady(this.state, seat, msg.ready);
+      if (res.error) {
+        this.notice(msg.token, res.error);
+        return;
+      }
+      this.state = res.state;
+      this.enqueue();
+      return;
+    }
+    if (msg.kind === 'leave') {
+      const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
+      if (seat < 0) return;
+      if (this.state.public.phase !== 'lobby') {
+        this.notice(msg.token, '게임이 시작된 뒤에는 나갈 수 없습니다.');
+        return;
+      }
+      const key = this.keys.get(msg.token);
+      if (key) this.parting.push({ token: msg.token, key, seat });
+      this.keys.delete(msg.token);
+      this.state = releaseSeat(this.state, seat);
       this.enqueue();
       return;
     }
@@ -385,6 +427,16 @@ export class LocalPlayer implements PlayerHandle {
   chooseName(name: string): void {
     if (!this.code) return;
     this.channel.postMessage({ kind: 'name', code: this.code, token: this.token, name } satisfies LocalMessage);
+  }
+
+  setReady(ready: boolean): void {
+    if (!this.code) return;
+    this.channel.postMessage({ kind: 'ready', code: this.code, token: this.token, ready } satisfies LocalMessage);
+  }
+
+  leave(): void {
+    if (!this.code) return;
+    this.channel.postMessage({ kind: 'leave', code: this.code, token: this.token } satisfies LocalMessage);
   }
 
   onPublic(cb: (state: import('../game/types').PublicState) => void): () => void {

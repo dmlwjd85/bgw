@@ -1,11 +1,11 @@
 import QRCode from 'qrcode';
 import { sceneSrc } from '../assets';
 import { MansionAudio } from '../audio/mansion';
-import { startBlockReason, tensionOf, validateSeatName, type ConfigPatch } from '../game/engine';
+import { readyTally, startBlockReason, tensionOf, validateSeatName, type ConfigPatch } from '../game/engine';
 import type { GameState } from '../game/types';
 import type { HostHandle } from '../sync/types';
-import { manualButtonHtml, manualDialogHtml, openManual } from './manual';
-import { narrationHtml, settingsHtml, stageFrame, survivorHtml, voteHtml } from './markup';
+import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
+import { narrationHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
 import { announceOnce } from './narrate';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { runMosaic } from './scene';
@@ -38,6 +38,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let lastBackdrop = '';
   let lastNarration = '';
   const nameDrafts = new Map<number, string>();
+  const manual = new ManualSession();
 
   audio.onFlash = () => {
     el.querySelector('[data-flash]')?.classList.add('is-on');
@@ -55,7 +56,15 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'recommend') host.applyRecommendation();
     if (act === 'rematch') host.rematch();
     if (act === 'manual') {
+      event.stopPropagation();
+      manual.requestOpen();
       openManual(el);
+      return;
+    }
+    if (act === 'manual-close') {
+      event.stopPropagation();
+      manual.requestClose();
+      syncManualDialog(el, manual);
       return;
     }
     if (target.dataset.nameCommit != null) {
@@ -100,6 +109,11 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   };
 
   const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && manual.open) {
+      manual.escape();
+      syncManualDialog(el, manual);
+      return;
+    }
     const input = event.target as HTMLInputElement;
     if (event.key !== 'Enter' || input.dataset.nameSeat == null) return;
     event.preventDefault();
@@ -181,6 +195,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       const img = el.querySelector<HTMLImageElement>('[data-qr]');
       if (img) img.src = qrImage;
     }
+    syncManualDialog(el, manual);
   }
 
   function createHtml(): string {
@@ -207,6 +222,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const now = Date.now();
     if (pub.phase === 'lobby') {
       const blocked = startBlockReason(state);
+      const tally = readyTally(state);
       return stageFrame(
         `<aside class="rail">
           <p class="phase">대기실</p>
@@ -219,7 +235,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
           <h2 class="code">${pub.roomCode}</h2>
           <img data-qr alt="입장 QR" class="qr">
           <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
+          <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big" data-act="start" ${blocked ? 'disabled' : ''}>시작</button>
+          ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
           ${manualButtonHtml()}
         </div>
         <aside class="rail">${settingsHtml(pub)}${soundHtml()}</aside>`,
@@ -238,7 +256,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     return stageFrame(
       `<aside class="rail">${survivorHtml(pub)}</aside>
       ${narrationHtml(pub, now)}
-      <aside class="rail">${voteHtml(pub)}${controls}</aside>`,
+      <aside class="rail">${voteCastHtml(pub)}${voteHtml(pub)}${controls}</aside>`,
       pub,
       now,
       pub.roulette?.step === 'dark',

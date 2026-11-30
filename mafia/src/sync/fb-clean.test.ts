@@ -40,8 +40,9 @@ describe('이름 페이로드', () => {
       joined: false,
       alive: false,
       icon: index + 1,
+      ready: false,
     }));
-    seats[0] = { name: '하늘빛', joined: true, alive: false, icon: 1 };
+    seats[0] = { name: '하늘빛', joined: true, alive: false, icon: 1, ready: false };
     const payload = noUndef({
       seats,
       seatTokens: padList({ 0: 'tok-a' }, SEAT_COUNT, null),
