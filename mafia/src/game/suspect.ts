@@ -12,11 +12,11 @@ export function toggleSuspectTarget(current: number | null | undefined, target: 
   return target;
 }
 
-/** 1~3개는 ???, 4개부터는 ?×N. 자릿값만 보여 익명을 지킨다. */
+/** 의심한 사람 수만큼 ?를 보여 준다. 누가 찍었는지는 보이지 않는다. */
 export function suspectMarkLabel(count: number): string {
   if (!Number.isInteger(count) || count <= 0) return '';
-  if (count <= 3) return '?'.repeat(count);
-  return `?×${count}`;
+  // 의심한 사람 수만큼 물음표를 그대로 보여 준다(최대 14명).
+  return '?'.repeat(Math.min(count, 14));
 }
 
 /** 살아 있는 사람의 표시만 세어 자리 배열로 만든다. */

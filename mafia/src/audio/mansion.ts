@@ -33,6 +33,12 @@ export class MansionAudio {
     this.startBeds();
   }
 
+  /** 폰: 빗소리 같은 배경음 없이 소리만 쓸 수 있게 깨운다(첫 탭에서 부른다). */
+  wake() {
+    const ctx = this.ensure();
+    if (ctx.state === 'suspended') void ctx.resume();
+  }
+
   setScene(scene: 'idle' | 'lobby' | 'night' | 'day' | 'roulette' | 'ended') {
     this.scene = scene;
     this.ensure();

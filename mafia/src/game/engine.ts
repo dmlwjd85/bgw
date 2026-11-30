@@ -145,6 +145,7 @@ export function hydrateGameState(state: GameState): GameState {
   if (state.public.phase === 'night') state.public.nightStep = 'all';
   if (!Number.isInteger(state.public.nightCast)) state.public.nightCast = 0;
   if (!Number.isInteger(state.public.voteCast)) state.public.voteCast = 0;
+  state.public.nextReady = padList(state.public.nextReady ?? [], SEAT_COUNT, false).map((v) => v === true);
   return state;
 }
 
@@ -218,6 +219,7 @@ export function createRoom(code: string): GameState {
       revealedRoles: null,
       revealedDirectives: null,
       suspectCounts: Array(SEAT_COUNT).fill(0),
+      nextReady: Array(SEAT_COUNT).fill(false),
       guessScores: null,
       detectiveKings: null,
       config: defaultConfig(),
@@ -431,8 +433,36 @@ export function renameSeat(state: GameState, seat: number, name: string): Action
   return { state: next };
 }
 
+/** 아침·낮에 살아 있는 사람의 이 비율 이상이 "다음 단계로"를 누르면 시간이 남아도 넘어간다. */
+export const NEXT_AGREE_RATIO = 0.8;
+
+export function canAgreeNext(phase: GameState['public']['phase']): boolean {
+  return phase === 'morning' || phase === 'day';
+}
+
+export function nextAgreeTally(pub: PublicState): { agree: number; need: number; alive: number } {
+  const alive = pub.seats.filter((seat) => seat?.joined && seat.alive).length;
+  const agree = pub.seats.filter((seat, index) => seat?.joined && seat.alive && pub.nextReady?.[index] === true).length;
+  return { agree, need: Math.max(1, Math.ceil(alive * NEXT_AGREE_RATIO)), alive };
+}
+
+function clearNextReady(state: GameState) {
+  state.public.nextReady = Array(SEAT_COUNT).fill(false);
+}
+
 export function setSeatReady(state: GameState, seat: number, ready: boolean): ActionResult {
-  if (state.public.phase !== 'lobby') return { state, error: '대기실에서만 준비할 수 있습니다.' };
+  if (canAgreeNext(state.public.phase)) {
+    // 게임 중의 "준비"는 다음 단계로 넘어가자는 동의다. 같은 길(readyPicks)을 그대로 쓴다.
+    if (!Number.isInteger(seat) || !state.public.seats[seat]?.joined || !state.public.seats[seat].alive) {
+      return { state, error: '살아 있는 사람만 다음 단계에 동의할 수 있습니다.' };
+    }
+    if ((state.public.nextReady?.[seat] === true) === ready) return { state };
+    const next = clone(state);
+    next.public.nextReady = padList(next.public.nextReady ?? [], SEAT_COUNT, false);
+    next.public.nextReady[seat] = ready;
+    return { state: next };
+  }
+  if (state.public.phase !== 'lobby') return { state };
   if (!Number.isInteger(seat) || seat < 0 || seat >= SEAT_COUNT) return { state, error: '자리를 다시 고르세요.' };
   if (!state.public.seats[seat]?.joined) return { state, error: '먼저 자리에 앉으세요.' };
   if (state.public.seats[seat].ready === ready) return { state };
@@ -576,23 +606,30 @@ function livingSeatsJoined(state: GameState): number[] {
   return seats;
 }
 
+/** 첫 밤에는 직업 카드를 먼저 확인하므로 시간을 더 준다. */
+export const FIRST_NIGHT_EXTRA_MS = 20000;
 function nightMs(state: GameState): number {
   return state.public.config.nightStepSeconds * 1000;
+}
+function nightLengthMs(state: GameState): number {
+  return nightMs(state) + (state.public.day === 1 ? FIRST_NIGHT_EXTRA_MS : 0);
 }
 
 function beginNight(state: GameState, now: number) {
   state.public.phase = 'night';
   state.public.nightStep = 'all';
   state.public.caption = NIGHT_CAPTION;
-  state.public.subcaption = '각자 폰에서 한 명을 고른 뒤 확인하세요.';
-  state.public.phaseDurationMs = nightMs(state);
-  state.public.phaseEndsAt = now + nightMs(state);
+  state.public.subcaption =
+    state.public.day === 1 ? '먼저 폰에서 내 직업 카드를 확인하고, 한 명을 고른 뒤 확인을 누르세요.' : '각자 폰에서 한 명을 고른 뒤 확인하세요.';
+  state.public.phaseDurationMs = nightLengthMs(state);
+  state.public.phaseEndsAt = now + nightLengthMs(state);
   state.public.roulette = null;
   state.public.nightCast = 0;
   state.secret.beatAt = null;
   state.secret.acks = Array(SEAT_COUNT).fill(null);
   state.secret.picks = Array(SEAT_COUNT).fill(null);
   clearSuspects(state);
+  clearNextReady(state);
 }
 
 function upsertLog(state: GameState, entry: NightLogEntry) {
@@ -635,13 +672,26 @@ function applyVote(state: GameState, seat: number, target: number, now: number):
     const next = clone(state);
     next.secret.votes[seat] = { target: ABSTAIN_TARGET, at: now };
     refreshVoteCast(next);
+    closeVoteSoon(next, now);
     return { state: next };
   }
   if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구에게는 투표할 수 없습니다.' };
   const next = clone(state);
   next.secret.votes[seat] = { target, at: now };
   refreshVoteCast(next);
+  closeVoteSoon(next, now);
   return { state: next };
+}
+
+/** 살아 있는 모두가 표를 냈으면 마감을 몇 초 뒤로 당긴다. 그 사이에는 아직 표를 바꿀 수 있다. */
+export const ALL_VOTED_GRACE_MS = 3000;
+function closeVoteSoon(state: GameState, now: number) {
+  if (state.public.voteCast < living(state).length) return;
+  const soon = now + ALL_VOTED_GRACE_MS;
+  if (state.public.phaseEndsAt == null || state.public.phaseEndsAt > soon) {
+    state.public.phaseEndsAt = soon;
+    state.public.subcaption = '모두 투표했습니다. 곧 표를 엽니다.';
+  }
 }
 
 function refreshVoteCast(state: GameState) {
@@ -668,6 +718,10 @@ function allNightConfirmed(state: GameState): boolean {
 
 function due(state: GameState, now: number): boolean {
   if (state.public.phase === 'night' && allNightConfirmed(state)) return true;
+  if (canAgreeNext(state.public.phase)) {
+    const tally = nextAgreeTally(state.public);
+    if (tally.alive > 0 && tally.agree >= tally.need) return true;
+  }
   if (state.public.phaseEndsAt != null && now >= state.public.phaseEndsAt) {
     if (state.public.phase === 'night' || state.public.phase === 'morning' || state.public.phase === 'day' || state.public.phase === 'vote') {
       return true;
@@ -806,6 +860,7 @@ function beginMorning(state: GameState, now: number) {
   state.public.phaseDurationMs = nightMs(state);
   state.public.phaseEndsAt = now + nightMs(state);
   state.secret.beatAt = null;
+  clearNextReady(state);
 }
 
 function leaveMorning(state: GameState, now: number): GameState {
@@ -825,12 +880,15 @@ function enterDay(state: GameState, now: number): GameState {
   state.public.revealTotal = 0;
   state.secret.beatAt = null;
   clearSuspects(state);
+  clearNextReady(state);
   refreshRoster(state);
   return state;
 }
 
 function enterVote(state: GameState, now: number): GameState {
   state.public.phase = 'vote';
+  // 아침 결과 문구가 표 공개 화면까지 남지 않게 한다.
+  state.public.outcome = '';
   state.public.caption = '지목할 사람을 모두 함께 고르세요.';
   state.public.subcaption = '누가 누구에게 표를 줬는지는 공개되지 않습니다.';
   state.public.phaseDurationMs = state.public.config.voteSeconds * 1000;
@@ -840,6 +898,7 @@ function enterVote(state: GameState, now: number): GameState {
   state.public.voteCounts = [];
   state.public.voteCast = 0;
   state.secret.beatAt = null;
+  clearNextReady(state);
   return state;
 }
 

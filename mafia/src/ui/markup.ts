@@ -1,4 +1,4 @@
-import { citizenCount, clockOf, SEAT_COUNT, tensionOf } from '../game/engine';
+import { canAgreeNext, citizenCount, clockOf, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
 import { recommendRoles } from '../game/roles';
 import { roleName } from '../game/roles';
@@ -45,6 +45,12 @@ export function clockHtml(pub: PublicState, now: number): string {
   const clock = clockOf(pub, now);
   if (!clock) return '';
   return `<div class="timer ${clock.low ? 'is-low' : ''}"><b data-clock>${clock.text}</b><span>초</span><i data-clock-bar style="width:${clock.ratio * 100}%"></i></div>`;
+}
+
+export function agreeCastHtml(pub: PublicState): string {
+  if (!canAgreeNext(pub.phase)) return '';
+  const tally = nextAgreeTally(pub);
+  return `<p class="vote-cast" data-agree-cast>다음 단계 동의 ${tally.agree}/${tally.alive} · ${tally.need}명이면 넘어갑니다</p>`;
 }
 
 export function voteCastHtml(pub: PublicState): string {
@@ -120,6 +126,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${clockHtml(pub, now)}
     ${nightCastHtml(pub)}
     ${voteCastHtml(pub)}
+    ${agreeCastHtml(pub)}
     ${pub.phase === 'roulette' ? cylinderHtml(pub.roulette?.step ?? 'spin') : ''}
     ${guessBoardHtml(pub)}
     ${roles}

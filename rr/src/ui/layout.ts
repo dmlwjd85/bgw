@@ -1,20 +1,20 @@
 /**
- * board-bg.webp (1280×720) 식탁 가장자리의 어두운 원형 자리 6개.
- * 좌표는 그 원들의 중심이다. 위·아래 자리는 화면 원근 때문에 가운데에 더 가깝다.
+ * board-bg.webp (1280×720): 위에서 내려다본 원탁(중심 641,358 · 반지름 약 278).
+ * 자리 6개는 원탁 가장자리를 60°씩 나눈 점이다.
  * 리볼버 그림은 총구가 위이고, 약실이 그림 한가운데라 그 점을 축으로 돌린다.
  */
 export const BOARD_PX = { width: 1280, height: 720 };
-export const TABLE_CENTER = { x: 639.7, y: 336.8 };
+export const TABLE_CENTER = { x: 641, y: 358 };
 export const REVOLVER_HEIGHT = 300;
 export const SEAT_SIZE = 118;
 
 const SEAT_PX = [
-  { x: 639.4, y: 99.3 },
-  { x: 887.4, y: 207.5 },
-  { x: 894.6, y: 470.4 },
-  { x: 640.2, y: 566.0 },
-  { x: 385.9, y: 470.4 },
-  { x: 390.8, y: 207.2 },
+  { x: 641.0, y: 96.0 },
+  { x: 867.9, y: 227.0 },
+  { x: 867.9, y: 489.0 },
+  { x: 641.0, y: 620.0 },
+  { x: 414.1, y: 489.0 },
+  { x: 414.1, y: 227.0 },
 ];
 
 export interface PctPoint {
@@ -60,4 +60,22 @@ export const LAYOUT = {
 export function aimedSeat(muzzle: number, firingStep: number, firingOrder: number[] | null): number {
   if (firingOrder && firingStep > 0) return firingOrder[Math.min(firingStep, firingOrder.length) - 1];
   return muzzle;
+}
+
+/** board-bg.webp 원탁 가장자리 촛대 8개의 자리(%). 촛불 흔들림 빛을 얹는다. */
+export const CANDLE_PCT: PctPoint[] = [
+  { x: 50, y: 13.2 },
+  { x: 64.5, y: 24.3 },
+  { x: 69.4, y: 47.9 },
+  { x: 64.2, y: 70.8 },
+  { x: 50, y: 83.3 },
+  { x: 35.8, y: 72.2 },
+  { x: 30.5, y: 48.6 },
+  { x: 35.9, y: 25 },
+];
+
+export function candleGlowHtml(): string {
+  return `<div class="board-glow" aria-hidden="true">${CANDLE_PCT.map(
+    (c, i) => `<i style="left:${c.x}%;top:${c.y}%;animation-delay:${(-0.37 * i).toFixed(2)}s"></i>`,
+  ).join('')}</div>`;
 }

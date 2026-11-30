@@ -111,6 +111,8 @@ export interface PublicState {
   revealedDirectives: JudgedDirective[] | null;
   /** 낮·투표에서 자리 위에 그릴 익명 의심 개수. 칸 수는 항상 15. */
   suspectCounts: number[];
+  /** 아침·낮에 "다음 단계로"를 누른 자리. 살아 있는 사람의 80%가 누르면 바로 넘어간다. */
+  nextReady: boolean[];
   /** 게임이 끝난 뒤에만 채운다. 진행 중에는 맞았는지를 숨긴다. */
   guessScores: GuessScorePublic[] | null;
   /** 시민 승리일 때 추리왕 자리. 동점이면 여러 명. 마피아 승리나 0점이면 빈 배열. */
