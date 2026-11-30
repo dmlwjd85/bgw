@@ -33,6 +33,28 @@ describe('noUndef', () => {
   });
 });
 
+describe('이름 페이로드', () => {
+  it('바꾼 자리 이름이 들어 있어도 set 페이로드에 undefined가 없다', () => {
+    const seats = padList(undefined, SEAT_COUNT, (index) => ({
+      name: `${index + 1}번`,
+      joined: false,
+      alive: false,
+      icon: index + 1,
+    }));
+    seats[0] = { name: '하늘빛', joined: true, alive: false, icon: 1 };
+    const payload = noUndef({
+      seats,
+      seatTokens: padList({ 0: 'tok-a' }, SEAT_COUNT, null),
+      extra: undefined as unknown as string,
+    });
+    expect(payload.seats[0].name).toBe('하늘빛');
+    expect(payload.seatTokens[0]).toBe('tok-a');
+    expect(payload.seatTokens[1]).toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(payload, 'extra')).toBe(false);
+    expect(containsUndefined(payload)).toBe(false);
+  });
+});
+
 describe('방 복원', () => {
   it('자리 배열이 없어도 set 페이로드에 undefined가 없다', () => {
     // 호스트가 방을 만든 뒤 새로고침하면, RTDB는 전부-null seatTokens/seatUids를 버린다.
