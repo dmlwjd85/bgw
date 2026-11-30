@@ -28,7 +28,7 @@ export const ROLES: readonly RoleDef[] = [
     name: '경찰',
     team: 'town',
     wakesAtNight: true,
-    blurb: '밤마다 한 명을 조사합니다. 마피아인지 아닌지는 아침 카드에서만 압니다.',
+    blurb: '밤마다 한 명을 조사합니다. 확인을 누르면 바로 결과가 나옵니다. 다른 직업도 같은 모양의 카드를 받습니다.',
   },
   {
     id: 'doctor',
@@ -42,7 +42,7 @@ export const ROLES: readonly RoleDef[] = [
     name: '주민',
     team: 'town',
     wakesAtNight: false,
-    blurb: '특별한 밤 능력은 없습니다. 밤에도 다른 사람과 같이 한 명을 고르지만, 그 선택은 쓰이지 않습니다.',
+    blurb: '밤마다 의심가는 사람을 고릅니다. 맞았는지는 게임이 끝난 뒤에만 봅니다. 시민이 이기면 가장 많이 맞힌 주민이 추리왕입니다.',
   },
 ] as const;
 

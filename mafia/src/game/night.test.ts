@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   doctorSavedTarget,
   morningCardOf,
+  nightCardOf,
   nightPromptOf,
   NIGHT_PROMPT,
   policeInvestigations,
@@ -57,15 +58,33 @@ describe('밤 제목과 아침 카드', () => {
     expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(2);
   });
 
-  it('아침 카드는 같은 제목·머리글이고 경찰만 결과가 있다', () => {
+  it('아침 카드는 직업과 관계없이 같은 제목·머리글·본문이다', () => {
     const police = morningCardOf({ role: 'police', investigation: { name: '하늘빛', mafia: true } });
     const citizen = morningCardOf({ role: 'citizen', investigation: null });
     const mafia = morningCardOf({ role: 'mafia', investigation: null });
     expect(police.title).toBe(citizen.title);
     expect(police.kicker).toBe(citizen.kicker);
     expect(mafia.title).toBe(citizen.title);
-    expect(police.detail).toBe('하늘빛 · 마피아');
+    expect(police.detail).toBe('특이 사항 없음');
     expect(citizen.detail).toBe('특이 사항 없음');
     expect(mafia.detail).toBe(citizen.detail);
+  });
+
+  it('밤 확인 카드는 같은 제목·머리글이고 경찰만 조사 결과가 있다', () => {
+    const policeHit = nightCardOf({ role: 'police', targetSeat: 2, mafia: true });
+    const policeMiss = nightCardOf({ role: 'police', targetSeat: 4, mafia: false });
+    const mafia = nightCardOf({ role: 'mafia', targetSeat: 1, mafia: false });
+    const doctor = nightCardOf({ role: 'doctor', targetSeat: 1, mafia: false });
+    const citizen = nightCardOf({ role: 'citizen', targetSeat: 1, mafia: true });
+    expect(policeHit.title).toBe(mafia.title);
+    expect(policeHit.kicker).toBe(citizen.kicker);
+    expect(doctor.title).toBe(citizen.title);
+    expect(policeHit.detail).toBe('3번 · 마피아');
+    expect(policeMiss.detail).toBe('5번 · 시민');
+    expect(mafia.detail).toBe('지목 완료');
+    expect(doctor.detail).toBe('보호 완료');
+    expect(citizen.detail).toBe('의심 기록 완료');
+    const lengths = [mafia.detail, doctor.detail, citizen.detail].map((text) => [...text].length);
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeLessThanOrEqual(4);
   });
 });

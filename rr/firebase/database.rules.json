@@ -211,6 +211,22 @@
             }
           }
         },
+        "suspectPicks": {
+          ".read": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
+            ".write": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
+            "target": {
+              ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 14 && newData.val() % 1 == 0"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "leaveRequests": {
           ".read": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {

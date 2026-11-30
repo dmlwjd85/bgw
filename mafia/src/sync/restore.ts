@@ -65,6 +65,9 @@ export function restoreHostState(
     nightCast: Number.isInteger(loadedPub.nightCast) ? (loadedPub.nightCast as number) : 0,
     voteCast: Number.isInteger(loadedPub.voteCast) ? (loadedPub.voteCast as number) : 0,
     nightStep: loadedPub.phase === 'night' ? 'all' : null,
+    suspectCounts: padList(loadedPub.suspectCounts, SEAT_COUNT, 0).map((n) => (Number.isInteger(n) ? (n as number) : 0)),
+    guessScores: loadedPub.guessScores == null ? null : asList(loadedPub.guessScores, []),
+    detectiveKings: loadedPub.detectiveKings == null ? null : asList(loadedPub.detectiveKings, []),
   };
 
   const { seatTokens: rawTokens, seatUids: rawUids, ...secretRest } = loadedSecret;
@@ -77,10 +80,12 @@ export function restoreHostState(
     acks: padList(loadedSecret.acks, SEAT_COUNT, null),
     doctorLast: padList(loadedSecret.doctorLast, SEAT_COUNT, null),
     votes: padList(loadedSecret.votes, SEAT_COUNT, null),
+    suspects: padList(loadedSecret.suspects, SEAT_COUNT, null),
     history: asList(loadedSecret.history, defaults.history),
     ballots: asList(loadedSecret.ballots, defaults.ballots),
     logs: asList(loadedSecret.logs, defaults.logs),
     investigations: asList(loadedSecret.investigations, defaults.investigations),
+    guessLog: asList(loadedSecret.guessLog, defaults.guessLog),
   };
 
   const state: GameState = {
@@ -134,6 +139,8 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
     blockedTarget: src.blockedTarget ?? null,
     investigation: src.investigation ?? null,
     morningCard: morningCardFrom(src.morningCard),
+    nightCard: morningCardFrom(src.nightCard),
+    suspect: Number.isInteger(src.suspect) ? (src.suspect as number) : null,
     vote: src.vote ?? null,
   };
 }

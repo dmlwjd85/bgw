@@ -1,6 +1,7 @@
 import {
   applyPlayerAction,
   applyRecommendation,
+  applySuspectPick,
   buildDossier,
   buildMafiaBoard,
   buildPrivate,
@@ -317,6 +318,21 @@ export class LocalHost implements HostHandle {
       this.enqueue();
       return;
     }
+    if (msg.kind === 'suspect') {
+      const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
+      if (seat < 0) {
+        this.notice(msg.token, '먼저 자리에 앉으세요.');
+        return;
+      }
+      const res = applySuspectPick(this.state, seat, msg.target);
+      if (res.error) {
+        this.notice(msg.token, res.error);
+        return;
+      }
+      this.state = res.state;
+      this.enqueue();
+      return;
+    }
     if (msg.kind === 'leave') {
       const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
       if (seat < 0) return;
@@ -444,6 +460,11 @@ export class LocalPlayer implements PlayerHandle {
   setReady(ready: boolean): void {
     if (!this.code) return;
     this.channel.postMessage({ kind: 'ready', code: this.code, token: this.token, ready } satisfies LocalMessage);
+  }
+
+  setSuspect(target: number): void {
+    if (!this.code) return;
+    this.channel.postMessage({ kind: 'suspect', code: this.code, token: this.token, target } satisfies LocalMessage);
   }
 
   leave(): void {

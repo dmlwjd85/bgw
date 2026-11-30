@@ -35,6 +35,9 @@ describe('설명서 모달', () => {
     expect(html).toMatch(/제거할 사람/);
     expect(html).toMatch(/의심가는 사람/);
     expect(html).toMatch(/아침 보고/);
+    expect(html).toMatch(/밤 보고/);
+    expect(html).toMatch(/추리왕/);
+    expect(html).toMatch(/의심 표시/);
     expect(html).toMatch(/투표 완료/);
     expect(html).toMatch(/게임 끝내기/);
     expect(html).toMatch(/게임이 끝났어요/);

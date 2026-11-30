@@ -113,17 +113,45 @@ export function policeInvestigations(
 const MORNING_TITLE = '아침 보고';
 const MORNING_KICKER = '밤이 지났습니다.';
 const MORNING_NEUTRAL = '특이 사항 없음';
-const MORNING_EMPTY_LOOK = '조사 결과 없음';
 
-export function morningCardOf(args: {
+const NIGHT_CARD_TITLE = '밤 보고';
+const NIGHT_CARD_KICKER = '선택이 기록되었습니다.';
+
+export function nightCardDetailOf(args: {
   role: RoleId | null | undefined;
-  investigation: { name: string; mafia: boolean } | null;
+  targetSeat: number | null;
+  mafia: boolean;
+}): string {
+  if (args.role === 'mafia') return '지목 완료';
+  if (args.role === 'doctor') return '보호 완료';
+  if (args.role === 'citizen') return '의심 기록 완료';
+  if (args.role === 'police') {
+    if (args.targetSeat == null) return '조사 결과 없음';
+    return `${args.targetSeat + 1}번 · ${args.mafia ? '마피아' : '시민'}`;
+  }
+  return '의심 기록 완료';
+}
+
+/**
+ * 확인 직후 살아 있는 모두가 받는 같은 모양의 카드.
+ * 제목·머리글·상자 크기는 같고, 경찰만 조사 결과가 본문에 있다.
+ */
+export function nightCardOf(args: {
+  role: RoleId | null | undefined;
+  targetSeat: number | null;
+  mafia: boolean;
 }): MorningCard {
-  const detail =
-    args.role === 'police'
-      ? args.investigation
-        ? `${args.investigation.name} · ${args.investigation.mafia ? '마피아' : '아님'}`
-        : MORNING_EMPTY_LOOK
-      : MORNING_NEUTRAL;
-  return { title: MORNING_TITLE, kicker: MORNING_KICKER, detail };
+  return {
+    title: NIGHT_CARD_TITLE,
+    kicker: NIGHT_CARD_KICKER,
+    detail: nightCardDetailOf(args),
+  };
+}
+
+/** 아침 카드는 직업과 관계없이 같다. 경찰 결과는 밤 확인 카드에서 이미 본다. */
+export function morningCardOf(_args?: {
+  role?: RoleId | null;
+  investigation?: { name: string; mafia: boolean } | null;
+}): MorningCard {
+  return { title: MORNING_TITLE, kicker: MORNING_KICKER, detail: MORNING_NEUTRAL };
 }

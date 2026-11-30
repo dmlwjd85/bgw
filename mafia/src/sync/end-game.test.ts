@@ -52,6 +52,7 @@ describe('게임 끝내기', () => {
     db.set('mafiaRooms/2468/players/uid-0', { seat: 0, joined: true });
     db.set('mafiaRooms/2468/namePicks/uid-0', { name: '하늘빛', at: 1 });
     db.set('mafiaRooms/2468/readyPicks/uid-0', { ready: true, at: 1 });
+    db.set('mafiaRooms/2468/suspectPicks/uid-0', { target: 2, at: 1 });
     db.set('mafiaRooms/2468/leaveRequests/uid-0', { token: 'tok-xxxx', at: 1 });
     db.set('mafiaRooms/2468/actions/uid-0', { type: 'night', target: 2, at: 1 });
     db.set('mafiaRooms/2468/joinRequests/uid-0', { seat: 0, token: 'tok-xxxx' });
@@ -69,5 +70,6 @@ describe('게임 끝내기', () => {
     const json = readFileSync(rulesPath, 'utf8');
     expect(json).toMatch(/mafiaRooms/);
     expect(json).toMatch(/!newData\.exists\(\) && auth != null && data\.child\('hostUid'\)\.val\(\) === auth\.uid/);
+    expect(json).toMatch(/suspectPicks/);
   });
 });
