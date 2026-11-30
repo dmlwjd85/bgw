@@ -24,6 +24,7 @@ import {
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
 import type { FirebaseSettings } from './config';
 import { noUndef, padList } from './fb-clean';
+import { restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle, SecretView } from './types';
 
 const HOST_CODE = 'mafia-host-code';
@@ -206,14 +207,9 @@ export class FirebaseHost implements HostHandle {
       this.once<SecretDoc>(`mafiaRooms/${code}/secret`),
     ]);
     if (!pub || !secret) return;
-    this.seatUids = padList(secret.seatUids, SEAT_COUNT, null);
-    const { seatTokens, seatUids: _uids, ...secretState } = secret;
-    void _uids;
-    this.state = {
-      public: stripPublic(pub),
-      secret: secretState,
-      seatTokens: padList(seatTokens, SEAT_COUNT, null),
-    };
+    const restored = restoreHostState(pub, secret);
+    this.seatUids = restored.seatUids;
+    this.state = restored.state;
     this.listen(code);
     this.enqueue();
   }
@@ -365,6 +361,10 @@ export class FirebaseHost implements HostHandle {
     }
     const secret: SecretDoc = {
       ...state.secret,
+      roles: padList(state.secret.roles, SEAT_COUNT, null),
+      picks: padList(state.secret.picks, SEAT_COUNT, null),
+      doctorLast: padList(state.secret.doctorLast, SEAT_COUNT, null),
+      votes: padList(state.secret.votes, SEAT_COUNT, null),
       seatTokens: padList(state.seatTokens, SEAT_COUNT, null),
       seatUids: padList(this.seatUids, SEAT_COUNT, null),
     };

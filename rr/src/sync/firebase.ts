@@ -6,9 +6,8 @@ import {
   applyPlayerAction,
   applyTimeout,
   chooseSeatIcon,
+  COSTS,
   createRoom,
-  emptyPrivate,
-  ensureSeatIcons,
   extendTurn,
   EXTEND_MS,
   forcePass,
@@ -26,6 +25,7 @@ import type { GameState, PlayerAction, PrivateState, PublicState, SecretState } 
 import { afterAction, beforeAction } from '../game/question-hook';
 import type { FirebaseSettings } from './config';
 import { noUndef, padList } from './fb-clean';
+import { normalizePrivates, restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle } from './types';
 
 const HOST_CODE = 'rr-host-code';
@@ -40,18 +40,6 @@ interface SecretDoc extends SecretState {
 
 function unref(timer: ReturnType<typeof setInterval>) {
   (timer as { unref?: () => void }).unref?.();
-}
-
-/** Firebase가 버린 빈 자리 비공개 상태를 6칸으로 다시 채웁니다. */
-function normalizePrivates(value: unknown) {
-  return padList(value, 6, (seat) => emptyPrivate(seat)).map((row, seat) => ({
-    ...emptyPrivate(seat),
-    ...row,
-    seat,
-    seen: Array.isArray(row.seen) ? row.seen : [],
-    lastResult: row.lastResult ?? null,
-    memo: typeof row.memo === 'string' ? row.memo : '',
-  }));
 }
 
 async function signIn(auth: Auth): Promise<User> {
@@ -214,21 +202,9 @@ export class FirebaseHost implements HostHandle {
     if (hostUid !== this.uid) return;
     const [pub, secret] = await Promise.all([this.once<PublicState>(`rooms/${code}/public`), this.once<SecretDoc>(`rooms/${code}/secret`)]);
     if (!pub || !secret) return;
-    this.seatUids = padList(secret.seatUids, 6, null);
-    this.state = ensureSeatIcons({
-      public: pub,
-      secret: {
-        chambers: secret.chambers,
-        credits: secret.credits,
-        tamperPool: secret.tamperPool,
-        contributions: secret.contributions ?? [],
-        log: secret.log ?? [],
-      },
-      privates: normalizePrivates(secret.privates),
-      seatTokens: padList(secret.seatTokens, 6, null),
-      turnsThisRound: secret.turnsThisRound ?? 0,
-      eventSeq: secret.eventSeq ?? 0,
-    });
+    const restored = restoreHostState(pub, secret);
+    this.seatUids = restored.seatUids;
+    this.state = restored.state;
     this.listen(code);
     this.enqueue();
   }
@@ -381,6 +357,8 @@ export class FirebaseHost implements HostHandle {
     const code = state.public.roomCode;
     const secret: SecretDoc = {
       ...state.secret,
+      chambers: padList(state.secret.chambers, 6, false),
+      credits: padList(state.secret.credits, 6, COSTS.startingCredits),
       seatTokens: padList(state.seatTokens, 6, null),
       seatUids: padList(this.seatUids, 6, null),
       turnsThisRound: state.turnsThisRound,
