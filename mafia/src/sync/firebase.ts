@@ -23,6 +23,7 @@ import {
 } from '../game/engine';
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
 import type { FirebaseSettings } from './config';
+import { noUndef, padList } from './fb-clean';
 import type { HostHandle, PlayerHandle, SecretView } from './types';
 
 const HOST_CODE = 'mafia-host-code';
@@ -205,13 +206,13 @@ export class FirebaseHost implements HostHandle {
       this.once<SecretDoc>(`mafiaRooms/${code}/secret`),
     ]);
     if (!pub || !secret) return;
-    this.seatUids = secret.seatUids ?? Array(SEAT_COUNT).fill(null);
+    this.seatUids = padList(secret.seatUids, SEAT_COUNT, null);
     const { seatTokens, seatUids: _uids, ...secretState } = secret;
     void _uids;
     this.state = {
       public: stripPublic(pub),
       secret: secretState,
-      seatTokens: seatTokens ?? Array(SEAT_COUNT).fill(null),
+      seatTokens: padList(seatTokens, SEAT_COUNT, null),
     };
     this.listen(code);
     this.enqueue();
@@ -362,20 +363,24 @@ export class FirebaseHost implements HostHandle {
         if (uid && row?.joined && !row.alive) eliminated[uid] = true;
       });
     }
-    const secret: SecretDoc = { ...state.secret, seatTokens: state.seatTokens, seatUids: this.seatUids };
-    await set(ref(this.db, `mafiaRooms/${code}/public`), { ...publicSnapshot(state), eliminated });
-    await set(ref(this.db, `mafiaRooms/${code}/config`), state.public.config);
+    const secret: SecretDoc = {
+      ...state.secret,
+      seatTokens: padList(state.seatTokens, SEAT_COUNT, null),
+      seatUids: padList(this.seatUids, SEAT_COUNT, null),
+    };
+    await set(ref(this.db, `mafiaRooms/${code}/public`), noUndef({ ...publicSnapshot(state), eliminated }));
+    await set(ref(this.db, `mafiaRooms/${code}/config`), noUndef(state.public.config));
     for (let seat = 0; seat < SEAT_COUNT; seat++) {
       const uid = this.seatUids[seat];
       if (!uid) continue;
-      await set(ref(this.db, `mafiaRooms/${code}/players/${uid}`), buildPrivate(state, seat));
+      await set(ref(this.db, `mafiaRooms/${code}/players/${uid}`), noUndef(buildPrivate(state, seat)));
     }
     const board = buildMafiaBoard(state);
-    if (board) await set(ref(this.db, `mafiaRooms/${code}/mafiaBoard`), board);
+    if (board) await set(ref(this.db, `mafiaRooms/${code}/mafiaBoard`), noUndef(board));
     else await remove(ref(this.db, `mafiaRooms/${code}/mafiaBoard`));
     if (state.public.phase === 'lobby') await remove(ref(this.db, `mafiaRooms/${code}/dossier`));
-    else await set(ref(this.db, `mafiaRooms/${code}/dossier`), buildDossier(state));
-    await set(ref(this.db, `mafiaRooms/${code}/secret`), secret);
+    else await set(ref(this.db, `mafiaRooms/${code}/dossier`), noUndef(buildDossier(state)));
+    await set(ref(this.db, `mafiaRooms/${code}/secret`), noUndef(secret));
   }
 
   private tick() {
