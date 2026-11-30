@@ -3,6 +3,10 @@ import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
 import { readyTally, startBlockReason, tensionOf, validateSeatName, type ConfigPatch } from '../game/engine';
+import { roleName } from '../game/roles';
+import { connectPlayer } from '../sync';
+import { mountPlayer } from './player-view';
+import { seatIcon } from './icons';
 import type { GameState } from '../game/types';
 import type { HostHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
@@ -13,6 +17,20 @@ import { runMosaic } from './scene';
 import { esc } from './text';
 
 const VOLUME_KEY = 'mafia-volume';
+const MODE_KEY = 'mafia-host-mode';
+
+/** 방장이 고르는 방법. tv: 교실 TV로 진행, player: 학생과 똑같이 참가, master: 모두의 직업을 보는 참관. */
+export type HostMode = 'tv' | 'player' | 'master';
+
+function savedMode(): HostMode {
+  try {
+    const mode = sessionStorage.getItem(MODE_KEY);
+    if (mode === 'player' || mode === 'master' || mode === 'tv') return mode;
+  } catch {
+    /* 사생활 보호 모드 */
+  }
+  return 'tv';
+}
 const MUTE_KEY = 'mafia-muted';
 
 function roomUrl(code: string): string {
@@ -25,6 +43,14 @@ function roomUrl(code: string): string {
 
 export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   const audio = new MansionAudio();
+  let mode: HostMode = savedMode();
+  /** 그리는 자리. 참가 모드에서는 방장 메뉴 안쪽이다. */
+  let view: HTMLElement = el;
+  let playerSlot: HTMLElement | null = null;
+  let stopPlayer: (() => void) | null = null;
+  let sheetOpen = false;
+  let masterOpen = true;
+  let lastPhase = '';
   let volume = Number(localStorage.getItem(VOLUME_KEY) ?? '70');
   if (!Number.isFinite(volume)) volume = 70;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
@@ -46,11 +72,32 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   };
 
   const onClick = (event: Event) => {
-    audio.unlock();
+    if (playerSlot?.contains(event.target as Node)) return;
+    if (mode !== 'player') audio.unlock();
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-release], [data-name-commit]');
     if (!target) return;
     const act = target.dataset.act;
-    if (act === 'create-room') void host.createRoom();
+    if (act === 'create-room') {
+      const picked = target.dataset.mode;
+      mode = picked === 'player' || picked === 'master' ? picked : 'tv';
+      try {
+        sessionStorage.setItem(MODE_KEY, mode);
+      } catch {
+        /* 사생활 보호 모드 */
+      }
+      void host.createRoom();
+      return;
+    }
+    if (act === 'host-sheet') {
+      sheetOpen = !sheetOpen;
+      draw();
+      return;
+    }
+    if (act === 'master-toggle') {
+      masterOpen = !masterOpen;
+      draw();
+      return;
+    }
     if (act === 'start') host.start();
     if (act === 'skip') host.skip();
     if (act === 'end-game') {
@@ -89,6 +136,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (target.dataset.release != null) host.release(Number(target.dataset.release));
   };
   const onInput = (event: Event) => {
+    if (playerSlot?.contains(event.target as Node)) return;
     const input = event.target as HTMLInputElement;
     if (input.dataset.nameSeat != null) {
       nameDrafts.set(Number(input.dataset.nameSeat), input.value);
@@ -114,6 +162,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   };
 
   const onKey = (event: KeyboardEvent) => {
+    if (playerSlot?.contains(event.target as Node)) return;
     if (event.key === 'Escape' && manual.open) {
       manual.escape();
       syncManualDialog(el, manual);
@@ -145,6 +194,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     offState();
     offNotice();
     audio.stop();
+    stopPlayer?.();
     host.destroy();
   };
 
@@ -160,11 +210,32 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const focusId = active?.id ?? '';
     const caret = active?.selectionStart ?? null;
     const state = host.getState();
-    el.className = 'screen screen-host';
-    el.innerHTML = (state ? boardHtml(state) : createHtml()) + manualDialogHtml();
+    if (state && mode === 'player') {
+      ensureParticipant(state.public.roomCode);
+      const phase = state.public.phase;
+      if (phase !== lastPhase) {
+        // 게임이 시작되면 방장 메뉴를 닫아 내 화면이 보이게 한다.
+        if (lastPhase === 'lobby' || phase === 'ended') sheetOpen = false;
+        lastPhase = phase;
+      }
+      el.classList.toggle('is-sheet-open', sheetOpen);
+      const fab = el.querySelector<HTMLElement>('[data-act="host-sheet"]');
+      if (fab) {
+        const tally = readyTally(state);
+        fab.textContent = sheetOpen
+          ? '방장 메뉴 닫기'
+          : phase === 'lobby'
+            ? `방장 메뉴 · 방 ${state.public.roomCode} · ${tally.ready}/${tally.joined} 준비`
+            : '방장 메뉴';
+      }
+    } else {
+      leaveParticipant();
+      el.className = 'screen screen-host';
+    }
+    view.innerHTML = (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) + manualDialogHtml();
     stamp(state);
-    syncAudio(state);
-    if (state) lastNarration = announceOnce(lastNarration, state.public, muted);
+    if (mode !== 'player') syncAudio(state);
+    if (state) lastNarration = announceOnce(lastNarration, state.public, muted || mode === 'player');
     for (const [seat, draft] of [...nameDrafts]) {
       const saved = state?.public.seats[seat]?.name;
       const checked = validateSeatName(draft, seat);
@@ -172,7 +243,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
         nameDrafts.delete(seat);
         continue;
       }
-      const input = el.querySelector<HTMLInputElement>(`[data-name-seat="${seat}"]`);
+      const input = view.querySelector<HTMLInputElement>(`[data-name-seat="${seat}"]`);
       if (input) input.value = draft;
     }
     if (focusId) {
@@ -180,27 +251,114 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       next?.focus();
       if (caret != null && next && next.type !== 'number') next.setSelectionRange(caret, caret);
     }
-    const painted = el.querySelector<HTMLElement>('.stage, .title-screen');
+    const painted = view.querySelector<HTMLElement>('.stage, .title-screen');
     const backdrop = painted?.dataset.scene ?? 'lobby';
     if (painted && backdrop !== lastBackdrop) {
       if (lastBackdrop) runMosaic(painted);
       lastBackdrop = backdrop;
     }
-    mountRain(el.querySelector('canvas[data-rain]'), backdrop);
+    mountRain(view.querySelector('canvas[data-rain]'), backdrop);
     const code = state?.public.roomCode;
     if (code && code !== qrCode) {
       qrCode = code;
       void QRCode.toDataURL(roomUrl(code), { margin: 1, width: 280, color: { dark: '#1a120c', light: '#e7e1d8' } }).then((url: string) => {
         if (qrCode !== code) return;
         qrImage = url;
-        const img = el.querySelector<HTMLImageElement>('[data-qr]');
+        const img = view.querySelector<HTMLImageElement>('[data-qr]');
         if (img) img.src = url;
       });
     } else if (qrImage) {
-      const img = el.querySelector<HTMLImageElement>('[data-qr]');
+      const img = view.querySelector<HTMLImageElement>('[data-qr]');
       if (img) img.src = qrImage;
     }
-    syncManualDialog(el, manual);
+    syncManualDialog(view, manual);
+  }
+
+  /** 참가 모드: 방장도 학생 화면으로 같은 자리에 앉는다. 진행 단추는 "방장 메뉴" 안에 있다. */
+  function ensureParticipant(code: string) {
+    if (playerSlot) return;
+    el.className = 'screen screen-host is-participant';
+    el.innerHTML = `<div class="participant-me" data-player-slot></div>
+      <button type="button" class="host-fab" data-act="host-sheet">방장 메뉴</button>
+      <div class="host-sheet" data-host-sheet></div>`;
+    playerSlot = el.querySelector<HTMLElement>('[data-player-slot]');
+    view = el.querySelector<HTMLElement>('[data-host-sheet]') ?? el;
+    const slot = playerSlot;
+    void connectPlayer().then(({ player, returning }) => {
+      if (playerSlot !== slot || !slot) {
+        player.destroy();
+        return;
+      }
+      stopPlayer = mountPlayer(slot, player, code, returning);
+    });
+  }
+
+  function leaveParticipant() {
+    if (!playerSlot) return;
+    stopPlayer?.();
+    stopPlayer = null;
+    playerSlot = null;
+    view = el;
+    el.innerHTML = '';
+  }
+
+  /** 마스터 모드: 모두의 직업과 이번 단계의 선택을 본다. 방장 기기에서만 보이게 쓴다. */
+  function masterHtml(state: GameState): string {
+    if (mode !== 'master' || state.public.phase === 'lobby') return '';
+    if (!masterOpen) return '<button type="button" class="master-tab" data-act="master-toggle">역할 보기</button>';
+    const pub = state.public;
+    const sec = state.secret;
+    const name = (seat: number | null | undefined) => (seat == null || seat < 0 ? '' : pub.seats[seat]?.name ?? '');
+    const rows = pub.seats
+      .map((seat, index) => ({ seat, index }))
+      .filter((item) => item.seat.joined)
+      .map(({ seat, index }) => {
+        const role = sec.roles[index];
+        const pick = pub.phase === 'night' ? name(sec.picks?.[index]) : '';
+        const vote = sec.votes?.[index];
+        const voted = pub.phase === 'vote' && vote ? (vote.target < 0 ? '기권' : name(vote.target)) : '';
+        const act = pick ? `→ ${esc(pick)}${sec.acks?.[index] != null ? ' ✓' : ''}` : voted ? `표 → ${esc(voted)}` : '';
+        return `<li class="${seat.alive ? '' : 'is-gone'} role-${role ?? 'none'}">
+          <img src="${seatIcon(seat, index)}" alt=""><span>${esc(seat.name)}</span>
+          <em>${role ? esc(roleName(role)) : ''}</em><small>${act}</small>
+        </li>`;
+      })
+      .join('');
+    const directive = sec.directive ? `<p class="master-directive">오늘 지령: ${esc(sec.directive.text)}</p>` : '';
+    return `<section class="master-panel" data-master>
+      <header><b>마스터 보기</b><span>방장 기기에서만 보세요</span><button type="button" class="tiny" data-act="master-toggle">접기</button></header>
+      <ul>${rows}</ul>
+      ${directive}
+      <p class="quiet">실패한 지령 ${sec.failCount ?? 0}번</p>
+    </section>`;
+  }
+
+  /** 참가 모드의 방장 메뉴: 폰에서 읽히는 크기로 방 코드·시작·넘어가기만 모았다. */
+  function sheetHtml(state: GameState): string {
+    const pub = state.public;
+    if (pub.phase === 'lobby') {
+      const blocked = startBlockReason(state);
+      const tally = readyTally(state);
+      return `<section class="host-sheet-card">
+        <p class="phase">방장 메뉴 · 참가 모드</p>
+        <div class="sheet-code"><div><small>방 코드</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
+        <p class="quiet">방장도 아래 내 화면에서 자리에 앉고 준비를 눌러야 시작할 수 있어요.</p>
+        <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
+        <button class="primary big" data-act="start" ${blocked ? 'disabled' : ''}>시작</button>
+        ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
+        ${survivorHtml(pub, true)}
+        ${settingsHtml(pub)}
+        <button type="button" data-act="end-game">게임 끝내기</button>
+        ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
+      </section>`;
+    }
+    return `<section class="host-sheet-card">
+      <p class="phase">방장 메뉴 · 참가 모드</p>
+      <p class="quiet">방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.</p>
+      ${pub.phase === 'ended' ? '<button class="primary big" data-act="rematch">다시 하기</button>' : '<button class="big" data-act="skip">넘어가기</button>'}
+      <button type="button" data-act="end-game">게임 끝내기</button>
+      ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
+    </section>`;
   }
 
   function createHtml(): string {
@@ -213,8 +371,12 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       <div class="title-copy">
         <p class="eyebrow">삼봉초 6학년</p>
         <h1>우리 반 마피아</h1>
-        <p>교실 TV가 사회자입니다. 학생은 자기 기기에서만 직업을 봅니다.</p>
-        <button class="primary big" data-act="create-room">방 만들기</button>
+        <p>방장이 어떻게 함께할지 고른 뒤 방을 만듭니다.</p>
+        <div class="mode-picks">
+          <button class="primary big" data-act="create-room" data-mode="tv"><b>진행자 모드</b><small>교실 TV에 공개 화면을 띄워 진행을 돕습니다</small></button>
+          <button class="big" data-act="create-room" data-mode="player"><b>참가 모드</b><small>방장도 학생과 똑같이 한 자리에 앉아 참가합니다</small></button>
+          <button class="big" data-act="create-room" data-mode="master"><b>마스터 모드</b><small>누가 어떤 직업인지 보며 참관합니다(방장 기기에서만)</small></button>
+        </div>
         ${manualButtonHtml()}
         <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
         ${soundHtml()}
@@ -236,7 +398,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
           ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
         </aside>
         <div class="narration lobby-code">
-          <p class="phase">방 코드</p>
+          <p class="phase">방 코드 · ${mode === 'player' ? '참가 모드' : mode === 'master' ? '마스터 모드' : '진행자 모드'}</p>
           <h2 class="code">${pub.roomCode}</h2>
           <img data-qr alt="입장 QR" class="qr">
           <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
@@ -260,7 +422,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       ${soundHtml()}
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
     </div>`;
-    return stageFrame(
+    return masterHtml(state) + stageFrame(
       `<aside class="rail">${survivorHtml(pub)}</aside>
       ${narrationHtml(pub, now)}
       <aside class="rail">${nightCastHtml(pub)}${voteCastHtml(pub)}${voteHtml(pub)}${controls}</aside>`,

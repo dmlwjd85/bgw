@@ -1,3 +1,4 @@
+import { MansionAudio } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
 import { roleDef } from '../game/roles';
 import { canMarkSuspect } from '../game/suspect';
@@ -16,11 +17,15 @@ import {
   onNameTyped,
   shownSeatName,
 } from './name-commit';
-import { boardPocket, guessBoardHtml, suspectMarksHtml } from './markup';
+import { boardPocket, guessBoardHtml, suspectMarksHtml, voteHtml } from './markup';
+import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { esc, phaseLabel } from './text';
-import { clockOf } from '../game/engine';
+import { canAgreeNext, clockOf, nextAgreeTally } from '../game/engine';
+
+/** 이 단계가 되면 폰을 깨운다. */
+const ALERT_PHASES = ['night', 'morning', 'day', 'vote', 'ended'];
 
 export const LEAVE_CONFIRM = '이 자리를 비우고 나가시겠어요? 다른 친구가 앉을 수 있습니다.';
 
@@ -57,13 +62,32 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
   };
   const manual = new ManualSession();
+  const PHONE_MUTE = 'mafia-phone-muted';
+  const audio = new MansionAudio();
+  let phoneMuted = localStorage.getItem(PHONE_MUTE) === '1';
+  audio.setVolume(0.85);
+  audio.setMuted(phoneMuted);
 
   const onClick = (event: Event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect], [data-card]');
+    audio.wake();
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect], [data-seat-card]');
     if (!target) return;
     if (target.dataset.act === 'role-seen') {
       markRoleSeen(gameKey());
       cardOpen = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'agree-next') {
+      const mine = self && pub ? pub.nextReady?.[self.seat] === true : false;
+      player.setReady(!mine);
+      return;
+    }
+    if (target.dataset.act === 'phone-sound') {
+      phoneMuted = !phoneMuted;
+      audio.setMuted(phoneMuted);
+      localStorage.setItem(PHONE_MUTE, phoneMuted ? '1' : '0');
+      if (!phoneMuted) audio.thunder();
       draw();
       return;
     }
@@ -72,8 +96,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
-    if (target.dataset.card != null) {
-      tapCard(Number(target.dataset.card));
+    if (target.dataset.seatCard != null) {
+      tapCard(Number(target.dataset.seatCard));
       return;
     }
     if (target.dataset.view === 'self' || target.dataset.view === 'board') {
@@ -226,7 +250,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
+    const turned = pub != null && pub.phase !== state.phase && ALERT_PHASES.includes(state.phase);
     pub = state;
+    if (turned) window.setTimeout(alertPhase, 0);
     busy = false;
     const publicName = self ? state.seats[self.seat]?.name ?? '' : '';
     nameUi = onNamePublic(nameUi, publicName);
@@ -276,6 +302,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     offPublic();
     offSecret();
     offNotice();
+    audio.stop();
     player.destroy();
   };
 
@@ -293,7 +320,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   /** 위쪽 참가자 카드를 누르면 단계에 맞는 일을 한다. */
   function tapCard(seat: number) {
-    if (!pub || !self || busy || covered || needsRoleCheck()) return;
+    if (!pub || !self || busy || covered || needsRoleCheck() || !Number.isInteger(seat)) return;
     const kind = effectiveActKind(pub, self);
     if (kind === 'vote') {
       busy = true;
@@ -310,6 +337,24 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (self.alive && canMarkSuspect(pub.phase) && seat !== self.seat && pub.seats[seat]?.alive) {
       player.setSuspect(seat);
+    }
+  }
+
+  /** 다음 단계가 되면 폰에서 번개가 치고 천둥이 울리고 진동한다. */
+  function alertPhase() {
+    if (!self?.joined) return;
+    try {
+      navigator.vibrate?.([220, 90, 320]);
+    } catch {
+      /* 진동을 지원하지 않는 기기 */
+    }
+    if (!phoneMuted) audio.thunder();
+    const flash = el.querySelector<HTMLElement>('[data-flash]');
+    if (flash) {
+      flash.classList.remove('is-thunder');
+      void flash.offsetWidth;
+      flash.classList.add('is-thunder');
+      window.setTimeout(() => flash.classList.remove('is-thunder'), 950);
     }
   }
 
@@ -445,7 +490,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       .join('');
     const clock = clockOf(pub, Date.now());
     const cast =
-      pub.phase === 'vote' ? `${pub.voteCast ?? 0}/${pub.alive} 투표` : pub.phase === 'night' ? `${pub.nightCast ?? 0}/${pub.alive} 완료` : `${pub.alive}명 남음`;
+      pub.phase === 'vote'
+        ? `${pub.voteCast ?? 0}/${pub.alive} 투표`
+        : pub.phase === 'night'
+          ? `${pub.nightCast ?? 0}/${pub.alive} 완료`
+          : canAgreeNext(pub.phase)
+            ? `넘어가기 ${nextAgreeTally(pub).agree}/${nextAgreeTally(pub).need}`
+            : `${pub.alive}명 남음`;
     return `<div class="round-table ${size}" data-count="${n}">
       <div class="table-top">
         <b>${esc(phaseLabel(pub))}</b>
@@ -467,7 +518,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const name = self ? pub.seats[self.seat]?.name ?? '' : '';
     return `<header class="phase-bar">
       <b>${esc(name)}</b>
-      <span class="bar-tools"><button type="button" class="tiny" data-act="rain">${rainLabel()}</button>${manualButtonHtml()}</span>
+      <span class="bar-tools"><button type="button" class="tiny" data-act="phone-sound" aria-pressed="${!phoneMuted}">${phoneMuted ? '소리 꺼짐' : '소리 켜짐'}</button>${manualButtonHtml()}</span>
     </header>`;
   }
 
@@ -506,7 +557,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const fellow = (board?.members ?? self.fellows ?? []).some((f) => f.seat === index) && index !== self.seat;
     const tappable = !gone && !needsRoleCheck() && cardTappable(index);
     const marks = suspectMarksHtml(pub, index);
-    return `<button type="button" class="seat-card ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
+    return `<button type="button" class="seat-card ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
       ${marks}
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
       <img src="${seatIcon(seat, index)}" alt="">
@@ -547,14 +598,40 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || !self) return '';
     if (self.spectate) return `${guideLine()}${spectator()}`;
     return `${guideLine()}
+      ${newsHtml()}
       ${choiceEcho()}
       ${morningCard()}
       ${nightCard()}
       ${actionButtons()}
+      ${agreeButton()}
       ${endedBanner()}
       ${endedGuesses()}
       ${roleMini()}
       ${note()}`;
+  }
+
+  /** TV 없이 폰만으로 해도 알 수 있게, 아침 결과·표 결과·승패 자막을 내 화면에도 보여 준다. */
+  function newsHtml(): string {
+    if (!pub) return '';
+    const show = pub.phase === 'morning' || pub.phase === 'day' || pub.phase === 'reveal' || pub.phase === 'roulette' || pub.phase === 'ended';
+    if (!show) return '';
+    const source =
+      pub.phase === 'ended'
+        ? [pub.caption, pub.winReason]
+        : [pub.phase === 'day' ? '' : pub.caption, pub.phase === 'day' ? '' : pub.subcaption, pub.outcome];
+    const lines = source
+      .filter((line, index, all) => line && all.indexOf(line) === index)
+      .map((line, index) => (index === 0 ? `<b>${esc(line)}</b>` : `<span>${esc(line)}</span>`))
+      .join('');
+    const votes = pub.phase === 'reveal' ? voteHtml(pub) : '';
+    const roles =
+      pub.phase === 'ended'
+        ? `<ul class="reveal-roles">${(pub.revealedRoles ?? [])
+            .map((row) => `<li><span>${esc(pub!.seats[row.seat]?.name ?? '')}</span><em>${esc(roleName(row.role))}</em></li>`)
+            .join('')}</ul>`
+        : '';
+    if (!lines && !votes && !roles) return '';
+    return `<section class="news" data-news>${lines}${votes}${roles}</section>`;
   }
 
   function guideLine(): string {
@@ -571,12 +648,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const title = nightTitleOf(pub, self);
       return self.pick == null ? `위에서 ${title} 카드를 누르세요.` : '골랐으면 아래 확인을 누르세요. 바꾸려면 다른 카드를 누르세요.';
     }
-    if (pub.phase === 'morning') return '아침 결과를 듣고 교실 화면을 보세요.';
-    if (pub.phase === 'day') return self.alive ? '서로 이야기하고, 의심 가는 친구 카드를 누르세요.' : '조용히 지켜봐요.';
+    if (pub.phase === 'morning') return '아침 결과를 확인하세요. 다 봤으면 아래 \'다음 단계로\'를 눌러요.';
+    if (pub.phase === 'day') return self.alive ? '서로 이야기하고 의심 가는 친구 카드를 누르세요. 충분히 얘기했으면 \'다음 단계로\'.' : '조용히 지켜봐요.';
     if (kind === 'vote') return self.vote == null ? '떠나보낼 사람 카드를 누르세요.' : '투표했어요. 다른 카드를 누르면 바뀌어요.';
     if (pub.phase === 'vote') return '투표가 끝나기를 기다려요.';
-    if (pub.phase === 'reveal') return '표가 하나씩 공개돼요. 교실 화면을 보세요.';
-    if (pub.phase === 'roulette') return '교실 화면을 보세요.';
+    if (pub.phase === 'reveal') return '표가 하나씩 공개돼요.';
+    if (pub.phase === 'roulette') return '지령 실패로 룰렛이 돌아가요. 숨죽이고 지켜봐요.';
     if (pub.phase === 'ended') return statusLine();
     return '';
   }
@@ -597,6 +674,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return `<p class="echo">내 의심 → <b>${esc(name(self.suspect))}</b><small>같은 카드를 다시 누르면 지워져요</small></p>`;
     }
     return '';
+  }
+
+  function agreeButton(): string {
+    if (!pub || !self || !self.alive || self.spectate || !canAgreeNext(pub.phase)) return '';
+    const mine = pub.nextReady?.[self.seat] === true;
+    const tally = nextAgreeTally(pub);
+    return `<button type="button" class="agree-next ${mine ? 'is-on' : ''}" data-act="agree-next" aria-pressed="${mine}">
+      <b>${mine ? '✓ 다음 단계 동의함' : '다음 단계로 ▶'}</b>
+      <small>${tally.agree}/${tally.alive}명 동의 · ${tally.need}명이 누르면 바로 넘어가요${mine ? ' · 다시 누르면 취소' : ''}</small>
+    </button>`;
   }
 
   function actionButtons(): string {

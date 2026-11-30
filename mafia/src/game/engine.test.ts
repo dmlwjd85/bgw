@@ -31,6 +31,7 @@ import {
   forceAdvance,
   validateSeatName,
   ABSTAIN_TARGET,
+  nextAgreeTally,
 } from './engine';
 import { recommendRoles as recommendFromRoles } from './roles';
 import { DETECTIVE_KING } from './guess';
@@ -1000,5 +1001,35 @@ describe('처음 하는 사람을 위한 흐름', () => {
     expect(state.public.subcaption).toContain('모두 투표');
     expect(tick(state, now + 3100, zero).public.phase).toBe('vote');
     expect(tick(state, now + 3300, zero).public.phase).not.toBe('vote');
+  });
+});
+
+describe('다음 단계 동의', () => {
+  it('낮에 살아 있는 사람의 80%가 동의하면 시간이 남아도 투표로 넘어간다', () => {
+    const now = 1_000_000;
+    let state = resolveNight(begin(10, { mafia: 2, police: 1, doctor: 1 }, now), {}, now + 10);
+    state = skipPhase(state, now + 20, zero);
+    expect(state.public.phase).toBe('day');
+    const alive = state.public.seats.flatMap((seat, index) => (seat.joined && seat.alive ? [index] : []));
+    const tally = nextAgreeTally(state.public);
+    expect(tally.need).toBe(Math.ceil(alive.length * 0.8));
+    for (const seat of alive.slice(0, tally.need - 1)) state = setSeatReady(state, seat, true).state;
+    expect(tick(state, now + 30, zero).public.phase).toBe('day');
+    state = setSeatReady(state, alive[0], false).state;
+    state = setSeatReady(state, alive[tally.need - 1], true).state;
+    expect(nextAgreeTally(state.public).agree).toBe(tally.need - 1);
+    state = setSeatReady(state, alive[0], true).state;
+    const after = tick(state, now + 40, zero);
+    expect(after.public.phase).toBe('vote');
+    expect(after.public.nextReady.every((v) => v === false)).toBe(true);
+  });
+
+  it('떠난 사람과 밤·투표 중의 동의는 세지 않는다', () => {
+    const now = 1_000_000;
+    let state = begin(6, { mafia: 1, police: 0, doctor: 0 }, now);
+    expect(setSeatReady(state, 0, true).state.public.nextReady[0]).toBe(false);
+    state = openVote(resolveNight(state, {}, now + 10), now + 20);
+    expect(state.public.phase).toBe('vote');
+    expect(setSeatReady(state, 0, true).state.public.nextReady[0]).toBe(false);
   });
 });

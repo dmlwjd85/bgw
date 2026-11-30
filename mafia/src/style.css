@@ -671,7 +671,7 @@ img { max-width: 100%; }
 .step-track li.is-done { color: var(--muted); }
 .step-track li.is-on { background: #9a3a2c; color: #fff; }
 
-.round-table { position: relative; min-height: 0; margin: 0.4rem 0.3rem 0.6rem; }
+.round-table { position: relative; min-height: 0; margin: 0.4rem 0.3rem 0.6rem; grid-row: 3; }
 .table-top {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 56%; height: 50%; border-radius: 50%;
@@ -744,3 +744,76 @@ img { max-width: 100%; }
 .role-reveal { display: grid; gap: 0.7rem; }
 .split-me .night-peers { margin: 0; font-size: 0.8rem; color: #ffb0a0; }
 .split-me .morning-card { margin: 0; }
+
+/* 다음 단계 동의 */
+.agree-next { display: grid; gap: 0.2rem; justify-items: center; min-height: 58px; background: #2a2030; white-space: normal; }
+.agree-next b { font-size: 1.05rem; }
+.agree-next small { font-size: 0.72rem; color: var(--muted); text-align: center; }
+.agree-next.is-on { background: #24502c; box-shadow: 4px 0 0 #9ff0b0, -4px 0 0 #9ff0b0, 0 4px 0 #9ff0b0, 0 -4px 0 #9ff0b0; }
+/* 폰: 다음 단계가 되면 번개가 두 번 번쩍인다 */
+.flash.is-thunder { animation: phone-bolt 0.9s linear; }
+@keyframes phone-bolt {
+  0%, 100% { background: transparent; }
+  6% { background: rgba(210, 225, 255, 0.82); }
+  14% { background: transparent; }
+  22% { background: rgba(210, 225, 255, 0.6); }
+  40% { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .flash.is-thunder { animation: none; } }
+
+/* 방 만들기: 방장 모드 셋 */
+.mode-picks { display: grid; gap: 0.7rem; width: min(520px, 100%); }
+.mode-picks button { display: grid; gap: 0.2rem; justify-items: center; white-space: normal; padding: 0.6rem 0.8rem; }
+.mode-picks button b { font-size: 1.15rem; }
+.mode-picks button small { font-size: 0.8rem; color: var(--muted); }
+
+/* 참가 모드: 방장도 학생 화면, 진행 단추는 방장 메뉴 안에 */
+.screen-host.is-participant { display: block; position: relative; height: 100dvh; overflow: hidden; background: #07060a; }
+.participant-me { position: relative; height: 100%; overflow-y: auto; }
+.is-participant .split-me { padding-bottom: 72px; }
+.is-participant .player-sheet:not(:has(.split)) { padding-bottom: 84px; }
+.host-fab {
+  position: fixed; right: 10px; bottom: max(10px, env(safe-area-inset-bottom, 0px)); z-index: 60;
+  min-height: 44px; padding: 0.3rem 0.8rem; font-size: 0.85rem; background: #3a2a10;
+  box-shadow: 3px 0 0 #ffd36b, -3px 0 0 #ffd36b, 0 3px 0 #ffd36b, 0 -3px 0 #ffd36b;
+}
+.host-sheet { display: none; position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: rgba(6, 4, 8, 0.96); padding: 1rem 1rem 5rem; }
+.is-sheet-open .host-sheet { display: block; }
+.host-sheet-card { width: min(560px, 100%); margin: 0 auto; display: grid; gap: 0.75rem; }
+.sheet-code { display: flex; gap: 1rem; align-items: center; justify-content: space-between; background: #1a1216; padding: 0.7rem; }
+.sheet-code b { display: block; font-size: 2.6rem; letter-spacing: 0.15em; color: #ffd36b; }
+.sheet-code .qr { width: 128px; height: 128px; }
+.host-sheet-card .settings { display: grid; gap: 0.4rem; }
+
+/* 마스터 모드: 모두의 직업 */
+.master-panel {
+  position: fixed; left: 12px; top: 12px; z-index: 40; width: min(330px, 46vw); max-height: calc(100dvh - 24px); overflow-y: auto;
+  background: rgba(12, 6, 10, 0.95); padding: 0.6rem; box-shadow: 3px 0 0 #ffd36b, -3px 0 0 #ffd36b, 0 3px 0 #ffd36b, 0 -3px 0 #ffd36b;
+}
+.master-panel header { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.4rem; }
+.master-panel header b { color: #ffd36b; }
+.master-panel header span { font-size: 0.7rem; color: var(--muted); }
+.master-panel header button { margin-left: auto; }
+.master-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.master-panel li { display: grid; grid-template-columns: 26px 1fr auto; grid-template-rows: auto auto; column-gap: 0.4rem; align-items: center; padding: 3px 4px; background: #1d1418; font-size: 0.85rem; }
+.master-panel li img { width: 26px; height: 26px; grid-row: span 2; }
+.master-panel li em { font-style: normal; color: #ffd0a8; }
+.master-panel li small { grid-column: 2 / 4; font-size: 0.72rem; color: #b9a596; }
+.master-panel li.role-mafia { background: #3a1010; }
+.master-panel li.role-mafia em { color: #ff7b5c; }
+.master-panel li.role-police em { color: #8fd0ff; }
+.master-panel li.role-doctor em { color: #9ff0b0; }
+.master-panel li.is-gone { opacity: 0.4; }
+.master-directive { margin: 0.4rem 0 0; font-size: 0.8rem; color: #ffd0a8; }
+.master-tab { position: fixed; left: 12px; top: 12px; z-index: 40; min-height: 40px; font-size: 0.85rem; background: #3a2a10; }
+
+/* 폰에서도 TV 자막(누가 사라졌는지, 표 결과)을 읽는다 */
+.news { margin: 0; padding: 0.55rem 0.6rem; background: rgba(30, 20, 24, 0.95); display: grid; gap: 0.25rem; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }
+.news b { font-size: 1rem; color: #ffd0a8; }
+.news span { font-size: 0.86rem; }
+.news .votes ul { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; gap: 2px; }
+.news .votes li { display: flex; justify-content: space-between; font-size: 0.86rem; }
+.news .votes h3 { margin: 0; font-size: 0.85rem; }
+.news .reveal-roles { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 0.6rem; font-size: 0.82rem; }
+.news .reveal-roles li { display: flex; justify-content: space-between; }
+.news .reveal-roles em { font-style: normal; color: #ffd36b; }
