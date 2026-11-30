@@ -1,3 +1,4 @@
+import { ART } from '../assets';
 import { MansionAudio } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
 import { roleDef } from '../game/roles';
@@ -63,13 +64,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function omenHtml(): string {
     if (!omen || omen.until <= Date.now()) return '';
     if (omen.kind === 'night') {
-      return `<div class="omen omen-night" data-omen="night" data-act="omen-close" role="alert">
+      return `<div class="omen omen-night" style="--omen-art:url('${ART.omenNight}')" data-omen="night" data-act="omen-close" role="alert">
         <p class="omen-big">마피아가 희생자를<br>물색하고 있습니다…</p>
         <p class="omen-sub">쉿. 소리 내지 말고, 각자 화면만 보세요.</p>
       </div>`;
     }
     if (omen.kind === 'ghost') {
-      return `<div class="omen omen-ghost" data-omen="ghost" data-act="omen-close" role="alert">
+      return `<div class="omen omen-ghost" style="--omen-art:url('${ART.omenGhost}')" data-omen="ghost" data-act="omen-close" role="alert">
         <p class="omen-big">쉿…</p>
         <p class="omen-mid">당신은 이제 아무 말도 하지 못하는<br><b>유령</b>입니다….</p>
         <p class="omen-sub">말하거나 손짓하면 안 됩니다. 조용히 지켜보세요.</p>

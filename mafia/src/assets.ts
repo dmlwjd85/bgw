@@ -22,6 +22,8 @@ export const ART = {
     roulette: art('roulette-room.webp'),
   },
   revolver: art('revolver.webp'),
+  omenNight: art('omen-night.webp'),
+  omenGhost: art('omen-ghost.webp'),
   font: `${base}fonts/neodgm.woff2`,
   icons: [
     asset('seat-1.webp'),
@@ -56,7 +58,8 @@ export function sceneSrc(key: SceneKey): string {
 }
 
 export function preloadArt() {
-  for (const src of Object.values(ART.scenes)) {
+  // 밤 연출·유령 그림도 미리 받아 둔다. 처음 뜰 때 빈 화면이 보이지 않게.
+  for (const src of [...Object.values(ART.scenes), ART.omenNight, ART.omenGhost, ART.revolver]) {
     const img = new Image();
     img.decoding = 'async';
     img.src = src;
