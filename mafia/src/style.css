@@ -261,6 +261,48 @@ img { max-width: 100%; }
 .chip em { color: var(--muted); font-style: normal; }
 .chip.is-gone { filter: grayscale(1) brightness(0.6); }
 .chip.is-me { box-shadow: 2px 0 0 var(--candle-hot), -2px 0 0 var(--candle-hot), 0 2px 0 var(--candle-hot), 0 -2px 0 var(--candle-hot); }
+.suspect-marks {
+  min-height: 1.1em;
+  color: var(--candle-hot);
+  font-size: clamp(12px, 1.6cqw, 18px);
+  letter-spacing: 0.04em;
+  text-shadow: 1px 1px 0 #000;
+  line-height: 1.1;
+}
+.chip .suspect-marks { font-size: clamp(11px, 1.1cqw, 16px); }
+.guess-board { display: grid; gap: 0.35rem; margin-top: 0.4rem; }
+.guess-board ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.28rem; }
+.guess-board li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+}
+.guess-rounds { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.guess-mark { font-size: 0.95rem; }
+.guess-mark.is-ok { color: #b8f0c8; }
+.guess-mark.is-bad { color: #ffc0b0; }
+.king-banner {
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  background: #6e2c28;
+  color: #fff8f2;
+  box-shadow: 3px 0 0 #ffd0a8, -3px 0 0 #ffd0a8, 0 3px 0 #ffd0a8, 0 -3px 0 #ffd0a8;
+  font-size: clamp(1.15rem, 3.4cqw, 1.7rem);
+  text-align: center;
+}
+.king-tag { color: var(--candle-hot); font-style: normal; margin-left: 0.35rem; }
+.guess-board li.is-king span { color: var(--candle-hot); }
+.king-self {
+  min-height: 4.2rem;
+  display: grid;
+  place-items: center;
+  background: #6e2c28;
+  color: #fff8f2;
+  box-shadow: 4px 0 0 #ffd0a8, -4px 0 0 #ffd0a8, 0 4px 0 #ffd0a8, 0 -4px 0 #ffd0a8;
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+  text-shadow: 2px 2px 0 #000;
+}
 
 .survivors ul, .votes ul, .fellows, .log, .reveal-roles, .reveal-orders { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.28rem; }
 .survivors li, .votes li, .fellows li {
@@ -271,6 +313,7 @@ img { max-width: 100%; }
   min-width: 0;
 }
 .survivors li:has(button) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.survivors li:has(.suspect-marks) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .name-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -465,11 +508,22 @@ img { max-width: 100%; }
 }
 .morning-card {
   min-height: 7.5rem;
+  height: 7.5rem;
   display: grid;
   gap: 0.35rem;
   padding: 0.8rem;
   background: #1a1014;
   box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000;
+  align-content: start;
+}
+.target { position: relative; }
+.target .suspect-marks, .target .suspect-toggle {
+  min-height: 1.1em;
+}
+.suspect-toggle {
+  min-height: 32px;
+  padding: 0.1rem 0.35rem;
+  font-size: 1rem;
 }
 .night-confirm { min-height: 48px; }
 .vote-echo, .vote-cast {

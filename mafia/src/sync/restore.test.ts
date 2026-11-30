@@ -16,6 +16,9 @@ describe('방 복원', () => {
     expect(state.secret.history).toEqual([]);
     expect(state.secret.logs).toEqual([]);
     expect(state.secret.investigations).toEqual([]);
+    expect(state.secret.guessLog).toEqual([]);
+    expect(state.secret.suspects).toEqual(Array(SEAT_COUNT).fill(null));
+    expect(state.public.suspectCounts).toEqual(Array(SEAT_COUNT).fill(0));
     expect(state.secret.ballots).toEqual([]);
     expect(state.secret.failCount).toBe(0);
     expect(state.secret.revealDone).toBe(false);

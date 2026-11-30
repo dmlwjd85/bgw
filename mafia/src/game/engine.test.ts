@@ -7,6 +7,7 @@ import {
   SEAT_COUNT,
   applyPlayerAction,
   applyRecommendation,
+  applySuspectPick,
   buildDossier,
   buildMafiaBoard,
   buildPrivate,
@@ -32,7 +33,9 @@ import {
   ABSTAIN_TARGET,
 } from './engine';
 import { recommendRoles as recommendFromRoles } from './roles';
+import { DETECTIVE_KING } from './guess';
 import { NIGHT_CAPTION, NIGHT_CONFIRM_TARGET } from './night';
+import { SUSPECT_CLEAR_TARGET } from './suspect';
 import type { DirectiveKind, GameState, RoleId } from './types';
 
 const zero = () => 0;
@@ -246,7 +249,7 @@ describe('밤 처리', () => {
     expect(doctor).toBeGreaterThanOrEqual(0);
   });
 
-  it('경찰 결과는 밤이 아니라 아침에 같은 모양의 카드로 온다', () => {
+  it('경찰 결과는 확인 직후 같은 모양의 밤 카드로 오고, 아침 카드는 직업과 같다', () => {
     const now = 3_000_000;
     let state = begin(5, { mafia: 1, police: 1, doctor: 0 }, now);
     const mafia = seatsOf(state, 'mafia')[0];
@@ -254,13 +257,19 @@ describe('밤 처리', () => {
     const citizen = seatsOf(state, 'citizen')[0];
     state = act(state, police, mafia, now);
     expect(buildPrivate(state, police).investigation).toBeNull();
+    expect(buildPrivate(state, police).nightCard).toBeNull();
     expect(buildPrivate(state, police).morningCard).toBeNull();
     expect(buildPrivate(state, citizen).morningCard).toBeNull();
+    state = confirm(state, police, now);
+    const nightPriv = buildPrivate(state, police);
+    expect(nightPriv.nightCard?.title).toBe('밤 보고');
+    expect(nightPriv.nightCard?.detail).toBe(`${mafia + 1}번 · 마피아`);
+    expect(buildPrivate(state, citizen).nightCard).toBeNull();
     state = skipPhase(state, now, zero);
     const priv = buildPrivate(state, police);
     expect(priv.investigation).toMatchObject({ seat: mafia, mafia: true });
     expect(priv.morningCard?.title).toBe('아침 보고');
-    expect(priv.morningCard?.detail).toMatch(/마피아/);
+    expect(priv.morningCard?.detail).toBe('특이 사항 없음');
     const other = buildPrivate(state, citizen);
     expect(other.morningCard?.title).toBe(priv.morningCard?.title);
     expect(other.morningCard?.kicker).toBe(priv.morningCard?.kicker);
@@ -276,6 +285,7 @@ describe('밤 처리', () => {
     const pub = JSON.stringify(publicSnapshot(state));
     expect(pub).not.toContain('마피아입니다');
     expect(publicSnapshot(state).revealedRoles).toBeNull();
+    expect(pub).not.toMatch(/"correct":true/);
   });
 
   it('지목 대상은 마피아가 아니다', () => {
@@ -620,6 +630,104 @@ describe('룰렛과 승리', () => {
     expect(back.secret.roles.every((role) => role == null)).toBe(true);
     expect(back.public.seats[0].name).toBe(state.public.seats[0].name);
     expect(back.public.revealedRoles).toBeNull();
+    expect(back.public.guessScores).toBeNull();
+    expect(back.public.detectiveKings).toBeNull();
+  });
+});
+
+describe('주민 추리와 추리왕', () => {
+  it('시민 승리에서 맞힌 횟수가 가장 많은 주민이 추리왕이고, 진행 중에는 맞았는지를 숨긴다', () => {
+    const now = 23_000_000;
+    let state = begin(5, { mafia: 1, police: 0, doctor: 0 }, now);
+    const mafia = seatsOf(state, 'mafia')[0];
+    const town = seatsOf(state, 'citizen');
+    state = act(state, town[0], mafia, now);
+    state = act(state, town[1], town[2], now);
+    state = act(state, town[2], town[1], now);
+    state = resolveNight(state, { kill: [[mafia, town[3]]] }, now);
+    expect(state.secret.guessLog.some((row) => row.seat === town[0] && row.correct)).toBe(true);
+    expect(JSON.stringify(publicSnapshot(state))).not.toMatch(/"correct":true/);
+    expect(state.public.guessScores).toBeNull();
+    expect(state.public.detectiveKings).toBeNull();
+    state = openVote(state, now);
+    state = setDirective(state, 'no_votes_on_mafia');
+    for (const seat of [mafia, ...town.filter((item) => state.public.seats[item].alive)]) {
+      state = vote(state, seat, mafia, now);
+    }
+    state = closeVote(state, now);
+    expect(state.public.phase).toBe('ended');
+    expect(state.public.winner).toBe('town');
+    expect(state.public.guessScores?.find((row) => row.seat === town[0])?.total).toBe(1);
+    expect(state.public.detectiveKings).toEqual([town[0]]);
+    expect(DETECTIVE_KING).toBe('추리왕');
+  });
+
+  it('마피아 승리에서는 추리왕이 없고 기록은 남으며, 동점이면 모두 추리왕이다', () => {
+    const now = 23_500_000;
+    let mafiaWin = begin(5, { mafia: 2, police: 0, doctor: 0 }, now);
+    const bosses = seatsOf(mafiaWin, 'mafia');
+    const folk = seatsOf(mafiaWin, 'citizen');
+    mafiaWin = act(mafiaWin, folk[0], bosses[0], now);
+    mafiaWin = resolveNight(mafiaWin, { kill: [[bosses[0], folk[1]], [bosses[1], folk[1]]] }, now);
+    mafiaWin = skipPhase(mafiaWin, now, zero);
+    expect(mafiaWin.public.winner).toBe('mafia');
+    expect(mafiaWin.public.guessScores?.some((row) => row.total > 0)).toBe(true);
+    expect(mafiaWin.public.detectiveKings).toEqual([]);
+
+    let tied = begin(5, { mafia: 1, police: 0, doctor: 0 }, now);
+    const mafia = seatsOf(tied, 'mafia')[0];
+    const town = seatsOf(tied, 'citizen');
+    tied = act(tied, town[0], mafia, now);
+    tied = act(tied, town[1], mafia, now);
+    tied = resolveNight(tied, { kill: [[mafia, town[2]]] }, now);
+    tied = openVote(tied, now);
+    tied = setDirective(tied, 'no_votes_on_mafia');
+    for (const seat of [mafia, ...town.filter((item) => tied.public.seats[item].alive)]) {
+      tied = vote(tied, seat, mafia, now);
+    }
+    tied = closeVote(tied, now);
+    expect(tied.public.winner).toBe('town');
+    expect(tied.public.detectiveKings).toEqual([town[0], town[1]].sort((a, b) => a - b));
+  });
+});
+
+describe('낮 의심 표시', () => {
+  it('낮과 투표에서 토글·집계하고, 새 낮이 되면 지운다', () => {
+    const now = 24_000_000;
+    let state = begin(5, { mafia: 1, police: 0, doctor: 0 }, now);
+    const mafia = seatsOf(state, 'mafia')[0];
+    const town = seatsOf(state, 'citizen');
+    expect(applySuspectPick(state, town[0], town[1]).error).toMatch(/의심/);
+    state = resolveNight(state, { kill: [[mafia, town[3]]] }, now);
+    state = skipPhase(state, now, zero);
+    expect(state.public.phase).toBe('day');
+    expect(state.public.suspectCounts.every((n) => n === 0)).toBe(true);
+    state = applySuspectPick(state, town[0], town[1]).state;
+    state = applySuspectPick(state, town[2], town[1]).state;
+    expect(state.public.suspectCounts[town[1]]).toBe(2);
+    expect(buildPrivate(state, town[0]).suspect).toBe(town[1]);
+    expect(JSON.stringify(publicSnapshot(state))).not.toMatch(/suspects/);
+    state = applySuspectPick(state, town[0], town[1]).state;
+    expect(state.public.suspectCounts[town[1]]).toBe(1);
+    expect(buildPrivate(state, town[0]).suspect).toBeNull();
+    state = applySuspectPick(state, town[2], town[0]).state;
+    expect(state.public.suspectCounts[town[0]]).toBe(1);
+    expect(state.public.suspectCounts[town[1]]).toBe(0);
+    expect(applySuspectPick(state, town[2], town[2]).error).toMatch(/자신/);
+    expect(applySuspectPick(state, town[3], town[0]).error).toMatch(/떠난/);
+    state = applySuspectPick(state, town[0], SUSPECT_CLEAR_TARGET).state;
+    state = openVote(state, now);
+    expect(state.public.phase).toBe('vote');
+    expect(state.public.suspectCounts[town[0]]).toBe(1);
+    state = applySuspectPick(state, town[1], town[0]).state;
+    expect(state.public.suspectCounts[town[0]]).toBe(2);
+    state = setDirective(state, 'no_votes_on_mafia');
+    for (const seat of [mafia, ...town.filter((item) => state.public.seats[item].alive)]) {
+      state = vote(state, seat, mafia, now);
+    }
+    state = closeVote(state, now);
+    expect(state.public.suspectCounts.every((n) => n === 0)).toBe(true);
+    expect(state.secret.suspects.every((item) => item == null)).toBe(true);
   });
 });
 
@@ -802,12 +910,19 @@ describe('동시 밤 확인', () => {
     expect(state.public.nightCast).toBe(0);
     for (const seat of living()) state = confirm(state, seat, now);
     expect(state.public.nightCast).toBe(living().length);
+    expect(buildPrivate(state, mafia).nightCard?.detail).toBe('지목 완료');
+    expect(buildPrivate(state, doctor).nightCard?.detail).toBe('보호 완료');
+    expect(buildPrivate(state, police).nightCard?.detail).toBe(`${doctor + 1}번 · 시민`);
+    expect(buildPrivate(state, citizen).nightCard?.detail).toBe('의심 기록 완료');
+    expect(buildPrivate(state, mafia).nightCard?.title).toBe(buildPrivate(state, citizen).nightCard?.title);
+    expect(buildPrivate(state, police).nightCard?.kicker).toBe(buildPrivate(state, doctor).nightCard?.kicker);
     state = tick(state, now, zero);
     expect(state.public.phase).toBe('morning');
     expect(state.public.seats[citizen].alive).toBe(false);
     expect(state.secret.resolvedTarget).toBe(citizen);
     expect(state.secret.picks[citizen]).toBe(mafia);
     expect(buildPrivate(state, police).morningCard?.title).toBe(buildPrivate(state, citizen).morningCard?.title);
+    expect(buildPrivate(state, police).morningCard?.detail).toBe(buildPrivate(state, citizen).morningCard?.detail);
   });
 
   it('모두 확인하면 타이머 전에 아침이 되고, 호스트 넘어가기도 된다', () => {

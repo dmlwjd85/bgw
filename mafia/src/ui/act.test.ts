@@ -19,6 +19,8 @@ function self(over: Partial<PrivateState> = {}): PrivateState {
     blockedTarget: null,
     investigation: null,
     morningCard: null,
+    nightCard: null,
+    suspect: null,
     vote: null,
     ...over,
   };

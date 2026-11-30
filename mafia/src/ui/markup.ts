@@ -1,10 +1,19 @@
 import { citizenCount, clockOf, SEAT_COUNT, tensionOf } from '../game/engine';
+import { DETECTIVE_KING } from '../game/guess';
 import { recommendRoles } from '../game/roles';
 import { roleName } from '../game/roles';
+import { canMarkSuspect, suspectMarkLabel } from '../game/suspect';
 import type { PublicState, SeatPublic } from '../game/types';
 import { seatIcon } from './icons';
 import { backdropHtml, sceneKey } from './scene';
 import { esc, phaseLabel } from './text';
+
+export function suspectMarksHtml(pub: PublicState, seat: number): string {
+  if (!canMarkSuspect(pub.phase)) return '';
+  const count = pub.suspectCounts?.[seat] ?? 0;
+  const label = suspectMarkLabel(count);
+  return `<span class="suspect-marks" data-suspect-count="${count}">${label ? esc(label) : '&nbsp;'}</span>`;
+}
 
 function chipState(seat: SeatPublic, inGame: boolean): string {
   if (!seat.joined) return '빈 자리';
@@ -21,6 +30,7 @@ export function rosterHtml(pub: PublicState, me = -1): string {
     .map(({ seat, index }) => {
       const gone = inGame && !seat.alive;
       return `<li class="chip ${seat.joined ? 'is-in' : ''} ${gone ? 'is-gone' : ''} ${me === index ? 'is-me' : ''}">
+        ${suspectMarksHtml(pub, index)}
         <img src="${seatIcon(seat, index)}" alt="">
         <b>${index + 1}</b>
         <span>${esc(seat.name)}</span>
@@ -80,7 +90,7 @@ export function survivorHtml(pub: PublicState, withRelease = false): string {
       const button = release
         ? `<button type="button" class="tiny" data-release="${index}" aria-label="${esc(seat.name)} 빼기">빼기</button>`
         : '';
-      return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt="">${name}${button}${status}</li>`;
+      return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt="">${name}${suspectMarksHtml(pub, index)}${button}${status}</li>`;
     })
     .join('');
   const heading =
@@ -111,8 +121,43 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${nightCastHtml(pub)}
     ${voteCastHtml(pub)}
     ${pub.phase === 'roulette' ? cylinderHtml(pub.roulette?.step ?? 'spin') : ''}
+    ${guessBoardHtml(pub)}
     ${roles}
     ${directives}
+  </div>`;
+}
+
+export function guessBoardHtml(pub: PublicState, highlightSeat = -1): string {
+  if (pub.phase !== 'ended' || !pub.guessScores) return '';
+  const kings = new Set(pub.detectiveKings ?? []);
+  const kingNames = [...kings]
+    .map((seat) => pub.seats[seat]?.name ?? '')
+    .filter(Boolean)
+    .map((name) => esc(name));
+  const banner =
+    kingNames.length > 0
+      ? `<p class="king-banner" data-detective-king>${esc(DETECTIVE_KING)} · ${kingNames.join(', ')}</p>`
+      : pub.winner === 'town'
+        ? `<p class="quiet">이번 판에는 ${esc(DETECTIVE_KING)}이 없습니다.</p>`
+        : `<p class="quiet">마피아 승리라 ${esc(DETECTIVE_KING)}은 없습니다. 추리 기록은 남습니다.</p>`;
+  const rows = pub.guessScores
+    .map((row) => {
+      const name = pub.seats[row.seat]?.name ?? `${row.seat + 1}번`;
+      const marks = row.rounds
+        .map((round) => `<span class="guess-mark ${round.correct ? 'is-ok' : 'is-bad'}">${round.day}밤 ${round.correct ? '✓' : '✗'}</span>`)
+        .join('');
+      const king = kings.has(row.seat) ? `<em class="king-tag">${esc(DETECTIVE_KING)}</em>` : '';
+      return `<li class="${highlightSeat === row.seat ? 'is-me' : ''} ${kings.has(row.seat) ? 'is-king' : ''}" data-guess-seat="${row.seat}">
+        <span>${esc(name)}${king}</span>
+        <span class="guess-rounds">${marks || '기록 없음'}</span>
+        <strong data-guess-total="${row.total}">${row.total}</strong>
+      </li>`;
+    })
+    .join('');
+  return `<div class="guess-board" data-guess-board>
+    <h3>주민 추리</h3>
+    ${banner}
+    <ul>${rows || '<li>주민 기록이 없습니다.</li>'}</ul>
   </div>`;
 }
 
@@ -134,6 +179,7 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
     ${survivorHtml(pub)}
     ${voteHtml(pub)}
     ${pub.phase === 'ended' ? `<p class="outcome">${esc(pub.winReason)}</p>` : ''}
+    ${guessBoardHtml(pub)}
   </section>`;
 }
 

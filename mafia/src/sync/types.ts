@@ -33,6 +33,8 @@ export interface PlayerHandle {
   chooseIcon(icon: number): void;
   chooseName(name: string): void;
   setReady(ready: boolean): void;
+  /** 낮·투표에서 다른 자리를 찍어 의심 표시를 켜거나 끈다. */
+  setSuspect(target: number): void;
   leave(): void;
   submit(action: PlayerAction): void;
   onPublic(cb: (state: PublicState | null) => void): () => void;
@@ -48,6 +50,7 @@ export type LocalMessage =
   | { kind: 'icon'; code: string; token: string; icon: number }
   | { kind: 'name'; code: string; token: string; name: string }
   | { kind: 'ready'; code: string; token: string; ready: boolean }
+  | { kind: 'suspect'; code: string; token: string; target: number }
   | { kind: 'leave'; code: string; token: string }
   | { kind: 'public'; code: string; state: PublicState }
   | { kind: 'private'; code: string; token: string; payload: string }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ABSTAIN_TARGET,
   applyPlayerAction,
+  applySuspectPick,
   buildDossier,
   buildMafiaBoard,
   buildPrivate,
@@ -72,6 +73,7 @@ class SimRoom {
       acks: padList(state.secret.acks, SEAT_COUNT, null),
       doctorLast: padList(state.secret.doctorLast, SEAT_COUNT, null),
       votes: padList(state.secret.votes, SEAT_COUNT, null),
+      suspects: padList(state.secret.suspects, SEAT_COUNT, null),
       seatTokens: padList(state.seatTokens, SEAT_COUNT, null),
       seatUids: padList(this.seatUids, SEAT_COUNT, null),
     });
@@ -205,6 +207,12 @@ function nightTapAll(room: SimRoom, killTarget?: number) {
     const after = room.playerView(seat);
     expect(after.self.ack).not.toBeNull();
     expect(after.self.pick).toBe(target);
+    expect(after.self.nightCard?.title).toBe('밤 보고');
+    if (role === 'mafia') expect(after.self.nightCard?.detail).toBe('지목 완료');
+    else if (role === 'doctor') expect(after.self.nightCard?.detail).toBe('보호 완료');
+    else if (role === 'citizen') expect(after.self.nightCard?.detail).toBe('의심 기록 완료');
+    else if (role === 'police') expect(after.self.nightCard?.detail).toMatch(/번 · (마피아|시민)$/);
+    expect(after.self.nightCard?.kicker).toBe('선택이 기록되었습니다.');
   }
   expect(room.state.public.nightCast).toBe(room.living().length);
 }
@@ -218,9 +226,27 @@ function nightKill(room: SimRoom, target: number) {
   if (room.state.public.phase === 'night') room.advanceTo('morning');
 }
 
+function markOneSuspect(room: SimRoom) {
+  if (room.state.public.phase !== 'day' && room.state.public.phase !== 'vote') return;
+  const living = room.living();
+  const marker = living[0];
+  const mark = living.find((seat) => seat !== marker);
+  if (marker == null || mark == null) return;
+  const res = applySuspectPick(room.state, marker, mark);
+  if (res.error) return;
+  room.state = res.state;
+  room.flush();
+  expect(room.state.public.suspectCounts[mark]).toBeGreaterThan(0);
+  expect(room.playerView(marker).self.suspect).toBe(mark);
+  expect(JSON.stringify(room.playerView(marker).pub)).not.toMatch(/"suspects"/);
+}
+
 function dayVote(room: SimRoom, target: number, skipSeats: number[] = []) {
   if (room.state.public.phase === 'morning') room.advanceTo('day');
-  if (room.state.public.phase === 'day') room.advanceTo('vote');
+  if (room.state.public.phase === 'day') {
+    markOneSuspect(room);
+    room.advanceTo('vote');
+  }
   expect(room.state.public.phase).toBe('vote');
   const skip = new Set(skipSeats);
   for (const seat of room.living()) {
@@ -252,6 +278,7 @@ function playUntilEnd(room: SimRoom, favor: 'mafia' | 'town') {
           continue;
         }
       }
+      if (phase === 'day') markOneSuspect(room);
       room.skip();
       continue;
     }
@@ -294,8 +321,8 @@ describe('가짜 RTDB 전체 판', () => {
     expect(townRoom.state.public.winner).toBe('town');
   });
 
-  it('12명과 15명 판을 끝까지 돌린다', () => {
-    for (const n of [12, 15]) {
+  it('5명과 15명 판을 끝까지 돌린다', () => {
+    for (const n of [5, 15]) {
       const rec = recommendRoles(n);
       const room = new SimRoom(`1${n}00`, () => 0.31);
       room.sit(n);
@@ -303,10 +330,27 @@ describe('가짜 RTDB 전체 판', () => {
       room.readyAll();
       room.start();
       expect(room.state.secret.roles).toHaveLength(SEAT_COUNT);
-      playUntilEnd(room, n === 12 ? 'town' : 'mafia');
-      expect(room.state.public.winner).toBe(n === 12 ? 'town' : 'mafia');
+      playUntilEnd(room, n === 5 ? 'town' : 'mafia');
+      expect(room.state.public.winner).toBe(n === 5 ? 'town' : 'mafia');
       expect(room.state.public.revealedRoles).toHaveLength(n);
+      expect(room.state.public.guessScores).toBeTruthy();
+      expect(room.state.secret.guessLog).toBeTruthy();
+      expect(room.state.public.suspectCounts).toHaveLength(SEAT_COUNT);
+      if (room.state.public.winner === 'mafia') expect(room.state.public.detectiveKings).toEqual([]);
     }
+  });
+
+  it('12명 판을 끝까지 돌린다', () => {
+    const n = 12;
+    const rec = recommendRoles(n);
+    const room = new SimRoom('11200', () => 0.31);
+    room.sit(n);
+    expect(room.state.public.config).toMatchObject({ mafia: rec.mafia, police: rec.police, doctor: rec.doctor });
+    room.readyAll();
+    room.start();
+    playUntilEnd(room, 'town');
+    expect(room.state.public.winner).toBe('town');
+    expect(room.state.public.revealedRoles).toHaveLength(n);
   });
 
   it('호스트가 방을 끝내면 루트와 비밀이 사라진다', () => {

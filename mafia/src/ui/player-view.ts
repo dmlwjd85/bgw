@@ -1,4 +1,6 @@
+import { DETECTIVE_KING } from '../game/guess';
 import { roleDef } from '../game/roles';
+import { canMarkSuspect } from '../game/suspect';
 import type { Dossier, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
 import { ROOM_ENDED } from '../sync/end-game';
 import { forgetSeat, loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
@@ -14,7 +16,7 @@ import {
   onNameTyped,
   shownSeatName,
 } from './name-commit';
-import { boardPocket } from './markup';
+import { boardPocket, guessBoardHtml, suspectMarksHtml } from './markup';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { esc } from './text';
@@ -40,7 +42,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   const manual = new ManualSession();
 
   const onClick = (event: Event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect]');
     if (!target) return;
     if (target.dataset.view === 'self' || target.dataset.view === 'board') {
       face = target.dataset.view;
@@ -97,6 +99,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (busy || face === 'board' || covered) return;
+    if (target.dataset.suspect != null && self) {
+      event.stopPropagation();
+      player.setSuspect(Number(target.dataset.suspect));
+      return;
+    }
     if (target.dataset.act === 'night-confirm' && self) {
       busy = true;
       player.submit({ type: 'night', seat: self.seat, target: NIGHT_CONFIRM_TARGET });
@@ -388,9 +395,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${lobby ? iconPicker() : ''}
       ${lobby ? leaveButton() : ''}
       ${lobby ? '' : rolePlate()}
+      ${endedBanner()}
       ${morningCard()}
+      ${nightCard()}
+      ${suspectPrompt()}
       ${nightPrompt()}
       ${votePrompt()}
+      ${endedGuesses()}
       ${lobby ? '' : '<button type="button" data-act="cover">화면 가리기</button>'}
       ${note()}`;
   }
@@ -419,14 +430,58 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     </section>`;
   }
 
-  function morningCard(): string {
-    if (!pub || !self || pub.phase !== 'morning' || !self.morningCard) return '';
-    const card = self.morningCard;
-    return `<section class="morning-card" data-morning-card>
+  function phaseCard(card: { title: string; kicker: string; detail: string }, kind: 'morning' | 'night'): string {
+    return `<section class="morning-card" data-${kind}-card>
       <h2 class="ask">${esc(card.title)}</h2>
       <p class="morning-kicker">${esc(card.kicker)}</p>
       <p class="morning-detail">${esc(card.detail)}</p>
     </section>`;
+  }
+
+  function morningCard(): string {
+    if (!pub || !self || pub.phase !== 'morning' || !self.morningCard) return '';
+    return phaseCard(self.morningCard, 'morning');
+  }
+
+  function nightCard(): string {
+    if (!pub || !self || pub.phase !== 'night' || !self.nightCard) return '';
+    return phaseCard(self.nightCard, 'night');
+  }
+
+  function endedBanner(): string {
+    if (!pub || !self || pub.phase !== 'ended') return '';
+    if (!(pub.detectiveKings ?? []).includes(self.seat)) return '';
+    return `<section class="king-self" data-detective-king>${esc(DETECTIVE_KING)}</section>`;
+  }
+
+  function endedGuesses(): string {
+    if (!pub || pub.phase !== 'ended') return '';
+    return guessBoardHtml(pub, self?.seat ?? -1);
+  }
+
+  function suspectPrompt(): string {
+    if (!pub || !self || !self.alive || !canMarkSuspect(pub.phase) || pub.phase === 'vote') return '';
+    return `<h2 class="ask">의심 표시</h2>
+      <p class="quiet">자리를 누르면 물음표가 붙습니다. 한 사람만 고를 수 있고, 다시 누르면 해제됩니다.</p>
+      ${suspectButtons()}`;
+  }
+
+  function suspectButtons(): string {
+    if (!pub || !self) return '';
+    const mine = self.seat;
+    const seats = Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []);
+    const buttons = seats
+      .map((seat, index) => {
+        if (!seat?.joined || !seat.alive || index === mine) return '';
+        const selected = self!.suspect === index;
+        return `<button type="button" class="target ${selected ? 'is-on' : ''}" data-suspect="${index}">
+          ${suspectMarksHtml(pub!, index)}
+          <img src="${seatIcon(seat, index)}" alt="">
+          <span>${esc(seat.name)}</span>
+        </button>`;
+      })
+      .join('');
+    return `<div class="targets">${buttons}</div>`;
   }
 
   function nightPrompt(): string {
@@ -475,9 +530,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         if (!seat?.joined || !seat.alive) return '';
         const selected = kind === 'vote' ? mine.vote === index : mine.pick === index;
         const locked = kind !== 'vote' && mine.ack != null;
+        const suspect = kind === 'vote' && index !== mine.seat
+          ? `<span class="suspect-toggle ${mine.suspect === index ? 'is-on' : ''}" data-suspect="${index}" role="button" aria-label="의심 표시">?</span>`
+          : '';
         return `<button type="button" class="target ${selected ? 'is-on' : ''}" data-target="${index}" ${locked ? 'disabled' : ''}>
+          ${suspectMarksHtml(pub!, index)}
           <img src="${seatIcon(seat, index)}" alt="">
           <span>${esc(seat.name)}</span>
+          ${suspect}
         </button>`;
       })
       .join('');
@@ -501,6 +561,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <h2>밤의 일</h2>
       <ul class="log">${nights || '<li>아직 없습니다.</li>'}</ul>
       ${orders ? `<h2>판정된 지령</h2><ul class="log">${orders}</ul>` : ''}
+      ${pub?.phase === 'ended' ? guessBoardHtml(pub, self?.seat ?? -1) : ''}
     </section>`;
   }
 
@@ -542,7 +603,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || !self) return '';
     if (cardOpen && self.role) return roleDef(self.role).name;
     if (pub.phase === 'lobby') return pub.seats[self.seat]?.ready ? '준비완료' : '선생님을 기다립니다';
-    if (pub.phase === 'ended') return pub.winner === 'mafia' ? '마피아 승리' : '시민 승리';
+    if (pub.phase === 'ended') {
+      if ((pub.detectiveKings ?? []).includes(self.seat)) return DETECTIVE_KING;
+      return pub.winner === 'mafia' ? '마피아 승리' : '시민 승리';
+    }
     const kind = effectiveActKind(pub, self);
     if (kind === 'vote') return self.vote == null ? '투표할 시간' : '투표를 바꿀 수 있습니다';
     if (kind !== 'none') return '지금 확인하세요';

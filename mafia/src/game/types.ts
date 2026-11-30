@@ -49,6 +49,26 @@ export interface RevealedRole {
   role: RoleId;
 }
 
+/** 비밀에만 남는 주민 의심 기록. 맞았는지는 게임이 끝나기 전에 공개하지 않는다. */
+export interface GuessLogEntry {
+  day: number;
+  seat: number;
+  target: number;
+  correct: boolean;
+}
+
+export interface GuessRoundPublic {
+  day: number;
+  correct: boolean;
+}
+
+/** 결과 화면용. 누구를 골랐는지는 빼고 밤별 ✓/✗와 합계만 둔다. */
+export interface GuessScorePublic {
+  seat: number;
+  rounds: GuessRoundPublic[];
+  total: number;
+}
+
 export interface JudgedDirective {
   day: number;
   kind: DirectiveKind;
@@ -89,6 +109,12 @@ export interface PublicState {
   winReason: string;
   revealedRoles: RevealedRole[] | null;
   revealedDirectives: JudgedDirective[] | null;
+  /** 낮·투표에서 자리 위에 그릴 익명 의심 개수. 칸 수는 항상 15. */
+  suspectCounts: number[];
+  /** 게임이 끝난 뒤에만 채운다. 진행 중에는 맞았는지를 숨긴다. */
+  guessScores: GuessScorePublic[] | null;
+  /** 시민 승리일 때 추리왕 자리. 동점이면 여러 명. 마피아 승리나 0점이면 빈 배열. */
+  detectiveKings: number[] | null;
   config: RoomConfig;
   warning: string;
   joined: number;
@@ -150,6 +176,10 @@ export interface SecretState {
   revealDone: boolean;
   logs: NightLogEntry[];
   investigations: Investigation[];
+  /** 주민 의심의 밤별 채점. 진행 중에는 호스트만 본다. */
+  guessLog: GuessLogEntry[];
+  /** 낮 의심 표시. 자리마다 고른 대상 하나. 공개 보드에는 숫자만 올린다. */
+  suspects: (number | null)[];
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
   resolvedTarget: number | null;
   pendingWin: PendingWin | null;
@@ -220,6 +250,10 @@ export interface PrivateState {
   blockedTarget: number | null;
   investigation: InvestigationView | null;
   morningCard: MorningCard | null;
+  /** 밤에 확인을 누른 뒤 호스트 메아리로 오는 같은 모양의 카드. */
+  nightCard: MorningCard | null;
+  /** 내가 낮에 찍은 자리. 남에게는 안 보이고, 화면 강조에만 쓴다. */
+  suspect: number | null;
   vote: number | null;
 }
 
