@@ -19,7 +19,8 @@ import {
 import { boardPocket, guessBoardHtml, suspectMarksHtml } from './markup';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
-import { esc } from './text';
+import { esc, phaseLabel } from './text';
+import { clockOf } from '../game/engine';
 
 export const LEAVE_CONFIRM = '이 자리를 비우고 나가시겠어요? 다른 친구가 앉을 수 있습니다.';
 
@@ -39,11 +40,42 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let nameUi = emptyNameUi();
   let holdTimer = 0;
   let lastScene = '';
+  let roleSeenKey = '';
+  const seenRole = () => {
+    try {
+      return sessionStorage.getItem('mafia-role-seen') ?? '';
+    } catch {
+      return roleSeenKey;
+    }
+  };
+  const markRoleSeen = (key: string) => {
+    roleSeenKey = key;
+    try {
+      sessionStorage.setItem('mafia-role-seen', key);
+    } catch {
+      /* 사생활 보호 모드 */
+    }
+  };
   const manual = new ManualSession();
 
   const onClick = (event: Event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect], [data-card]');
     if (!target) return;
+    if (target.dataset.act === 'role-seen') {
+      markRoleSeen(gameKey());
+      cardOpen = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'toggle-card') {
+      cardOpen = !cardOpen;
+      draw();
+      return;
+    }
+    if (target.dataset.card != null) {
+      tapCard(Number(target.dataset.card));
+      return;
+    }
     if (target.dataset.view === 'self' || target.dataset.view === 'board') {
       face = target.dataset.view;
       draw();
@@ -193,11 +225,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
+    if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
     pub = state;
     busy = false;
     const publicName = self ? state.seats[self.seat]?.name ?? '' : '';
     nameUi = onNamePublic(nameUi, publicName);
-    if (nameUi.notice) notice = nameUi.notice;
+    if (nameUi.notice && state.phase === 'lobby') notice = nameUi.notice;
     draw();
   });
   const offSecret = player.onSecret((view) => {
@@ -245,6 +278,40 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     offNotice();
     player.destroy();
   };
+
+  /** 이번 판을 가리키는 열쇠. 다시 하기를 하면 바뀐다. */
+  function gameKey(): string {
+    if (!pub || !self) return '';
+    return `${pub.roomCode}:${self.seat}:${self.role ?? ''}:${self.directive?.text ?? ''}:${pub.day <= 1 ? 'first' : ''}`;
+  }
+
+  function needsRoleCheck(): boolean {
+    if (!pub || !self || !self.joined || self.spectate || !self.role) return false;
+    if (pub.phase !== 'night' || pub.day !== 1) return false;
+    return seenRole() !== gameKey();
+  }
+
+  /** 위쪽 참가자 카드를 누르면 단계에 맞는 일을 한다. */
+  function tapCard(seat: number) {
+    if (!pub || !self || busy || covered || needsRoleCheck()) return;
+    const kind = effectiveActKind(pub, self);
+    if (kind === 'vote') {
+      busy = true;
+      player.submit({ type: 'vote', seat: self.seat, target: seat });
+      draw();
+      return;
+    }
+    if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') {
+      if (self.ack != null) return;
+      busy = true;
+      player.submit({ type: 'night', seat: self.seat, target: seat });
+      draw();
+      return;
+    }
+    if (self.alive && canMarkSuspect(pub.phase) && seat !== self.seat && pub.seats[seat]?.alive) {
+      player.setSuspect(seat);
+    }
+  }
 
   async function connect(autoSeat: boolean) {
     notice = '';
@@ -339,9 +406,233 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function body(): string {
     if (!pub) return codeForm();
+    if (self?.joined && pub.phase !== 'lobby') return splitView();
     const acting = effectiveActKind(pub, self) !== 'none';
     const main = face === 'board' ? boardPocket(pub, Date.now(), acting ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
     return `${viewSwitch()}${main}`;
+  }
+
+  /** 게임 중 화면: 위(가로면 왼쪽)는 참가자 카드, 아래(가로면 오른쪽)는 내 화면. 전환 없이 둘 다 보인다. */
+  function splitView(): string {
+    if (!pub || !self) return '';
+    const gate = needsRoleCheck();
+    return `<div class="split" data-split>
+      <section class="split-board" aria-label="참가자">
+        ${phaseBar()}
+        ${stepTrack()}
+        ${roundTable()}
+      </section>
+      <section class="split-me" aria-label="내 화면">
+        ${gate ? roleReveal() : covered ? cover() : myPanel()}
+      </section>
+    </div>`;
+  }
+
+  /** 원탁: 나는 맨 아래, 나머지는 시계 방향으로 둘러앉는다. 가운데에 단계와 시간. */
+  function roundTable(): string {
+    if (!pub || !self) return '';
+    const seats = joinedSeats();
+    const n = seats.length;
+    const mine = Math.max(0, seats.indexOf(self.seat));
+    const size = n <= 8 ? 'is-roomy' : n <= 12 ? 'is-mid' : 'is-tight';
+    const cards = seats
+      .map((index, order) => {
+        const angle = Math.PI / 2 + ((order - mine) * 2 * Math.PI) / n;
+        const x = 50 + 41 * Math.cos(angle);
+        const y = 50 + 40 * Math.sin(angle);
+        return seatCard(index, `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`);
+      })
+      .join('');
+    const clock = clockOf(pub, Date.now());
+    const cast =
+      pub.phase === 'vote' ? `${pub.voteCast ?? 0}/${pub.alive} 투표` : pub.phase === 'night' ? `${pub.nightCast ?? 0}/${pub.alive} 완료` : `${pub.alive}명 남음`;
+    return `<div class="round-table ${size}" data-count="${n}">
+      <div class="table-top">
+        <b>${esc(phaseLabel(pub))}</b>
+        ${clock ? `<em class="${clock.low ? 'is-low' : ''}"><span data-clock>${clock.text}</span>초</em>` : ''}
+        <small>${esc(cast)}</small>
+      </div>
+      ${cards}
+    </div>`;
+  }
+
+  function joinedSeats(): number[] {
+    if (!pub) return [];
+    const seats = Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []);
+    return seats.flatMap((seat, index) => (seat?.joined ? [index] : []));
+  }
+
+  function phaseBar(): string {
+    if (!pub) return '';
+    const name = self ? pub.seats[self.seat]?.name ?? '' : '';
+    return `<header class="phase-bar">
+      <b>${esc(name)}</b>
+      <span class="bar-tools"><button type="button" class="tiny" data-act="rain">${rainLabel()}</button>${manualButtonHtml()}</span>
+    </header>`;
+  }
+
+  /** 하루의 흐름. 지금 어디쯤인지 보여 준다. */
+  function stepTrack(): string {
+    if (!pub || pub.phase === 'ended') return '';
+    const steps: Array<[string, string[]]> = [
+      ['밤', ['night']],
+      ['아침', ['morning']],
+      ['낮 토론', ['day']],
+      ['투표', ['vote', 'reveal', 'roulette']],
+    ];
+    const at = steps.findIndex(([, phases]) => phases.includes(pub!.phase));
+    return `<ol class="step-track">${steps
+      .map(([label], index) => `<li class="${index === at ? 'is-on' : index < at ? 'is-done' : ''}">${label}</li>`)
+      .join('')}</ol>`;
+  }
+
+  function seatCard(index: number, place = ''): string {
+    if (!pub || !self) return '';
+    const seat = pub.seats[index];
+    const kind = effectiveActKind(pub, self);
+    const gone = !seat.alive;
+    let pick = false;
+    let tag = '';
+    if (kind === 'vote' && self.vote === index) {
+      pick = true;
+      tag = '내 표';
+    } else if (pub.phase === 'night' && self.pick === index) {
+      pick = true;
+      tag = self.ack != null ? '확정' : '고름';
+    } else if ((pub.phase === 'day' || pub.phase === 'vote') && self.suspect === index && kind !== 'vote') {
+      pick = true;
+      tag = '내 의심';
+    }
+    const fellow = (board?.members ?? self.fellows ?? []).some((f) => f.seat === index) && index !== self.seat;
+    const tappable = !gone && !needsRoleCheck() && cardTappable(index);
+    const marks = suspectMarksHtml(pub, index);
+    return `<button type="button" class="seat-card ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
+      ${marks}
+      ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
+      <img src="${seatIcon(seat, index)}" alt="">
+      <span>${esc(seat.name)}</span>
+      ${gone ? '<small>떠남</small>' : ''}
+    </button>`;
+  }
+
+  function cardTappable(index: number): boolean {
+    if (!pub || !self || !self.alive || self.spectate || busy || covered) return false;
+    const kind = effectiveActKind(pub, self);
+    if (kind === 'vote') return true;
+    if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') return self.ack == null;
+    if (canMarkSuspect(pub.phase)) return index !== self.seat;
+    return false;
+  }
+
+  /** 첫 밤: 무엇보다 먼저 내 직업을 확인한다. */
+  function roleReveal(): string {
+    if (!self || !self.role) return '';
+    const role = roleDef(self.role);
+    const directive = board?.directiveText ?? self.directive?.text ?? '';
+    const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
+    return `<section class="role-reveal" data-role-reveal>
+      <p class="guide"><b>1단계</b>내 직업을 확인하세요. 옆 사람에게 보이지 않게!</p>
+      <div class="role-face role-${self.role}">
+        <p class="role-name">${esc(role.name)}</p>
+        <p>${esc(role.blurb)}</p>
+        ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
+        ${directive ? `<p class="directive" data-directive>오늘의 지령: ${esc(directive)}</p>` : ''}
+      </div>
+      <button type="button" class="primary big" data-act="role-seen">확인했어요</button>
+    </section>`;
+  }
+
+  /** 아래 내 화면: 지금 할 일 한 줄 → 내 선택 → 버튼 → 내 직업 카드. */
+  function myPanel(): string {
+    if (!pub || !self) return '';
+    if (self.spectate) return `${guideLine()}${spectator()}`;
+    return `${guideLine()}
+      ${choiceEcho()}
+      ${morningCard()}
+      ${nightCard()}
+      ${actionButtons()}
+      ${endedBanner()}
+      ${endedGuesses()}
+      ${roleMini()}
+      ${note()}`;
+  }
+
+  function guideLine(): string {
+    const text = guideText();
+    return text ? `<p class="guide"><b>지금</b>${esc(text)}</p>` : '';
+  }
+
+  function guideText(): string {
+    if (!pub || !self) return '';
+    if (self.spectate) return '마을을 떠났어요. 조용히 지켜봐요.';
+    const kind = effectiveActKind(pub, self);
+    if (pub.phase === 'night') {
+      if (self.ack != null) return '확인 완료! 다른 친구들을 기다려요.';
+      const title = nightTitleOf(pub, self);
+      return self.pick == null ? `위에서 ${title} 카드를 누르세요.` : '골랐으면 아래 확인을 누르세요. 바꾸려면 다른 카드를 누르세요.';
+    }
+    if (pub.phase === 'morning') return '아침 결과를 듣고 교실 화면을 보세요.';
+    if (pub.phase === 'day') return self.alive ? '서로 이야기하고, 의심 가는 친구 카드를 누르세요.' : '조용히 지켜봐요.';
+    if (kind === 'vote') return self.vote == null ? '떠나보낼 사람 카드를 누르세요.' : '투표했어요. 다른 카드를 누르면 바뀌어요.';
+    if (pub.phase === 'vote') return '투표가 끝나기를 기다려요.';
+    if (pub.phase === 'reveal') return '표가 하나씩 공개돼요. 교실 화면을 보세요.';
+    if (pub.phase === 'roulette') return '교실 화면을 보세요.';
+    if (pub.phase === 'ended') return statusLine();
+    return '';
+  }
+
+  function choiceEcho(): string {
+    if (!pub || !self) return '';
+    const name = (seat: number | null | undefined) => (seat == null || seat < 0 ? '' : pub!.seats[seat]?.name ?? '');
+    if (pub.phase === 'vote' && effectiveActKind(pub, self) === 'vote') {
+      if (self.vote == null) return '<p class="echo is-empty">아직 투표 안 함</p>';
+      const who = self.vote === ABSTAIN_TARGET ? '기권' : name(self.vote);
+      return `<p class="echo" data-vote-echo>내 표 → <b>${esc(who)}</b></p>`;
+    }
+    if (pub.phase === 'night' && self.alive) {
+      if (self.pick == null) return '';
+      return `<p class="echo" data-night-echo>${esc(nightTitleOf(pub, self))} → <b>${esc(name(self.pick))}</b>${self.ack != null ? ' · 확정' : ''}</p>`;
+    }
+    if ((pub.phase === 'day' || pub.phase === 'vote') && self.alive && self.suspect != null && self.suspect >= 0) {
+      return `<p class="echo">내 의심 → <b>${esc(name(self.suspect))}</b><small>같은 카드를 다시 누르면 지워져요</small></p>`;
+    }
+    return '';
+  }
+
+  function actionButtons(): string {
+    if (!pub || !self) return '';
+    const kind = effectiveActKind(pub, self);
+    if (kind === 'vote') {
+      return `<button type="button" class="target abstain ${self.vote === ABSTAIN_TARGET ? 'is-on' : ''}" data-target="${ABSTAIN_TARGET}">기권하기</button>`;
+    }
+    if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') {
+      const confirmed = self.ack != null;
+      const peers = nightPeerLine();
+      return `${peers !== '&nbsp;' ? `<p class="night-peers">같은 편 고른 것: ${peers}</p>` : ''}
+        <button type="button" class="primary big night-confirm" data-act="night-confirm" ${self.pick == null || confirmed ? 'disabled' : ''}>${confirmed ? '확인 완료' : '확인'}</button>`;
+    }
+    return '';
+  }
+
+  function roleMini(): string {
+    if (!self || !self.role) return '';
+    const role = roleDef(self.role);
+    if (!cardOpen) {
+      return `<div class="role-mini">
+        <button type="button" data-act="toggle-card">내 직업·지령 보기</button>
+        <button type="button" data-act="cover">화면 가리기</button>
+      </div>`;
+    }
+    const directive = board?.directiveText ?? self.directive?.text ?? '';
+    const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
+    return `<section class="role-face role-${self.role}" data-role-card>
+      <p class="role-name">${esc(role.name)}</p>
+      <p>${esc(role.blurb)}</p>
+      ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
+      ${directive ? `<p class="directive" data-directive>오늘의 지령: ${esc(directive)}</p>` : ''}
+      ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
+      <button type="button" data-act="toggle-card">접기</button>
+    </section>`;
   }
 
   function viewSwitch(): string {
@@ -377,7 +668,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function cover(): string {
-    return `<section class="cover-screen"><p>화면을 가렸습니다.</p><button class="primary big" data-act="uncover">다시 보기</button></section>`;
+    return `<section class="cover-screen"><p>내 화면을 가렸어요. 위 카드는 그대로 보여요.</p><button class="primary big" data-act="uncover">다시 보기</button></section>`;
   }
 
   function personal(): string {

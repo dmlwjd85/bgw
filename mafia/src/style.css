@@ -592,3 +592,110 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .glow, .cylinder.is-spin, .scene-roulette .backdrop-art { animation: none; }
 }
+
+/* ── 게임 중 학생 화면: 원탁(참가자) + 내 화면을 한 번에 ── */
+.player-sheet:has(.split) { width: 100%; max-width: none; padding: 0; gap: 0; }
+.split {
+  height: 100dvh;
+  height: 100svh;
+  display: grid;
+  grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.split-board { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
+.split-me {
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 0.7rem max(0.8rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(0.8rem, env(safe-area-inset-left, 0px));
+  background: rgba(12, 8, 11, 0.95);
+  border-top: 4px solid var(--edge);
+}
+@media (min-aspect-ratio: 1/1) and (min-width: 700px) {
+  .split { grid-template-rows: none; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); }
+  .split-me { border-top: 0; border-left: 4px solid var(--edge); }
+}
+.phase-bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.6rem; background: rgba(8, 6, 8, 0.88); }
+.phase-bar > b { font-size: 0.95rem; color: var(--candle-hot); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phase-bar .bar-tools { margin-left: auto; display: flex; gap: 0.5rem; }
+.phase-bar .bar-tools button { min-height: 32px; font-size: 0.78rem; padding: 0.15rem 0.45rem; }
+.step-track { list-style: none; margin: 0; padding: 0.3rem 0.5rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: rgba(8, 6, 8, 0.78); }
+.step-track li { text-align: center; font-size: 0.74rem; padding: 0.2rem 0; background: #231a1e; color: #8d7a6c; }
+.step-track li.is-done { color: var(--muted); }
+.step-track li.is-on { background: #9a3a2c; color: #fff; }
+
+.round-table { position: relative; min-height: 0; margin: 0.4rem 0.3rem 0.6rem; }
+.table-top {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 56%; height: 50%; border-radius: 50%;
+  display: grid; place-content: center; justify-items: center; gap: 0.1rem; text-align: center;
+  background: radial-gradient(ellipse at 50% 40%, #4a2c1c 0%, #2a170f 62%, #1a0e0a 100%);
+  box-shadow: 0 0 0 4px #5e3c24, 0 0 0 8px #24150e, 0 10px 24px rgba(0, 0, 0, 0.6);
+}
+.table-top b { font-size: clamp(0.85rem, 3.6vw, 1.15rem); color: var(--candle-hot); }
+.table-top em { font-style: normal; font-size: clamp(1.4rem, 7vw, 2.4rem); color: #ffd36b; line-height: 1; }
+.table-top em.is-low { color: #ff7b5c; animation: pulse 0.6s steps(2) infinite; }
+.table-top small { font-size: 0.72rem; color: var(--muted); }
+@keyframes pulse { 50% { opacity: 0.55; } }
+
+.seat-card {
+  position: absolute; transform: translate(-50%, -50%);
+  display: grid; justify-items: center; gap: 1px;
+  width: 64px; min-height: 0; padding: 4px 2px 3px;
+  background: rgba(24, 16, 19, 0.95);
+  white-space: normal;
+}
+.seat-card img { width: 40px; height: 40px; object-fit: contain; }
+.seat-card span { font-size: 0.72rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-card small { font-size: 0.62rem; color: #b9a596; }
+.round-table.is-mid .seat-card { width: 58px; }
+.round-table.is-mid .seat-card img { width: 34px; height: 34px; }
+.round-table.is-tight .seat-card { width: 52px; }
+.round-table.is-tight .seat-card img { width: 30px; height: 30px; }
+.round-table.is-tight .seat-card span { font-size: 0.64rem; }
+.seat-card:disabled { opacity: 1; cursor: default; }
+.seat-card.is-gone { opacity: 0.32; filter: grayscale(1); }
+.seat-card.is-me { box-shadow: 3px 0 0 #8fd0ff, -3px 0 0 #8fd0ff, 0 3px 0 #8fd0ff, 0 -3px 0 #8fd0ff; }
+.seat-card.is-fellow { background: rgba(70, 14, 14, 0.95); }
+.seat-card .me-tag { position: absolute; top: -11px; left: -4px; font-style: normal; font-size: 0.74rem; line-height: 1.2; padding: 0 4px; background: #8fd0ff; color: #08141c; }
+.seat-card .me-tag.is-fellow { background: #d2453a; color: #fff; }
+.seat-card.is-pick {
+  background: #6a2219;
+  box-shadow: 4px 0 0 #ffd36b, -4px 0 0 #ffd36b, 0 4px 0 #ffd36b, 0 -4px 0 #ffd36b, 0 0 18px rgba(255, 211, 107, 0.55);
+  z-index: 2;
+}
+.seat-card.is-pick::after {
+  content: attr(data-tag); position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%);
+  font-size: 0.62rem; padding: 0 5px; background: #ffd36b; color: #2a1408; white-space: nowrap;
+}
+.seat-card .suspect-marks {
+  position: absolute; top: -12px; right: -8px; z-index: 3;
+  max-width: 5.2em; white-space: normal; word-break: break-all; line-height: 1.05; text-align: right;
+  font-size: 0.74rem; padding: 1px 3px; background: #c0392b; color: #fff;
+  box-shadow: 2px 0 0 #000, 0 2px 0 #000;
+}
+.seat-card .suspect-marks[data-suspect-count="0"] { display: none; }
+.seat-card:not(:disabled):active { transform: translate(-50%, -50%) scale(0.94); }
+
+.guide { margin: 0; display: flex; gap: 0.5rem; align-items: flex-start; font-size: clamp(0.95rem, 4.1vw, 1.15rem); line-height: 1.35; }
+.guide b { flex: none; background: #9a3a2c; color: #fff; font-size: 0.8rem; padding: 0.1rem 0.45rem; margin-top: 0.1rem; }
+.echo { margin: 0; padding: 0.55rem; text-align: center; background: #3b1512; color: #ffd36b; font-size: 1.05rem; box-shadow: 3px 0 0 #ffd36b, -3px 0 0 #ffd36b, 0 3px 0 #ffd36b, 0 -3px 0 #ffd36b; }
+.echo b { font-size: 1.2rem; }
+.echo small { display: block; font-size: 0.72rem; color: #e8c9a8; margin-top: 0.15rem; }
+.echo.is-empty { background: #1e1519; color: #b9a596; box-shadow: none; }
+.role-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.role-mini button { font-size: 0.85rem; }
+.role-face { display: grid; gap: 0.45rem; padding: 0.8rem; background: #22161a; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }
+.role-face p { margin: 0; font-size: 0.9rem; line-height: 1.4; }
+.role-face .role-name { font-size: 1.6rem; color: #ffd36b; }
+.role-face.role-mafia { background: #3a1010; }
+.role-face.role-mafia .role-name { color: #ff7b5c; }
+.role-face.role-police .role-name { color: #8fd0ff; }
+.role-face.role-doctor .role-name { color: #9ff0b0; }
+.role-face .fellow-line { color: #ffb0a0; }
+.role-face .directive { color: #ffd0a8; background: rgba(0, 0, 0, 0.3); padding: 0.4rem; }
+.role-reveal { display: grid; gap: 0.7rem; }
+.split-me .night-peers { margin: 0; font-size: 0.8rem; color: #ffb0a0; }
+.split-me .morning-card { margin: 0; }

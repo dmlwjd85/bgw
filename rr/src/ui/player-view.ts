@@ -293,10 +293,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       buzzed = '';
       return;
     }
-    if (face !== 'board') return;
     const key = `${pub?.turnIndex ?? ''}:${pub?.pendingSwapSeat ?? ''}`;
     if (buzzed === key) return;
     buzzed = key;
+    face = 'self';
     try {
       navigator.vibrate?.(200);
     } catch {
@@ -466,6 +466,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           ${pub.phase === 'lobby' ? iconPicker() : ''}
           ${pub.phase === 'lobby' ? note() : ''}
           ${showClock && clock ? `<p class="player-clock ${clock.low ? 'low' : ''}"><b data-clock>${clock.text}</b>초</p>` : '<p class="player-clock" data-clock></p>'}
+          ${pub.phase === 'lobby' ? '' : chamberStrip()}
           ${resultCard()}
           ${choices()}
         </div>
@@ -529,14 +530,53 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<article class="result" data-last-result>${art}<p>${esc(result.message)}</p></article>`;
   }
 
+  /** 우리가 본 가장 최근 결과. 다른 모둠의 조작으로 바뀌었을 수 있다. */
+  function ourView(chamber: number): 'bullet' | 'empty' | null {
+    const list = priv?.seen ?? [];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const at = list[i].chambers.indexOf(chamber);
+      if (at >= 0) return list[i].revealed[at];
+    }
+    return null;
+  }
+
+  function chamberState(chamber: number): { word: string; cls: string } {
+    const shown = pub?.publicChambers[chamber] ?? 'unknown';
+    if (shown !== 'unknown') return { word: chamberWord(shown), cls: shown === 'bullet' ? 'is-bullet' : 'is-empty' };
+    const seen = ourView(chamber);
+    if (seen) return { word: chamberWord(seen), cls: seen === 'bullet' ? 'is-bullet is-ours' : 'is-empty is-ours' };
+    return { word: '?', cls: '' };
+  }
+
+  /** 보드 화면으로 가지 않아도 총구·차례·약실을 한 줄로 본다. */
+  function chamberStrip(): string {
+    if (!pub || !priv) return '';
+    const aim = aimedSeat(pub.muzzle, pub.firing?.step ?? 0, pub.firing?.order ?? null);
+    const cells = pub.seats
+      .map((seat, index) => {
+        const state = chamberState(index);
+        const cls = [state.cls, index === pub!.currentTurn && pub!.phase === 'playing' ? 'is-turn' : '', index === priv!.seat ? 'is-me' : ''].join(' ');
+        return `<li class="${cls}">
+          ${index === aim ? '<b class="muzzle" aria-label="총구">총구</b>' : '<b class="muzzle is-off"></b>'}
+          <img src="${seatIconImage(seat, index)}" alt="">
+          <span>${index + 1}번</span>
+          <em>${esc(state.word)}</em>
+          ${state.cls.includes('is-ours') ? '<small>우리만 앎</small>' : ''}
+        </li>`;
+      })
+      .join('');
+    return `<section class="chamber-strip" aria-label="약실 지도"><ol>${cells}</ol></section>`;
+  }
+
   function choices(): string {
     if (!pub || !priv || pub.phase !== 'playing' || busy) return '';
     const mySwap = pub.pendingSwapSeat === priv.seat;
     const myAct = pub.currentTurn === priv.seat && pub.pendingSwapSeat == null;
-    if (mySwap) return `${pairButtons()}<p class="hint">붙어 있는 두 칸만 바꿀 수 있습니다.</p>`;
+    if (mySwap) return `<h2 class="ask">조작 성공! 바꿀 두 칸을 고르세요</h2>${pairButtons()}<p class="hint">붙어 있는 두 칸만 바꿀 수 있습니다.</p>`;
     if (!myAct) return '';
     if (stage === 'public' || stage === 'private') {
-      return `${pairButtons()}<button data-act="back">뒤로</button>`;
+      const head = stage === 'public' ? '공개 조사: 열어 볼 두 칸을 고르세요' : '비공개 조사: 우리만 볼 두 칸을 고르세요';
+      return `<h2 class="ask">${head}</h2>${pairButtons()}<button data-act="back">뒤로</button>`;
     }
     if (stage === 'tamper') {
       const amounts = [1, 2, 3]
@@ -545,26 +585,26 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             `<button class="big" data-act="amount" data-amount="${amount}" ${priv!.credits < amount ? 'disabled' : ''}>${amount}개</button>`,
         )
         .join('');
-      return `<div class="amounts">${amounts}</div><button data-act="back">뒤로</button>`;
+      return `<h2 class="ask">조작: 몇 개를 몰래 낼까요</h2><p class="hint">모둠들이 낸 수의 합이 딱 6이 되면, 6을 만든 모둠이 두 칸을 바꿉니다.</p><div class="amounts">${amounts}</div><button data-act="back">뒤로</button>`;
     }
     return actionButtons();
   }
 
   function actionButtons(): string {
     const credits = priv?.credits ?? 0;
-    const items: Array<{ act: string; label: string; cost: string; icon: string; disabled: boolean }> = [
-      { act: 'public_investigate', label: '공개 조사', cost: String(COSTS.public_investigate), icon: ASSET.actions.public_investigate, disabled: credits < 1 },
-      { act: 'private_investigate', label: '비공개 조사', cost: String(COSTS.private_investigate), icon: ASSET.actions.private_investigate, disabled: credits < 2 },
-      { act: 'rotate_1', label: '1칸 회전', cost: String(COSTS.rotate_1), icon: ASSET.actions.rotate_1, disabled: credits < 3 },
-      { act: 'rotate_2', label: '2칸 회전', cost: String(COSTS.rotate_2), icon: ASSET.actions.rotate_2, disabled: credits < 4 },
-      { act: 'tamper', label: '조작', cost: '1~3', icon: ASSET.actions.tamper, disabled: credits < 1 },
-      { act: 'pass', label: '패스', cost: '0', icon: ASSET.actions.pass, disabled: false },
+    const items: Array<{ act: string; label: string; what: string; cost: string; icon: string; disabled: boolean }> = [
+      { act: 'public_investigate', label: '공개 조사', what: '붙은 두 칸을 열어 모두에게 보여요', cost: String(COSTS.public_investigate), icon: ASSET.actions.public_investigate, disabled: credits < 1 },
+      { act: 'private_investigate', label: '비공개 조사', what: '붙은 두 칸을 우리 모둠만 봐요', cost: String(COSTS.private_investigate), icon: ASSET.actions.private_investigate, disabled: credits < 2 },
+      { act: 'rotate_1', label: '1칸 회전', what: '총구를 시계 방향 1칸 돌려요', cost: String(COSTS.rotate_1), icon: ASSET.actions.rotate_1, disabled: credits < 3 },
+      { act: 'rotate_2', label: '2칸 회전', what: '총구를 시계 방향 2칸 돌려요', cost: String(COSTS.rotate_2), icon: ASSET.actions.rotate_2, disabled: credits < 4 },
+      { act: 'tamper', label: '조작', what: '몰래 적립, 합이 6이면 두 칸을 바꿔요', cost: '1~3', icon: ASSET.actions.tamper, disabled: credits < 1 },
+      { act: 'pass', label: '패스', what: '크레딧을 아끼고 넘겨요', cost: '0', icon: ASSET.actions.pass, disabled: false },
     ];
-    return `<div class="actions">${items
+    return `<h2 class="ask">우리 차례: 하나를 고르세요</h2><div class="actions">${items
       .map(
         (item) => `<button data-act="${item.act}" ${item.disabled ? 'disabled' : ''}>
           <img src="${item.icon}" alt="">
-          <span>${item.label}</span>
+          <span>${item.label}<small>${item.what}</small></span>
           <em>${item.cost}</em>
         </button>`,
       )
@@ -575,7 +615,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<div class="pairs">${adjacentPairs()
       .map(
         ([a, b]) =>
-          `<button class="big" data-act="pair" data-pair="${a},${b}">${a + 1}번 · ${b + 1}번</button>`,
+          `<button class="big pair" data-act="pair" data-pair="${a},${b}"><b>${a + 1}번 · ${b + 1}번</b><small>지금 아는 것: ${esc(chamberState(a).word)} · ${esc(chamberState(b).word)}</small></button>`,
       )
       .join('')}</div>`;
   }

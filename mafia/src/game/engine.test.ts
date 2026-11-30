@@ -970,3 +970,35 @@ describe('투표 메아리', () => {
     expect(closed.secret.ballots).not.toContain(ABSTAIN_TARGET);
   });
 });
+
+describe('처음 하는 사람을 위한 흐름', () => {
+  it('첫 밤은 직업 카드를 볼 시간을 20초 더 주고, 둘째 밤부터는 원래 길이다', () => {
+    const now = 1_000_000;
+    const state = begin(6, { mafia: 1, police: 1, doctor: 1 }, now);
+    expect(state.public.phase).toBe('night');
+    expect(state.public.phaseDurationMs).toBe(state.public.config.nightStepSeconds * 1000 + 20000);
+    expect(state.public.subcaption).toContain('직업 카드');
+    let next = resolveNight(state, {}, now + 1000);
+    next = openVote(next, now + 2000);
+    next = closeVote(next, now + 3000);
+    while (next.public.phase === 'reveal' || next.public.phase === 'roulette') next = skipPhase(next, now + 4000, zero);
+    expect(next.public.phase).toBe('night');
+    expect(next.public.phaseDurationMs).toBe(next.public.config.nightStepSeconds * 1000);
+  });
+
+  it('살아 있는 모두가 표를 내면 3초 뒤 저절로 표를 연다', () => {
+    const now = 1_000_000;
+    let state = openVote(resolveNight(begin(5, { mafia: 1, police: 0, doctor: 0 }, now), {}, now + 10), now + 20);
+    expect(state.public.phase).toBe('vote');
+    const alive = state.public.seats.flatMap((seat, index) => (seat.joined && seat.alive ? [index] : []));
+    alive.slice(0, -1).forEach((seat) => {
+      state = vote(state, seat, alive[0] === seat ? alive[1] : alive[0], now + 100);
+    });
+    expect(state.public.phaseEndsAt).toBeGreaterThan(now + 10_000);
+    state = vote(state, alive[alive.length - 1], ABSTAIN_TARGET, now + 200);
+    expect(state.public.phaseEndsAt).toBe(now + 3200);
+    expect(state.public.subcaption).toContain('모두 투표');
+    expect(tick(state, now + 3100, zero).public.phase).toBe('vote');
+    expect(tick(state, now + 3300, zero).public.phase).not.toBe('vote');
+  });
+});

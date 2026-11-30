@@ -576,17 +576,23 @@ function livingSeatsJoined(state: GameState): number[] {
   return seats;
 }
 
+/** 첫 밤에는 직업 카드를 먼저 확인하므로 시간을 더 준다. */
+export const FIRST_NIGHT_EXTRA_MS = 20000;
 function nightMs(state: GameState): number {
   return state.public.config.nightStepSeconds * 1000;
+}
+function nightLengthMs(state: GameState): number {
+  return nightMs(state) + (state.public.day === 1 ? FIRST_NIGHT_EXTRA_MS : 0);
 }
 
 function beginNight(state: GameState, now: number) {
   state.public.phase = 'night';
   state.public.nightStep = 'all';
   state.public.caption = NIGHT_CAPTION;
-  state.public.subcaption = '각자 폰에서 한 명을 고른 뒤 확인하세요.';
-  state.public.phaseDurationMs = nightMs(state);
-  state.public.phaseEndsAt = now + nightMs(state);
+  state.public.subcaption =
+    state.public.day === 1 ? '먼저 폰에서 내 직업 카드를 확인하고, 한 명을 고른 뒤 확인을 누르세요.' : '각자 폰에서 한 명을 고른 뒤 확인하세요.';
+  state.public.phaseDurationMs = nightLengthMs(state);
+  state.public.phaseEndsAt = now + nightLengthMs(state);
   state.public.roulette = null;
   state.public.nightCast = 0;
   state.secret.beatAt = null;
@@ -635,13 +641,26 @@ function applyVote(state: GameState, seat: number, target: number, now: number):
     const next = clone(state);
     next.secret.votes[seat] = { target: ABSTAIN_TARGET, at: now };
     refreshVoteCast(next);
+    closeVoteSoon(next, now);
     return { state: next };
   }
   if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구에게는 투표할 수 없습니다.' };
   const next = clone(state);
   next.secret.votes[seat] = { target, at: now };
   refreshVoteCast(next);
+  closeVoteSoon(next, now);
   return { state: next };
+}
+
+/** 살아 있는 모두가 표를 냈으면 마감을 몇 초 뒤로 당긴다. 그 사이에는 아직 표를 바꿀 수 있다. */
+export const ALL_VOTED_GRACE_MS = 3000;
+function closeVoteSoon(state: GameState, now: number) {
+  if (state.public.voteCast < living(state).length) return;
+  const soon = now + ALL_VOTED_GRACE_MS;
+  if (state.public.phaseEndsAt == null || state.public.phaseEndsAt > soon) {
+    state.public.phaseEndsAt = soon;
+    state.public.subcaption = '모두 투표했습니다. 곧 표를 엽니다.';
+  }
 }
 
 function refreshVoteCast(state: GameState) {

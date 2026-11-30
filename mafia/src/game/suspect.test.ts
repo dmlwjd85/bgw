@@ -19,8 +19,8 @@ describe('낮 의심 표시', () => {
     expect(suspectMarkLabel(0)).toBe('');
     expect(suspectMarkLabel(1)).toBe('?');
     expect(suspectMarkLabel(3)).toBe('???');
-    expect(suspectMarkLabel(4)).toBe('?×4');
-    expect(suspectMarkLabel(15)).toBe('?×15');
+    expect(suspectMarkLabel(4)).toBe('????');
+    expect(suspectMarkLabel(15)).toBe('?'.repeat(14));
   });
 
   it('살아 있는 사람의 표시만 모은다. 자기 자신과 죽은 자리는 세지 않는다', () => {
