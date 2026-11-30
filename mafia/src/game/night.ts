@@ -5,7 +5,7 @@ import type { Investigation, MorningCard, PrivateState } from './types';
 export const NIGHT_CONFIRM_TARGET = -1;
 
 /** 교실 TV가 밤에 한 번만 보여 주는 자막. */
-export const NIGHT_CAPTION = '밤: 모두 각자 폰에서 고르세요';
+export const NIGHT_CAPTION = '마피아가 희생자를 물색하고 있습니다…';
 
 /**
  * 직업마다 다른 짧은 제목. 화면 상자 크기는 같고, 글자 수만 비슷하게 맞춘다.

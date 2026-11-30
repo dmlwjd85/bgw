@@ -44,7 +44,7 @@ describe('대기실 준비와 나가기', () => {
     for (const player of seated) player.setReady(true);
     await waitUntil(() => host.getState()!.public.seats.every((seat, index) => index >= 4 || seat.ready));
     host.start();
-    await waitUntil(() => host.getState()?.public.phase === 'night');
+    await waitUntil(() => host.getState()?.public.phase === 'day');
   });
 
   it('나가면 자리가 비고 다른 학생이 앉는다', async () => {

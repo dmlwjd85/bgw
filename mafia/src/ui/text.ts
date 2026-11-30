@@ -12,9 +12,17 @@ export function dayLabel(day: number): string {
   return DAYS[day - 1] ?? `${day}번째`;
 }
 
+/**
+ * 게임은 낮 토론부터 시작하고, 밤이 열릴 때 날짜가 하나 오른다.
+ * 그래서 첫 투표 뒤의 밤은 day가 2지만 '첫째 밤'이다.
+ */
+export function nightNumber(day: number): number {
+  return Math.max(1, day - 1);
+}
+
 export function phaseLabel(pub: PublicState): string {
   if (pub.phase === 'lobby') return '대기실';
-  if (pub.phase === 'night') return `${dayLabel(pub.day)} 밤`;
+  if (pub.phase === 'night') return `${dayLabel(nightNumber(pub.day))} 밤`;
   if (pub.phase === 'morning') return `${dayLabel(pub.day)} 아침`;
   if (pub.phase === 'day') return `${dayLabel(pub.day)} 낮`;
   if (pub.phase === 'vote' || pub.phase === 'reveal') return `${dayLabel(pub.day)} 투표`;

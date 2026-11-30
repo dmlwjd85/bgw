@@ -374,6 +374,8 @@ describe('가짜 RTDB 전체 판', () => {
     room.sit(4);
     room.readyAll();
     room.start();
+    expect(room.state.public.phase).toBe('day');
+    room.advanceTo('night');
     expect(room.state.public.nightStep).toBe('all');
     const mafia = room.rolesOf('mafia')[0];
     const mark = room.living().find((seat) => seat !== mafia) ?? 1;
@@ -423,8 +425,6 @@ describe('가짜 RTDB 전체 판', () => {
     room.readyAll();
     room.start();
     const town = room.rolesOf('citizen').filter((seat) => room.state.public.seats[seat].alive);
-    // 첫날 밤에는 아무도 사라지지 않으므로 둘째 밤으로 두고 시험한다.
-    room.state.public.day = 2;
     nightKill(room, town[0]);
     expect(room.state.public.seats[town[0]].alive).toBe(false);
     room.advanceTo('vote');
@@ -456,7 +456,7 @@ describe('가짜 RTDB 전체 판', () => {
     expect(() => room.start()).toThrow(/준비/);
     room.readyAll();
     room.start();
-    expect(room.state.public.phase).toBe('night');
+    expect(room.state.public.phase).toBe('day');
   });
 
   it('가짜 RTDB에서 정하기를 호스트가 적용하고 다시 그려도 이름이 남는다', () => {

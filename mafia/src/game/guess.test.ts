@@ -50,12 +50,12 @@ describe('추리왕', () => {
     expect(pickDetectiveKings('town', tied)).toEqual([1, 2]);
   });
 
-  it('0점은 추리왕이 아니고, 마피아 승리에서는 칭호가 없다', () => {
+  it('0점은 추리왕이 아니고, 마피아가 이겨도 가장 많이 맞힌 주민이 추리왕이다', () => {
     const roles = ['mafia', 'citizen', 'citizen'] as const;
     const zero = guessScoresFromLog([{ day: 1, seat: 1, target: 2, correct: false }], [...roles]);
     expect(pickDetectiveKings('town', zero)).toEqual([]);
     const scored = guessScoresFromLog([{ day: 1, seat: 1, target: 0, correct: true }], [...roles]);
-    expect(pickDetectiveKings('mafia', scored)).toEqual([]);
+    expect(pickDetectiveKings('mafia', scored)).toEqual([1]);
     expect(pickDetectiveKings(null, scored)).toEqual([]);
   });
 
