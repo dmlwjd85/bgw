@@ -17,7 +17,7 @@ export const games = [
     blurb: '최대 15명 · 1인 1기기 · TV 사회자',
     href: './mafia/',
     theme: 'mansion',
-    images: [hubArt('night-hall.webp'), hubArt('lobby-mansion.webp')]
+    images: [hubArt('mafia-night.webp'), hubArt('mafia-lobby.webp')]
   },
   {
     id: 'rr',
@@ -25,7 +25,7 @@ export const games = [
     blurb: '6모둠 · 모둠 1기기 · TV 보드',
     href: './rr/',
     theme: 'roulette',
-    images: [hubArt('board-table.webp'), hubArt('shot.webp')]
+    images: [hubArt('rr-room.webp'), hubArt('rr-board.webp')]
   },
   {
     id: 'classic',
