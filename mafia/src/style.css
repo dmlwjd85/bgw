@@ -939,7 +939,7 @@ img { max-width: 100%; }
   margin: 0.3rem 0;
 }
 .screen-player .bot-chat p, [data-player-slot] .bot-chat p { font-size: 0.85rem; }
-.seat-card { position: relative; }
+/* 말풍선은 .seat-card(이미 position:absolute)를 기준으로 뜬다. 여기서 position을 다시 정하면 원탁 배치가 깨진다. */
 .talk-bubble {
   position: absolute;
   z-index: 5;
@@ -969,3 +969,19 @@ img { max-width: 100%; }
   transform: translateX(-50%);
 }
 @media (prefers-reduced-motion: reduce) { .bot-chat p, .talk-bubble { animation: none; } }
+
+/* ── 원탁 카드 크기: 탁자 칸 크기에 맞춰 키우고 줄인다(태블릿·가로 화면에서 너무 작지 않게, 낮은 화면에서 탁자와 겹치지 않게) ── */
+.round-table { container: table / size; }
+.round-table .seat-card { width: clamp(56px, 16cqmin, 108px); }
+.round-table .seat-card img { width: 62%; height: auto; aspect-ratio: 1; }
+.round-table .seat-card span { font-size: clamp(0.68rem, 2.5cqmin, 0.95rem); }
+.round-table.is-mid .seat-card { width: clamp(52px, 13.5cqmin, 92px); }
+.round-table.is-tight .seat-card { width: clamp(46px, 12cqmin, 80px); }
+.round-table.is-mid .seat-card img, .round-table.is-tight .seat-card img { width: 60%; height: auto; }
+.round-table.is-tight .seat-card span { font-size: clamp(0.6rem, 2.1cqmin, 0.82rem); }
+@container table (max-height: 340px) {
+  .table-top { height: 38%; width: 50%; }
+  .round-table .seat-card { width: 54px; padding: 3px 2px 2px; }
+  .round-table.is-mid .seat-card, .round-table.is-tight .seat-card { width: 46px; }
+  .table-top em { font-size: 1.5rem; }
+}
