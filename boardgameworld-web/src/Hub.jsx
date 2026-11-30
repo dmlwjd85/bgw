@@ -1,5 +1,6 @@
 import { hubRows } from './games.js';
 import './hub.css';
+import UpdateButton from './UpdateButton.jsx';
 
 function Thumb({ row }) {
   if (row.images?.length) {
@@ -44,6 +45,7 @@ export default function Hub() {
   return (
     <main className="hub">
       <header className="hub-head">
+        <UpdateButton />
         <p className="hub-kicker">삼봉초 6학년</p>
         <h1>보드게임 월드</h1>
       </header>
