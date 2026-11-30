@@ -24,7 +24,7 @@ describe('방 복원', () => {
     expect(state.public.roomCode).toBe('9775');
   });
 
-  it('듬성듬성한 자리 객체도 12칸 배열로 채운다', () => {
+  it('듬성듬성한 자리 객체도 SEAT_COUNT칸 배열로 채운다', () => {
     const { state, seatUids } = restoreHostState(
       { roomCode: '9775', phase: 'lobby', seats: { 1: { name: '학생2', joined: true, alive: false, icon: 2 } } },
       { roles: { 0: 'mafia' }, picks: { 2: 4 }, seatTokens: { 1: 'tok-b' }, seatUids: { 1: 'uid-b' } },

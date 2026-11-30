@@ -126,7 +126,7 @@
               ".validate": "newData.isString() && newData.val().matches(/^(night|vote)$/)"
             },
             "target": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11 && newData.val() % 1 == 0"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 14 && newData.val() % 1 == 0"
             },
             "at": {
               ".validate": "newData.isNumber()"
@@ -142,7 +142,7 @@
             ".read": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             ".write": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             "seat": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11 && newData.val() % 1 == 0"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 14 && newData.val() % 1 == 0"
             },
             "token": {
               ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 80"

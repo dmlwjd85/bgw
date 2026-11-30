@@ -1,10 +1,12 @@
 import QRCode from 'qrcode';
 import { sceneSrc } from '../assets';
 import { MansionAudio } from '../audio/mansion';
-import { startBlockReason, tensionOf, type ConfigPatch } from '../game/engine';
+import { startBlockReason, tensionOf, validateSeatName, type ConfigPatch } from '../game/engine';
 import type { GameState } from '../game/types';
 import type { HostHandle } from '../sync/types';
+import { manualButtonHtml, manualDialogHtml, openManual } from './manual';
 import { narrationHtml, settingsHtml, stageFrame, survivorHtml, voteHtml } from './markup';
+import { announceOnce } from './narrate';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { runMosaic } from './scene';
 import { esc } from './text';
@@ -34,6 +36,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let lastStep = '';
   let lastRoulette = '';
   let lastBackdrop = '';
+  let lastNarration = '';
+  const nameDrafts = new Map<number, string>();
 
   audio.onFlash = () => {
     el.querySelector('[data-flash]')?.classList.add('is-on');
@@ -42,7 +46,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
 
   const onClick = (event: Event) => {
     audio.unlock();
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-release]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-release], [data-name-commit]');
     if (!target) return;
     const act = target.dataset.act;
     if (act === 'create-room') void host.createRoom();
@@ -50,6 +54,14 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'skip') host.skip();
     if (act === 'recommend') host.applyRecommendation();
     if (act === 'rematch') host.rematch();
+    if (act === 'manual') {
+      openManual(el);
+      return;
+    }
+    if (target.dataset.nameCommit != null) {
+      applyHostName(Number(target.dataset.nameCommit));
+      return;
+    }
     if (act === 'mute') {
       muted = !muted;
       audio.setMuted(muted);
@@ -62,13 +74,12 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     if (target.dataset.release != null) host.release(Number(target.dataset.release));
   };
-  const onChange = (event: Event) => {
-    const target = event.target as HTMLInputElement;
-    if (target.dataset.nameSeat == null) return;
-    host.rename(Number(target.dataset.nameSeat), target.value);
-  };
   const onInput = (event: Event) => {
     const input = event.target as HTMLInputElement;
+    if (input.dataset.nameSeat != null) {
+      nameDrafts.set(Number(input.dataset.nameSeat), input.value);
+      return;
+    }
     if (input.dataset.volume != null) {
       volume = Number(input.value);
       audio.setVolume(volume / 100);
@@ -88,9 +99,15 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     host.setConfig(patch);
   };
 
+  const onKey = (event: KeyboardEvent) => {
+    const input = event.target as HTMLInputElement;
+    if (event.key !== 'Enter' || input.dataset.nameSeat == null) return;
+    event.preventDefault();
+    applyHostName(Number(input.dataset.nameSeat));
+  };
   el.addEventListener('click', onClick);
-  el.addEventListener('change', onChange);
   el.addEventListener('input', onInput);
+  el.addEventListener('keydown', onKey);
   el.addEventListener('submit', preventSubmit);
   const offState = host.onState(() => draw());
   const offNotice = host.onNotice((message) => {
@@ -103,8 +120,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   return () => {
     window.clearInterval(clock);
     el.removeEventListener('click', onClick);
-    el.removeEventListener('change', onChange);
     el.removeEventListener('input', onInput);
+    el.removeEventListener('keydown', onKey);
     el.removeEventListener('submit', preventSubmit);
     offState();
     offNotice();
@@ -112,15 +129,33 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     host.destroy();
   };
 
+  function applyHostName(seat: number) {
+    const input = el.querySelector<HTMLInputElement>(`[data-name-seat="${seat}"]`);
+    const raw = nameDrafts.get(seat) ?? input?.value ?? '';
+    nameDrafts.set(seat, raw);
+    host.rename(seat, raw);
+  }
+
   function draw() {
     const active = document.activeElement as HTMLInputElement | null;
     const focusId = active?.id ?? '';
     const caret = active?.selectionStart ?? null;
     const state = host.getState();
     el.className = 'screen screen-host';
-    el.innerHTML = state ? boardHtml(state) : createHtml();
+    el.innerHTML = (state ? boardHtml(state) : createHtml()) + manualDialogHtml();
     stamp(state);
     syncAudio(state);
+    if (state) lastNarration = announceOnce(lastNarration, state.public, muted);
+    for (const [seat, draft] of [...nameDrafts]) {
+      const saved = state?.public.seats[seat]?.name;
+      const checked = validateSeatName(draft, seat);
+      if (!('error' in checked) && saved === checked.name) {
+        nameDrafts.delete(seat);
+        continue;
+      }
+      const input = el.querySelector<HTMLInputElement>(`[data-name-seat="${seat}"]`);
+      if (input) input.value = draft;
+    }
     if (focusId) {
       const next = document.getElementById(focusId) as HTMLInputElement | null;
       next?.focus();
@@ -160,6 +195,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
         <h1>우리 반 마피아</h1>
         <p>교실 TV가 사회자입니다. 학생은 자기 기기에서만 직업을 봅니다.</p>
         <button class="primary big" data-act="create-room">방 만들기</button>
+        ${manualButtonHtml()}
         <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
         ${soundHtml()}
       </div>
@@ -184,6 +220,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
           <img data-qr alt="입장 QR" class="qr">
           <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
           <button class="primary big" data-act="start" ${blocked ? 'disabled' : ''}>시작</button>
+          ${manualButtonHtml()}
         </div>
         <aside class="rail">${settingsHtml(pub)}${soundHtml()}</aside>`,
         pub,
@@ -193,6 +230,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     const controls = `<div class="host-actions">
       ${pub.phase === 'ended' ? '<button class="primary" data-act="rematch">다시 하기</button>' : '<button data-act="skip">넘어가기</button>'}
+      ${pub.phase === 'ended' ? '' : '<p class="quiet">화면이 멈추면 이 단추로 다음 단계로 강제 진행합니다.</p>'}
+      ${manualButtonHtml()}
       ${soundHtml()}
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
     </div>`;
@@ -239,7 +278,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
         ? 'lobby'
         : phase === 'night' || (phase === 'ended' && state.public.winner === 'mafia')
           ? 'night'
-          : phase === 'day' || phase === 'vote' || phase === 'reveal'
+          : phase === 'morning' || phase === 'day' || phase === 'vote' || phase === 'reveal'
             ? 'day'
             : phase === 'roulette'
               ? 'roulette'
@@ -255,7 +294,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       if (lastStep) audio.creak();
       lastStep = step;
     }
-    if (!step) lastStep = '';
+    if (phase !== 'night') lastStep = '';
     const roulette = state.public.roulette?.step ?? '';
     if (roulette !== lastRoulette) {
       if (roulette === 'spin') audio.startCylinder();
@@ -289,6 +328,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
 }
 
 function preventSubmit(event: Event) {
+  if ((event.target as HTMLElement).closest('[data-manual]')) return;
   event.preventDefault();
 }
 

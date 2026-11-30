@@ -209,7 +209,7 @@ img { max-width: 100%; }
   list-style: none;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 0.35cqw;
   padding: 0.4cqw 0.7cqw 0.6cqw;
 }
@@ -221,9 +221,13 @@ img { max-width: 100%; }
 .roster[data-count="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .roster[data-count="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .roster[data-count="8"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-.roster[data-count="9"] { grid-template-columns: repeat(9, minmax(0, 1fr)); }
-.roster[data-count="10"] { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-.roster[data-count="11"] { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+.roster[data-count="9"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.roster[data-count="10"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.roster[data-count="11"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.roster[data-count="12"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.roster[data-count="13"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.roster[data-count="14"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.roster[data-count="15"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .chip {
   min-width: 0;
   display: grid;
@@ -260,6 +264,55 @@ img { max-width: 100%; }
   min-width: 0;
 }
 .survivors li:has(button) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.name-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+  min-width: 0;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.manual-open { min-height: 40px; }
+.manual-dialog {
+  width: min(720px, 94vw);
+  max-height: 86dvh;
+  border: none;
+  padding: 0;
+  background: #120c10;
+  color: var(--ink);
+  box-shadow: 4px 0 0 var(--edge), -4px 0 0 var(--edge), 0 4px 0 var(--edge), 0 -4px 0 var(--edge);
+}
+.manual-dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+.manual-sheet {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.1rem 1.2rem;
+}
+.manual-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+}
+.manual-head h2 { margin: 0; font-size: 1.25rem; }
+.manual-body {
+  overflow: auto;
+  max-height: 62dvh;
+  display: grid;
+  gap: 1rem;
+}
+.manual-body h3 { margin: 0 0 0.35rem; color: var(--candle-hot); }
+.manual-body p, .manual-body li { margin: 0 0 0.35rem; line-height: 1.45; }
 .survivors li button.tiny { min-height: 28px; padding: 0.1rem 0.35rem; }
 .survivors input {
   width: 100%;
@@ -342,7 +395,6 @@ img { max-width: 100%; }
   padding: 0.35rem;
   box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000;
 }
-.view-switch [data-act="rain"] { grid-column: 1 / -1; }
 .view-switch button.is-on { background: #6e2c28; color: #fff8f2; }
 .turn-pip { margin-left: 0.35rem; }
 .player-top { display: flex; gap: 0.8rem; align-items: center; background: rgba(12, 8, 12, 0.92); padding: 0.6rem; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }

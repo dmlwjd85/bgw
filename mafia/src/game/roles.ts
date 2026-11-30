@@ -56,7 +56,11 @@ export function roleName(id: RoleId): string {
   return roleDef(id).name;
 }
 
-/** 12명 기준 마피아 3, 경찰 1, 의사 1, 주민 7의 비율. 마피아는 항상 나머지보다 적게 잡는다. */
+/**
+ * 12명 기준 마피아 3, 경찰 1, 의사 1, 주민 7의 비율.
+ * 13명: 3·1·1·8, 14명: 4·1·1·8, 15명: 4·1·1·9.
+ * 마피아는 항상 나머지보다 적게 잡는다.
+ */
 export function recommendRoles(playerCount: number): { mafia: number; police: number; doctor: number; citizen: number } {
   const n = Math.max(0, Math.floor(playerCount));
   if (n <= 0) return { mafia: 0, police: 0, doctor: 0, citizen: 0 };

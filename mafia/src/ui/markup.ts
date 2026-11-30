@@ -1,4 +1,5 @@
-import { citizenCount, clockOf, tensionOf } from '../game/engine';
+import { citizenCount, clockOf, SEAT_COUNT, tensionOf } from '../game/engine';
+import { recommendRoles } from '../game/roles';
 import { roleName } from '../game/roles';
 import type { PublicState, SeatPublic } from '../game/types';
 import { seatIcon } from './icons';
@@ -61,7 +62,7 @@ export function survivorHtml(pub: PublicState, withRelease = false): string {
       const release = withRelease && pub.phase === 'lobby';
       const status = release ? '' : `<em>${pub.phase === 'lobby' ? '입장' : gone ? '떠남' : '남음'}</em>`;
       const name = release
-        ? `<input id="name-${index}" data-name-seat="${index}" maxlength="8" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off">`
+        ? `<span class="name-row"><input id="name-${index}" data-name-seat="${index}" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off"><button type="button" class="tiny" data-name-commit="${index}">정하기</button></span>`
         : `<span>${esc(seat.name)}</span>`;
       const button = release
         ? `<button type="button" class="tiny" data-release="${index}" aria-label="${esc(seat.name)} 빼기">빼기</button>`
@@ -121,15 +122,15 @@ export function settingsHtml(pub: PublicState): string {
   const { config } = pub;
   return `<form class="settings" data-settings>
     <h3>오늘 밤 설정</h3>
-    <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="12" value="${config.mafia}"></label>
-    <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="12" value="${config.police}"></label>
-    <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="12" value="${config.doctor}"></label>
+    <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="${SEAT_COUNT}" value="${config.mafia}"></label>
+    <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="${SEAT_COUNT}" value="${config.police}"></label>
+    <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="${SEAT_COUNT}" value="${config.doctor}"></label>
     <p class="citizen-count">주민 ${citizens}명 · 앉은 사람 ${n}명</p>
     <label>낮 토론(초) <input id="cfg-day" data-cfg="day" type="number" min="30" max="600" value="${config.daySeconds}"></label>
     <label>밤 단계(초) <input id="cfg-night" data-cfg="night" type="number" min="8" max="90" value="${config.nightStepSeconds}"></label>
     <label>투표(초) <input id="cfg-vote" data-cfg="vote" type="number" min="15" max="180" value="${config.voteSeconds}"></label>
     <button type="button" data-act="recommend">추천 적용</button>
-    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : '<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 주민 7입니다.</p>'}
+    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : `<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 주민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 주민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
   </form>`;
 }
 

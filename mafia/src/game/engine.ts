@@ -1,3 +1,4 @@
+import { padList } from '../sync/fb-clean';
 import { createDirective, directiveSucceeds, livingIndexes, livingMafia } from './directives';
 import { recommendRoles, roleName, type RoleId } from './roles';
 
@@ -15,10 +16,11 @@ import type {
   PublicState,
   RoomConfig,
   SecretState,
+  VoteBallot,
   VoteCount,
 } from './types';
 
-export const SEAT_COUNT = 12;
+export const SEAT_COUNT = 15;
 export const ICON_COUNT = 18;
 export const NAME_MAX = 8;
 export const MIN_PLAYERS = 4;
@@ -64,6 +66,49 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
 function clampInt(value: number, min: number, max: number, fallback: number): number {
   if (!Number.isInteger(value)) return fallback;
   return Math.min(max, Math.max(min, value));
+}
+
+function fallbackSeat(index: number): PublicState['seats'][number] {
+  return {
+    name: defaultSeatName(index),
+    joined: false,
+    alive: false,
+    icon: index + 1,
+  };
+}
+
+function asHistory<T>(value: unknown, fallback: T[]): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === 'object') return Object.assign([], value) as T[];
+  return fallback;
+}
+
+/**
+ * RTDB가 버린 전부-null 배열과 듬성듬성한 객체를 자리 배열로 되돌린다.
+ * 같은 객체에 덮어쓰므로 tick이 "변화 없음"을 같은 참조로 유지한다.
+ */
+export function hydrateGameState(state: GameState): GameState {
+  const secret = state.secret;
+  secret.roles = padList(secret.roles, SEAT_COUNT, null);
+  secret.picks = padList(secret.picks, SEAT_COUNT, null);
+  secret.doctorLast = padList(secret.doctorLast, SEAT_COUNT, null);
+  secret.votes = padList(secret.votes, SEAT_COUNT, null);
+  secret.history = asHistory(secret.history, []);
+  secret.ballots = asHistory(secret.ballots, []);
+  secret.logs = asHistory(secret.logs, []);
+  secret.investigations = asHistory(secret.investigations, []);
+  state.seatTokens = padList(state.seatTokens, SEAT_COUNT, null);
+  const seats = padList(state.public.seats, SEAT_COUNT, fallbackSeat);
+  state.public.seats = seats.map((row, index) => ({
+    name: typeof row?.name === 'string' && row.name ? row.name : defaultSeatName(index),
+    joined: row?.joined === true,
+    alive: row?.alive === true,
+    icon: Number.isInteger(row?.icon) ? (row.icon as number) : index + 1,
+  }));
+  if (!Array.isArray(state.public.voteCounts) && state.public.voteCounts && typeof state.public.voteCounts === 'object') {
+    state.public.voteCounts = Object.assign([], state.public.voteCounts);
+  }
+  return state;
 }
 
 export function emptySecret(): SecretState {
@@ -463,6 +508,7 @@ function upsertLog(state: GameState, entry: NightLogEntry) {
 }
 
 export function applyPlayerAction(state: GameState, action: PlayerAction, now: number): ActionResult {
+  hydrateGameState(state);
   if (action.type === 'night') return applyNight(state, action.seat, action.target, now);
   return applyVote(state, action.seat, action.target, now);
 }
@@ -531,6 +577,7 @@ function due(state: GameState, now: number): boolean {
 }
 
 export function tick(state: GameState, now: number, rng: () => number): GameState {
+  hydrateGameState(state);
   let current = state;
   for (let i = 0; i < 8; i++) {
     if (!due(current, now)) return current;
@@ -542,12 +589,18 @@ export function tick(state: GameState, now: number, rng: () => number): GameStat
 }
 
 export function skipPhase(state: GameState, now: number, rng: () => number): GameState {
+  hydrateGameState(state);
   if (state.public.phase === 'lobby' || state.public.phase === 'ended') return state;
   if (state.public.phase === 'reveal') return fastReveal(state, now, rng);
   if (state.public.phase === 'roulette') return fastRoulette(state, now, rng);
   const next = clone(state);
   next.public.phaseEndsAt = now;
   return advance(next, now, rng);
+}
+
+/** 호스트가 어떤 단계에서든 다음으로 넘길 때 쓴다. skipPhase와 같고, 호출부에서 예외를 삼킨다. */
+export function forceAdvance(state: GameState, now: number, rng: () => number): GameState {
+  return skipPhase(state, now, rng);
 }
 
 function advance(state: GameState, now: number, rng: () => number): GameState {
@@ -645,7 +698,10 @@ function enterVote(state: GameState, now: number): GameState {
 }
 
 function lockVotes(state: GameState, now: number, rng: () => number): GameState {
-  const ballots = state.secret.votes.filter((vote): vote is { target: number; at: number } => !!vote).map((vote) => vote.target);
+  const votes = padList<VoteBallot | null>(state.secret.votes, SEAT_COUNT, null);
+  state.secret.votes = votes;
+  // 죽은 자리·빈 자리·접속이 끊긴 생존자는 표를 안 던져도 마감한다.
+  const ballots = votes.filter((vote): vote is VoteBallot => vote != null).map((vote) => vote.target);
   state.secret.ballots = shuffle(ballots, rng);
   state.secret.revealShown = 0;
   state.secret.revealHold = false;
@@ -910,6 +966,7 @@ export function publicSnapshot(state: GameState): PublicState {
 }
 
 export function buildPrivate(state: GameState, seat: number): PrivateState {
+  hydrateGameState(state);
   const role = state.secret.roles[seat];
   const alive = isLiving(state, seat);
   const spectate = state.public.phase !== 'lobby' && state.public.seats[seat]?.joined === true && !alive;
