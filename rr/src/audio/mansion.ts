@@ -9,6 +9,7 @@ export class MansionAudio {
   private heartTimer = 0;
   private bpm = 0;
   private nextBeat = 0;
+  private armed = false;
 
   constructor() {
     try {
@@ -40,9 +41,27 @@ export class MansionAudio {
     this.applyGain();
   }
 
+  /**
+   * 첫 탭·클릭 안에서 호출해야 한다.
+   * iOS 사파리는 resume()만으로는 잠금이 풀리지 않고, 같은 제스처에서 실제 소스를 재생해야 한다.
+   */
   unlock() {
     const ctx = this.ensure();
-    if (ctx.state === 'suspended') void ctx.resume();
+    this.resume(ctx, true);
+    this.prime(ctx);
+  }
+
+  /** 교실 TV·모둠 폰 모두, 화면을 처음 누르는 순간 소리를 푼다. */
+  arm() {
+    if (this.armed || typeof document === 'undefined') return;
+    this.armed = true;
+    const onGesture = () => this.unlock();
+    for (const type of ['touchend', 'mousedown', 'click', 'keydown'] as const) {
+      document.addEventListener(type, onGesture, true);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.ctx) this.unlock();
+    });
   }
 
   setHeart(bpm: number) {
@@ -61,18 +80,21 @@ export class MansionAudio {
   }
 
   cylinder() {
+    this.resume(this.ensure());
     this.noise(0.28, 900, 0.06);
     this.tick(1800, 0.04, 0.05);
     this.tick(900, 0.07, 0.18);
   }
 
   hammer() {
+    this.resume(this.ensure());
     this.tick(2400, 0.03, 0);
     this.tick(700, 0.08, 0.05);
   }
 
   gunshot() {
     const ctx = this.ensure();
+    this.resume(ctx);
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -89,6 +111,7 @@ export class MansionAudio {
   }
 
   dryFire() {
+    this.resume(this.ensure());
     this.tick(3200, 0.025, 0);
     this.noise(0.06, 2500, 0.04);
   }
@@ -99,8 +122,12 @@ export class MansionAudio {
       this.heartTimer = 0;
       return;
     }
-    this.thump(46, 0.16);
-    window.setTimeout(() => this.thump(62, 0.1), 140);
+    if (this.ctx?.state === 'running') {
+      this.thump(46, 0.16);
+      window.setTimeout(() => {
+        if (this.ctx?.state === 'running') this.thump(62, 0.1);
+      }, 140);
+    }
     const gap = 60000 / this.bpm;
     this.heartTimer = window.setTimeout(() => this.pulse(), gap);
   }
@@ -165,6 +192,10 @@ export class MansionAudio {
   }
 
   private ensure() {
+    if (this.ctx?.state === 'closed') {
+      this.ctx = null;
+      this.master = null;
+    }
     if (!this.ctx) {
       const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctx();
@@ -173,6 +204,34 @@ export class MansionAudio {
       this.applyGain();
     }
     return this.ctx;
+  }
+
+  private resume(ctx: AudioContext, report = false) {
+    const state = ctx.state as string;
+    if (state === 'running' || state === 'closed') return;
+    const done = ctx.resume();
+    if (report) {
+      void done.catch((err: unknown) => {
+        console.warn('오디오를 켜지 못했습니다', err);
+      });
+    } else {
+      void done.catch(() => {
+        /* 제스처 전에는 브라우저가 거절한다 */
+      });
+    }
+  }
+
+  /** 같은 제스처에서 1샘플을 재생해야 iOS가 오디오 세션을 연다. */
+  private prime(ctx: AudioContext) {
+    try {
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {
+      /* 구형 사파리는 빈 버퍼를 거절할 수 있다 */
+    }
   }
 
   private masterNode() {
@@ -187,7 +246,11 @@ export class MansionAudio {
   }
 
   private persist() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.muted }));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.muted }));
+    } catch {
+      /* 사파리 사생활 모드 등은 저장을 거절한다 */
+    }
   }
 }
 
