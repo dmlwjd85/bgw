@@ -31,7 +31,8 @@ export function loadSavedSeat(): SavedSeat | null {
     const raw = localStorage.getItem(SAVED);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedSeat;
-    if (!parsed.token || !parsed.key || !parsed.code || typeof parsed.seat !== 'number') return null;
+    // Firebase 자리는 열쇠 없이 토큰만으로 다시 앉는다.
+    if (!parsed.token || typeof parsed.key !== 'string' || !parsed.code || typeof parsed.seat !== 'number') return null;
     return parsed;
   } catch {
     return null;
