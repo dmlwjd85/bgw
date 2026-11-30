@@ -25,15 +25,17 @@
           }
         },
         "actions": {
+          ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
-            ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
-            ".write": "auth != null && auth.uid === $uid"
+            ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)"
           }
         },
         "joinRequests": {
+          ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
-            ".write": "auth != null && auth.uid === $uid"
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)"
           }
         },
         "notices": {
@@ -43,15 +45,17 @@
           }
         },
         "memos": {
+          ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
-            ".write": "auth != null && auth.uid === $uid"
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)"
           }
         },
         "namePicks": {
+          ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8 && newData.val().matches(/^[^ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff\u000b\u000c](.*[^ \u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufeff\u000b\u000c])?$/) && !newData.val().contains('\\n') && !newData.val().contains('\\r') && !newData.val().contains('\\t') && !newData.val().contains('\\u2028') && !newData.val().contains('\\u2029')"
             },
@@ -64,9 +68,10 @@
           }
         },
         "iconPicks": {
+          ".read": "auth != null && root.child('rooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('hostUid').val() === auth.uid)",
             "icon": {
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 18 && newData.val() % 1 == 0"
             },
@@ -113,9 +118,10 @@
           ".write": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid"
         },
         "actions": {
+          ".read": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
-            ".read": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid",
-            ".write": "auth != null && auth.uid === $uid",
+            ".read": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
+            ".write": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             "type": {
               ".validate": "newData.isString() && newData.val().matches(/^(night|vote)$/)"
             },
@@ -131,9 +137,10 @@
           }
         },
         "joinRequests": {
+          ".read": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             "seat": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11 && newData.val() % 1 == 0"
             },
@@ -156,9 +163,10 @@
           }
         },
         "namePicks": {
+          ".read": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8 && !newData.val().contains('\\n') && !newData.val().contains('\\r') && !newData.val().contains('\\t') && (newData.val().matches(/^[^ ]$/) || newData.val().matches(/^[^ ].*[^ ]$/))"
             },
@@ -171,9 +179,10 @@
           }
         },
         "iconPicks": {
+          ".read": "auth != null && root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid",
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             "icon": {
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 18 && newData.val() % 1 == 0"
             },

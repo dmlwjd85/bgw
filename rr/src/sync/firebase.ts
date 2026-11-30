@@ -7,6 +7,7 @@ import {
   applyTimeout,
   chooseSeatIcon,
   createRoom,
+  emptyPrivate,
   ensureSeatIcons,
   extendTurn,
   EXTEND_MS,
@@ -24,6 +25,7 @@ import {
 import type { GameState, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
 import { afterAction, beforeAction } from '../game/question-hook';
 import type { FirebaseSettings } from './config';
+import { noUndef, padList } from './fb-clean';
 import type { HostHandle, PlayerHandle } from './types';
 
 const HOST_CODE = 'rr-host-code';
@@ -38,6 +40,18 @@ interface SecretDoc extends SecretState {
 
 function unref(timer: ReturnType<typeof setInterval>) {
   (timer as { unref?: () => void }).unref?.();
+}
+
+/** Firebase가 버린 빈 자리 비공개 상태를 6칸으로 다시 채웁니다. */
+function normalizePrivates(value: unknown) {
+  return padList(value, 6, (seat) => emptyPrivate(seat)).map((row, seat) => ({
+    ...emptyPrivate(seat),
+    ...row,
+    seat,
+    seen: Array.isArray(row.seen) ? row.seen : [],
+    lastResult: row.lastResult ?? null,
+    memo: typeof row.memo === 'string' ? row.memo : '',
+  }));
 }
 
 async function signIn(auth: Auth): Promise<User> {
@@ -200,7 +214,7 @@ export class FirebaseHost implements HostHandle {
     if (hostUid !== this.uid) return;
     const [pub, secret] = await Promise.all([this.once<PublicState>(`rooms/${code}/public`), this.once<SecretDoc>(`rooms/${code}/secret`)]);
     if (!pub || !secret) return;
-    this.seatUids = secret.seatUids ?? Array(6).fill(null);
+    this.seatUids = padList(secret.seatUids, 6, null);
     this.state = ensureSeatIcons({
       public: pub,
       secret: {
@@ -210,8 +224,8 @@ export class FirebaseHost implements HostHandle {
         contributions: secret.contributions ?? [],
         log: secret.log ?? [],
       },
-      privates: secret.privates,
-      seatTokens: secret.seatTokens,
+      privates: normalizePrivates(secret.privates),
+      seatTokens: padList(secret.seatTokens, 6, null),
       turnsThisRound: secret.turnsThisRound ?? 0,
       eventSeq: secret.eventSeq ?? 0,
     });
@@ -367,19 +381,19 @@ export class FirebaseHost implements HostHandle {
     const code = state.public.roomCode;
     const secret: SecretDoc = {
       ...state.secret,
-      seatTokens: state.seatTokens,
-      seatUids: this.seatUids,
+      seatTokens: padList(state.seatTokens, 6, null),
+      seatUids: padList(this.seatUids, 6, null),
       turnsThisRound: state.turnsThisRound,
       eventSeq: state.eventSeq,
-      privates: state.privates,
+      privates: normalizePrivates(state.privates),
     };
-    await set(ref(this.db, `rooms/${code}/public`), publicSnapshot(state));
-    await set(ref(this.db, `rooms/${code}/config`), state.public.config);
-    await set(ref(this.db, `rooms/${code}/secret`), secret);
+    await set(ref(this.db, `rooms/${code}/public`), noUndef(publicSnapshot(state)));
+    await set(ref(this.db, `rooms/${code}/config`), noUndef(state.public.config));
+    await set(ref(this.db, `rooms/${code}/secret`), noUndef(secret));
     for (let seat = 0; seat < 6; seat++) {
       const uid = this.seatUids[seat];
       if (!uid) continue;
-      await set(ref(this.db, `rooms/${code}/private/${uid}`), state.privates[seat]);
+      await set(ref(this.db, `rooms/${code}/private/${uid}`), noUndef(secret.privates[seat]));
     }
   }
 
