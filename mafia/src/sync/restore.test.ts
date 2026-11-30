@@ -42,6 +42,20 @@ describe('방 복원', () => {
     expect(seatUids[0]).toBeNull();
   });
 
+  it('바꾼 이름은 듬성듬성한 자리 객체에서도 복원된다', () => {
+    const { state, seatUids } = restoreHostState(
+      { roomCode: '4503', phase: 'lobby', seats: { 0: { name: '하늘빛', joined: true, alive: false, icon: 3 } } },
+      { seatTokens: { 0: 'tok-a' }, seatUids: { 0: 'uid-a' } },
+    );
+    expect(state.public.seats[0].name).toBe('하늘빛');
+    expect(state.public.seats[0].joined).toBe(true);
+    expect(state.public.seats[0].icon).toBe(3);
+    expect(state.public.seats[1].name).toBe('2번');
+    expect(state.seatTokens[0]).toBe('tok-a');
+    expect(seatUids[0]).toBe('uid-a');
+    expect(state.public.seats).toHaveLength(SEAT_COUNT);
+  });
+
   it('복원 뒤 buildPrivate와 자리 입장이 된다', () => {
     const { state } = restoreHostState({ roomCode: '9775', phase: 'lobby' }, { failCount: 0, revealDone: false });
     const priv = buildPrivate(state, 0);

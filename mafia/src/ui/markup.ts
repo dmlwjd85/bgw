@@ -60,8 +60,13 @@ export function survivorHtml(pub: PublicState, withRelease = false): string {
       const gone = pub.phase !== 'lobby' && !seat.alive;
       const release = withRelease && pub.phase === 'lobby';
       const status = release ? '' : `<em>${pub.phase === 'lobby' ? '입장' : gone ? '떠남' : '남음'}</em>`;
-      const button = release ? `<button type="button" class="tiny" data-release="${index}">빼기</button>` : '';
-      return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt=""><span>${esc(seat.name)}</span>${button}${status}</li>`;
+      const name = release
+        ? `<input id="name-${index}" data-name-seat="${index}" maxlength="8" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off">`
+        : `<span>${esc(seat.name)}</span>`;
+      const button = release
+        ? `<button type="button" class="tiny" data-release="${index}" aria-label="${esc(seat.name)} 빼기">빼기</button>`
+        : '';
+      return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt="">${name}${button}${status}</li>`;
     })
     .join('');
   return `<div class="survivors"><h3>이 밤의 사람들 <b>${pub.alive}</b></h3><ul>${rows}</ul></div>`;

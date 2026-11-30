@@ -261,6 +261,15 @@ img { max-width: 100%; }
 }
 .survivors li:has(button) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .survivors li button.tiny { min-height: 28px; padding: 0.1rem 0.35rem; }
+.survivors input {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0.15rem 0.3rem;
+  background: #120c10;
+  border: none;
+  box-shadow: 2px 0 0 var(--edge), -2px 0 0 var(--edge), 0 2px 0 var(--edge), 0 -2px 0 var(--edge);
+}
 .reveal-roles, .reveal-orders { width: min(100%, 34rem); margin-inline: auto; text-align: left; }
 .reveal-roles li {
   display: grid;
@@ -339,6 +348,15 @@ img { max-width: 100%; }
 .player-top { display: flex; gap: 0.8rem; align-items: center; background: rgba(12, 8, 12, 0.92); padding: 0.6rem; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }
 .player-top .chip { width: 72px; height: 72px; object-fit: contain; }
 .player-top h1 { font-size: clamp(1.05rem, 4.6vw, 1.7rem); }
+.seat-name {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.95rem;
+  background: rgba(12, 8, 12, 0.92);
+  padding: 0.55rem 0.6rem;
+  box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000;
+  text-shadow: 1px 1px 0 #000;
+}
 .seat-grid, .icon-grid, .targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .seat-pick, .icon-choice, .target { display: grid; justify-items: center; gap: 0.15rem; min-width: 0; }
 .seat-pick img, .icon-choice img, .target img { width: 56px; height: 56px; object-fit: contain; }

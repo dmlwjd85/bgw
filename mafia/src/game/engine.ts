@@ -324,7 +324,7 @@ export function renameSeat(state: GameState, seat: number, name: string): Action
   const checked = validateSeatName(name, seat);
   if ('error' in checked) return { state, error: checked.error };
   const owner = state.public.seats.findIndex((item, index) => index !== seat && item.name === checked.name);
-  if (owner >= 0) return { state, error: '이미 쓰는 이름입니다.' };
+  if (owner >= 0) return { state, error: '다른 친구가 먼저 쓴 이름입니다.' };
   if (state.public.seats[seat].name === checked.name) return { state };
   const next = clone(state);
   next.public.seats[seat].name = checked.name;

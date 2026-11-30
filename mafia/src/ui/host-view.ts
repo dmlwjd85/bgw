@@ -62,6 +62,11 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     if (target.dataset.release != null) host.release(Number(target.dataset.release));
   };
+  const onChange = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    if (target.dataset.nameSeat == null) return;
+    host.rename(Number(target.dataset.nameSeat), target.value);
+  };
   const onInput = (event: Event) => {
     const input = event.target as HTMLInputElement;
     if (input.dataset.volume != null) {
@@ -84,6 +89,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   };
 
   el.addEventListener('click', onClick);
+  el.addEventListener('change', onChange);
   el.addEventListener('input', onInput);
   el.addEventListener('submit', preventSubmit);
   const offState = host.onState(() => draw());
@@ -97,6 +103,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   return () => {
     window.clearInterval(clock);
     el.removeEventListener('click', onClick);
+    el.removeEventListener('change', onChange);
     el.removeEventListener('input', onInput);
     el.removeEventListener('submit', preventSubmit);
     offState();

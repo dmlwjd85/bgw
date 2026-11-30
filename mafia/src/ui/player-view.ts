@@ -23,6 +23,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let cardOpen = false;
   let covered = false;
   let nameDraft: string | null = null;
+  let nameTimer = 0;
   let holdTimer = 0;
   let lastScene = '';
 
@@ -94,6 +95,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const target = event.target as HTMLInputElement;
     if (target.dataset.seatName == null) return;
     nameDraft = target.value;
+    window.clearTimeout(nameTimer);
+    nameTimer = window.setTimeout(() => commitName(), 400);
+  };
+  const onNameChange = (event: Event) => {
+    const target = event.target as HTMLInputElement;
+    if (target.dataset.seatName == null) return;
+    nameDraft = target.value;
+    window.clearTimeout(nameTimer);
     commitName();
   };
 
@@ -111,6 +120,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
   el.addEventListener('input', onInput);
+  el.addEventListener('change', onNameChange);
   const offPublic = player.onPublic((state) => {
     pub = state;
     busy = false;
@@ -138,12 +148,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   return () => {
     window.clearInterval(clock);
     window.clearTimeout(holdTimer);
+    window.clearTimeout(nameTimer);
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onDown);
     el.removeEventListener('keydown', onKey);
     el.removeEventListener('pointerup', onUp);
     el.removeEventListener('pointercancel', onUp);
     el.removeEventListener('input', onInput);
+    el.removeEventListener('change', onNameChange);
     offPublic();
     offSecret();
     offNotice();
