@@ -6,7 +6,7 @@ import type { GameState, PublicState } from '../game/types';
 import type { HostHandle } from '../sync/types';
 import { effectiveIcon } from '../game/engine';
 import { ICON_NAMES, iconName, seatIconImage } from './icons';
-import { aimedSeat, LAYOUT, seatAim, seatCenter, seatLabelOffset } from './layout';
+import { aimedSeat, LAYOUT, seatAim, seatCenter, seatLabelOffset, candleGlowHtml } from './layout';
 import { mountRain } from './rain';
 import { chamberWord, clockOf, esc, roomUrl, TALK_RULE } from './text';
 
@@ -182,6 +182,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       <div class="board-slot">
         <div class="board" style="${vars}">
           <img class="board-bg" src="${ASSET.boardBg}" alt="">
+          ${candleGlowHtml()}
           ${seatsHtml(pub)}
           ${
             lobby

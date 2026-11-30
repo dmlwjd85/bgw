@@ -1,12 +1,15 @@
-import { preloadArt, sceneSrc } from '../assets';
+import { preloadArt } from '../assets';
 import { MansionAudio } from '../audio/mansion';
 import { connectHost, connectPlayer } from '../sync';
 import { mountHost } from './host-view';
 import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
+import { backdropHtml } from './scene';
+import { startAmbience } from './scene';
 
 export function boot(root: HTMLElement) {
   preloadArt();
+  startAmbience();
   let cleanup = () => {};
   let homeAudio: MansionAudio | null = null;
 
@@ -62,7 +65,7 @@ export function boot(root: HTMLElement) {
 
 function homeHtml(): string {
   return `<section class="title-screen scene-lobby" data-scene="lobby">
-    <div class="backdrop"><img class="backdrop-art" src="${sceneSrc('lobby')}" alt=""></div>
+    ${backdropHtml('lobby')}
     <canvas class="rain" data-rain aria-hidden="true"></canvas>
     <div class="flash" data-flash></div>
     <div class="scan"></div>

@@ -113,35 +113,80 @@ img { max-width: 100%; }
 .scene-night .backdrop-art, .scene-mafia .backdrop-art { filter: brightness(0.92); }
 @keyframes zoom-in { from { transform: scale(1); } to { transform: scale(1.2); } }
 
-.glow { position: absolute; z-index: 1; pointer-events: none; mix-blend-mode: screen; opacity: 0; }
-.scene-day .glow-fire {
-  left: 5%; top: 56%; width: 18%; height: 24%; opacity: 0.85;
-  background: radial-gradient(circle, rgba(255, 150, 40, 0.85), transparent 68%);
-  animation: fire 0.42s steps(2, end) infinite;
+/* 배경 그림은 16:9 틀 안에 두고 화면을 덮는다. 불빛·번개·그림자 좌표가 그림과 같이 움직인다. */
+.backdrop { container-type: size; }
+.backdrop-frame {
+  position: absolute; left: 50%; top: 50%;
+  width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw);
+  transform: translate(-50%, -50%);
 }
-.scene-day .glow-sconce {
-  left: 6%; top: 26%; width: 8%; height: 14%; opacity: 0.55;
-  background: radial-gradient(circle, rgba(255, 190, 90, 0.8), transparent 70%);
-  animation: fire 0.55s steps(2, end) infinite;
+.backdrop-frame .backdrop-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.glow { position: absolute; z-index: 1; pointer-events: none; mix-blend-mode: screen; opacity: 0; border-radius: 50%; }
+.glow-fire { background: radial-gradient(circle, rgba(255, 140, 40, 0.85), transparent 66%); }
+.glow-candle, .glow-sconce, .glow-lamp { background: radial-gradient(circle, rgba(255, 196, 110, 0.9), transparent 64%); }
+/* 연회장(낮·밤·아침): 벽난로 · 가운데 촛대 · 왼쪽 벽 촛대 · 샹들리에 */
+:is(.scene-night, .scene-mafia, .scene-day, .scene-reveal, .scene-morning, .scene-town) .glow-fire {
+  left: 15%; top: 53%; width: 15%; height: 24%; animation: flicker 1.7s infinite;
 }
-.scene-night .glow-fire, .scene-mafia .glow-fire {
-  left: 72%; top: 54%; width: 18%; height: 20%; opacity: 0.55;
-  background: radial-gradient(circle, rgba(255, 90, 30, 0.8), transparent 70%);
-  animation: fire 0.7s steps(2, end) infinite;
+:is(.scene-night, .scene-mafia, .scene-day, .scene-reveal, .scene-morning, .scene-town) .glow-candle {
+  left: 48%; top: 41%; width: 13%; height: 18%; animation: flicker 1.3s infinite -0.4s;
 }
-.scene-night .glow-candle, .scene-mafia .glow-candle {
-  left: 46%; top: 42%; width: 8%; height: 14%; opacity: 0.8;
-  background: radial-gradient(circle, rgba(255, 200, 110, 0.9), transparent 68%);
-  animation: fire 0.36s steps(2, end) infinite;
+:is(.scene-night, .scene-mafia, .scene-day, .scene-reveal) .glow-sconce {
+  left: 14%; top: 24%; width: 10%; height: 15%; animation: flicker 1.9s infinite -1s;
 }
-.scene-roulette .glow-candle {
-  left: 52%; top: 40%; width: 7%; height: 14%; opacity: 0.9;
-  background: radial-gradient(circle, rgba(255, 196, 100, 0.95), transparent 70%);
-  animation: fire 0.4s steps(2, end) infinite;
+:is(.scene-night, .scene-mafia) .glow-lamp {
+  left: 44%; top: 15%; width: 12%; height: 16%; animation: flicker 2.3s infinite -0.7s;
 }
-@keyframes fire {
-  0%, 100% { opacity: 0.45; transform: scale(0.92); }
-  50% { opacity: 1; transform: scale(1.06); }
+:is(.scene-morning, .scene-town) .glow-candle { animation-duration: 2.6s; opacity: 0.25; }
+:is(.scene-day, .scene-reveal) .glow-candle { animation-duration: 2s; }
+/* 대기실: 철문 양쪽 가로등 */
+.scene-lobby .glow-fire { left: 15%; top: 43%; width: 8%; height: 13%; animation: flicker 2.1s infinite; }
+.scene-lobby .glow-lamp { left: 37%; top: 44%; width: 8%; height: 13%; animation: flicker 1.8s infinite -0.9s; }
+/* 룰렛방: 탁자 촛불과 벽난로 */
+.scene-roulette .glow-candle { left: 38%; top: 47%; width: 9%; height: 15%; animation: flicker 1.2s infinite; }
+.scene-roulette .glow-fire { left: 18%; top: 57%; width: 10%; height: 15%; animation: flicker 1.6s infinite -0.5s; }
+@keyframes flicker {
+  0% { opacity: 0.55; transform: scale(0.96) translateY(0); }
+  12% { opacity: 0.9; transform: scale(1.03) translateY(-1%); }
+  20% { opacity: 0.62; }
+  33% { opacity: 1; transform: scale(1.06) translateY(-2%); }
+  41% { opacity: 0.7; transform: scale(0.98); }
+  58% { opacity: 0.95; transform: scale(1.04) translateY(-1%); }
+  67% { opacity: 0.5; transform: scale(0.95); }
+  83% { opacity: 0.85; transform: scale(1.02); }
+  100% { opacity: 0.55; transform: scale(0.96) translateY(0); }
+}
+
+/* 번개: 창과 하늘에 푸른 빛이 두 번 번쩍인다 */
+.bolt { position: absolute; z-index: 3; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
+:is(.scene-night, .scene-mafia, .scene-day, .scene-reveal) .bolt {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 9% 16% at 49.5% 40%, rgba(215, 230, 255, 0.95), transparent 100%),
+    radial-gradient(ellipse 22% 45% at 88% 32%, rgba(200, 220, 255, 0.95), rgba(140, 170, 255, 0.3) 55%, transparent 100%),
+    radial-gradient(ellipse 10% 30% at 76% 35%, rgba(200, 220, 255, 0.7), transparent 100%);
+}
+.scene-lobby .bolt { inset: 0 0 35% 0; background: radial-gradient(ellipse at 60% 20%, rgba(210, 225, 255, 0.85), rgba(150, 170, 255, 0.25) 50%, transparent 80%); }
+.backdrop.is-bolt .bolt { animation: bolt 0.9s linear; }
+.backdrop.is-bolt .backdrop-art { animation: bolt-art 0.9s linear; }
+@keyframes bolt { 0%, 100% { opacity: 0; } 6% { opacity: 1; } 14% { opacity: 0.1; } 22% { opacity: 0.85; } 40% { opacity: 0; } }
+@keyframes bolt-art { 0%, 100% { filter: none; } 6%, 22% { filter: brightness(1.35) saturate(0.8); } 14%, 40% { filter: none; } }
+
+/* 창가의 그림자: 가끔 창 뒤로 누군가 지나간다 */
+.haunt { position: absolute; z-index: 2; pointer-events: none; opacity: 0; overflow: hidden; border-radius: 50% 50% 4% 4% / 30% 30% 4% 4%;
+  background: radial-gradient(ellipse 60% 55% at 50% 45%, rgba(185, 205, 245, 0.8), rgba(120, 140, 190, 0.28) 70%, transparent 100%); }
+.haunt svg { position: absolute; bottom: -6%; width: 58%; height: auto; fill: #05040a; filter: blur(1.5px); transform: translateX(-120%); }
+/* 오른쪽 큰 아치 창의 윗부분: 교실 TV에서 자막 상자와 오른쪽 판 사이로 보이는 자리 */
+:is(.scene-night, .scene-mafia, .scene-day, .scene-reveal, .scene-morning, .scene-town) .haunt { left: 72.3%; top: 12%; width: 7.6%; height: 20%; }
+.scene-lobby .haunt { left: 64.5%; top: 18%; width: 4.5%; height: 14%; }
+.backdrop.is-haunt .haunt { animation: haunt-box 5.2s ease-in-out; }
+.backdrop.is-haunt .haunt svg { animation: haunt-walk 5.2s ease-in-out; }
+@keyframes haunt-box { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 0.9; } }
+@keyframes haunt-walk {
+  0% { transform: translateX(-120%); }
+  45% { transform: translateX(70%); }
+  58% { transform: translateX(70%) translateY(-2%); }
+  100% { transform: translateX(260%); }
 }
 
 .rain { z-index: 2; pointer-events: none; }
@@ -590,7 +635,7 @@ img { max-width: 100%; }
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .glow, .cylinder.is-spin, .scene-roulette .backdrop-art { animation: none; }
+  .glow, .cylinder.is-spin, .scene-roulette .backdrop-art, .bolt, .haunt, .haunt svg { animation: none !important; }
 }
 
 /* ── 게임 중 학생 화면: 원탁(참가자) + 내 화면을 한 번에 ── */

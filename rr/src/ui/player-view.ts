@@ -6,7 +6,7 @@ import { loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
 import { effectiveIcon, validateSeatName } from '../game/engine';
 import { ICON_NAMES, iconImage, seatIconImage } from './icons';
-import { aimedSeat, LAYOUT, seatAim, seatCenter, seatLabelOffset } from './layout';
+import { aimedSeat, LAYOUT, seatAim, seatCenter, seatLabelOffset, candleGlowHtml } from './layout';
 import { mountRain } from './rain';
 import { chamberWord, clockOf, esc, TALK_RULE } from './text';
 
@@ -407,6 +407,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <div class="pocket-stage">
         <div class="board" style="${vars}">
           <img class="board-bg" src="${ASSET.boardBg}" alt="">
+          ${candleGlowHtml()}
           ${seats}
           ${
             state.phase === 'lobby'

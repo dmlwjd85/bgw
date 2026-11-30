@@ -14,13 +14,51 @@ export function sceneKey(pub: PublicState | null): SceneKey {
   return 'town';
 }
 
+/** 창가를 스치는 그림자. 두건 쓴 사람의 윗몸 실루엣이다. */
+const HAUNT_SVG = `<svg viewBox="0 0 60 100" aria-hidden="true"><path d="M30 6c-11 0-17 9-17 20 0 7 2 12 5 15-9 4-15 12-17 24L0 100h60l-1-35c-2-12-8-20-17-24 3-3 5-8 5-15C47 15 41 6 30 6z"/></svg>`;
+
 export function backdropHtml(key: SceneKey): string {
   return `<div class="backdrop" data-scene="${key}">
-    <img class="backdrop-art" src="${esc(sceneSrc(key))}" alt="">
-    <i class="glow glow-fire"></i>
-    <i class="glow glow-candle"></i>
-    <i class="glow glow-sconce"></i>
+    <div class="backdrop-frame">
+      <img class="backdrop-art" src="${esc(sceneSrc(key))}" alt="">
+      <i class="glow glow-fire"></i>
+      <i class="glow glow-candle"></i>
+      <i class="glow glow-sconce"></i>
+      <i class="glow glow-lamp"></i>
+      <i class="bolt"></i>
+      <i class="haunt">${HAUNT_SVG}</i>
+    </div>
   </div>`;
+}
+
+/**
+ * 배경의 움직임: 가끔 번개가 번쩍이고, 가끔 창가에 그림자가 스친다.
+ * 화면이 자주 다시 그려져도 타이머는 하나만 돌고, 그 순간의 배경에 표시만 붙인다.
+ */
+let ambienceStarted = false;
+export function startAmbience() {
+  if (ambienceStarted || typeof window === 'undefined') return;
+  ambienceStarted = true;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const pulse = (cls: string, ms: number, scenes: string[]) => {
+    document.querySelectorAll<HTMLElement>('.backdrop').forEach((node) => {
+      if (!scenes.includes(node.dataset.scene ?? '')) return;
+      node.classList.remove(cls);
+      void node.offsetWidth;
+      node.classList.add(cls);
+      window.setTimeout(() => node.classList.remove(cls), ms);
+    });
+  };
+  const bolt = () => {
+    pulse('is-bolt', 900, ['lobby', 'night', 'mafia', 'day', 'reveal']);
+    window.setTimeout(bolt, 9000 + Math.random() * 14000);
+  };
+  const haunt = () => {
+    pulse('is-haunt', 5200, ['lobby', 'night', 'mafia', 'day', 'reveal', 'morning']);
+    window.setTimeout(haunt, 16000 + Math.random() * 22000);
+  };
+  window.setTimeout(bolt, 4000 + Math.random() * 5000);
+  window.setTimeout(haunt, 9000 + Math.random() * 9000);
 }
 
 export function runMosaic(parent: HTMLElement) {

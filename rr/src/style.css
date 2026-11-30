@@ -695,3 +695,20 @@ input, textarea, select {
 .actions button small { display: block; font-size: 0.74rem; color: var(--muted); margin-top: 2px; white-space: normal; }
 .pairs button.pair { display: grid; gap: 2px; justify-items: center; }
 .pairs button.pair small { font-size: 0.74rem; color: var(--muted); }
+
+/* 원탁 촛대 8개의 불빛이 저마다 흔들린다 */
+.board-glow { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.board-glow i {
+  position: absolute; width: 9%; aspect-ratio: 1; transform: translate(-50%, -55%); border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 200, 110, 0.85), rgba(255, 140, 60, 0.25) 45%, transparent 70%);
+  mix-blend-mode: screen; animation: candle-sway 1.6s infinite;
+}
+@keyframes candle-sway {
+  0%, 100% { opacity: 0.55; transform: translate(-50%, -55%) scale(0.95); }
+  18% { opacity: 0.95; transform: translate(-51%, -57%) scale(1.04); }
+  31% { opacity: 0.65; }
+  47% { opacity: 1; transform: translate(-49%, -58%) scale(1.07); }
+  63% { opacity: 0.6; transform: translate(-50%, -54%) scale(0.97); }
+  80% { opacity: 0.9; transform: translate(-50.5%, -56%) scale(1.02); }
+}
+@media (prefers-reduced-motion: reduce) { .board-glow i { animation: none; opacity: 0.7; } }

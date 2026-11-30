@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { sceneSrc } from '../assets';
+import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
 import { readyTally, startBlockReason, tensionOf, validateSeatName, type ConfigPatch } from '../game/engine';
@@ -360,5 +360,5 @@ function clockOfSafe(state: GameState): { text: string; ratio: number } | null {
 }
 
 function lobbyArt(): string {
-  return `<div class="backdrop" data-scene="lobby"><img class="backdrop-art" src="${sceneSrc('lobby')}" alt=""></div>`;
+  return backdropHtml('lobby');
 }
