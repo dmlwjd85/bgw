@@ -96,6 +96,6 @@ describe('대기실 준비와 나가기', () => {
     await host.endGame();
     await waitUntil(() => gone);
     expect(host.getState()).toBeNull();
-    expect(ended).toBe('게임이 끝났어요');
+    expect(ended).toBe('방장이 방을 닫았어요');
   });
 });

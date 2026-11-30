@@ -46,7 +46,6 @@ export default function Hub() {
     <main className="hub">
       <header className="hub-head">
         <UpdateButton />
-        <p className="hub-kicker">삼봉초 6학년</p>
         <h1>보드게임 월드</h1>
       </header>
       <div className="hub-grid">

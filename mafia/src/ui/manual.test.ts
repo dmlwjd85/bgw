@@ -39,8 +39,8 @@ describe('설명서 모달', () => {
     expect(html).toMatch(/추리왕/);
     expect(html).toMatch(/의심 표시/);
     expect(html).toMatch(/투표 완료/);
-    expect(html).toMatch(/게임 끝내기/);
-    expect(html).toMatch(/게임이 끝났어요/);
+    expect(html).toMatch(/방 나가기/);
+    expect(html).toMatch(/방장이 방을 닫았어요/);
     expect(html).toMatch(/기권/);
     expect(html).toContain('data-act="manual-close"');
   });

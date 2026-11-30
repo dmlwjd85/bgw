@@ -21,6 +21,7 @@ import {
 
 export { recommendRoles };
 import type {
+  BotLine,
   ActionResult,
   Dossier,
   GameState,
@@ -146,6 +147,11 @@ export function hydrateGameState(state: GameState): GameState {
   if (!Number.isInteger(state.public.nightCast)) state.public.nightCast = 0;
   if (!Number.isInteger(state.public.voteCast)) state.public.voteCast = 0;
   state.public.nextReady = padList(state.public.nextReady ?? [], SEAT_COUNT, false).map((v) => v === true);
+  state.public.botTalk = Array.isArray(state.public.botTalk)
+    ? state.public.botTalk.filter((line) => line && typeof line.text === 'string')
+    : state.public.botTalk && typeof state.public.botTalk === 'object'
+      ? Object.values(state.public.botTalk as Record<string, BotLine>).filter((line) => line && typeof line.text === 'string')
+      : [];
   return state;
 }
 
@@ -220,6 +226,7 @@ export function createRoom(code: string): GameState {
       revealedDirectives: null,
       suspectCounts: Array(SEAT_COUNT).fill(0),
       nextReady: Array(SEAT_COUNT).fill(false),
+      botTalk: [],
       guessScores: null,
       detectiveKings: null,
       config: defaultConfig(),

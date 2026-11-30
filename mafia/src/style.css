@@ -817,3 +817,155 @@ img { max-width: 100%; }
 .news .reveal-roles { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 0.6rem; font-size: 0.82rem; }
 .news .reveal-roles li { display: flex; justify-content: space-between; }
 .news .reveal-roles em { font-style: normal; color: #ffd36b; }
+
+/* ── 첫 화면·방 만들기: 글은 위(세로) 또는 왼쪽(가로), 단추는 아래 또는 오른쪽으로 비켜 배경 저택이 잘 보이게 ── */
+.title-screen.title-split {
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: none;
+  aspect-ratio: auto;
+  overflow: hidden;
+  display: grid;
+  place-items: stretch;
+  padding:
+    max(1rem, env(safe-area-inset-top, 0px))
+    max(1rem, env(safe-area-inset-right, 0px))
+    max(1rem, env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+}
+.title-split .vignette {
+  background: linear-gradient(180deg, rgba(5, 4, 8, 0.72) 0%, rgba(5, 4, 8, 0) 30%, rgba(5, 4, 8, 0) 62%, rgba(5, 4, 8, 0.8) 100%);
+}
+.title-head, .title-dock { position: relative; z-index: 4; min-width: 0; }
+.title-head { display: grid; gap: 0.35rem; align-content: start; text-align: center; }
+.title-head h1 {
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.1;
+  font-size: clamp(2.2rem, 11vw, 4.2rem);
+  text-shadow: 3px 3px 0 #000, 0 0 18px rgba(0, 0, 0, 0.8);
+}
+.title-head p:not(.eyebrow) { margin: 0; color: #e8dcc8; text-shadow: 2px 2px 0 #000; font-size: clamp(0.85rem, 3.6vw, 1rem); }
+.title-dock { display: grid; gap: 0.5rem; align-content: end; justify-items: center; }
+.title-dock.home-actions, .title-dock .mode-picks { width: min(280px, 100%); gap: 0.5rem; }
+.title-dock button { min-height: 44px; padding: 0.45rem 0.8rem; font-size: 1rem; }
+.title-dock .mode-picks button { gap: 0.1rem; padding: 0.4rem 0.7rem; }
+.title-dock .mode-picks button b { font-size: 1rem; }
+.title-dock .mode-picks button small { font-size: 0.72rem; }
+.title-dock :is(button):not(.primary) { background: rgba(14, 10, 14, 0.72); }
+.dock-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.dock-tools button { min-height: 36px; padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+.title-dock .mode { font-size: 0.75rem; }
+
+/* 세로: 제목은 위, 단추는 아래, 가운데는 비워 둔다 */
+@media (orientation: portrait) {
+  .title-screen.title-split { grid-template-rows: auto 1fr auto; }
+  .title-split .title-head { grid-row: 1; }
+  .title-split .title-dock { grid-row: 3; }
+}
+
+/* 가로: 제목은 왼쪽, 단추는 오른쪽, 가운데는 비워 둔다 */
+@media (orientation: landscape) {
+  .title-screen.title-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .title-split .vignette {
+    background: linear-gradient(90deg, rgba(5, 4, 8, 0.78) 0%, rgba(5, 4, 8, 0) 32%, rgba(5, 4, 8, 0) 66%, rgba(5, 4, 8, 0.8) 100%);
+  }
+  .title-split .title-head { grid-column: 1; text-align: left; justify-items: start; align-content: center; }
+  .title-split .title-dock { grid-column: 3; align-content: center; justify-items: end; }
+  .title-head h1 { font-size: clamp(2rem, 9vh, 4.6rem); }
+  .title-head p:not(.eyebrow) { font-size: clamp(0.8rem, 2.6vh, 1.05rem); max-width: 22em; }
+  .title-split .dock-tools { justify-content: flex-end; }
+  .title-split .title-dock .mode { text-align: right; }
+}
+/* 가로로 눕힌 폰: 높이가 낮으니 더 촘촘하게 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .title-dock button { min-height: 38px; padding: 0.3rem 0.7rem; }
+  .title-dock .mode-picks { gap: 0.35rem; }
+  .title-dock .mode-picks button small { display: none; }
+  .dock-tools button { min-height: 32px; }
+}
+.title-dock.home-actions { width: clamp(180px, 24vw, 260px); }
+.title-dock.home-actions button { width: 100%; }
+.title-dock .mode-picks { width: clamp(240px, 30vw, 340px); }
+@media (min-height: 700px) and (orientation: landscape) {
+  .title-dock button { font-size: clamp(1rem, 2.1vh, 1.35rem); min-height: clamp(44px, 6vh, 64px); }
+  .title-dock .mode-picks button b { font-size: clamp(1rem, 2.1vh, 1.35rem); }
+  .title-dock .mode-picks button small { font-size: clamp(0.72rem, 1.5vh, 0.95rem); }
+  .dock-tools button { font-size: clamp(0.85rem, 1.6vh, 1.05rem); }
+}
+/* 세로에서 단추 묶음은 가운데, 가로에서는 오른쪽 */
+@media (orientation: portrait) { .title-split .title-dock { justify-self: center; } }
+@media (orientation: landscape) { .title-split .title-dock { justify-self: end; } }
+
+/* ── 시험용 AI ── */
+.bot-controls { display: grid; gap: 0.35rem; margin-top: 0.6rem; }
+.bot-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.bot-buttons button { min-height: 38px; padding: 0.25rem 0.7rem; }
+.bot-chat {
+  position: absolute;
+  z-index: 6;
+  left: 1.2%;
+  bottom: 15%;
+  width: 17.6%;
+  display: grid;
+  gap: 0.3rem;
+  pointer-events: none;
+}
+.bot-chat p {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.55rem;
+  background: rgba(10, 7, 10, 0.82);
+  box-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000;
+  font-size: clamp(0.8rem, 1.9cqh, 1.25rem);
+  animation: chat-in 0.25s steps(3, end);
+}
+.bot-chat img { width: 1.6em; height: 1.6em; }
+.bot-chat b { color: var(--candle-hot); font-weight: 400; white-space: nowrap; }
+.bot-chat span { color: #f2e6d4; }
+@keyframes chat-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 폰: 내 화면 안의 대화 목록 */
+.screen-player .bot-chat, .player-split .bot-chat, [data-player-slot] .bot-chat {
+  position: static;
+  width: auto;
+  margin: 0.3rem 0;
+}
+.screen-player .bot-chat p, [data-player-slot] .bot-chat p { font-size: 0.85rem; }
+.seat-card { position: relative; }
+.talk-bubble {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 9.5em;
+  padding: 0.25rem 0.45rem;
+  font-style: normal;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: #1a120c;
+  background: #f5ead6;
+  box-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000;
+  white-space: normal;
+  pointer-events: none;
+  animation: chat-in 0.25s steps(3, end);
+}
+.talk-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  border: 5px solid transparent;
+  border-top-color: #f5ead6;
+  transform: translateX(-50%);
+}
+@media (prefers-reduced-motion: reduce) { .bot-chat p, .talk-bubble { animation: none; } }

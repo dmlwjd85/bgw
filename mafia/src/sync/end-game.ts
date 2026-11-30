@@ -2,10 +2,10 @@
 export const HOST_CODE_KEY = 'mafia-host-code';
 
 /** 방이 지워진 뒤 학생 폰에 보이는 짧은 안내. */
-export const ROOM_ENDED = '게임이 끝났어요';
+export const ROOM_ENDED = '방장이 방을 닫았어요';
 
 export const END_GAME_CONFIRM =
-  '이 게임을 끝낼까요? 방이 사라지고 학생 화면도 처음 화면으로 돌아갑니다.';
+  '방에서 나갈까요? 방장이 나가면 방이 없어지고 모든 참가자가 처음 화면으로 돌아갑니다.';
 
 export function clearHostRestore() {
   try {

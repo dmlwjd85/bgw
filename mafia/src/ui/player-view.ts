@@ -17,7 +17,7 @@ import {
   onNameTyped,
   shownSeatName,
 } from './name-commit';
-import { boardPocket, guessBoardHtml, suspectMarksHtml, voteHtml } from './markup';
+import { boardPocket, botChatHtml, guessBoardHtml, suspectMarksHtml, voteHtml } from './markup';
 import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
@@ -562,11 +562,20 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const marks = suspectMarksHtml(pub, index);
     return `<button type="button" class="seat-card ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
       ${marks}
+      ${bubbleFor(index)}
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
       <img src="${seatIcon(seat, index)}" alt="">
       <span>${esc(seat.name)}</span>
       ${gone ? '<small>떠남</small>' : ''}
     </button>`;
+  }
+
+  /** 방금 말한 AI 카드 위의 말풍선(8초). */
+  function bubbleFor(index: number): string {
+    if (!pub) return '';
+    const last = [...(pub.botTalk ?? [])].reverse().find((line) => line.seat === index);
+    if (!last || Date.now() - last.at > 8000 || !last.key.endsWith(`:${pub.day}`)) return '';
+    return `<i class="talk-bubble">${esc(last.text)}</i>`;
   }
 
   function cardTappable(index: number): boolean {
@@ -616,8 +625,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** TV 없이 폰만으로 해도 알 수 있게, 아침 결과·표 결과·승패 자막을 내 화면에도 보여 준다. */
   function newsHtml(): string {
     if (!pub) return '';
-    const show = pub.phase === 'morning' || pub.phase === 'day' || pub.phase === 'reveal' || pub.phase === 'roulette' || pub.phase === 'ended';
+    const show = pub.phase === 'morning' || pub.phase === 'day' || pub.phase === 'vote' || pub.phase === 'reveal' || pub.phase === 'roulette' || pub.phase === 'ended';
     if (!show) return '';
+    if (pub.phase === 'vote') return botChatHtml(pub, 3);
     const source =
       pub.phase === 'ended'
         ? [pub.caption, pub.winReason]
@@ -633,8 +643,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             .map((row) => `<li><span>${esc(pub!.seats[row.seat]?.name ?? '')}</span><em>${esc(roleName(row.role))}</em></li>`)
             .join('')}</ul>`
         : '';
-    if (!lines && !votes && !roles) return '';
-    return `<section class="news" data-news>${lines}${votes}${roles}</section>`;
+    const chat = botChatHtml(pub, 4);
+    if (!lines && !votes && !roles) return chat;
+    return `<section class="news" data-news>${lines}${votes}${roles}</section>${chat}`;
   }
 
   function guideLine(): string {
@@ -736,7 +747,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function codeForm(): string {
-    return `<header class="player-top"><p>학생 입장</p><h1>방 코드</h1></header>
+    return `<header class="player-top"><p>입장</p><h1>방 코드</h1></header>
       <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 코드" placeholder="숫자 4자리">
       <button class="primary big" data-act="enter-code">들어가기</button>
       ${manualButtonHtml()}

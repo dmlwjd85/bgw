@@ -41,7 +41,7 @@ describe('게임 끝내기', () => {
     expect(isRoomGone(null)).toBe(true);
     expect(isRoomGone(undefined)).toBe(true);
     expect(isRoomGone({ phase: 'lobby' })).toBe(false);
-    expect(ROOM_ENDED).toBe('게임이 끝났어요');
+    expect(ROOM_ENDED).toBe('방장이 방을 닫았어요');
   });
 
   it('가짜 RTDB에서 방 루트를 지우면 비밀과 개인 문서도 사라진다', () => {

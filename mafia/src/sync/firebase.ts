@@ -1,3 +1,4 @@
+import { addBot, clearBots, runBots } from '../game/bots';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, type Database } from 'firebase/database';
@@ -179,6 +180,23 @@ export class FirebaseHost implements HostHandle {
     this.seatUids[seat] = null;
     this.state = releaseSeat(this.state, seat);
     if (uid) void this.forgetPlayer(this.state.public.roomCode, uid);
+    this.enqueue();
+  }
+
+  addBot(): void {
+    if (!this.state) return;
+    const res = addBot(this.state);
+    if (res.error) {
+      this.tell(res.error);
+      return;
+    }
+    this.state = res.state;
+    this.enqueue();
+  }
+
+  clearBots(): void {
+    if (!this.state) return;
+    this.state = clearBots(this.state);
     this.enqueue();
   }
 
@@ -556,7 +574,8 @@ export class FirebaseHost implements HostHandle {
     if (!this.state) return;
     try {
       hydrateGameState(this.state);
-      const next = tick(this.state, Date.now(), () => Math.random());
+      const now = Date.now();
+      const next = runBots(tick(this.state, now, () => Math.random()), now);
       if (next === this.state) return;
       this.state = next;
       this.enqueue();

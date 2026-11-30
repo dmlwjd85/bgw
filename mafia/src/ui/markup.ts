@@ -218,6 +218,25 @@ export function stageFrame(inner: string, pub: PublicState, now: number, dark: b
     <div class="scan"></div>
     <div class="vignette"></div>
     <div class="scene-grid">${inner}</div>
+    ${botChatHtml(pub)}
     ${rosterHtml(pub)}
   </div>`;
+}
+
+/** 이번 날의 AI 대화. 아침·낮·투표·결과에서 최근 줄만 보인다. */
+export function botChatLines(pub: PublicState, max = 5): { seat: number; name: string; text: string }[] {
+  const talking = pub.phase === 'morning' || pub.phase === 'day' || pub.phase === 'vote' || pub.phase === 'ended';
+  if (!talking) return [];
+  const lines = (pub.botTalk ?? []).filter((line) =>
+    pub.phase === 'ended' ? line.key.startsWith('ended:') : !line.key.startsWith('ended:') && line.key.endsWith(`:${pub.day}`),
+  );
+  return lines.slice(-max).map((line) => ({ seat: line.seat, name: pub.seats[line.seat]?.name ?? `${line.seat + 1}번`, text: line.text }));
+}
+
+export function botChatHtml(pub: PublicState, max = 5): string {
+  const lines = botChatLines(pub, max);
+  if (!lines.length) return '';
+  return `<section class="bot-chat" data-bot-chat aria-label="AI 대화">
+    ${lines.map((line) => `<p><img src="${seatIcon(pub.seats[line.seat], line.seat)}" alt=""><b>${esc(line.name)}</b><span>${esc(line.text)}</span></p>`).join('')}
+  </section>`;
 }

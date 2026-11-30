@@ -66,20 +66,20 @@ export function boot(root: HTMLElement) {
 }
 
 function homeHtml(): string {
-  return `<section class="title-screen scene-lobby" data-scene="lobby">
+  return `<section class="title-screen title-split scene-lobby" data-scene="lobby">
     ${backdropHtml('lobby')}
     <canvas class="rain" data-rain aria-hidden="true"></canvas>
     <div class="flash" data-flash></div>
     <div class="scan"></div>
     <div class="vignette"></div>
-    <div class="title-copy">
-      <p class="eyebrow">삼봉초 6학년 · 최대 15명</p>
+    <header class="title-head">
+      <p class="eyebrow">최대 15명 · 한 사람 한 기기</p>
       <h1>우리 반<br>마피아</h1>
-      <p>비 오는 밤, 언덕 위 저택. 방장은 진행자·참가자·마스터 중 하나로 함께하고, 직업은 자기 기기에서만 봅니다.</p>
-      <div class="home-actions">
-        <button class="primary big" data-act="go-host">방 만들기 (방장)</button>
-        <button class="big" data-act="go-play">학생 입장</button>
-      </div>
+      <p>비 오는 밤, 언덕 위 저택. 직업은 내 기기에서만 봅니다.</p>
+    </header>
+    <div class="title-dock home-actions">
+      <button class="primary" data-act="go-host">방 만들기</button>
+      <button data-act="go-play">입장하기</button>
     </div>
   </section>`;
 }
