@@ -80,7 +80,10 @@ export interface JudgedDirective {
 
 export interface RoulettePublic {
   step: 'spin' | 'shot' | 'dark' | 'done';
+  /** 총이 멈춘 뒤에만 채운다. */
   victim: number | null;
+  /** 탁자에 앉은 그림자 수(그때 살아 있던 마피아 수). */
+  count?: number;
 }
 
 export interface PublicState {
@@ -261,7 +264,8 @@ export interface PrivateState {
   canAct: boolean;
   actKind: 'none' | 'kill' | 'protect' | 'investigate' | 'vote' | 'ack';
   fellows: FellowView[];
-  directive: { text: string; status: DirectiveStatus } | null;
+  /** fails: 지금까지 어긴 지령 수. 두 번째마다 룰렛이 돈다. */
+  directive: { text: string; status: DirectiveStatus; fails?: number } | null;
   pick: number | null;
   /** 밤 확인 시각. 없으면 아직 확인 전. */
   ack: number | null;

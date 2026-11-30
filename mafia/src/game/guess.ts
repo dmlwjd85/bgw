@@ -60,7 +60,8 @@ export function guessScoresFromLog(
  * 마을을 떠난 주민도, 살아 있을 때 고른 밤만 세어 자격이 있다.
  */
 export function pickDetectiveKings(winner: Winner | null | undefined, scores: GuessScorePublic[]): number[] {
-  if (winner !== 'town') return [];
+  // 어느 쪽이 이겨도 가장 많이 맞힌 주민이 MVP 추리왕이다.
+  if (!winner) return [];
   let max = 0;
   for (const row of scores) max = Math.max(max, row.total);
   if (max <= 0) return [];

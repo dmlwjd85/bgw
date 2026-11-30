@@ -141,7 +141,7 @@ describe('시험용 AI', () => {
   });
 
   it('대사 묶음마다 빈 줄이 없고, 성격마다 고유한 말투가 있다', () => {
-    const pools = [LINES.firstNight(), LINES.morningDeath('가 님'), LINES.accuse('가 님'), LINES.defend('가 님'), LINES.defendHeavy(3), LINES.unsure()];
+    const pools = [LINES.hello(), LINES.morningDeath('가 님'), LINES.accuse('가 님'), LINES.defend('가 님'), LINES.defendHeavy(3), LINES.unsure()];
     for (const pool of pools) {
       expect(pool.all.length).toBeGreaterThan(3);
       for (const persona of PERSONAS) for (const text of drawPool(pool, persona)) expect(text.trim().length).toBeGreaterThan(1);

@@ -55,7 +55,7 @@ export const LIMITS = {
 
 const REVEAL_MS = 800;
 const REVEAL_HOLD_MS = 1500;
-const ROULETTE_SPIN_MS = 2200;
+const ROULETTE_SPIN_MS = 5200;
 const ROULETTE_SHOT_MS = 700;
 const ROULETTE_DARK_MS = 1300;
 
@@ -569,7 +569,11 @@ function isLiving(state: GameState, seat: number): boolean {
   return !!row && row.joined && row.alive;
 }
 
-export function startGame(state: GameState, rng: () => number, now: number): ActionResult {
+/**
+ * 게임을 시작한다. 직업을 나눈 뒤 첫 낮 토론부터 한다(역할 확인 → 낮 토론 → 투표 → 밤 → 낮 …).
+ * startAt 'night'은 밤 처리만 따로 시험할 때 쓰는 옛 흐름이다.
+ */
+export function startGame(state: GameState, rng: () => number, now: number, startAt: 'day' | 'night' = 'day'): ActionResult {
   const blocked = startBlockReason(state);
   if (blocked) return { state, error: blocked };
   const next = clone(ensureIcons(state));
@@ -602,7 +606,14 @@ export function startGame(state: GameState, rng: () => number, now: number): Act
   next.public.voteCast = 0;
   next.public.nightCast = 0;
   next.secret.directive = createDirective(next, rng);
-  beginNight(next, now);
+  if (startAt === 'night') beginNight(next, now);
+  else {
+    enterDay(next, now);
+    // 첫 낮에는 직업 카드를 확인할 시간을 더 준다.
+    next.public.phaseDurationMs += FIRST_DAY_EXTRA_MS;
+    next.public.phaseEndsAt = now + next.public.phaseDurationMs;
+    next.public.caption = '직업을 확인하고, 낮 토론을 시작하세요.';
+  }
   refreshRoster(next);
   return { state: next };
 }
@@ -616,9 +627,11 @@ function livingSeatsJoined(state: GameState): number[] {
 }
 
 /** 첫 밤에는 직업 카드를 먼저 확인하므로 시간을 더 준다. */
+/** 낮 동안 TV와 폰에 띄우는 안내. */
+export const DAY_SUBCAPTION = '테이블 위에서 의심 가는 사람을 찍으세요.';
 export const FIRST_NIGHT_EXTRA_MS = 20000;
-/** 첫날 밤에는 마피아가 골라도 아무도 사라지지 않는다. */
-export const FIRST_MORNING_TEXT = '첫날 밤은 아무도 사라지지 않습니다. 오늘 낮부터 찾아보세요.';
+/** 게임은 낮 토론부터 시작한다. 첫 낮에는 직업 카드를 볼 시간을 더한다. */
+export const FIRST_DAY_EXTRA_MS = 20000;
 function nightMs(state: GameState): number {
   return state.public.config.nightStepSeconds * 1000;
 }
@@ -631,7 +644,7 @@ function beginNight(state: GameState, now: number) {
   state.public.nightStep = 'all';
   state.public.caption = NIGHT_CAPTION;
   state.public.subcaption =
-    state.public.day === 1 ? '내 직업 카드를 확인하고 한 명을 고른 뒤 확인하세요. 첫날 밤에는 아무도 사라지지 않습니다.' : '각자 폰에서 한 명을 고른 뒤 확인하세요.';
+    state.public.day === 1 ? '먼저 폰에서 내 직업 카드를 확인하고, 한 명을 고른 뒤 확인을 누르세요.' : '쉿… 각자 폰에서 한 명을 고른 뒤 확인하세요.';
   state.public.phaseDurationMs = nightLengthMs(state);
   state.public.phaseEndsAt = now + nightLengthMs(state);
   state.public.roulette = null;
@@ -796,9 +809,7 @@ function resolveNight(state: GameState, rng: () => number) {
   const mafiaSeats = livingMafia(state);
   const doctorSeats = living(state).filter((seat) => state.secret.roles[seat] === 'doctor');
   const policeSeats = living(state).filter((seat) => state.secret.roles[seat] === 'police');
-  // 첫날 밤에는 아무도 사라지지 않는다. 적어도 첫 낮 토론과 투표는 모두가 함께한다.
-  const firstNight = state.public.day === 1;
-  const chosen = firstNight ? null : resolveMafiaTarget(state.secret.picks, mafiaSeats, alive, rng);
+  const chosen = resolveMafiaTarget(state.secret.picks, mafiaSeats, alive, rng);
   state.secret.resolvedTarget = chosen;
   const saved = doctorSavedTarget(state.secret.picks, doctorSeats, state.secret.doctorLast, chosen, alive);
   const found = policeInvestigations(state.secret.picks, policeSeats, state.secret.roles, alive, state.public.day);
@@ -816,8 +827,6 @@ function resolveNight(state: GameState, rng: () => number) {
   writeNightLogs(state, alive);
   for (const seat of doctorSeats) {
     const pick = state.secret.picks[seat];
-    // 첫날 밤의 보호는 쓰이지 않으니, 둘째 밤에 같은 사람을 지켜도 막지 않는다.
-    if (firstNight) continue;
     if (pick == null || state.secret.doctorLast[seat] === pick) continue;
     state.secret.doctorLast[seat] = pick;
   }
@@ -825,7 +834,7 @@ function resolveNight(state: GameState, rng: () => number) {
     state.public.seats[chosen].alive = false;
     state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
   } else {
-    state.public.morningText = firstNight ? FIRST_MORNING_TEXT : '아무도 사라지지 않았습니다.';
+    state.public.morningText = '아무도 사라지지 않았습니다.';
   }
   state.public.outcome = state.public.morningText;
   state.secret.pendingWin = evaluateWinner(state);
@@ -887,7 +896,7 @@ function enterDay(state: GameState, now: number): GameState {
   state.public.phase = 'day';
   state.public.nightStep = null;
   state.public.caption = '낮이 되었습니다. 서로 이야기하세요.';
-  state.public.subcaption = '시간이 줄수록 저택이 어두워집니다. 자리를 눌러 의심을 표시하세요.';
+  state.public.subcaption = DAY_SUBCAPTION;
   state.public.phaseDurationMs = state.public.config.daySeconds * 1000;
   state.public.phaseEndsAt = now + state.public.phaseDurationMs;
   state.public.voteCounts = null;
@@ -1071,9 +1080,10 @@ function beginRoulette(state: GameState, now: number, rng: () => number): GameSt
   state.public.phase = 'roulette';
   state.public.phaseEndsAt = null;
   state.public.nightStep = null;
-  state.public.roulette = { step: 'spin', victim };
-  state.public.caption = `${seatName(state, victim)} 님이 저택 한가운데로 불려 나옵니다.`;
-  state.public.subcaption = '탄창이 돌아갑니다.';
+  // 누가 걸릴지는 총이 멈출 때까지 숨긴다. 탁자에는 살아 있는 마피아 수만큼 그림자가 앉는다.
+  state.public.roulette = { step: 'spin', victim: null, count: pool.length };
+  state.public.caption = '마피아가 지령을 두 번 어겼습니다. 러시안 룰렛!';
+  state.public.subcaption = `그림자 ${pool.length}명이 탁자에 앉았습니다. 총이 돕니다…`;
   return state;
 }
 
@@ -1082,18 +1092,16 @@ function advanceRoulette(state: GameState, now: number, rng: () => number): Game
     const victim = state.secret.rouletteVictim;
     if (victim != null && state.public.seats[victim]) state.public.seats[victim].alive = false;
     state.secret.rouletteStep = 1;
-    state.public.roulette = { step: 'shot', victim };
-    state.public.caption = '짧은 소리가 울립니다.';
-    state.public.subcaption = '';
+    state.public.roulette = { step: 'shot', victim, count: state.public.roulette?.count ?? 1 };
+    state.public.caption = '탕!';
+    state.public.subcaption = victim != null ? `${seatName(state, victim)} 님이 쓰러졌습니다. 마피아였습니다.` : '';
     state.secret.beatAt = now + ROULETTE_SHOT_MS;
     refreshRoster(state);
     return state;
   }
   if (state.secret.rouletteStep === 1) {
     state.secret.rouletteStep = 2;
-    state.public.roulette = { step: 'dark', victim: state.secret.rouletteVictim };
-    state.public.caption = '';
-    state.public.subcaption = '';
+    state.public.roulette = { step: 'dark', victim: state.secret.rouletteVictim, count: state.public.roulette?.count ?? 1 };
     state.secret.beatAt = now + ROULETTE_DARK_MS;
     return state;
   }
@@ -1103,7 +1111,7 @@ function advanceRoulette(state: GameState, now: number, rng: () => number): Game
 function finishRoulette(state: GameState, now: number, rng: () => number): GameState {
   state.secret.rouletteStep = 3;
   state.secret.beatAt = null;
-  state.public.roulette = { step: 'done', victim: state.secret.rouletteVictim };
+  state.public.roulette = { step: 'done', victim: state.secret.rouletteVictim, count: state.public.roulette?.count ?? 1 };
   refreshRoster(state);
   const win = evaluateWinner(state);
   if (win) {
@@ -1272,7 +1280,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     actKind,
     fellows: showMafia ? fellowViews(state) : [],
     directive: showMafia && state.secret.directive
-      ? { text: state.secret.directive.text, status: state.secret.directive.status }
+      ? { text: state.secret.directive.text, status: state.secret.directive.status, fails: state.secret.failCount }
       : null,
     pick: alive ? state.secret.picks[seat] : null,
     ack: alive ? state.secret.acks[seat] : null,

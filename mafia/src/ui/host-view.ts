@@ -63,6 +63,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let notice = '';
   let lastScene = '';
   let lastRoulette = '';
+  let lastTvPhase = '';
+  let lastAlive = 0;
   let lastBackdrop = '';
   let lastNarration = '';
   const nameDrafts = new Map<number, string>();
@@ -505,6 +507,16 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       audio.setScene(scene);
       if (phase === 'night') audio.creak();
     }
+    // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 총소리와 섬광.
+    const aliveNow = state.public.alive;
+    if (lastTvPhase === 'night' && phase === 'morning' && aliveNow < lastAlive) {
+      audio.gunshot();
+      const flash = el.querySelector<HTMLElement>('[data-flash]');
+      flash?.classList.add('is-on');
+      window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 200);
+    }
+    lastTvPhase = phase;
+    lastAlive = aliveNow;
     const roulette = state.public.roulette?.step ?? '';
     if (roulette !== lastRoulette) {
       if (roulette === 'spin') audio.startCylinder();

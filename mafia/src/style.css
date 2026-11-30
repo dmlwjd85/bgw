@@ -1078,3 +1078,102 @@ img { max-width: 100%; }
   .me-head .step-track li { padding: 0.15rem 0; }
   .me-name img { width: 20px; height: 20px; }
 }
+
+/* ── 무시무시한 연출: 밤의 경고, 유령 선고, 의심 경고창 ── */
+.omen {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-content: center; justify-items: center; gap: 0.9rem;
+  padding: 1.5rem; text-align: center; cursor: pointer;
+  animation: omen-in 0.5s steps(5, end);
+}
+.omen p { margin: 0; text-shadow: 3px 3px 0 #000; word-break: keep-all; }
+.omen-big { font-size: clamp(1.7rem, 7.5vmin, 3.6rem); line-height: 1.35; }
+.omen-mid { font-size: clamp(1.15rem, 5vmin, 2.2rem); line-height: 1.5; }
+.omen-sub { font-size: clamp(0.85rem, 3.2vmin, 1.2rem); color: #c9b7a8; }
+.omen-night {
+  background: radial-gradient(ellipse at 50% 45%, rgba(70, 0, 0, 0.9) 0%, rgba(8, 0, 2, 0.97) 70%);
+  color: #ff5a48;
+}
+.omen-night .omen-big { animation: omen-shake 0.16s steps(2) infinite, omen-flicker 2.2s steps(1) infinite; letter-spacing: 0.04em; }
+.omen-ghost {
+  background: radial-gradient(ellipse at 50% 40%, rgba(70, 70, 76, 0.94) 0%, rgba(10, 10, 12, 0.98) 75%);
+  color: #e6e6ea; filter: grayscale(1);
+}
+.omen-ghost .omen-big { font-size: clamp(2.6rem, 13vmin, 6rem); animation: omen-flicker 2.6s steps(1) infinite; }
+.omen-ghost .omen-mid b { color: #fff; font-weight: 400; font-size: 1.35em; text-shadow: 0 0 14px #fff, 3px 3px 0 #000; }
+@keyframes omen-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes omen-shake { 0% { transform: translate(-1px, 0); } 100% { transform: translate(1px, 1px); } }
+@keyframes omen-flicker { 0%, 100% { opacity: 1; } 43% { opacity: 1; } 45% { opacity: 0.35; } 48% { opacity: 1; } 71% { opacity: 0.55; } 73% { opacity: 1; } }
+.omen-pop {
+  position: fixed; z-index: 78; left: 50%; top: max(12px, env(safe-area-inset-top, 0px)); transform: translateX(-50%);
+  width: min(92vw, 420px); padding: 0.7rem 0.9rem; display: grid; gap: 0.2rem; text-align: center; cursor: pointer;
+  background: #5a0d0a; color: #fff;
+  box-shadow: 4px 0 0 #ffcf5a, -4px 0 0 #ffcf5a, 0 4px 0 #ffcf5a, 0 -4px 0 #ffcf5a, 0 0 28px rgba(255, 60, 40, 0.8);
+  animation: omen-shake 0.14s steps(2) 12, omen-in 0.3s steps(3, end);
+}
+.omen-pop b { font-size: 1.35rem; color: #ffd36b; font-weight: 400; }
+.omen-pop span { font-size: 0.95rem; word-break: keep-all; }
+/* TV의 밤 자막도 붉고 떨리게 */
+.scene-night .narration .caption { color: #ff6a55; animation: omen-flicker 2.4s steps(1) infinite; }
+
+/* ── 마피아 지령 카드 ── */
+.directive-card {
+  display: grid; gap: 0.3rem; padding: 0.6rem 0.7rem; text-align: left;
+  background: #2a0606; color: #ffe9d8;
+  box-shadow: 3px 0 0 #d2453a, -3px 0 0 #d2453a, 0 3px 0 #d2453a, 0 -3px 0 #d2453a;
+}
+.directive-card p { margin: 0; word-break: keep-all; }
+.dc-title { color: #ff6a55; font-size: 0.9rem; }
+.dc-text { font-size: 1.08rem; line-height: 1.35; color: #fff; }
+.dc-warn { font-size: 0.82rem; line-height: 1.4; color: #ffc9b8; }
+.dc-warn b { color: #ffd36b; font-weight: 400; }
+.dc-count { font-size: 0.8rem; color: #e8c9a8; }
+.dc-count b { color: #fff; font-weight: 400; font-size: 1.1em; }
+.dc-count em { font-style: normal; color: #ff6a55; }
+.directive-card.is-last { animation: dc-pulse 0.9s steps(2) infinite; }
+@keyframes dc-pulse { 50% { box-shadow: 3px 0 0 #ffd36b, -3px 0 0 #ffd36b, 0 3px 0 #ffd36b, 0 -3px 0 #ffd36b; } }
+
+/* ── 러시안 룰렛 장면: 그림자들이 앉은 탁자, 가운데에서 도는 총 ── */
+.roulette-scene { position: relative; width: min(100%, 420px); aspect-ratio: 5 / 4; margin: 0.4rem auto; container-type: size; }
+.rt-table {
+  position: absolute; left: 50%; top: 50%; width: 58%; height: 54%; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, #4a2c1c 0%, #2a170f 62%, #140a07 100%);
+  box-shadow: 0 0 0 4px #5e3c24, 0 0 0 8px #24150e, 0 0 40px rgba(180, 30, 20, 0.45);
+}
+.shade { position: absolute; width: 17cqmin; transform: translate(-50%, -50%); display: grid; justify-items: center; font-style: normal; }
+.shade svg { width: 100%; fill: #050305; filter: drop-shadow(0 0 6px rgba(255, 60, 40, 0.55)); }
+.shade b { position: absolute; top: 100%; white-space: nowrap; font-weight: 400; font-size: clamp(0.8rem, 5cqmin, 1.3rem); color: #ffd36b; text-shadow: 2px 2px 0 #000; }
+.shade.is-hit svg { fill: #6e0a08; filter: drop-shadow(0 0 12px rgba(255, 40, 30, 0.95)); }
+.is-dark .shade.is-hit svg, .is-done .shade.is-hit svg { opacity: 0.6; transform: rotate(78deg); transition: transform 0.5s steps(4), opacity 0.5s; }
+.rt-gun {
+  position: absolute; left: 50%; top: 50%; height: 44cqmin; width: auto;
+  transform: translate(-50%, -50%) rotate(var(--aim, 0deg));
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.8));
+}
+.is-spin .rt-gun { animation: gun-spin 0.55s linear infinite; }
+@keyframes gun-spin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+.rt-flash { position: absolute; inset: -20%; pointer-events: none; background: radial-gradient(circle, rgba(255, 244, 210, 0.95) 0%, rgba(255, 120, 40, 0.5) 30%, transparent 62%); opacity: 0; }
+.is-shot .rt-flash { animation: rt-bang 0.7s steps(5, end); }
+@keyframes rt-bang { 0% { opacity: 1; } 100% { opacity: 0; } }
+.board-roulette { position: relative; z-index: 1; grid-row: 1; display: grid; grid-template-rows: minmax(0, 1fr) auto; place-items: center; padding: 0.5rem; min-height: 0; }
+.board-roulette .roulette-scene { width: auto; height: 100%; max-width: 100%; margin: 0; }
+.board-roulette-cap { margin: 0; display: grid; gap: 0.15rem; text-align: center; padding: 0.4rem 0.6rem; background: rgba(10, 4, 4, 0.85); }
+.board-roulette-cap b { font-weight: 400; font-size: clamp(1rem, 4.5vmin, 1.6rem); color: #ff6a55; }
+.board-roulette-cap span { font-size: clamp(0.8rem, 3vmin, 1.05rem); }
+.king-banner small { font-size: 0.7em; padding: 0 0.3em; margin-right: 0.2em; background: #ffd36b; color: #1a120c; }
+@media (prefers-reduced-motion: reduce) {
+  .omen-night .omen-big, .omen-ghost .omen-big, .omen-pop, .directive-card.is-last, .scene-night .narration .caption { animation: none; }
+  .is-spin .rt-gun { animation-duration: 2.4s; }
+}
+/* 탁자 칸 안의 룰렛: 칸 크기에 맞춰 줄이고, 자막은 아래에 겹쳐 둔다 */
+.board-roulette { container-type: size; display: grid; grid-template-rows: none; place-items: center; }
+.board-roulette .roulette-scene { width: min(94cqw, calc((100cqh - 5rem) * 1.25)); height: auto; aspect-ratio: 5 / 4; margin: 0 0 4rem; }
+.board-roulette-cap { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; }
+.board-roulette-cap b, .board-roulette-cap span { white-space: normal; word-break: keep-all; }
+/* 직업 카드를 읽는 동안에는 내 화면을 넉넉하게 */
+.split.is-gate .split-me, .split.is-card .split-me { max-height: 74svh; }
+.split.is-gate .split-board, .split.is-card .split-board { min-height: 24svh; }
+@media (orientation: landscape) and (min-width: 520px) {
+  .split.is-gate .split-me, .split.is-card .split-me { max-height: none; }
+  .split.is-gate .split-board, .split.is-card .split-board { min-height: 0; }
+}

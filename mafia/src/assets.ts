@@ -21,6 +21,7 @@ export const ART = {
     morning: art('morning-hall.webp'),
     roulette: art('roulette-room.webp'),
   },
+  revolver: art('revolver.webp'),
   font: `${base}fonts/neodgm.woff2`,
   icons: [
     asset('seat-1.webp'),

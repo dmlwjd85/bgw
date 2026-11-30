@@ -17,11 +17,11 @@ import {
   onNameTyped,
   shownSeatName,
 } from './name-commit';
-import { boardPocket, botChatHtml, guessBoardHtml, suspectMarksHtml, voteHtml } from './markup';
+import { boardPocket, botChatHtml, guessBoardHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
 import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
-import { esc, phaseLabel } from './text';
+import { esc, nightNumber, phaseLabel } from './text';
 import { canAgreeNext, clockOf, nextAgreeTally } from '../game/engine';
 
 /** 이 단계가 되면 폰을 깨운다. */
@@ -46,6 +46,40 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let holdTimer = 0;
   let lastScene = '';
   let roleSeenKey = '';
+  /** 화면 전체를 덮는 연출(밤의 경고·유령 선고)과 작은 경고창. 시간이 지나거나 누르면 사라진다. */
+  let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
+  let omenTimer = 0;
+  let wasDanger = false;
+  function showOmen(kind: 'night' | 'ghost' | 'danger', ms: number) {
+    // 유령 선고는 다른 연출에 덮이지 않는다.
+    if (omen?.kind === 'ghost' && kind !== 'ghost' && omen.until > Date.now()) return;
+    omen = { kind, until: Date.now() + ms };
+    window.clearTimeout(omenTimer);
+    omenTimer = window.setTimeout(() => {
+      omen = null;
+      draw();
+    }, ms + 30);
+  }
+  function omenHtml(): string {
+    if (!omen || omen.until <= Date.now()) return '';
+    if (omen.kind === 'night') {
+      return `<div class="omen omen-night" data-omen="night" data-act="omen-close" role="alert">
+        <p class="omen-big">마피아가 희생자를<br>물색하고 있습니다…</p>
+        <p class="omen-sub">쉿. 소리 내지 말고, 각자 화면만 보세요.</p>
+      </div>`;
+    }
+    if (omen.kind === 'ghost') {
+      return `<div class="omen omen-ghost" data-omen="ghost" data-act="omen-close" role="alert">
+        <p class="omen-big">쉿…</p>
+        <p class="omen-mid">당신은 이제 아무 말도 하지 못하는<br><b>유령</b>입니다….</p>
+        <p class="omen-sub">말하거나 손짓하면 안 됩니다. 조용히 지켜보세요.</p>
+      </div>`;
+    }
+    return `<div class="omen-pop" data-omen="danger" data-act="omen-close" role="alert">
+      <b>위험합니다!</b>
+      <span>내 아이콘에 의심 마크가 ${pub?.suspectCounts?.[self?.seat ?? -1] ?? 3}개입니다. 의심을 털어 내세요.</span>
+    </div>`;
+  }
   const seenRole = () => {
     try {
       return sessionStorage.getItem('mafia-role-seen') ?? '';
@@ -102,6 +136,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.view === 'self' || target.dataset.view === 'board') {
       face = target.dataset.view;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'omen-close') {
+      omen = null;
+      window.clearTimeout(omenTimer);
       draw();
       return;
     }
@@ -251,8 +291,36 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
     const turned = pub != null && pub.phase !== state.phase && ALERT_PHASES.includes(state.phase);
+    const prev = pub;
     pub = state;
     if (turned) window.setTimeout(alertPhase, 0);
+    if (self?.joined && prev) {
+      const seat = self.seat;
+      const iDied = prev.seats[seat]?.alive === true && state.seats[seat]?.alive === false && state.phase !== 'lobby';
+      // 밤이 끝나는 순간 누군가 사라졌으면 총소리.
+      const nightKill = prev.phase === 'night' && state.phase === 'morning' && state.alive < prev.alive;
+      const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
+      if ((nightKill || rouletteShot) && !phoneMuted) audio.gunshot();
+      if (iDied) {
+        try {
+          navigator.vibrate?.([400, 120, 400, 120, 700]);
+        } catch {
+          /* 진동을 지원하지 않는 기기 */
+        }
+        showOmen('ghost', 9000);
+      } else if (prev.phase !== 'night' && state.phase === 'night' && state.seats[seat]?.alive) showOmen('night', 3600);
+      // 의심 마크가 3개 이상으로 올라선 순간 한 번 경고한다.
+      const danger = state.seats[seat]?.alive === true && (state.phase === 'day' || state.phase === 'vote') && (state.suspectCounts?.[seat] ?? 0) >= 3;
+      if (danger && !wasDanger) {
+        try {
+          navigator.vibrate?.([120, 60, 120]);
+        } catch {
+          /* 진동을 지원하지 않는 기기 */
+        }
+        showOmen('danger', 5000);
+      }
+      wasDanger = danger;
+    }
     busy = false;
     const publicName = self ? state.seats[self.seat]?.name ?? '' : '';
     nameUi = onNamePublic(nameUi, publicName);
@@ -317,7 +385,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function needsRoleCheck(): boolean {
     if (!pub || !self || !self.joined || self.spectate || !self.role) return false;
-    if (pub.phase !== 'night' || pub.day !== 1) return false;
+    if ((pub.phase !== 'day' && pub.phase !== 'night') || pub.day !== 1) return false;
     return seenRole() !== gameKey();
   }
 
@@ -427,7 +495,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
-    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${manualDialogHtml()}`;
+    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${omenHtml()}${manualDialogHtml()}`;
     if (lastScene && lastScene !== key) runMosaic(el);
     lastScene = key;
     mountRain(el.querySelector('canvas[data-rain]'), key);
@@ -466,10 +534,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function splitView(): string {
     if (!pub || !self) return '';
     const gate = needsRoleCheck();
-    return `<div class="split" data-split>
+    // 직업 카드를 읽을 때는 내 화면을 넉넉하게 연다(지령 경고와 확인 단추까지 한눈에).
+    return `<div class="split ${gate ? 'is-gate' : cardOpen ? 'is-card' : ''}" data-split>
       <section class="split-board" aria-label="참가자">
         ${backdropHtml(sceneKey(pub))}
-        ${roundTable()}
+        ${pub.phase === 'roulette' ? `<div class="board-roulette">${rouletteSceneHtml(pub)}<p class="board-roulette-cap"><b>${esc(pub.caption)}</b><span>${esc(pub.subcaption)}</span></p></div>` : roundTable()}
       </section>
       <section class="split-me" aria-label="내 화면">
         ${gate ? `${meHead()}${roleReveal()}` : covered ? `${meHead()}${cover()}` : myPanel()}
@@ -608,18 +677,31 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   /** 첫 밤: 무엇보다 먼저 내 직업을 확인한다. */
+  /** 마피아 지령. 어기면 어떻게 되는지 크게 경고한다. */
+  function directiveCard(text: string): string {
+    if (!text) return '';
+    const fails = self?.directive?.fails ?? 0;
+    const oneLeft = fails % 2 === 1;
+    return `<div class="directive-card ${oneLeft ? 'is-last' : ''}" data-directive>
+      <p class="dc-title">☠ 마피아 공통 지령</p>
+      <p class="dc-text directive">오늘의 지령: ${esc(text)}</p>
+      <p class="dc-warn">지령을 어기면 <b>실패</b>! 실패가 두 번 쌓이면 러시안 룰렛이 돌고 <b>마피아 한 명이 죽습니다.</b></p>
+      <p class="dc-count">지금까지 실패 <b>${fails}</b>번${oneLeft ? ' · <em>한 번만 더 어기면 룰렛!</em>' : ''}</p>
+    </div>`;
+  }
+
   function roleReveal(): string {
     if (!self || !self.role) return '';
     const role = roleDef(self.role);
     const directive = board?.directiveText ?? self.directive?.text ?? '';
     const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
     return `<section class="role-reveal" data-role-reveal>
-      <p class="guide"><b>1단계</b>내 직업을 확인하세요. 옆 사람에게 보이지 않게!</p>
+      <p class="guide"><b>먼저</b>내 직업을 확인하세요. 옆 사람에게 보이지 않게!</p>
       <div class="role-face role-${self.role}">
         <p class="role-name">${esc(role.name)}</p>
         <p>${esc(role.blurb)}</p>
         ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
-        ${directive ? `<p class="directive" data-directive>오늘의 지령: ${esc(directive)}</p>` : ''}
+        ${directiveCard(directive)}
       </div>
       <button type="button" class="primary big" data-act="role-seen">확인했어요</button>
     </section>`;
@@ -677,21 +759,20 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function guideText(): string {
     if (!pub || !self) return '';
-    if (self.spectate) return '마을을 떠났어요. 조용히 지켜봐요.';
+    if (pub.phase === 'ended') return statusLine();
+    if (self.spectate) return '쉿… 당신은 유령입니다. 말하지 말고 지켜보세요.';
     const kind = effectiveActKind(pub, self);
     if (pub.phase === 'night') {
       if (self.ack != null) return '확인 완료! 다른 친구들을 기다려요.';
       const title = nightTitleOf(pub, self);
-      const first = pub.day === 1 ? ' (첫날 밤은 아무도 안 사라져요)' : '';
-      return self.pick == null ? `${title} 카드를 누르세요.${first}` : '확인을 누르세요. 바꾸려면 다른 카드.';
+      return self.pick == null ? `${title} 카드를 누르세요.` : '확인을 누르세요. 바꾸려면 다른 카드.';
     }
     if (pub.phase === 'morning') return '아침 결과를 보고 \'다음 단계로\'.';
-    if (pub.phase === 'day') return self.alive ? '이야기하고, 의심 가는 카드를 누르세요.' : '조용히 지켜봐요.';
+    if (pub.phase === 'day') return self.alive ? '테이블 위에서 의심 가는 사람을 찍으세요.' : '조용히 지켜봐요.';
     if (kind === 'vote') return self.vote == null ? '떠나보낼 사람 카드를 누르세요.' : '투표했어요. 다른 카드를 누르면 바뀌어요.';
     if (pub.phase === 'vote') return '투표가 끝나기를 기다려요.';
     if (pub.phase === 'reveal') return '표가 하나씩 공개돼요.';
-    if (pub.phase === 'roulette') return '지령 실패로 룰렛이 돌아가요. 숨죽이고 지켜봐요.';
-    if (pub.phase === 'ended') return statusLine();
+    if (pub.phase === 'roulette') return '마피아가 지령을 두 번 어겼어요. 러시안 룰렛!';
     return '';
   }
 
@@ -732,7 +813,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') {
       const confirmed = self.ack != null;
       const peers = nightPeerLine();
-      return `${peers !== '&nbsp;' ? `<p class="night-peers">같은 편 고른 것: ${peers}</p>` : ''}
+      const order = self.role === 'mafia' && self.alive ? directiveCard(board?.directiveText ?? self.directive?.text ?? '') : '';
+      return `${order}${peers !== '&nbsp;' ? `<p class="night-peers">같은 편 고른 것: ${peers}</p>` : ''}
         <button type="button" class="primary big night-confirm" data-act="night-confirm" ${self.pick == null || confirmed ? 'disabled' : ''}>${confirmed ? '확인 완료' : '확인'}</button>`;
     }
     return '';
@@ -748,7 +830,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <p class="role-name">${esc(role.name)}</p>
       <p>${esc(role.blurb)}</p>
       ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
-      ${directive ? `<p class="directive" data-directive>오늘의 지령: ${esc(directive)}</p>` : ''}
+      ${directiveCard(directive)}
       ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
     </section>`;
   }
@@ -958,7 +1040,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       .map((row) => `<li class="${row.alive ? '' : 'is-gone'}"><img src="${iconImage(row.icon)}" alt=""><span>${esc(row.name)}</span><em>${esc(roleDef(row.role).name)}</em></li>`)
       .join('');
     const nights = (dossier?.nights ?? [])
-      .map((row) => `<li>${row.day}번째 밤 · ${esc(row.roleName)} ${esc(row.actorName)} → ${esc(row.targetName)} ${esc(row.action)}${row.note ? ` · ${esc(row.note)}` : ''}</li>`)
+      .map((row) => `<li>${nightNumber(row.day)}번째 밤 · ${esc(row.roleName)} ${esc(row.actorName)} → ${esc(row.targetName)} ${esc(row.action)}${row.note ? ` · ${esc(row.note)}` : ''}</li>`)
       .join('');
     const orders = (dossier?.directives ?? [])
       .map((row) => `<li>${esc(row.text)} <em>${row.success ? '성공' : '실패'}</em></li>`)

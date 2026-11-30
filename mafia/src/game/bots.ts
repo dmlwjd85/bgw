@@ -278,7 +278,6 @@ function runMoves(c: Ctx, moves: Move[]): Out | null {
 }
 
 function nightLine(c: Ctx): Out | null {
-  if (c.day === 1) return { text: say(c, LINES.firstNight()), tag: 'night' };
   const exiled = lastExiled(c);
   if (exiled == null) return null;
   if (exiled < 0) return { text: say(c, LINES.nightAfterTie()), tag: 'night' };
@@ -291,10 +290,6 @@ function morningLine(c: Ctx): Out | null {
   const victim = nightVictim(c);
   const exiled = lastExiled(c);
   const moves: Move[] = [];
-  if (c.day === 1) {
-    moves.push([6, () => ({ text: say(c, LINES.morningFirst()), tag: 'morning' })]);
-    return runMoves(c, moves);
-  }
   if (victim != null) {
     const v = N(c, victim);
     moves.push([5, () => ({ text: say(c, LINES.morningDeath(v)), tag: 'morning' })]);
@@ -511,6 +506,10 @@ function dayLine(c: Ctx): Out | null {
   }
 
   // 9) 판의 흐름.
+  // 직업을 막 받은 첫 낮에는 인사부터 나눈다.
+  if (c.day === 1 && !saidToday(c, 'hello') && anyoneToday(c, 'hello') < 4 && dayLines.length < 6) {
+    add(dayLines.length ? 5 : 30, () => ({ text: say(c, LINES.hello()), tag: 'hello' }));
+  }
   if (!dayLines.length) {
     add(9, () => ({ text: say(c, LINES.dayOpen()), tag: 'open' }));
     if (c.day === 1) add(5, () => ({ text: say(c, LINES.dayFirst()), tag: 'open' }));
@@ -736,9 +735,8 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     // ── 말하기 ──
     if (phase === 'night') {
       // 밤이 시작된 직후에만 잠깐 수군거린다. 그 뒤로는 조용하다.
-      const window = next.public.day === 1 ? 18000 : 10000;
       const said = (next.public.botTalk ?? []).filter((line) => line.key === `night:${next.public.day}`).length;
-      if (elapsed < window && said < (next.public.day === 1 ? 5 : 4) && rng() < (TALK_BASE.night ?? 0) * rate) next = talk(next, seat, now, rng);
+      if (elapsed < 10000 && said < 4 && rng() < (TALK_BASE.night ?? 0) * rate) next = talk(next, seat, now, rng);
     } else if (phase === 'roulette') {
       const said = (next.public.botTalk ?? []).filter((line) => line.key === `roulette:${next.public.day}`).length;
       if (said < 3 && rng() < (TALK_BASE.roulette ?? 0) * rate) next = talk(next, seat, now, rng);
@@ -795,7 +793,8 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       }
       // 충분히 지켜본 뒤 '다음 단계'에 동의한다. 몰리고 있으면 해명하느라 더 버틴다.
       const marks = next.public.suspectCounts?.[seat] ?? 0;
-      const patience = DAY_PATIENCE[persona] * jitter + (marks >= 2 ? 20000 : 0);
+      // 첫 낮에는 사람들이 직업 카드를 읽을 시간을 준다.
+      const patience = DAY_PATIENCE[persona] * jitter + (marks >= 2 ? 20000 : 0) + (next.public.day === 1 ? 15000 : 0);
       if (elapsed >= patience && next.public.nextReady?.[seat] !== true && rng() < 0.014 * speed) {
         next = setSeatReady(next, seat, true).state;
         if (rng() < 0.4) next = talk(next, seat, now, rng, false, (c) => ({ text: say(c, LINES.urgeVote()), tag: 'urge' }));

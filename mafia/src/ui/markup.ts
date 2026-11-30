@@ -6,7 +6,8 @@ import { canMarkSuspect, suspectMarkLabel } from '../game/suspect';
 import type { PublicState, SeatPublic } from '../game/types';
 import { seatIcon } from './icons';
 import { backdropHtml, sceneKey } from './scene';
-import { esc, phaseLabel } from './text';
+import { ART } from '../assets';
+import { esc, nightNumber, phaseLabel } from './text';
 
 export function suspectMarksHtml(pub: PublicState, seat: number): string {
   if (!canMarkSuspect(pub.phase)) return '';
@@ -127,7 +128,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${nightCastHtml(pub)}
     ${voteCastHtml(pub)}
     ${agreeCastHtml(pub)}
-    ${pub.phase === 'roulette' ? cylinderHtml(pub.roulette?.step ?? 'spin') : ''}
+    ${pub.phase === 'roulette' ? rouletteSceneHtml(pub) : ''}
     ${guessBoardHtml(pub)}
     ${roles}
     ${directives}
@@ -143,15 +144,13 @@ export function guessBoardHtml(pub: PublicState, highlightSeat = -1): string {
     .map((name) => esc(name));
   const banner =
     kingNames.length > 0
-      ? `<p class="king-banner" data-detective-king>${esc(DETECTIVE_KING)} · ${kingNames.join(', ')}</p>`
-      : pub.winner === 'town'
-        ? `<p class="quiet">이번 판에는 ${esc(DETECTIVE_KING)}이 없습니다.</p>`
-        : `<p class="quiet">마피아 승리라 ${esc(DETECTIVE_KING)}은 없습니다. 추리 기록은 남습니다.</p>`;
+      ? `<p class="king-banner" data-detective-king><small>MVP</small> ${esc(DETECTIVE_KING)} · ${kingNames.join(', ')}</p>`
+      : `<p class="quiet">이번 판에는 ${esc(DETECTIVE_KING)}이 없습니다. 밤에 마피아를 맞힌 주민이 없어요.</p>`;
   const rows = pub.guessScores
     .map((row) => {
       const name = pub.seats[row.seat]?.name ?? `${row.seat + 1}번`;
       const marks = row.rounds
-        .map((round) => `<span class="guess-mark ${round.correct ? 'is-ok' : 'is-bad'}">${round.day}밤 ${round.correct ? '✓' : '✗'}</span>`)
+        .map((round) => `<span class="guess-mark ${round.correct ? 'is-ok' : 'is-bad'}">${nightNumber(round.day)}밤 ${round.correct ? '✓' : '✗'}</span>`)
         .join('');
       const king = kings.has(row.seat) ? `<em class="king-tag">${esc(DETECTIVE_KING)}</em>` : '';
       return `<li class="${highlightSeat === row.seat ? 'is-me' : ''} ${kings.has(row.seat) ? 'is-king' : ''}" data-guess-seat="${row.seat}">
@@ -166,11 +165,6 @@ export function guessBoardHtml(pub: PublicState, highlightSeat = -1): string {
     ${banner}
     <ul>${rows || '<li>주민 기록이 없습니다.</li>'}</ul>
   </div>`;
-}
-
-function cylinderHtml(step: string): string {
-  const cells = Array.from({ length: 6 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
-  return `<div class="cylinder ${step === 'spin' ? 'is-spin' : ''}" aria-label="탄창 여섯 칸">${cells}</div>`;
 }
 
 export function boardPocket(pub: PublicState, now: number, note = ''): string {
@@ -239,4 +233,34 @@ export function botChatHtml(pub: PublicState, max = 5): string {
   return `<section class="bot-chat" data-bot-chat aria-label="AI 대화">
     ${lines.map((line) => `<p><img src="${seatIcon(pub.seats[line.seat], line.seat)}" alt=""><b>${esc(line.name)}</b><span>${esc(line.text)}</span></p>`).join('')}
   </section>`;
+}
+
+/** 탁자에 둘러앉은 그림자. 두건 쓴 윗몸 실루엣. */
+const SHADE_SVG = `<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M30 2c-11 0-17 9-17 20 0 7 2 12 5 15C9 41 3 49 1 61L0 70h60l-1-9c-2-12-8-20-17-24 3-3 5-8 5-15C47 11 41 2 30 2z"/></svg>`;
+
+/**
+ * 러시안 룰렛 장면. 살아 있는 마피아 수만큼 그림자가 탁자에 앉고, 가운데에서 총이 돈다.
+ * 총이 멈추면(shot) 한 그림자를 겨누고, 그 사람의 이름이 드러난다.
+ */
+export function rouletteSceneHtml(pub: PublicState): string {
+  const roulette = pub.roulette;
+  if (!roulette) return '';
+  const n = Math.max(1, Math.min(8, roulette.count ?? 1));
+  const fired = roulette.step !== 'spin';
+  const hit = fired && roulette.victim != null ? roulette.victim % n : -1;
+  const angleOf = (i: number) => -90 + (360 * i) / n;
+  const shades = Array.from({ length: n }, (_, i) => {
+    const rad = (angleOf(i) * Math.PI) / 180;
+    const x = 50 + 39 * Math.cos(rad);
+    const y = 50 + 36 * Math.sin(rad);
+    const name = i === hit && roulette.victim != null ? `<b>${esc(pub.seats[roulette.victim]?.name ?? '')}</b>` : '';
+    return `<i class="shade ${i === hit ? 'is-hit' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%">${SHADE_SVG}${name}</i>`;
+  }).join('');
+  const aim = hit >= 0 ? angleOf(hit) + 90 : 0;
+  return `<div class="roulette-scene is-${roulette.step}" data-roulette-scene data-count="${n}">
+    <div class="rt-table"></div>
+    ${shades}
+    <img class="rt-gun" src="${ART.revolver}" alt="" style="--aim:${aim.toFixed(0)}deg">
+    <i class="rt-flash"></i>
+  </div>`;
 }
