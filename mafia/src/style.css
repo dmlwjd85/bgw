@@ -985,3 +985,96 @@ img { max-width: 100%; }
   .round-table.is-mid .seat-card, .round-table.is-tight .seat-card { width: 46px; }
   .table-top em { font-size: 1.5rem; }
 }
+
+/* ── 게임 중 화면 2: 탁자 칸을 크게, 내 화면은 작게 모아서 ──
+   · 가로: 탁자가 왼쪽 대부분, 내 화면은 오른쪽 좁은 칸
+   · 세로: 탁자가 위쪽 대부분, 내 화면은 아래에 필요한 만큼만
+   · 배경 그림은 탁자 칸 안에 자르지 않고 채운다(창가까지 보이게) */
+.split { grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
+.split-board { position: relative; overflow: hidden; grid-template-rows: minmax(0, 1fr); min-height: 46svh; }
+.split-board > .backdrop { position: absolute; inset: 0; z-index: 0; }
+/* 그림을 칸에 맞춰 늘려 채운다. 세로로 1.6배보다 더 늘어나야 할 때만 양옆을 조금 넘긴다. */
+.split-board > .backdrop .backdrop-frame {
+  left: 50%; top: 0; height: 100%;
+  width: max(100cqw, calc(100cqh * 1.111));
+  transform: translateX(-50%);
+}
+.split-board > .round-table { z-index: 1; grid-row: 1; margin: 0.5rem; }
+.split-me { max-height: 50svh; gap: 0.5rem; padding-top: 0.55rem; justify-items: center; }
+.split-me > * { width: min(100%, 440px); box-sizing: border-box; }
+@media (min-aspect-ratio: 1/1) and (min-width: 700px) {
+  .split { grid-template-rows: none; grid-template-columns: none; }
+}
+@media (orientation: landscape) and (min-width: 520px) {
+  .split { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) clamp(236px, 29vw, 350px); }
+  .split-board { min-height: 0; }
+  .split-me { max-height: none; border-top: 0; border-left: 4px solid var(--edge); }
+}
+
+/* 내 이름 + 하루의 흐름: 한 덩어리 */
+.me-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.45rem; }
+.me-name { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.5rem 0.15rem 0.2rem; background: #1c2a36; box-shadow: 2px 0 0 #8fd0ff, -2px 0 0 #8fd0ff, 0 2px 0 #8fd0ff, 0 -2px 0 #8fd0ff; max-width: 9.5em; }
+.me-name img { width: 26px; height: 26px; }
+.me-name b { font-weight: 400; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-head .step-track { padding: 0; background: none; gap: 3px; }
+.me-head .step-track li { font-size: 0.7rem; padding: 0.3rem 0; white-space: nowrap; }
+.split-me .guide { font-size: 0.98rem; padding: 0.45rem 0.55rem; background: rgba(30, 20, 24, 0.95); }
+.split-me .night-confirm, .split-me .target.abstain, .split-me .agree-next { min-height: 52px; }
+/* 자주 쓰는 단추 묶음: 같은 크기 타일로 모아 둔다 */
+.tool-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.tool-grid button { min-height: 46px; padding: 0.2rem 0.25rem; font-size: 0.78rem; line-height: 1.2; white-space: normal; word-break: keep-all; }
+.tool-grid button[aria-pressed="true"][data-act="toggle-card"] { background: #3b1512; }
+.tool-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (orientation: landscape) and (min-width: 520px) {
+  .me-head { grid-template-columns: minmax(0, 1fr); }
+  .me-name { justify-self: start; }
+  .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 방장 참가 모드: 내 화면 칸이 내용 크기로 줄어들지 않고 화면을 꽉 채우게 한다.
+   (.screen-host의 place-items:center가 블록 자식에게도 적용돼 폭이 줄어든다) */
+.screen-host.is-participant { place-items: stretch; }
+.screen-host.is-participant > .screen-player { width: 100%; justify-self: stretch; box-sizing: border-box; }
+.split { width: 100%; }
+/* 탁자 칸의 그림은 내 화면 뒤에 깔릴 때보다 밝게 보여 준다 */
+.screen-player .split-board .backdrop-art { filter: brightness(0.72) saturate(0.95); }
+.screen-player.is-ghost .split-board .backdrop-art { filter: grayscale(1) brightness(0.5); }
+
+/* 말풍선: 탁자 칸 안에서만 열리고, 길면 세 줄에서 줄인다 */
+.talk-bubble {
+  max-width: min(11em, 46cqw);
+  font-size: clamp(0.66rem, 2.3cqmin, 0.86rem);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  text-align: left;
+}
+.talk-bubble::after { display: none; }
+.talk-bubble.is-below { bottom: auto; top: calc(100% + 5px); }
+.talk-bubble.is-from-left { left: 0; transform: none; }
+.talk-bubble.is-from-right { left: auto; right: 0; transform: none; }
+.seat-card:has(.talk-bubble) { z-index: 4; }
+
+/* 참가 모드의 방장 메뉴 단추: 게임 중에는 탁자 칸 왼쪽 위 구석(자리 카드가 없는 곳)으로 옮겨 내 화면을 가리지 않는다 */
+.is-participant:has(.split) .host-fab {
+  right: auto; bottom: auto;
+  left: max(8px, env(safe-area-inset-left, 0px)); top: max(8px, env(safe-area-inset-top, 0px));
+  min-height: 34px; padding: 0.15rem 0.55rem; font-size: 0.76rem;
+}
+.is-participant .split-me { padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
+
+/* 세로: 내 화면은 화면의 44%까지만. 나머지는 탁자 */
+.split-me { max-height: 44svh; }
+.split-me .bot-chat p:nth-last-child(n + 4) { display: none; }
+@media (orientation: landscape) and (min-width: 520px) {
+  .split-me { max-height: none; }
+  .split-me .bot-chat p:nth-last-child(n + 4) { display: grid; }
+}
+/* 가로로 눕힌 폰: 낮은 높이에 맞춰 촘촘하게 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .split-me { gap: 0.35rem; padding: 0.4rem 0.5rem 0.5rem; }
+  .split-me .guide { font-size: 0.86rem; padding: 0.3rem 0.45rem; }
+  .split-me .night-confirm, .split-me .target.abstain, .split-me .agree-next { min-height: 42px; }
+  .split-me .echo { padding: 0.3rem; font-size: 0.92rem; }
+  .split-me .echo b { font-size: 1rem; }
+  .tool-grid button { min-height: 36px; font-size: 0.72rem; }
+  .me-head .step-track li { padding: 0.15rem 0; }
+  .me-name img { width: 20px; height: 20px; }
+}
