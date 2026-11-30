@@ -660,7 +660,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub.phase === 'night') {
       if (self.ack != null) return '확인 완료! 다른 친구들을 기다려요.';
       const title = nightTitleOf(pub, self);
-      return self.pick == null ? `위에서 ${title} 카드를 누르세요.` : '골랐으면 아래 확인을 누르세요. 바꾸려면 다른 카드를 누르세요.';
+      const first = pub.day === 1 ? ' 첫날 밤에는 아무도 사라지지 않아요.' : '';
+      return self.pick == null ? `위에서 ${title} 카드를 누르세요.${first}` : '골랐으면 아래 확인을 누르세요. 바꾸려면 다른 카드를 누르세요.';
     }
     if (pub.phase === 'morning') return '아침 결과를 확인하세요. 다 봤으면 아래 \'다음 단계로\'를 눌러요.';
     if (pub.phase === 'day') return self.alive ? '서로 이야기하고 의심 가는 친구 카드를 누르세요. 충분히 얘기했으면 \'다음 단계로\'.' : '조용히 지켜봐요.';

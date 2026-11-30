@@ -615,6 +615,8 @@ function livingSeatsJoined(state: GameState): number[] {
 
 /** 첫 밤에는 직업 카드를 먼저 확인하므로 시간을 더 준다. */
 export const FIRST_NIGHT_EXTRA_MS = 20000;
+/** 첫날 밤에는 마피아가 골라도 아무도 사라지지 않는다. */
+export const FIRST_MORNING_TEXT = '첫날 밤은 아무도 사라지지 않습니다. 오늘 낮부터 찾아보세요.';
 function nightMs(state: GameState): number {
   return state.public.config.nightStepSeconds * 1000;
 }
@@ -627,7 +629,7 @@ function beginNight(state: GameState, now: number) {
   state.public.nightStep = 'all';
   state.public.caption = NIGHT_CAPTION;
   state.public.subcaption =
-    state.public.day === 1 ? '먼저 폰에서 내 직업 카드를 확인하고, 한 명을 고른 뒤 확인을 누르세요.' : '각자 폰에서 한 명을 고른 뒤 확인하세요.';
+    state.public.day === 1 ? '내 직업 카드를 확인하고 한 명을 고른 뒤 확인하세요. 첫날 밤에는 아무도 사라지지 않습니다.' : '각자 폰에서 한 명을 고른 뒤 확인하세요.';
   state.public.phaseDurationMs = nightLengthMs(state);
   state.public.phaseEndsAt = now + nightLengthMs(state);
   state.public.roulette = null;
@@ -792,7 +794,9 @@ function resolveNight(state: GameState, rng: () => number) {
   const mafiaSeats = livingMafia(state);
   const doctorSeats = living(state).filter((seat) => state.secret.roles[seat] === 'doctor');
   const policeSeats = living(state).filter((seat) => state.secret.roles[seat] === 'police');
-  const chosen = resolveMafiaTarget(state.secret.picks, mafiaSeats, alive, rng);
+  // 첫날 밤에는 아무도 사라지지 않는다. 적어도 첫 낮 토론과 투표는 모두가 함께한다.
+  const firstNight = state.public.day === 1;
+  const chosen = firstNight ? null : resolveMafiaTarget(state.secret.picks, mafiaSeats, alive, rng);
   state.secret.resolvedTarget = chosen;
   const saved = doctorSavedTarget(state.secret.picks, doctorSeats, state.secret.doctorLast, chosen, alive);
   const found = policeInvestigations(state.secret.picks, policeSeats, state.secret.roles, alive, state.public.day);
@@ -810,6 +814,8 @@ function resolveNight(state: GameState, rng: () => number) {
   writeNightLogs(state, alive);
   for (const seat of doctorSeats) {
     const pick = state.secret.picks[seat];
+    // 첫날 밤의 보호는 쓰이지 않으니, 둘째 밤에 같은 사람을 지켜도 막지 않는다.
+    if (firstNight) continue;
     if (pick == null || state.secret.doctorLast[seat] === pick) continue;
     state.secret.doctorLast[seat] = pick;
   }
@@ -817,7 +823,7 @@ function resolveNight(state: GameState, rng: () => number) {
     state.public.seats[chosen].alive = false;
     state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
   } else {
-    state.public.morningText = '아무도 사라지지 않았습니다.';
+    state.public.morningText = firstNight ? FIRST_MORNING_TEXT : '아무도 사라지지 않았습니다.';
   }
   state.public.outcome = state.public.morningText;
   state.secret.pendingWin = evaluateWinner(state);
@@ -926,7 +932,7 @@ function lockVotes(state: GameState, now: number, rng: () => number): GameState 
   state.public.revealShown = 0;
   state.public.voteCounts = [];
   state.public.caption = state.secret.ballots.length ? '표가 하나씩 드러납니다…' : '던져진 표가 없습니다.';
-  state.public.subcaption = '숫지만 보입니다.';
+  state.public.subcaption = '숫자만 보입니다.';
   if (state.secret.ballots.length === 0) return finishDay(state, now, rng);
   state.secret.beatAt = now + REVEAL_MS;
   return state;
