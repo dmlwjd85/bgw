@@ -1326,3 +1326,5 @@ img { max-width: 100%; }
 /* 안내는 자리 카드·말풍선보다 위, 탁자 한가운데에 */
 .split-board > .phase-banner { z-index: 8; top: 50%; transform: translate(-50%, -50%); animation-name: banner-mid; box-sizing: border-box; }
 @keyframes banner-mid { 0% { opacity: 0; transform: translate(-50%, -56%); } 8% { opacity: 1; transform: translate(-50%, -50%); } 85% { opacity: 1; } 100% { opacity: 0; } }
+/* 나가기: 단추 묶음 맨 아래 한 줄, 눈에 띄게 */
+.tool-grid .leave-game { grid-column: 1 / -1; min-height: 38px; background: #3a1212; color: #ffc9b8; }

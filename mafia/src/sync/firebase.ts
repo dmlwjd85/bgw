@@ -1,4 +1,4 @@
-import { addBot, clearBots, runBots } from '../game/bots';
+import { addBot, clearBots, handOverToBot, runBots } from '../game/bots';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
@@ -27,7 +27,7 @@ import {
 } from '../game/engine';
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState, SecretState } from '../game/types';
 import type { FirebaseSettings } from './config';
-import { clearHostRestore, HOST_CODE_KEY, ROOM_ENDED, writeHostRestore } from './end-game';
+import { clearHostRestore, HOST_CODE_KEY, ROOM_ENDED, writeHostRestore, IDLE_CLOSE_MS, IDLE_CLOSED } from './end-game';
 import { noUndef, padList } from './fb-clean';
 import { applyNamePick, seatIndexOfUid } from './name-pick';
 import { dossierFromRtdb, privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
@@ -54,6 +54,13 @@ function stripPublic(value: PublicState & { eliminated?: unknown }): PublicState
 }
 
 export class FirebaseHost implements HostHandle {
+  /** 사람이 마지막으로 무언가 누른 때. AI·자동 진행은 세지 않는다. */
+  private lastActivity = Date.now();
+  private ticking = false;
+  private touch() {
+    this.lastActivity = Date.now();
+  }
+
   readonly mode = 'firebase' as const;
   private app: FirebaseApp;
   private db: Database;
@@ -97,6 +104,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   async createRoom(): Promise<void> {
+    this.touch();
     for (let i = 0; i < 20; i++) {
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const claimed = await this.claim(code);
@@ -343,6 +351,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private queueName(code: string, uid: string, name: string, at: number) {
+    this.touch();
     if (!uid || !Number.isFinite(at)) return;
     this.queue = this.queue
       .then(async () => {
@@ -362,6 +371,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private queueReady(code: string, uid: string, ready: boolean, at: number) {
+    this.touch();
     if (!uid || !Number.isFinite(at)) return;
     this.queue = this.queue
       .then(async () => {
@@ -388,6 +398,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private queueSuspect(code: string, uid: string, target: number, at: number) {
+    this.touch();
     if (!uid || !Number.isFinite(at) || !Number.isInteger(target)) return;
     this.queue = this.queue
       .then(async () => {
@@ -414,6 +425,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private queueIcon(code: string, uid: string, icon: number, at: number) {
+    this.touch();
     if (!uid || !Number.isFinite(at)) return;
     this.queue = this.queue
       .then(async () => {
@@ -440,6 +452,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private queueAction(code: string, uid: string, raw: { type?: string; target?: number; at?: number } | null) {
+    this.touch();
     if (!uid || !raw || !Number.isFinite(raw.at)) return;
     const at = Number(raw.at);
     this.queue = this.queue
@@ -467,6 +480,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private async takeJoin(code: string, uid: string, raw: { seat?: number; token?: string; name?: string } | null) {
+    this.touch();
     if (!this.state || !raw?.token || this.state.public.roomCode !== code) return;
     this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
     const res = joinSeat(this.state, Number(raw.seat), raw.token, raw.name ?? '');
@@ -481,6 +495,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private async takeLeave(code: string, uid: string, raw: { token?: string; at?: number } | null) {
+    this.touch();
     if (!this.state || this.state.public.roomCode !== code) return;
     await remove(ref(this.db, `mafiaRooms/${code}/leaveRequests/${uid}`));
     const at = Number(raw?.at);
@@ -495,7 +510,12 @@ export class FirebaseHost implements HostHandle {
       return;
     }
     if (this.state.public.phase !== 'lobby') {
-      await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '게임이 시작된 뒤에는 나갈 수 없습니다.');
+      // 게임 중에 나가면 그 자리는 AI가 이어서 한다.
+      if (raw?.token && this.state.seatTokens[seat] && raw.token !== this.state.seatTokens[seat]) return;
+      this.seatUids[seat] = null;
+      this.state = handOverToBot(this.state, seat);
+      await this.forgetPlayer(code, uid);
+      this.enqueue();
       return;
     }
     if (raw?.token && this.state.seatTokens[seat] && raw.token !== this.state.seatTokens[seat]) {
@@ -528,6 +548,7 @@ export class FirebaseHost implements HostHandle {
   private writtenRoom = '';
 
   private enqueue() {
+    if (!this.ticking) this.touch();
     if (this.flushQueued) return;
     this.flushQueued = true;
     this.queue = this.queue
@@ -601,11 +622,22 @@ export class FirebaseHost implements HostHandle {
 
   private tick() {
     if (!this.state) return;
+    if (Date.now() - this.lastActivity > IDLE_CLOSE_MS) {
+      // 모두가 10분 넘게 아무것도 누르지 않았다: 방을 닫고 학생 폰도 처음 화면으로.
+      this.tell(IDLE_CLOSED);
+      this.lastActivity = Date.now();
+      void this.endGame();
+      return;
+    }
+    this.ticking = true;
     try {
       hydrateGameState(this.state);
       const now = Date.now();
       const next = runBots(tick(this.state, now, () => Math.random()), now);
-      if (next === this.state) return;
+      if (next === this.state) {
+        this.ticking = false;
+        return;
+      }
       this.state = next;
       this.enqueue();
     } catch (err: unknown) {
@@ -617,6 +649,7 @@ export class FirebaseHost implements HostHandle {
         this.tell(err instanceof Error ? err.message : '진행에 실패했습니다. 넘어가기를 눌러 주세요.');
       }
     }
+    this.ticking = false;
   }
 }
 

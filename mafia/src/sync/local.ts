@@ -1,4 +1,4 @@
-import { addBot, clearBots, runBots } from '../game/bots';
+import { addBot, clearBots, handOverToBot, runBots } from '../game/bots';
 import {
   applyPlayerAction,
   applyRecommendation,
@@ -26,7 +26,7 @@ import {
 import type { GameState, PlayerAction } from '../game/types';
 import { decryptJson, encryptJson } from './crypto';
 import { NAME_SAVED } from './name-pick';
-import { ROOM_ENDED } from './end-game';
+import { ROOM_ENDED, IDLE_CLOSE_MS, IDLE_CLOSED } from './end-game';
 import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, type SecretView } from './types';
 
 const HOST_SESSION = 'mafia-host-v1';
@@ -44,6 +44,13 @@ function unref(timer: ReturnType<typeof setInterval>) {
 }
 
 export class LocalHost implements HostHandle {
+  /** 사람이 마지막으로 무언가 누른 때. AI·자동 진행은 세지 않는다. */
+  private lastActivity = Date.now();
+  private ticking = false;
+  private touch() {
+    this.lastActivity = Date.now();
+  }
+
   readonly mode = 'local' as const;
   private state: GameState | null = null;
   private keys = new Map<string, string>();
@@ -69,6 +76,7 @@ export class LocalHost implements HostHandle {
   }
 
   async createRoom(): Promise<void> {
+    this.touch();
     this.keys.clear();
     this.state = createRoom(randomRoomCode());
     this.enqueue();
@@ -223,6 +231,7 @@ export class LocalHost implements HostHandle {
   }
 
   private enqueue() {
+    if (!this.ticking) this.touch();
     this.queue = this.queue.then(() => this.flush()).catch(() => undefined);
   }
 
@@ -261,11 +270,22 @@ export class LocalHost implements HostHandle {
 
   private tick() {
     if (!this.state) return;
+    if (Date.now() - this.lastActivity > IDLE_CLOSE_MS) {
+      // 모두가 10분 넘게 아무것도 누르지 않았다: 방을 닫고 학생 폰도 처음 화면으로.
+      this.tell(IDLE_CLOSED);
+      this.lastActivity = Date.now();
+      void this.endGame();
+      return;
+    }
+    this.ticking = true;
     try {
       hydrateGameState(this.state);
       const now = Date.now();
       const next = runBots(tick(this.state, now, () => Math.random()), now);
-      if (next === this.state) return;
+      if (next === this.state) {
+        this.ticking = false;
+        return;
+      }
       this.state = next;
       this.enqueue();
     } catch {
@@ -277,6 +297,7 @@ export class LocalHost implements HostHandle {
         this.tell('진행에 실패했습니다. 넘어가기를 눌러 주세요.');
       }
     }
+    this.ticking = false;
   }
 
   private notice(token: string, message: string) {
@@ -290,6 +311,7 @@ export class LocalHost implements HostHandle {
   }
 
   private async onMessage(msg: LocalMessage) {
+    if (msg.kind !== 'snapshot') this.touch();
     if (!msg || !this.state || msg.code !== this.state.public.roomCode) return;
     if (msg.kind === 'snapshot') {
       this.enqueue();
@@ -356,7 +378,10 @@ export class LocalHost implements HostHandle {
       const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
       if (seat < 0) return;
       if (this.state.public.phase !== 'lobby') {
-        this.notice(msg.token, '게임이 시작된 뒤에는 나갈 수 없습니다.');
+        // 게임 중에 나가면 그 자리는 AI가 이어서 한다.
+        this.keys.delete(msg.token);
+        this.state = handOverToBot(this.state, seat);
+        this.enqueue();
         return;
       }
       const key = this.keys.get(msg.token);

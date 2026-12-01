@@ -123,3 +123,22 @@ describe('다시 하기', () => {
     expect(count).toEqual(Array(8).fill(2));
   });
 });
+
+describe('나가기', () => {
+  it('게임 중에 나가면 그 자리를 AI가 이어받고, 직업과 생사는 그대로다', async () => {
+    const { handOverToBot, isBotSeat, runBots } = await import('./bots');
+    const now = 5_000_000;
+    let state = startGame(room(6), seeded(7), now).state;
+    const role = state.secret.roles[2];
+    state = handOverToBot(state, 2);
+    expect(isBotSeat(state, 2)).toBe(true);
+    expect(state.secret.roles[2]).toBe(role);
+    expect(state.public.seats[2].alive).toBe(true);
+    expect(state.public.seats[2].name).toMatch(/\(AI\)$/);
+    // AI가 그 자리로 계속 행동한다.
+    let t = now;
+    const rng = seeded(21);
+    for (let i = 0; i < 1000 && state.public.nextReady[2] !== true; i++) state = runBots(state, (t += 250), rng);
+    expect(state.public.nextReady[2]).toBe(true);
+  });
+});
