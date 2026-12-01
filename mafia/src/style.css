@@ -1526,3 +1526,14 @@ img { max-width: 100%; }
 .host-sheet { z-index: 88; }
 /* 게임 중 화면에서는 주사선을 옅게 해 말풍선·채팅 글씨가 또렷하게 보이게 한다 */
 .has-split .scan { opacity: 0.3; }
+/* 개표 중 팝업은 표가 열릴 때마다 다시 그려지므로 등장 연출을 쓰지 않는다 */
+.notice-veil.is-live, .notice-veil.is-live .notice-card { animation: none; }
+.notice-veil.is-live .nt-votes li i { transition: width 0.3s steps(3, end); }
+/* 새 버전 안내 띠 */
+.new-version {
+  position: fixed; z-index: 92; left: 50%; top: max(8px, env(safe-area-inset-top, 0px)); transform: translateX(-50%);
+  min-height: 40px; padding: 0.3rem 0.9rem; font-size: 0.9rem; white-space: nowrap;
+  background: #2b4a1c; color: #eaffd8; box-shadow: 3px 0 0 #9ff0b0, -3px 0 0 #9ff0b0, 0 3px 0 #9ff0b0, 0 -3px 0 #9ff0b0;
+}
+/* 개표 팝업이 결과 팝업으로 바로 바뀌므로 결과 팝업도 깜빡이지 않게 등장 연출을 끈다 */
+.notice-veil.tone-vote, .notice-veil.tone-vote .notice-card { animation: none; }

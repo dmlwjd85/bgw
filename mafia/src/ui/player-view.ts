@@ -26,6 +26,7 @@ import { esc, nightNumber, phaseLabel } from './text';
 import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT } from '../game/engine';
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
+import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
 
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
@@ -157,6 +158,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
   /** 직업 카드를 뒤집었는지(게임마다 처음엔 뒷면). */
   let roleFlipped = '';
+  /** 서버에 더 새 버전이 올라왔는지. */
+  let newVersion = false;
   let flipAt = 0;
   /** 지난번에 그린 팝업 층(같으면 DOM을 다시 만들지 않는다). */
   let lastLayer = '';
@@ -251,6 +254,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       markRoleSeen(gameKey());
       cardOpen = false;
       draw();
+      return;
+    }
+    if (target.dataset.act === 'reload-new') {
+      reloadFresh();
       return;
     }
     if (target.dataset.act === 'notice-ok') {
@@ -562,6 +569,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   };
   window.addEventListener('keydown', onEsc);
   const clock = window.setInterval(() => paintClock(), 200);
+  const offVersion = watchNewVersion(() => {
+    if (newVersion) return;
+    newVersion = true;
+    draw();
+  });
   draw();
   // Firebase 기기는 열쇠 없이 토큰만 있어 returning이 거짓으로 온다.
   // 이 방에 앉았던 기록이 있으면 새로고침·화면 잠금 뒤에도 그 자리로 되돌린다.
@@ -570,6 +582,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   return () => {
     window.clearInterval(clock);
+    offVersion();
     window.clearTimeout(holdTimer);
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onDown);
@@ -735,7 +748,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
-    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${manualDialogHtml()}`;
+    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`;
     mountLayer(layer, keptLayer);
     if (lastScene && lastScene !== key) runMosaic(el);
     lastScene = key;
@@ -1104,9 +1117,26 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     </div>`;
   }
 
+  /** 개표 중: 표가 열리는 대로 막대가 자라는 팝업. 끝나면 결과 팝업으로 바뀐다. */
+  function revealPopup(): string {
+    if (!pub) return '';
+    const counts = [...(pub.voteCounts ?? [])].sort((a, b) => b.count - a.count);
+    const max = counts[0]?.count ?? 0;
+    const rows = counts
+      .map((row) => `<li class="${row.count === max && max > 0 ? 'is-top' : ''}"><span>${esc(pub!.seats[row.seat]?.name ?? '')}</span><i style="--w:${max ? Math.round((row.count / max) * 100) : 0}%"></i><b>${row.count}표</b></li>`)
+      .join('');
+    const total = pub.revealTotal || 0;
+    return `<div class="notice-veil tone-vote is-live" role="status" data-notice="reveal">
+      <div class="notice-card"><p class="nt-title">🗳 개표 중…</p>
+      <p class="nt-big">${total ? `${pub.revealShown}/${total}표 열림` : '표를 세고 있어요'}</p>
+      ${rows ? `<ol class="nt-votes">${rows}</ol>` : '<p class="nt-line">첫 표를 여는 중…</p>'}
+      <p class="nt-line">누가 누구를 찍었는지는 비밀입니다. 곧 결과가 나와요.</p></div></div>`;
+  }
+
   /** 맨 앞 팝업 하나. 확인을 눌러야 다음 팝업이 보인다. */
   function noticeHtml(): string {
     const item = notices[0];
+    if (!item && pub && self && pub.phase === 'reveal') return revealPopup();
     if (!item || !pub || !self) return '';
     const more = notices.length > 1 ? `<small class="nt-more">다음 안내 ${notices.length - 1}개</small>` : '';
     const ok = (label = '확인') => `<button type="button" class="primary big" data-act="notice-ok">${label}</button>${more}`;
