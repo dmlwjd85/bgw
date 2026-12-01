@@ -46,6 +46,19 @@ export function addBot(state: GameState, rng: () => number = Math.random): { sta
   return { state: setSeatReady(joined.state, joined.seat, true).state };
 }
 
+/**
+ * 게임 중에 사람이 나가면 그 자리를 AI가 이어받는다(직업·생사는 그대로). 대기실이면 그냥 자리를 비운다.
+ */
+export function handOverToBot(state: GameState, seat: number): GameState {
+  if (state.public.phase === 'lobby') return releaseSeat(state, seat);
+  if (!state.public.seats[seat]?.joined || isBotSeat(state, seat)) return state;
+  const next = structuredClone(state);
+  next.seatTokens[seat] = `${BOT_PREFIX}${seat}:left`;
+  const name = next.public.seats[seat].name;
+  next.public.seats[seat].name = name.startsWith('AI') ? name : `${name}(AI)`.slice(0, 8);
+  return next;
+}
+
 /** 대기실의 AI를 모두 뺀다. */
 export function clearBots(state: GameState): GameState {
   if (state.public.phase !== 'lobby') return state;

@@ -28,10 +28,13 @@ import { canAgreeNext, clockOf, nextAgreeTally, SAVED_MORNING_TEXT } from '../ga
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'morning', 'day', 'vote', 'ended'];
 
+export const GAME_LEAVE_CONFIRM = '게임에서 나갈까요? 내 자리는 AI가 이어서 하고, 나는 처음 화면으로 돌아갑니다.';
 export const LEAVE_CONFIRM = '이 자리를 비우고 나가시겠어요? 다른 친구가 앉을 수 있습니다.';
 
 export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean): () => void {
   const ident = tabIdentity();
+  // 방장 참가 모드의 내 화면이면 나가기 대신 방장 메뉴의 '방 나가기'를 쓴다.
+  const inHostSlot = el.hasAttribute('data-player-slot');
   const saved = loadSavedSeat();
   let code = (initialCode ?? saved?.code ?? '').replace(/\D/g, '').slice(0, 4);
   let pub: PublicState | null = null;
@@ -239,6 +242,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (target.dataset.view === 'self' || target.dataset.view === 'board') {
       face = target.dataset.view;
       draw();
+      return;
+    }
+    if (target.dataset.act === 'leave-game') {
+      leaveGame();
       return;
     }
     if (target.dataset.act === 'log-toggle') {
@@ -626,6 +633,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     draw();
   }
 
+  /** 게임 중 나가기: 내 자리는 AI가 이어서 하고, 나는 처음 화면으로. */
+  function leaveGame() {
+    if (!self?.joined || !pub || pub.phase === 'lobby') return;
+    if (typeof window.confirm === 'function' && !window.confirm(GAME_LEAVE_CONFIRM)) return;
+    player.leave();
+    forgetSeat();
+    window.setTimeout(() => {
+      location.href = `${location.pathname}`;
+    }, 400);
+  }
+
   function requestLeave() {
     if (!self?.joined || pub?.phase !== 'lobby') return;
     if (typeof window.confirm === 'function' && !window.confirm(LEAVE_CONFIRM)) return;
@@ -800,6 +818,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${role}
       <button type="button" data-act="phone-sound" aria-pressed="${!phoneMuted}">${phoneMuted ? '소리 꺼짐' : '소리 켜짐'}</button>
       ${manualButtonHtml()}
+      ${inHostSlot ? '' : '<button type="button" class="leave-game" data-act="leave-game">나가기</button>'}
     </div>`;
   }
 
