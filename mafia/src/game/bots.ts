@@ -19,6 +19,7 @@ import {
 } from './engine';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
 import { NIGHT_CONFIRM_TARGET } from './night';
+import { VOTE_LAST_WINDOW_MS } from './directives';
 import type { BotLine, GameState, Phase, RoleId } from './types';
 
 const BOT_PREFIX = 'ai:';
@@ -297,6 +298,14 @@ function nightLine(c: Ctx): Out | null {
   const accusedIt = c.mine.some((line) => line.tag === 'accuse' && line.to === exiled && line.key.endsWith(`:${c.day - 1}`));
   if (accusedIt && c.rng() < 0.5) return { text: say(c, LINES.nightAccuserHope(N(c, exiled))), tag: 'night' };
   return { text: say(c, LINES.nightAfterExile(N(c, exiled))), tag: 'night' };
+}
+
+/** 밤이 지난 낮의 첫마디는 밤사이 일어난 일에 대한 말이다(아침 단계가 따로 없다). */
+function openingLine(c: Ctx): Out | null {
+  if (!c.state.public.morningText) return null;
+  const key = `day:${c.day}`;
+  if (c.mine.some((line) => line.key === key)) return null;
+  return morningLine(c);
 }
 
 function morningLine(c: Ctx): Out | null {
@@ -642,7 +651,7 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
       : phase === 'morning'
         ? morningLine(c)
         : phase === 'day'
-          ? dayLine(c)
+          ? openingLine(c) ?? dayLine(c)
           : phase === 'vote'
             ? voteLine(c)
             : phase === 'roulette'
@@ -659,7 +668,7 @@ function lastWords(state: GameState, seat: number, now: number, rng: () => numbe
   const log = state.public.botTalk ?? [];
   if (log.some((line) => line.seat === seat && line.tag === 'last-words')) return state;
   const phase = state.public.phase;
-  const byNight = phase === 'morning' && state.secret.resolvedTarget === seat;
+  const byNight = (phase === 'morning' || phase === 'day') && state.secret.resolvedTarget === seat && !!state.public.morningText;
   const byVote = phase === 'night' && state.secret.lastExiled === seat;
   if (!byNight && !byVote) return state;
   if (rng() > 0.35) return state;
@@ -679,11 +688,20 @@ function nightTarget(c: Ctx): number | undefined {
     return pickFrom(c.living.filter((i) => i !== lastSaved), c.rng) ?? pickFrom(c.living, c.rng);
   }
   if (c.role === 'mafia') {
-    const targets = c.others.filter((i) => !isMate(c, i));
+    let targets = c.others.filter((i) => !isMate(c, i));
+    // 두목의 밤 지령을 따른다.
+    const order = state.secret.directive;
+    if (order?.kind === 'night_target_list') {
+      const listed = targets.filter((i) => (order.targetIds ?? []).includes(i));
+      if (listed.length) targets = listed;
+    } else if (order?.kind === 'night_spare') {
+      const rest = targets.filter((i) => !(order.targetIds ?? []).includes(i));
+      if (rest.length) targets = rest;
+    }
     // 동료가 먼저 골랐으면 따라가 표가 갈리지 않게 한다.
     const mate = c.living.find((i) => isMate(c, i) && state.secret.picks[i] != null);
     const follow = mate != null ? state.secret.picks[mate] : null;
-    if (follow != null && targets.includes(follow)) return follow;
+    if (follow != null && (targets.includes(follow) || order?.kind === 'night_unanimous')) return follow;
     return pickWeighted(
       targets.map((i) => {
         let w = 1;
@@ -717,6 +735,64 @@ function voteTarget(c: Ctx): number {
 
 /** 단계마다 한 틱에 입을 열 확률(성격 배수 전). */
 const TALK_BASE: Partial<Record<Phase, number>> = { night: 0.05, morning: 0.07, day: 0.05, vote: 0.03, roulette: 0.25, ended: 0.05 };
+
+/** 살아 있는 사람(AI가 아닌) 가운데 '다음 단계로'를 누른 사람이 있는지. */
+function humanAgreed(state: GameState): boolean {
+  return (state.public.nextReady ?? []).some((v, i) => v === true && state.public.seats[i]?.alive && !isBotSeat(state, i));
+}
+
+function livingMates(state: GameState): number[] {
+  return alive(state).filter((i) => state.secret.roles[i] === 'mafia');
+}
+
+/** 마피아 AI가 지령 때문에 붙여야 하는 물음표. 지령이 없으면 null. */
+function directiveMark(state: GameState, seat: number): number | null {
+  if (state.secret.roles[seat] !== 'mafia') return null;
+  const order = state.secret.directive;
+  if (!order || order.status !== 'pending') return null;
+  if (order.kind === 'marks_on_citizen') {
+    const t = (order.targetIds ?? [])[0];
+    return t != null && state.public.seats[t]?.alive ? t : null;
+  }
+  if (order.kind === 'mark_fellow') return livingMates(state).find((i) => i !== seat) ?? null;
+  return null;
+}
+
+type VotePlan = { target?: number; avoid?: number[]; noAbstain?: boolean; rush?: boolean; recast?: boolean; after: number };
+
+/** 마피아 AI의 투표 계획. 'wait'이면 이번 틱에는 누르지 않는다. */
+function directiveVote(state: GameState, seat: number, now: number): VotePlan | 'wait' | null {
+  if (state.secret.roles[seat] !== 'mafia') return null;
+  const order = state.secret.directive;
+  if (!order || order.status !== 'pending') return null;
+  const mates = livingMates(state);
+  const left = (state.public.phaseEndsAt ?? now) - now;
+  const after = (state.secret.voteDeadline ?? now) - VOTE_LAST_WINDOW_MS;
+  const leader = Math.min(...mates);
+  const mateVote = mates.map((i) => (i !== seat ? state.secret.votes[i]?.target : undefined)).find((t) => t != null && t >= 0);
+  switch (order.kind) {
+    case 'votes_on_citizen':
+    case 'mafia_vote_named':
+      return { target: (order.targetIds ?? [])[0], after };
+    case 'zero_votes_on_citizen':
+      return { avoid: (order.targetIds ?? []), after };
+    case 'vote_last_10':
+      return left > VOTE_LAST_WINDOW_MS - 1500 ? 'wait' : { rush: true, recast: true, after };
+    case 'vote_first_15':
+      return { rush: true, after };
+    case 'vote_unanimous':
+      if (mateVote != null) return { target: mateVote, rush: true, after };
+      return seat === leader ? { noAbstain: true, after } : 'wait';
+    case 'vote_split': {
+      const taken = mates.map((i) => (i !== seat ? state.secret.votes[i]?.target : undefined)).filter((t): t is number => t != null && t >= 0);
+      return { avoid: taken, noAbstain: true, after };
+    }
+    case 'abstain_exactly_one':
+      return seat === leader ? { target: ABSTAIN_TARGET, after } : { noAbstain: true, after };
+    default:
+      return null;
+  }
+}
 
 /** 틱마다 부른다. 바뀐 것이 없으면 같은 객체를 돌려준다. */
 export function runBots(state: GameState, now: number, rng: () => number = Math.random): GameState {
@@ -796,8 +872,19 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       continue;
     }
     if (phase === 'day') {
+      // 마피아 AI는 물음표 지령을 따른다.
+      const ordered = me.alive ? directiveMark(next, seat) : null;
+      if (ordered != null && next.secret.suspects?.[seat] !== ordered && elapsed >= think) {
+        const res = applySuspectPick(next, seat, ordered);
+        if (!res.error) next = res.state;
+      }
+      // 사람이 '다음 단계로'를 누르면 AI는 곧바로 따라 동의한다.
+      if (next.public.nextReady?.[seat] !== true && humanAgreed(next) && rng() < 0.5) {
+        next = setSeatReady(next, seat, true).state;
+        continue;
+      }
       // 말없이 물음표만 붙이기도 한다.
-      if (next.secret.suspects?.[seat] == null && elapsed >= think && rng() < 0.012 * speed) {
+      if (ordered == null && next.secret.suspects?.[seat] == null && elapsed >= think && rng() < 0.012 * speed) {
         const target = pickSuspect(ctxOf(next, seat, now, rng));
         if (target != null) {
           const res = applySuspectPick(next, seat, target);
@@ -815,9 +902,17 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       continue;
     }
     if (phase === 'vote') {
-      if (next.secret.votes[seat] != null || elapsed < think || rng() > 0.05 * speed) continue;
+      const plan = directiveVote(next, seat, now);
+      if (plan === 'wait') continue;
+      const mine = next.secret.votes[seat];
+      // 마감 10초 지령: 미리 냈어도 마지막 10초에 다시 누른다.
+      const recast = plan != null && plan.recast && mine != null && mine.at < plan.after;
+      if (mine != null && !recast) continue;
+      if (!recast && (plan?.rush ? false : elapsed < think || rng() > 0.05 * speed)) continue;
       const c = ctxOf(next, seat, now, rng);
-      const target = voteTarget(c);
+      let target = plan?.target ?? voteTarget(c);
+      if (plan?.avoid?.includes(target)) target = c.others.find((i) => !plan.avoid!.includes(i) && !isMate(c, i)) ?? ABSTAIN_TARGET;
+      if (plan?.noAbstain && target === ABSTAIN_TARGET) target = c.others.find((i) => !isMate(c, i) && !(plan.avoid ?? []).includes(i)) ?? target;
       const res = applyPlayerAction(next, { type: 'vote', seat, target }, now);
       if (res.error) continue;
       next = res.state;

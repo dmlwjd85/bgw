@@ -9,10 +9,20 @@ export type NightStep = 'all';
 
 export type DirectiveKind =
   | 'votes_on_citizen'
+  | 'mafia_vote_named'
+  | 'zero_votes_on_citizen'
   | 'night_target_list'
+  | 'night_unanimous'
+  | 'night_spare'
   | 'vote_last_10'
+  | 'vote_first_15'
   | 'vote_unanimous'
-  | 'no_votes_on_mafia';
+  | 'vote_split'
+  | 'abstain_exactly_one'
+  | 'no_votes_on_mafia'
+  | 'marks_on_citizen'
+  | 'mark_fellow'
+  | 'few_marks_on_mafia';
 
 export type DirectiveStatus = 'pending' | 'success' | 'fail';
 
@@ -144,6 +154,10 @@ export interface Directive {
   day: number;
   kind: DirectiveKind;
   text: string;
+  /** 쉬운 말로 풀어 쓴 성공 조건. */
+  howTo?: string;
+  /** 들키지 않고 수행하는 요령. */
+  hint?: string;
   /** 생존한 비마피아 자리. 마피아 자신은 넣지 않는다. */
   targetIds: number[];
   /** 문구용. 판정은 지목 대상만 본다. */
@@ -269,7 +283,7 @@ export interface PrivateState {
   actKind: 'none' | 'kill' | 'protect' | 'investigate' | 'vote' | 'ack';
   fellows: FellowView[];
   /** fails: 지금까지 어긴 지령 수. 두 번째마다 룰렛이 돈다. */
-  directive: { text: string; status: DirectiveStatus; fails?: number } | null;
+  directive: { text: string; howTo?: string; hint?: string; day?: number; status: DirectiveStatus; fails?: number } | null;
   pick: number | null;
   /** 밤 확인 시각. 없으면 아직 확인 전. */
   ack: number | null;
@@ -286,6 +300,8 @@ export interface PrivateState {
 export interface MafiaBoard {
   day: number;
   directiveText: string;
+  directiveHowTo?: string;
+  directiveHint?: string;
   members: FellowView[];
 }
 

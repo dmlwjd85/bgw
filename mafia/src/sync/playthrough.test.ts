@@ -227,7 +227,7 @@ function nightKill(room: SimRoom, target: number) {
   nightTapAll(room, target);
   room.state = tick(room.state, room.now, room.rng);
   room.flush();
-  if (room.state.public.phase === 'night') room.advanceTo('morning');
+  if (room.state.public.phase === 'night') room.advanceTo('day');
 }
 
 function markOneSuspect(room: SimRoom) {
@@ -342,7 +342,8 @@ describe('가짜 RTDB 전체 판', () => {
       expect(room.state.public.guessScores).toBeTruthy();
       expect(room.state.secret.guessLog).toBeTruthy();
       expect(room.state.public.suspectCounts).toHaveLength(SEAT_COUNT);
-      if (room.state.public.winner === 'mafia') expect(room.state.public.detectiveKings).toEqual([]);
+      // 추리왕은 어느 편이 이겨도 뽑는다(점수가 있으면).
+      expect(Array.isArray(room.state.public.detectiveKings)).toBe(true);
     }
   });
 
@@ -399,7 +400,7 @@ describe('가짜 RTDB 전체 판', () => {
     expect(view.self.ack).not.toBeNull();
     expect(view.self.investigation).toBeNull();
     nightKill(room, mark);
-    expect(room.state.public.phase).toBe('morning');
+    expect(['day', 'ended']).toContain(room.state.public.phase);
     playUntilEnd(room, 'town');
     expect(room.state.public.winner).toBeTruthy();
   });
