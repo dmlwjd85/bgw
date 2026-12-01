@@ -1,7 +1,7 @@
 import { addBot, clearBots, runBots } from '../game/bots';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
-import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, type Database } from 'firebase/database';
+import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
 import {
   applyPlayerAction,
   applyRecommendation,
@@ -30,7 +30,7 @@ import type { FirebaseSettings } from './config';
 import { clearHostRestore, HOST_CODE_KEY, ROOM_ENDED, writeHostRestore } from './end-game';
 import { noUndef, padList } from './fb-clean';
 import { applyNamePick, seatIndexOfUid } from './name-pick';
-import { privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
+import { dossierFromRtdb, privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle, SecretView } from './types';
 
 interface SecretDoc extends SecretState {
@@ -207,6 +207,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   async endGame(): Promise<void> {
+    this.written.clear();
     const code = this.state?.public.roomCode;
     this.state = null;
     this.seatUids = Array(SEAT_COUNT).fill(null);
@@ -446,7 +447,7 @@ export class FirebaseHost implements HostHandle {
         if (!this.state || this.state.public.roomCode !== code) return;
         if (this.seenActionAt.get(uid) === at) return;
         this.seenActionAt.set(uid, at);
-        await remove(ref(this.db, `mafiaRooms/${code}/actions/${uid}`));
+        void remove(ref(this.db, `mafiaRooms/${code}/actions/${uid}`));
         this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
         const seat = seatIndexOfUid(this.seatUids, uid);
         if (seat < 0) return;
@@ -508,6 +509,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   private async forgetPlayer(code: string, uid: string) {
+    this.written.delete(`players/${uid}`);
     await Promise.all([
       remove(ref(this.db, `mafiaRooms/${code}/players/${uid}`)),
       remove(ref(this.db, `mafiaRooms/${code}/namePicks/${uid}`)),
@@ -519,10 +521,24 @@ export class FirebaseHost implements HostHandle {
     ]);
   }
 
+  /** 이미 저장이 줄에 서 있으면 하나로 합친다. 저장은 늘 그 순간의 최신 상태를 쓴다. */
+  private flushQueued = false;
+  /** 마지막으로 쓴 값(경로 → JSON). 바뀐 칸만 다시 쓴다. */
+  private written = new Map<string, string>();
+  private writtenRoom = '';
+
   private enqueue() {
-    this.queue = this.queue.then(() => this.flush()).catch((err: unknown) => {
-      this.tell(err instanceof Error ? err.message : '저장에 실패했습니다.');
-    });
+    if (this.flushQueued) return;
+    this.flushQueued = true;
+    this.queue = this.queue
+      .then(() => {
+        this.flushQueued = false;
+        return this.flush();
+      })
+      .catch((err: unknown) => {
+        this.flushQueued = false;
+        this.tell(err instanceof Error ? err.message : '저장에 실패했습니다.');
+      });
   }
 
   private async flush() {
@@ -550,24 +566,37 @@ export class FirebaseHost implements HostHandle {
       seatTokens: padList(state.seatTokens, SEAT_COUNT, null),
       seatUids: padList(this.seatUids, SEAT_COUNT, null),
     };
-    // 개인 문서를 공개 단계보다 먼저 써서, 투표 화면이 늦게 뜨거나 안 뜨는 일을 막는다.
+    // 바뀐 칸만 모아 한 번에 쓴다(한 번 왕복, 한꺼번에 반영).
+    // 예전에는 15번 넘게 차례로 기다려 저장했고, 그동안 학생 행동이 줄을 서서 반응이 느렸다.
+    if (this.writtenRoom !== code) {
+      this.written.clear();
+      this.writtenRoom = code;
+    }
+    const docs: Record<string, unknown> = {};
     for (let seat = 0; seat < SEAT_COUNT; seat++) {
       const uid = this.seatUids[seat];
-      if (!uid) continue;
-      try {
-        await set(ref(this.db, `mafiaRooms/${code}/players/${uid}`), noUndef(buildPrivate(state, seat)));
-      } catch (err: unknown) {
-        this.tell(err instanceof Error ? err.message : '학생 화면을 저장하지 못했습니다.');
-      }
+      if (uid) docs[`players/${uid}`] = noUndef(buildPrivate(state, seat));
     }
-    await set(ref(this.db, `mafiaRooms/${code}/public`), noUndef({ ...publicSnapshot(state), eliminated }));
-    await set(ref(this.db, `mafiaRooms/${code}/config`), noUndef(state.public.config));
+    docs.public = noUndef({ ...publicSnapshot(state), eliminated });
+    docs.config = noUndef(state.public.config);
     const board = buildMafiaBoard(state);
-    if (board) await set(ref(this.db, `mafiaRooms/${code}/mafiaBoard`), noUndef(board));
-    else await remove(ref(this.db, `mafiaRooms/${code}/mafiaBoard`));
-    if (state.public.phase === 'lobby') await remove(ref(this.db, `mafiaRooms/${code}/dossier`));
-    else await set(ref(this.db, `mafiaRooms/${code}/dossier`), noUndef(buildDossier(state)));
-    await set(ref(this.db, `mafiaRooms/${code}/secret`), noUndef(secret));
+    docs.mafiaBoard = board ? noUndef(board) : null;
+    docs.dossier = state.public.phase === 'lobby' ? null : noUndef(buildDossier(state));
+    docs.secret = noUndef(secret);
+    const patch: Record<string, unknown> = {};
+    for (const [path, value] of Object.entries(docs)) {
+      const json = JSON.stringify(value);
+      if (this.written.get(path) === json) continue;
+      patch[path] = value;
+    }
+    if (!Object.keys(patch).length) return;
+    try {
+      await update(ref(this.db, `mafiaRooms/${code}`), patch);
+      for (const path of Object.keys(patch)) this.written.set(path, JSON.stringify(docs[path]));
+    } catch (err: unknown) {
+      this.written.clear();
+      this.tell(err instanceof Error ? err.message : '저장하지 못했습니다.');
+    }
   }
 
   private tick() {
@@ -793,7 +822,7 @@ export class FirebasePlayer implements PlayerHandle {
     if ((this.self.spectate || this.latestPublic?.phase === 'ended') && !this.watchingDossier) {
       this.watchingDossier = true;
       const stop = onValue(ref(this.db, `mafiaRooms/${this.code}/dossier`), (snap) => {
-        this.dossier = (snap.val() as Dossier | null) ?? null;
+        this.dossier = dossierFromRtdb(snap.val());
         this.emitSecret();
       });
       this.extraStops.push(() => stop());
@@ -801,7 +830,8 @@ export class FirebasePlayer implements PlayerHandle {
     if (this.self.role === 'mafia' && this.self.alive && !this.watchingBoard) {
       this.watchingBoard = true;
       const stop = onValue(ref(this.db, `mafiaRooms/${this.code}/mafiaBoard`), (snap) => {
-        this.mafiaBoard = (snap.val() as MafiaBoard | null) ?? null;
+        const board = snap.val() as MafiaBoard | null;
+        this.mafiaBoard = board ? { ...board, members: Array.isArray(board.members) ? board.members : [] } : null;
         this.emitSecret();
       });
       this.extraStops.push(() => stop());
