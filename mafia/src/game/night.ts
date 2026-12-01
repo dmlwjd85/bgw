@@ -149,9 +149,14 @@ export function nightCardOf(args: {
 }
 
 /** 아침 카드는 직업과 관계없이 같다. 경찰 결과는 밤 확인 카드에서 이미 본다. */
-export function morningCardOf(_args?: {
+export function morningCardOf(args?: {
   role?: RoleId | null;
   investigation?: { name: string; mafia: boolean } | null;
+  /** 의사가 마피아의 총에서 살린 사람(의사 본인 카드에만). */
+  saved?: string | null;
 }): MorningCard {
+  if (args?.role === 'doctor' && args.saved) {
+    return { title: MORNING_TITLE, kicker: MORNING_KICKER, detail: `${args.saved} 님을 살렸어요! 마피아가 노린 사람이었어요.` };
+  }
   return { title: MORNING_TITLE, kicker: MORNING_KICKER, detail: MORNING_NEUTRAL };
 }

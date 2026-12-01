@@ -23,7 +23,7 @@ import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { esc, nightNumber, phaseLabel } from './text';
-import { canAgreeNext, clockOf, nextAgreeTally } from '../game/engine';
+import { canAgreeNext, clockOf, nextAgreeTally, SAVED_MORNING_TEXT } from '../game/engine';
 
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'morning', 'day', 'vote', 'ended'];
@@ -415,7 +415,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const seat = self.seat;
       const iDied = prev.seats[seat]?.alive === true && state.seats[seat]?.alive === false && state.phase !== 'lobby';
       // 밤이 끝나는 순간 누군가 사라졌으면 총소리.
-      const nightKill = prev.phase === 'night' && state.phase === 'morning' && state.alive < prev.alive;
+      const nightKill = prev.phase === 'night' && state.phase === 'morning' && (state.alive < prev.alive || state.morningText === SAVED_MORNING_TEXT);
       const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
       if ((nightKill || rouletteShot) && !phoneMuted) audio.gunshot();
       if (iDied) {
@@ -428,7 +428,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       } else if (prev.phase !== 'night' && state.phase === 'night' && state.seats[seat]?.alive) showOmen('night', 3600);
       else if (prev.phase !== state.phase) {
         const alive = state.seats[seat]?.alive === true;
-        if (state.phase === 'morning') showBanner('☀ 아침이 밝았습니다', state.morningText || '지난밤 결과를 확인하세요', 'morning');
+        if (state.phase === 'morning') showBanner(state.morningText === SAVED_MORNING_TEXT ? '💉 의사가 살렸다!' : '☀ 아침이 밝았습니다', state.morningText || '지난밤 결과를 확인하세요', 'morning');
         if (state.phase === 'day') showBanner('💬 낮 · 토론 시간', alive ? '이야기하고 의심 가는 사람에게 ?를 붙이세요' : '유령은 조용히 지켜봐요', 'day');
         if (state.phase === 'vote') showBanner('🗳 투표 시간', alive ? '떠나보낼 사람 카드를 누르세요' : '유령은 투표할 수 없어요', 'vote');
         if (state.phase === 'reveal') showBanner('개표', '표가 하나씩 열립니다', 'vote');
@@ -454,6 +454,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   const offSecret = player.onSecret((view) => {
     const wasJoined = self?.joined === true;
     self = view.self;
+    // 마피아가 아니거나 대기실이면 지난 판 동료 목록을 쓰지 않는다.
+    if (view.mafiaBoard && (self?.role !== 'mafia' || pub?.phase === 'lobby' || (pub && view.mafiaBoard.day > pub.day))) view = { ...view, mafiaBoard: null };
     if (optimistic && !inFlight(optimistic.field)) optimistic = null;
     const found = self?.investigation;
     const foundKey = found ? `${found.day}:${found.name}:${found.mafia}` : '';
@@ -826,6 +828,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (kind === 'vote' && myVote() === index) {
       pick = true;
       tag = '내 표';
+    } else if (pub.phase === 'night' && kind === 'protect' && self.blockedTarget === index) {
+      tag = '어제 지킴';
     } else if (pub.phase === 'night' && myPick() === index) {
       pick = true;
       tag = self.ack != null ? '확정' : '고름';
@@ -833,7 +837,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       pick = true;
       tag = '내 의심';
     }
-    const fellow = (board?.members ?? self.fellows ?? []).some((f) => f.seat === index) && index !== self.seat;
+    const fellow = myFellows().some((f) => f.seat === index) && index !== self.seat;
     const tappable = !gone && !needsRoleCheck() && cardTappable(index);
     const marks = suspectMarksHtml(pub, index);
     return `<button type="button" class="seat-card ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
@@ -856,10 +860,18 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<i class="talk-bubble ${where}">${esc(last.text)}</i>`;
   }
 
+  /** 이번 판 같은 편. 마피아가 아니면 늘 빈 목록(지난 판 기록이 섞이지 않게). */
+  function myFellows() {
+    if (!self || self.role !== 'mafia' || !pub || pub.phase === 'lobby') return [];
+    return board?.members ?? self.fellows ?? [];
+  }
+
   function cardTappable(index: number): boolean {
     if (!pub || !self || !self.alive || self.spectate || busy || covered) return false;
     const kind = effectiveActKind(pub, self);
     if (kind === 'vote') return true;
+    // 의사는 어젯밤 지킨 사람을 이틀 연속 지킬 수 없다.
+    if (kind === 'protect' && self.blockedTarget === index) return false;
     if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') return self.ack == null;
     if (canMarkSuspect(pub.phase)) return index !== self.seat;
     return false;
@@ -883,7 +895,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!self || !self.role) return '';
     const role = roleDef(self.role);
     const directive = board?.directiveText ?? self.directive?.text ?? '';
-    const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
+    const fellows = myFellows().filter((fellow) => fellow.seat !== self!.seat);
     return `<section class="role-reveal" data-role-reveal>
       <p class="guide"><b>먼저</b>내 직업을 확인하세요. 옆 사람에게 보이지 않게!</p>
       <div class="role-face role-${self.role}">
@@ -953,7 +965,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           : self.role === 'police'
             ? ' 고르면 마피아인지 바로 알려 줘요.'
             : self.role === 'doctor'
-              ? ' 어젯밤 지킨 사람은 또 못 지켜요.'
+              ? ' 마피아가 노릴 것 같은 사람을 지키세요. 어젯밤 지킨 사람(어제 지킴)은 또 못 지켜요.'
               : ' 맞히면 추리왕 점수!';
       return `${title} 카드를 누르세요.${tip}`;
     }
@@ -1024,7 +1036,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const role = roleDef(self.role);
     if (!cardOpen) return '';
     const directive = board?.directiveText ?? self.directive?.text ?? '';
-    const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
+    const fellows = myFellows().filter((fellow) => fellow.seat !== self!.seat);
     return `<section class="role-face role-${self.role}" data-role-card>
       <p class="role-name">${esc(role.name)}</p>
       <p>${esc(role.blurb)}</p>
@@ -1107,7 +1119,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const role = self.role ? roleDef(self.role) : null;
     const directive = board?.directiveText ?? self.directive?.text ?? '';
-    const fellows = (board?.members ?? self.fellows ?? [])
+    const fellows = myFellows()
       .map((fellow) => `<li><img src="${iconImage(fellow.icon)}" alt=""><span>${esc(fellow.name)}</span><em>${fellow.pick == null ? '생각 중' : esc(pub?.seats[fellow.pick]?.name ?? '')}</em></li>`)
       .join('');
     return `<section class="role-plate is-open" data-hold>
@@ -1191,7 +1203,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function nightPeerLine(): string {
     if (!pub || !self || self.role !== 'mafia') return '&nbsp;';
-    const fellows = (board?.members ?? self.fellows ?? []).filter((fellow) => fellow.seat !== self!.seat);
+    const fellows = myFellows().filter((fellow) => fellow.seat !== self!.seat);
     if (!fellows.length) return '&nbsp;';
     return fellows
       .map((fellow) => {

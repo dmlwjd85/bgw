@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
-import { readyTally, startBlockReason, tensionOf, validateSeatName, type ConfigPatch } from '../game/engine';
+import { readyTally, startBlockReason, tensionOf, validateSeatName, type ConfigPatch, SAVED_MORNING_TEXT } from '../game/engine';
 import { roleName } from '../game/roles';
 import { connectPlayer } from '../sync';
 import { mountPlayer } from './player-view';
@@ -509,7 +509,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 총소리와 섬광.
     const aliveNow = state.public.alive;
-    if (lastTvPhase === 'night' && phase === 'morning' && aliveNow < lastAlive) {
+    if (lastTvPhase === 'night' && phase === 'morning' && (aliveNow < lastAlive || state.public.morningText === SAVED_MORNING_TEXT)) {
       audio.gunshot();
       const flash = el.querySelector<HTMLElement>('[data-flash]');
       flash?.classList.add('is-on');

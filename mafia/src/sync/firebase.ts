@@ -671,6 +671,10 @@ export class FirebasePlayer implements PlayerHandle {
             return;
           }
           this.latestPublic = publicFromRtdb(stripPublic(value)) ?? stripPublic(value);
+          if (this.latestPublic.phase === 'lobby' && (this.mafiaBoard || this.dossier)) {
+            this.dropExtra();
+            this.emitSecret();
+          }
           for (const cb of this.publicCb) cb(this.latestPublic);
           clearTimeout(timer);
           finish(null);
@@ -817,24 +821,59 @@ export class FirebasePlayer implements PlayerHandle {
     for (const cb of this.secretCb) cb(view);
   }
 
+  /** 마피아 판·관전 기록 구독을 끊고 들고 있던 값을 버린다(다시 하기·직업이 바뀔 때). */
+  private dropExtra() {
+    for (const stop of this.extraStops) stop();
+    this.extraStops = [];
+    this.watchingBoard = false;
+    this.watchingDossier = false;
+    this.mafiaBoard = null;
+    this.dossier = null;
+  }
+
   private syncExtra() {
     if (!this.self || !this.code) return;
-    if ((this.self.spectate || this.latestPublic?.phase === 'ended') && !this.watchingDossier) {
+    const phase = this.latestPublic?.phase;
+    // 다시 하기로 대기실에 오거나, 마피아였다가 이번 판에 다른 직업이 되면 지난 판 동료 목록을 버린다.
+    // (읽기 권한이 사라지면 구독이 조용히 끊기고 옛 값이 남아 '같은 편'으로 잘못 보였다.)
+    const mafiaNow = this.self.role === 'mafia' && this.self.alive && phase !== 'lobby';
+    const needDossier = this.self.spectate || phase === 'ended';
+    if ((this.watchingBoard && !mafiaNow) || (this.watchingDossier && !needDossier) || (phase === 'lobby' && (this.mafiaBoard || this.dossier))) {
+      this.dropExtra();
+    }
+    if (needDossier && !this.watchingDossier) {
       this.watchingDossier = true;
-      const stop = onValue(ref(this.db, `mafiaRooms/${this.code}/dossier`), (snap) => {
-        this.dossier = dossierFromRtdb(snap.val());
-        this.emitSecret();
-      });
+      const stop = onValue(
+        ref(this.db, `mafiaRooms/${this.code}/dossier`),
+        (snap) => {
+          this.dossier = dossierFromRtdb(snap.val());
+          this.emitSecret();
+        },
+        () => {
+          this.watchingDossier = false;
+          this.dossier = null;
+        },
+      );
       this.extraStops.push(() => stop());
     }
-    if (this.self.role === 'mafia' && this.self.alive && !this.watchingBoard) {
+    if (mafiaNow && !this.watchingBoard) {
       this.watchingBoard = true;
-      const stop = onValue(ref(this.db, `mafiaRooms/${this.code}/mafiaBoard`), (snap) => {
-        const board = snap.val() as MafiaBoard | null;
-        this.mafiaBoard = board ? { ...board, members: Array.isArray(board.members) ? board.members : [] } : null;
-        this.emitSecret();
-      });
+      const stop = onValue(
+        ref(this.db, `mafiaRooms/${this.code}/mafiaBoard`),
+        (snap) => {
+          const board = snap.val() as MafiaBoard | null;
+          this.mafiaBoard = board ? { ...board, members: Array.isArray(board.members) ? board.members : [] } : null;
+          this.emitSecret();
+        },
+        () => {
+          // 권한이 사라지면(마피아가 아니게 됨) 옛 동료 목록을 버린다.
+          this.watchingBoard = false;
+          this.mafiaBoard = null;
+          this.emitSecret();
+        },
+      );
       this.extraStops.push(() => stop());
     }
   }
+
 }

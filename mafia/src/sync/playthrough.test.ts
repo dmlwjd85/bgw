@@ -198,6 +198,10 @@ function nightTapAll(room: SimRoom, killTarget?: number) {
       } else if (role === 'doctor' && doctorSave != null) {
         target = doctorSave;
       }
+      // 의사는 어젯밤 지킨 사람을 다시 지킬 수 없다.
+      if (role === 'doctor' && room.state.secret.doctorLast[seat] === target) {
+        target = room.living().find((item) => item !== target && item !== killTarget) ?? target;
+      }
       room.act(seat, 'night', target);
     }
     const picked = room.playerView(seat);
