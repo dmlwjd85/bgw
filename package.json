@@ -1,24 +1,12 @@
 {
-  "name": "siha-stickerbook",
+  "name": "boardgameworld",
   "private": true,
   "version": "1.0.0",
-  "description": "시하 스티커북 Capacitor 셸. 웹 앱 소스는 siha-dress-book, GitHub Pages 경로는 /siha/.",
+  "description": "보드게임 월드: 교실 마피아·러시안 룰렛 허브. GitHub Pages 경로는 /bgw/.",
   "scripts": {
-    "build:web": "npm --prefix siha-dress-book run build && node scripts/sync-siha-webdir.mjs",
-    "cap:sync": "npm run build:web && cap sync",
     "test:rr": "npm --prefix rr test",
     "build:rr": "npm --prefix rr run build",
     "test:mafia": "npm --prefix mafia test",
     "build:mafia": "npm --prefix mafia run build"
-  },
-  "dependencies": {
-    "@capacitor-community/media": "^9.1.0",
-    "@capacitor/android": "^8.5.3",
-    "@capacitor/core": "^8.5.3",
-    "@capacitor/filesystem": "^8.1.5",
-    "@capacitor/ios": "^8.5.3"
-  },
-  "devDependencies": {
-    "@capacitor/cli": "^8.5.3"
   }
 }

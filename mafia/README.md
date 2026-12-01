@@ -30,7 +30,7 @@ npm run preview
 
 ## 배포
 
-이 폴더는 `bgw` 저장소 안에 있습니다. `main`에 푸시되면 `.github/workflows/deploy-pages.yml`이 이 폴더를 테스트하고 빌드해 `boardgameworld-web/dist/mafia/`에 넣습니다. 룰렛과 시하 스티커북도 같은 배포에 같이 들어갑니다.
+이 폴더는 `bgw` 저장소 안에 있습니다. `main`에 푸시되면 `.github/workflows/deploy-pages.yml`이 이 폴더를 테스트하고 빌드해 `boardgameworld-web/dist/mafia/`에 넣습니다. 룰렛도 같은 배포에 같이 들어갑니다.
 
 ## Firebase
 

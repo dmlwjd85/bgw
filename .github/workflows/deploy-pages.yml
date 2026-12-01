@@ -1,5 +1,5 @@
 # boardgameworld-web 폴더에서 빌드 후 gh-pages 브랜치로 배포합니다.
-# 시하 스티커북은 dist/siha/, 우리 반 러시안 룰렛은 dist/rr/, 우리 반 마피아는 dist/mafia/ 로 넣습니다.
+# 우리 반 러시안 룰렛은 dist/rr/, 우리 반 마피아는 dist/mafia/ 로 넣습니다.
 # 저장소 Settings → Pages → Source: Deploy from branch → gh-pages / (root)
 
 name: Deploy GitHub Pages
@@ -37,21 +37,6 @@ jobs:
         run: |
           npm install
           npm run build
-
-      - name: Install and Build dress book
-        working-directory: siha-dress-book
-        run: |
-          npm install
-          npm run build
-
-      - name: Merge dress book into site
-        run: |
-          mkdir -p boardgameworld-web/dist/siha
-          cp -a siha-dress-book/dist/. boardgameworld-web/dist/siha/
-          test -f boardgameworld-web/dist/siha/manifest.webmanifest
-          test -f boardgameworld-web/dist/siha/sw.js
-          test -f boardgameworld-web/dist/siha/privacy.html
-          test -f boardgameworld-web/dist/siha/icons/icon-192.png
 
       - name: Install, test, and build roulette
         working-directory: rr
