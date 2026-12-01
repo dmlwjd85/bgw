@@ -16,6 +16,7 @@ import { announceOnce } from './narrate';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { runMosaic } from './scene';
 import { esc } from './text';
+import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
 
 const VOLUME_KEY = 'mafia-volume';
 const MODE_KEY = 'mafia-host-mode';
@@ -68,6 +69,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let tvNotice: { kind: 'vote' | 'dawn'; title: string; big: string; counts: Array<{ seat: number; count: number }>; until: number } | null = null;
   let tvNoticeTimer = 0;
   let tvPrevPhase = '';
+  let newVersion = false;
   let lastAlive = 0;
   let lastBackdrop = '';
   let lastNarration = '';
@@ -85,6 +87,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-release], [data-name-commit]');
     if (!target) return;
     const act = target.dataset.act;
+    if (act === 'reload-new') {
+      reloadFresh();
+      return;
+    }
     if (act === 'tv-notice-close') {
       tvNotice = null;
       draw();
@@ -202,6 +208,11 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     draw();
   });
   const clock = window.setInterval(() => paintClock(), 200);
+  const offVersion = watchNewVersion(() => {
+    if (newVersion) return;
+    newVersion = true;
+    draw();
+  });
   draw();
 
   return () => {
@@ -209,6 +220,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (!leaving && host.getState()) void host.endGame().finally(() => host.destroy());
     else host.destroy();
     window.clearInterval(clock);
+    offVersion();
     el.removeEventListener('click', onClick);
     el.removeEventListener('input', onInput);
     el.removeEventListener('keydown', onKey);
@@ -257,6 +269,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     view.innerHTML =
       (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) +
       (state && mode !== 'player' ? tvNoticeHtml(state) : '') +
+      (newVersion && mode !== 'player' && state?.public.phase !== 'night' ? newVersionBarHtml() : '') +
       manualDialogHtml();
     stamp(state);
     if (mode !== 'player') syncAudio(state);
