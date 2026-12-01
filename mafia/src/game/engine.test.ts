@@ -31,6 +31,7 @@ import {
   forceAdvance,
   validateSeatName,
   ABSTAIN_TARGET,
+  SAVED_MORNING_TEXT,
   DAY_SUBCAPTION,
   FIRST_DAY_EXTRA_MS,
   nextAgreeTally,
@@ -262,7 +263,7 @@ describe('밤 처리', () => {
     saved = act(saved, killers[1], marks[0], now);
     saved = act(saved, doc, marks[0], now);
     saved = skipPhase(saved, now, zero);
-    expect(saved.public.morningText).toBe('아무도 사라지지 않았습니다.');
+    expect(saved.public.morningText).toBe(SAVED_MORNING_TEXT);
     expect(saved.public.seats[marks[0]].alive).toBe(true);
     expect(saved.secret.pendingWin).toBeNull();
 
@@ -274,9 +275,10 @@ describe('밤 처리', () => {
     });
     again = closeVote(again, now);
     expect(again.public.phase).toBe('night');
+    // 어젯밤 지킨 사람은 바로 거절한다(예전에는 받아 두고 밤 끝에 조용히 무효였다).
     const same = applyPlayerAction(again, { type: 'night', seat: doc, target: marks[0] }, now);
-    expect(same.error).toBeUndefined();
-    const selfPick = applyPlayerAction(same.state, { type: 'night', seat: doc, target: doc }, now);
+    expect(same.error).toMatch(/어젯밤 지킨 사람/);
+    const selfPick = applyPlayerAction(again, { type: 'night', seat: doc, target: doc }, now);
     expect(selfPick.error).toBeUndefined();
     expect(doctor).toBeGreaterThanOrEqual(0);
   });

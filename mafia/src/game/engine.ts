@@ -120,6 +120,7 @@ export function hydrateGameState(state: GameState): GameState {
   secret.votes = padList(secret.votes, SEAT_COUNT, null);
   secret.suspects = padList(secret.suspects, SEAT_COUNT, null);
   if (secret.lastExiled === undefined) secret.lastExiled = null;
+  if (secret.doctorSaved === undefined) secret.doctorSaved = null;
   secret.history = asHistory(secret.history, []);
   secret.ballots = asHistory(secret.ballots, []);
   secret.logs = asHistory(secret.logs, []);
@@ -176,6 +177,7 @@ export function emptySecret(): SecretState {
     guessLog: [],
     suspects: Array(SEAT_COUNT).fill(null),
     resolvedTarget: null,
+    doctorSaved: null,
     lastExiled: null,
     pendingWin: null,
     rouletteVictim: null,
@@ -579,20 +581,34 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   const next = clone(ensureIcons(state));
   const joined = livingSeatsJoined(next);
   const { mafia, police, doctor } = next.public.config;
-  const roles = shuffle(joined, rng);
+  const history = clone(state.secret.roleHistory ?? {});
   next.secret = emptySecret();
   joined.forEach((seat) => {
     next.public.seats[seat].alive = true;
   });
-  const bag: RoleId[] = [
-    ...Array(mafia).fill('mafia'),
-    ...Array(police).fill('police'),
-    ...Array(doctor).fill('doctor'),
-    ...Array(joined.length - mafia - police - doctor).fill('citizen'),
-  ];
-  roles.forEach((seat, index) => {
-    next.secret.roles[seat] = bag[index];
-  });
+  // 마피아를 골고루: 지금까지 마피아를 적게 한 기기부터 마피아를 맡는다(같으면 무작위).
+  // 경찰·의사도 같은 방식으로 적게 해 본 사람에게 먼저 돌아간다.
+  const tokenOf = (seat: number) => next.seatTokens[seat] ?? `seat:${seat}`;
+  const countOf = (seat: number, role: 'mafia' | 'police' | 'doctor') => history[tokenOf(seat)]?.[role] ?? 0;
+  const order = (pool: number[], role: 'mafia' | 'police' | 'doctor') =>
+    shuffle(pool, rng).sort((a, b) => countOf(a, role) - countOf(b, role));
+  let pool = [...joined];
+  const take = (role: 'mafia' | 'police' | 'doctor', count: number) => {
+    const picked = order(pool, role).slice(0, count);
+    for (const seat of picked) next.secret.roles[seat] = role;
+    pool = pool.filter((seat) => !picked.includes(seat));
+  };
+  take('mafia', mafia);
+  take('police', police);
+  take('doctor', doctor);
+  for (const seat of pool) next.secret.roles[seat] = 'citizen';
+  for (const seat of joined) {
+    const row = (history[tokenOf(seat)] ??= { mafia: 0, police: 0, doctor: 0, games: 0 });
+    row.games += 1;
+    const role = next.secret.roles[seat];
+    if (role === 'mafia' || role === 'police' || role === 'doctor') row[role] += 1;
+  }
+  next.secret.roleHistory = history;
   next.public.day = 1;
   next.public.winner = null;
   next.public.winReason = '';
@@ -629,6 +645,8 @@ function livingSeatsJoined(state: GameState): number[] {
 /** 첫 밤에는 직업 카드를 먼저 확인하므로 시간을 더 준다. */
 /** 낮 동안 TV와 폰에 띄우는 안내. */
 export const DAY_SUBCAPTION = '테이블 위에서 의심 가는 사람을 찍으세요.';
+/** 마피아가 쐈지만 의사가 살린 아침. 누가 노려졌는지는 말하지 않는다. */
+export const SAVED_MORNING_TEXT = '어젯밤 총성이 울렸지만, 의사의 손길로 아무도 사라지지 않았습니다!';
 export const FIRST_NIGHT_EXTRA_MS = 20000;
 /** 게임은 낮 토론부터 시작한다. 첫 낮에는 직업 카드를 볼 시간을 더한다. */
 export const FIRST_DAY_EXTRA_MS = 20000;
@@ -683,6 +701,10 @@ function applyNight(state: GameState, seat: number, target: number, now: number)
     return { state: next };
   }
   if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구는 고를 수 없습니다.' };
+  // 의사는 어젯밤 지킨 사람을 이틀 연속 지킬 수 없다. 조용히 무효로 두지 않고 바로 알린다.
+  if (role === 'doctor' && state.secret.doctorLast[seat] === target) {
+    return { state, error: '어젯밤 지킨 사람은 이번 밤에 지킬 수 없어요. 다른 사람을 고르세요.' };
+  }
   // 자리 격자를 직업마다 다르게 막지 않는다. 자기 자신·어제 지킨 사람은 밤이 끝날 때 무시한다.
   const next = clone(state);
   next.secret.picks[seat] = target;
@@ -833,9 +855,12 @@ function resolveNight(state: GameState, rng: () => number) {
   if (chosen != null && !saved) {
     state.public.seats[chosen].alive = false;
     state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
+  } else if (chosen != null && saved) {
+    state.public.morningText = SAVED_MORNING_TEXT;
   } else {
     state.public.morningText = '아무도 사라지지 않았습니다.';
   }
+  state.secret.doctorSaved = chosen != null && saved ? chosen : null;
   state.public.outcome = state.public.morningText;
   state.secret.pendingWin = evaluateWinner(state);
   refreshRoster(state);
@@ -1216,6 +1241,8 @@ export function applySuspectPick(state: GameState, seat: number, target: number)
 export function returnToLobby(state: GameState): GameState {
   const next = createRoom(state.public.roomCode);
   next.seatTokens = [...state.seatTokens];
+  // 누가 어떤 직업을 몇 번 했는지는 다음 판으로 넘긴다(마피아 골고루). 나머지 기록은 모두 지운다.
+  if (state.secret.roleHistory) next.secret.roleHistory = clone(state.secret.roleHistory);
   next.public.config = clone(state.public.config);
   for (let i = 0; i < SEAT_COUNT; i++) {
     next.public.seats[i].name = state.public.seats[i].name;
@@ -1254,6 +1281,9 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     state.public.phase === 'morning' && state.public.seats[seat]?.joined === true
       ? morningCardOf({
           role,
+          saved: role === 'doctor' && state.secret.doctorSaved != null && state.secret.picks[seat] === state.secret.doctorSaved
+            ? seatName(state, state.secret.doctorSaved)
+            : null,
           investigation: todayLook
             ? { name: seatName(state, todayLook.target), mafia: todayLook.mafia }
             : null,

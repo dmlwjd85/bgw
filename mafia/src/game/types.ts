@@ -203,6 +203,10 @@ export interface SecretState {
   resolvedTarget: number | null;
   /** 바로 앞 낮 투표로 떠난 자리. 표가 갈려 아무도 안 떠났으면 -1, 아직 투표가 없었으면 null. */
   lastExiled: number | null;
+  /** 그 밤 의사가 살린 자리(마피아가 노렸던 사람). 의사 본인에게만 알린다. */
+  doctorSaved: number | null;
+  /** 기기(자리 토큰)별로 지금까지 맡은 직업 수. 다시 하기를 해도 남아 마피아를 골고루 나눈다. */
+  roleHistory?: Record<string, { mafia: number; police: number; doctor: number; games: number }>;
   pendingWin: PendingWin | null;
   rouletteVictim: number | null;
   rouletteStep: 0 | 1 | 2 | 3;
