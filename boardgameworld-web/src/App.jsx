@@ -1898,10 +1898,7 @@ export default function App() {
             <p className="text-xs uppercase tracking-[0.4em] text-red-500/90 mb-2">TABLETOP</p>
             <h1 className="nf-title text-4xl text-white">보드게임 월드</h1>
             <p className="kid-or mt-2">침묵의 1to100 · 남은 카드 한 장!을 같은 테이블에서 즐기세요.</p>
-            <a href={`${import.meta.env.BASE_URL}siha/`} className="kid-text inline-block mt-3 text-amber-200 underline">
-              시하 스티커북
-            </a>
-            <a href={`${import.meta.env.BASE_URL}rr/`} className="kid-text block mt-2 text-amber-200 underline">
+            <a href={`${import.meta.env.BASE_URL}rr/`} className="kid-text block mt-3 text-amber-200 underline">
               우리 반 러시안 룰렛
             </a>
             <a href={import.meta.env.BASE_URL} className="kid-text block mt-2 text-stone-300 underline">

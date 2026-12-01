@@ -33,14 +33,6 @@ export const games = [
     blurb: '2~6명 · 같은 테이블',
     href: '#classic',
     theme: 'classic'
-  },
-  {
-    id: 'siha',
-    name: '스티커북',
-    blurb: '혼자 또는 모둠 · 휴대폰',
-    href: './siha/',
-    theme: 'pastel',
-    pinBottom: true
   }
 ];
 
