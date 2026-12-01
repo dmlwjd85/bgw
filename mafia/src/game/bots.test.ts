@@ -148,4 +148,51 @@ describe('시험용 AI', () => {
     }
     for (const persona of PERSONAS) expect(LINES.accuse('가 님')[persona]?.length).toBeGreaterThan(0);
   });
+
+  it('사람이 다음 단계로를 누르면 AI는 곧바로 따라 동의해 투표로 넘어간다', () => {
+    const rng = seeded(11);
+    let state: GameState = createRoom('4321');
+    state = joinSeat(state, 0, 'human-0', '사람').state;
+    state = setSeatReady(state, 0, true).state;
+    for (let i = 0; i < 7; i++) state = addBot(state, rng).state;
+    state = startGame(state, rng, 1_000_000).state;
+    let now = 1_000_000;
+    // 사람이 누르기 전에는 AI가 서둘러 넘기지 않는다(첫 낮은 충분히 기다린다).
+    for (let i = 0; i < 20; i++) {
+      now += 250;
+      state = runBots(tick(state, now, rng), now, rng);
+    }
+    expect(state.public.phase).toBe('day');
+    state = setSeatReady(state, 0, true).state;
+    for (let i = 0; i < 40 && state.public.phase === 'day'; i++) {
+      now += 250;
+      state = runBots(tick(state, now, rng), now, rng);
+    }
+    expect(state.public.phase).toBe('vote');
+  });
+
+  it('마피아 AI는 두목의 지령을 따른다', () => {
+    let wins = 0;
+    let total = 0;
+    for (const seed of [3, 5, 8, 13, 21, 34]) {
+      const rng = seeded(seed);
+      let state: GameState = createRoom('5555');
+      for (let i = 0; i < 8; i++) state = addBot(state, rng).state;
+      state.public.config = { ...state.public.config, mafia: 2, police: 1, doctor: 1, rolesCustom: true };
+      state = startGame(state, rng, 1_000_000).state;
+      let now = 1_000_000;
+      for (let i = 0; i < 40000 && state.public.phase !== 'ended'; i++) {
+        now += 250;
+        state = runBots(tick(state, now, rng), now, rng);
+      }
+      for (const row of state.secret.history) {
+        if (row.unjudged) continue;
+        total += 1;
+        if (row.success) wins += 1;
+      }
+    }
+    // 시민 표에 따라 달라지는 지령도 있으니 전부는 아니어도, 대부분 해낸다.
+    expect(total).toBeGreaterThan(5);
+    expect(wins / total).toBeGreaterThan(0.5);
+  });
 });

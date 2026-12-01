@@ -49,7 +49,7 @@ export const ABSTAIN_TARGET = -1;
 export const LIMITS = {
   day: { min: 30, max: 600, def: 180 },
   /** 밤은 한 단계이므로, 옛 단계 길이보다 길게 둔다. */
-  night: { min: 8, max: 180, def: 45 },
+  night: { min: 8, max: 180, def: 20 },
   vote: { min: 15, max: 180, def: 40 },
 } as const;
 
@@ -121,6 +121,8 @@ export function hydrateGameState(state: GameState): GameState {
   secret.suspects = padList(secret.suspects, SEAT_COUNT, null);
   if (secret.lastExiled === undefined) secret.lastExiled = null;
   if (secret.doctorSaved === undefined) secret.doctorSaved = null;
+  // RTDB는 빈 배열을 지운다. 지령의 대상 목록이 없으면 빈 배열로 되돌린다.
+  if (secret.directive) secret.directive.targetIds = asHistory(secret.directive.targetIds, []);
   secret.history = asHistory(secret.history, []);
   secret.ballots = asHistory(secret.ballots, []);
   secret.logs = asHistory(secret.logs, []);
@@ -621,7 +623,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.public.voteCounts = null;
   next.public.voteCast = 0;
   next.public.nightCast = 0;
-  next.secret.directive = createDirective(next, rng);
+  next.secret.directive = createDirective(next, rng, startAt === 'night');
   if (startAt === 'night') beginNight(next, now);
   else {
     enterDay(next, now);
@@ -816,9 +818,15 @@ function advance(state: GameState, now: number, rng: () => number): GameState {
   return state;
 }
 
+/**
+ * 밤이 끝나면 아침 확인 단계 없이 바로 낮 토론으로 간다.
+ * 밤사이 일어난 일은 폰마다 팝업으로 띄운다(morningText·개인 아침 카드).
+ */
 function advanceNight(state: GameState, now: number, rng: () => number): GameState {
   resolveNight(state, rng);
-  beginMorning(state, now);
+  if (state.secret.pendingWin) return enterEnded(state, state.secret.pendingWin, now);
+  enterDay(state, now);
+  state.public.caption = '낮이 되었습니다. 밤사이 일을 이야기하세요.';
   return state;
 }
 
@@ -901,17 +909,7 @@ function writeNightLogs(state: GameState, alive: ReadonlySet<number>) {
   }
 }
 
-function beginMorning(state: GameState, now: number) {
-  state.public.phase = 'morning';
-  state.public.nightStep = null;
-  state.public.caption = '아침이 밝았습니다.';
-  state.public.subcaption = state.public.morningText;
-  state.public.phaseDurationMs = nightMs(state);
-  state.public.phaseEndsAt = now + nightMs(state);
-  state.secret.beatAt = null;
-  clearNextReady(state);
-}
-
+/** 예전 저장본이 아침 단계에 멈춰 있으면 바로 낮으로 넘긴다. */
 function leaveMorning(state: GameState, now: number): GameState {
   if (state.secret.pendingWin) return enterEnded(state, state.secret.pendingWin, now);
   return enterDay(state, now);
@@ -1089,7 +1087,7 @@ function openNextNight(state: GameState, now: number, rng: () => number): GameSt
   state.secret.rouletteArmed = false;
   state.public.morningText = '';
   state.public.roulette = null;
-  state.secret.directive = createDirective(state, rng);
+  state.secret.directive = createDirective(state, rng, true);
   beginNight(state, now);
   refreshRoster(state);
   return state;
@@ -1278,7 +1276,8 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
   const todayLook =
     [...state.secret.investigations].reverse().find((item) => item.seat === seat && item.day === state.public.day) ?? null;
   const morningCard =
-    state.public.phase === 'morning' && state.public.seats[seat]?.joined === true
+    (state.public.phase === 'morning' || (state.public.phase === 'day' && !!state.public.morningText)) &&
+    state.public.seats[seat]?.joined === true
       ? morningCardOf({
           role,
           saved: role === 'doctor' && state.secret.doctorSaved != null && state.secret.picks[seat] === state.secret.doctorSaved
@@ -1310,7 +1309,14 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     actKind,
     fellows: showMafia ? fellowViews(state) : [],
     directive: showMafia && state.secret.directive
-      ? { text: state.secret.directive.text, status: state.secret.directive.status, fails: state.secret.failCount }
+      ? {
+          text: state.secret.directive.text,
+          howTo: state.secret.directive.howTo ?? '',
+          hint: state.secret.directive.hint ?? '',
+          day: state.secret.directive.day,
+          status: state.secret.directive.status,
+          fails: state.secret.failCount,
+        }
       : null,
     pick: alive ? state.secret.picks[seat] : null,
     ack: alive ? state.secret.acks[seat] : null,
@@ -1339,6 +1345,8 @@ export function buildMafiaBoard(state: GameState): MafiaBoard | null {
   return {
     day: state.public.day,
     directiveText: state.secret.directive.text,
+    directiveHowTo: state.secret.directive.howTo ?? '',
+    directiveHint: state.secret.directive.hint ?? '',
     members: fellowViews(state),
   };
 }

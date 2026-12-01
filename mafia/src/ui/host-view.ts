@@ -64,6 +64,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let lastScene = '';
   let lastRoulette = '';
   let lastTvPhase = '';
+  /** TV에 크게 띄우는 결과 팝업(투표 결과·밤사이 일). 8초 뒤 또는 누르면 닫힌다. */
+  let tvNotice: { kind: 'vote' | 'dawn'; title: string; big: string; counts: Array<{ seat: number; count: number }>; until: number } | null = null;
+  let tvNoticeTimer = 0;
+  let tvPrevPhase = '';
   let lastAlive = 0;
   let lastBackdrop = '';
   let lastNarration = '';
@@ -81,6 +85,11 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-release], [data-name-commit]');
     if (!target) return;
     const act = target.dataset.act;
+    if (act === 'tv-notice-close') {
+      tvNotice = null;
+      draw();
+      return;
+    }
     if (act === 'create-room') {
       const picked = target.dataset.mode;
       mode = picked === 'player' || picked === 'master' ? picked : 'tv';
@@ -244,7 +253,11 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       leaveParticipant();
       el.className = 'screen screen-host';
     }
-    view.innerHTML = (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) + manualDialogHtml();
+    if (state && mode !== 'player') noteTvNotice(state);
+    view.innerHTML =
+      (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) +
+      (state && mode !== 'player' ? tvNoticeHtml(state) : '') +
+      manualDialogHtml();
     stamp(state);
     if (mode !== 'player') syncAudio(state);
     if (state) lastNarration = announceOnce(lastNarration, state.public, muted || mode === 'player');
@@ -471,6 +484,41 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     </div>`;
   }
 
+  function noteTvNotice(state: GameState) {
+    const pub = state.public;
+    const prev = tvPrevPhase;
+    tvPrevPhase = pub.phase;
+    if (!prev || prev === pub.phase) return;
+    const until = Date.now() + 8000;
+    if ((prev === 'vote' || prev === 'reveal') && pub.phase !== 'vote' && pub.phase !== 'reveal' && pub.phase !== 'lobby' && pub.outcome) {
+      tvNotice = { kind: 'vote', title: '🗳 투표 결과', big: pub.outcome, counts: [...(pub.voteCounts ?? [])], until };
+    } else if (prev === 'night' && pub.phase !== 'night' && pub.phase !== 'lobby' && pub.morningText) {
+      const saved = pub.morningText === SAVED_MORNING_TEXT;
+      const kill = /사라졌/.test(pub.morningText);
+      tvNotice = { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until };
+    } else return;
+    window.clearTimeout(tvNoticeTimer);
+    tvNoticeTimer = window.setTimeout(() => {
+      tvNotice = null;
+      draw();
+    }, 8050);
+  }
+
+  function tvNoticeHtml(state: GameState): string {
+    if (!tvNotice || tvNotice.until <= Date.now()) return '';
+    const pub = state.public;
+    const counts = [...tvNotice.counts].sort((a, b) => b.count - a.count);
+    const max = counts[0]?.count ?? 0;
+    const rows = counts
+      .map((row) => `<li class="${row.count === max && max > 0 ? 'is-top' : ''}"><span>${esc(pub.seats[row.seat]?.name ?? '')}</span><i style="--w:${max ? Math.round((row.count / max) * 100) : 0}%"></i><b>${row.count}표</b></li>`)
+      .join('');
+    const tone = tvNotice.kind === 'vote' ? 'vote' : /사라졌/.test(tvNotice.big) ? 'kill' : tvNotice.big === SAVED_MORNING_TEXT ? 'saved' : 'calm';
+    return `<div class="notice-veil tv-notice tone-${tone}" data-act="tv-notice-close" data-tv-notice="${tvNotice.kind}" role="alertdialog">
+      <div class="notice-card"><p class="nt-title">${esc(tvNotice.title)}</p><p class="nt-big">${esc(tvNotice.big)}</p>
+      ${rows ? `<ol class="nt-votes">${rows}</ol>` : ''}
+      <p class="nt-line">${tvNotice.kind === 'vote' ? '누가 누구를 찍었는지는 비밀입니다.' : '이제 낮 토론 시간입니다.'}</p></div></div>`;
+  }
+
   function stamp(state: GameState | null) {
     el.dataset.phase = state?.public.phase ?? '';
     el.dataset.roomCode = state?.public.roomCode ?? '';
@@ -509,7 +557,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 총소리와 섬광.
     const aliveNow = state.public.alive;
-    if (lastTvPhase === 'night' && phase === 'morning' && (aliveNow < lastAlive || state.public.morningText === SAVED_MORNING_TEXT)) {
+    if (lastTvPhase === 'night' && phase !== 'night' && (aliveNow < lastAlive || state.public.morningText === SAVED_MORNING_TEXT)) {
       audio.gunshot();
       const flash = el.querySelector<HTMLElement>('[data-flash]');
       flash?.classList.add('is-on');

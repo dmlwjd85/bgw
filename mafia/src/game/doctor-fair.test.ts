@@ -39,7 +39,7 @@ describe('의사', () => {
     state = pick(state, mafia, victim, now);
     state = pick(state, doctor, victim, now);
     state = skipPhase(state, now, () => 0);
-    expect(state.public.phase).toBe('morning');
+    expect(state.public.phase).toBe('day');
     expect(state.public.seats[victim].alive).toBe(true);
     expect(state.public.morningText).toBe(SAVED_MORNING_TEXT);
     expect(buildPrivate(state, doctor).morningCard?.detail).toMatch(/살렸어요/);

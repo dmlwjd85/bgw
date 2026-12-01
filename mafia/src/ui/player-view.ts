@@ -23,10 +23,12 @@ import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { esc, nightNumber, phaseLabel } from './text';
-import { canAgreeNext, clockOf, nextAgreeTally, SAVED_MORNING_TEXT } from '../game/engine';
+import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT } from '../game/engine';
+import { BOSS_WARNING } from '../game/directives';
+import { nightPromptOf } from '../game/night';
 
 /** 이 단계가 되면 폰을 깨운다. */
-const ALERT_PHASES = ['night', 'morning', 'day', 'vote', 'ended'];
+const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
 
 export const GAME_LEAVE_CONFIRM = '게임에서 나갈까요? 내 자리는 AI가 이어서 하고, 나는 처음 화면으로 돌아갑니다.';
 export const LEAVE_CONFIRM = '이 자리를 비우고 나가시겠어요? 다른 친구가 앉을 수 있습니다.';
@@ -97,10 +99,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (key !== lastFeedKey) {
       lastFeedKey = key;
       if (state.phase !== 'lobby') pushFeed('sys', `${phaseLabel(state)} · ${state.caption}`);
-      if (state.phase === 'morning' && state.morningText) pushFeed('sys', state.morningText);
+      if (state.phase === 'day' && state.morningText) pushFeed('sys', `🌙 밤사이: ${state.morningText}`);
       const hint: Partial<Record<string, string>> = {
         night: '📢 밤에는 말하지 마세요. 각자 폰에서 한 명을 고르고 확인을 누르세요.',
-        morning: '📢 아침입니다. 지난밤 결과를 확인하고, 다 봤으면 \'다음 단계로\'.',
         day: '📢 토론 시간! 어젯밤 일을 이야기하고, 의심 가는 사람 카드를 눌러 ?를 붙이세요.',
         vote: '📢 투표 시간! 떠나보낼 사람 한 명을 누르세요. 누가 누구를 찍었는지는 비밀이에요.',
         reveal: '📢 표를 하나씩 공개합니다.',
@@ -109,7 +110,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (hint[state.phase]) pushFeed('sys', hint[state.phase]!);
       if (state.phase === 'ended' && state.winReason) pushFeed('sys', state.winReason);
     }
-    if (state.outcome && state.phase !== 'morning') pushFeed('sys', state.outcome);
+    if (state.outcome && state.outcome !== state.morningText) pushFeed('sys', state.outcome);
     if (state.phase === 'roulette' && state.roulette?.step === 'shot' && state.subcaption) pushFeed('sys', state.subcaption);
   }
   function feedRows(): Array<{ at: number; html: string }> {
@@ -140,6 +141,26 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
   let omenTimer = 0;
   let wasDanger = false;
+  /**
+   * 지나치면 안 되는 안내는 팝업으로 띄운다. '확인'을 눌러야 닫힌다.
+   * 밤사이 일(dawn)·투표 결과(vote)·두목의 지령(boss)·위험 경고(danger).
+   * 내용은 그릴 때마다 지금 상태로 만들고, 투표 결과만 그 순간 값을 담아 둔다.
+   */
+  type Notice = { key: string; kind: 'dawn' | 'vote' | 'boss' | 'danger'; outcome?: string; counts?: Array<{ seat: number; count: number }> };
+  let notices: Notice[] = [];
+  const shownNotices = new Set<string>();
+  function pushNotice(item: Notice) {
+    if (shownNotices.has(item.key)) return;
+    shownNotices.add(item.key);
+    notices.push(item);
+    if (notices.length > 4) notices = notices.slice(-4);
+  }
+  /** 직업 카드를 뒤집었는지(게임마다 처음엔 뒷면). */
+  let roleFlipped = '';
+  let flipAt = 0;
+  /** 지난번에 그린 팝업 층(같으면 DOM을 다시 만들지 않는다). */
+  let lastLayer = '';
+  const letterBorn = new Map<string, number>();
   /** 단계가 바뀔 때 탁자 위에 잠깐 크게 띄우는 안내. */
   let banner: { title: string; line: string; tone: string; until: number } | null = null;
   let bannerTimer = 0;
@@ -211,9 +232,29 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     audio.wake();
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect], [data-seat-card]');
     if (!target) return;
+    if (target.dataset.act === 'flip-role') {
+      if (roleFlipped === gameKey()) return;
+      roleFlipped = gameKey();
+      flipAt = Date.now();
+      // 지금 카드를 그대로 두고 뒤집는 연출을 보여 준 뒤 앞면 화면으로 다시 그린다.
+      el.querySelector('[data-role-modal]')?.classList.add('is-flipped');
+      window.setTimeout(draw, 780);
+      try {
+        navigator.vibrate?.(30);
+      } catch {
+        /* 진동을 지원하지 않는 기기 */
+      }
+      return;
+    }
     if (target.dataset.act === 'role-seen') {
+      if (roleFlipped !== gameKey()) return;
       markRoleSeen(gameKey());
       cardOpen = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'notice-ok') {
+      notices = notices.slice(1);
       draw();
       return;
     }
@@ -422,7 +463,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const seat = self.seat;
       const iDied = prev.seats[seat]?.alive === true && state.seats[seat]?.alive === false && state.phase !== 'lobby';
       // 밤이 끝나는 순간 누군가 사라졌으면 총소리.
-      const nightKill = prev.phase === 'night' && state.phase === 'morning' && (state.alive < prev.alive || state.morningText === SAVED_MORNING_TEXT);
+      const nightOver = prev.phase === 'night' && state.phase !== 'night' && state.phase !== 'lobby';
+      const nightKill = nightOver && (state.alive < prev.alive || state.morningText === SAVED_MORNING_TEXT);
       const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
       if ((nightKill || rouletteShot) && !phoneMuted) audio.gunshot();
       if (iDied) {
@@ -432,10 +474,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           /* 진동을 지원하지 않는 기기 */
         }
         showOmen('ghost', 9000);
-      } else if (prev.phase !== 'night' && state.phase === 'night' && state.seats[seat]?.alive) showOmen('night', 3600);
-      else if (prev.phase !== state.phase) {
+      }
+      if (prev.phase !== 'night' && state.phase === 'night') {
+        // 밤에는 화면 가리기를 풀고 모두 같은 밤 화면을 본다.
+        covered = false;
+        cardOpen = false;
+      }
+      // 투표가 끝난 순간: 결과 팝업.
+      const voteOver = (prev.phase === 'vote' || prev.phase === 'reveal') && state.phase !== 'vote' && state.phase !== 'reveal' && state.phase !== 'lobby';
+      if (voteOver && state.outcome) {
+        pushNotice({ key: `vote:${prev.day}`, kind: 'vote', outcome: state.outcome, counts: [...(state.voteCounts ?? [])] });
+      }
+      // 밤이 끝난 순간: 밤사이 일어난 일 팝업(아침 확인 단계는 없다).
+      if (nightOver && state.morningText) pushNotice({ key: `dawn:${state.day}`, kind: 'dawn' });
+      if (prev.phase !== state.phase && !nightOver) {
         const alive = state.seats[seat]?.alive === true;
-        if (state.phase === 'morning') showBanner(state.morningText === SAVED_MORNING_TEXT ? '💉 의사가 살렸다!' : '☀ 아침이 밝았습니다', state.morningText || '지난밤 결과를 확인하세요', 'morning');
         if (state.phase === 'day') showBanner('💬 낮 · 토론 시간', alive ? '이야기하고 의심 가는 사람에게 ?를 붙이세요' : '유령은 조용히 지켜봐요', 'day');
         if (state.phase === 'vote') showBanner('🗳 투표 시간', alive ? '떠나보낼 사람 카드를 누르세요' : '유령은 투표할 수 없어요', 'vote');
         if (state.phase === 'reveal') showBanner('개표', '표가 하나씩 열립니다', 'vote');
@@ -448,7 +501,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         } catch {
           /* 진동을 지원하지 않는 기기 */
         }
-        showOmen('danger', 5000);
+        pushNotice({ key: `danger:${state.day}:${Date.now()}`, kind: 'danger' });
       }
       wasDanger = danger;
     }
@@ -472,6 +525,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     dossier = view.dossier;
     board = view.mafiaBoard;
+    // 밤이 지나 새 지령이 온 낮: 마피아에게 두목의 메시지를 다시 크게 띄운다.
+    if (self?.role === 'mafia' && self.alive && self.directive && pub?.phase === 'day' && pub.morningText) {
+      pushNotice({ key: `boss:${pub.day}:${self.directive.text}`, kind: 'boss' });
+    }
     busy = false;
     if (wasJoined && self && !self.joined) {
       forgetSeat();
@@ -660,10 +717,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const nameCaret = nameFocus?.selectionStart ?? null;
     const ghost = self?.spectate === true;
     const key = sceneKey(pub);
+    // 팝업 층은 내용이 그대로면 DOM을 그대로 둔다(다시 그리면 등장 연출이 매번 되풀이되어 깜빡인다).
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}`;
+    const oldLayer = el.querySelector<HTMLElement>('[data-layer]');
+    const keptLayer = oldLayer && layer === lastLayer ? oldLayer : null;
+    keptLayer?.remove();
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
-    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${omenHtml()}${manualDialogHtml()}`;
+    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${manualDialogHtml()}`;
+    mountLayer(layer, keptLayer);
     if (lastScene && lastScene !== key) runMosaic(el);
     lastScene = key;
     mountRain(el.querySelector('canvas[data-rain]'), key);
@@ -677,6 +740,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     syncManualDialog(el, manual);
     const newFeed = el.querySelector<HTMLElement>('[data-log-feed]');
     if (newFeed) newFeed.scrollTop = stick ? newFeed.scrollHeight : oldTop;
+  }
+
+  function mountLayer(html: string, kept: HTMLElement | null) {
+    lastLayer = html;
+    if (kept) {
+      el.appendChild(kept);
+      return;
+    }
+    const box = document.createElement('div');
+    box.dataset.layer = '';
+    box.innerHTML = html;
+    el.appendChild(box);
+    paintClock();
   }
 
   function stamp() {
@@ -703,9 +779,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 게임 중 화면: 위(가로면 왼쪽)는 참가자 카드, 아래(가로면 오른쪽)는 내 화면. 전환 없이 둘 다 보인다. */
   function splitView(): string {
     if (!pub || !self) return '';
-    const gate = needsRoleCheck();
-    // 직업 카드를 읽을 때는 내 화면을 넉넉하게 연다(지령 경고와 확인 단추까지 한눈에).
-    return `<div class="split ${gate ? 'is-gate' : cardOpen ? 'is-card' : ''}" data-split>
+    const gate = false;
+    return `<div class="split ${cardOpen ? 'is-card' : ''}" data-split>
       <section class="split-board tod-${timeOfDay()}" aria-label="참가자">
         ${phaseBannerHtml()}
         ${backdropHtml(sceneKey(pub))}
@@ -714,7 +789,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <section class="split-me ${logHidden || gate ? 'is-log-hidden' : ''}" aria-label="내 화면">
         ${gate ? '' : logPanel()}
         <div class="me-info" aria-label="내 정보">
-          ${gate ? `${meHead()}${roleReveal()}` : covered ? `${meHead()}${cover()}` : myPanel()}
+          ${covered ? `${meHead()}${cover()}` : myPanel()}
         </div>
       </section>
     </div>`;
@@ -730,7 +805,6 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const what = { mafia: '없앨 사람 고르기', police: '조사할 사람 고르기', doctor: '지킬 사람 고르기', citizen: '의심 가는 사람 고르기' } as const;
       return { title: '밤 · 몰래 고르기', line: self.role ? what[self.role] : '한 명 고르기' };
     }
-    if (pub.phase === 'morning') return { title: '아침', line: '지난밤 결과 확인' };
     if (pub.phase === 'day') return { title: '낮 · 토론 시간', line: ghost ? '유령은 조용히' : '이야기하고 ? 붙이기' };
     if (pub.phase === 'vote') {
       if (ghost) return { title: '투표 시간', line: '유령은 조용히' };
@@ -827,8 +901,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || pub.phase === 'ended') return '';
     const steps: Array<[string, string[]]> = [
       ['밤', ['night']],
-      ['아침', ['morning']],
-      ['낮 토론', ['day']],
+      ['낮 토론', ['day', 'morning']],
       ['투표', ['vote', 'reveal', 'roulette']],
     ];
     const at = steps.findIndex(([, phases]) => phases.includes(pub!.phase));
@@ -896,35 +969,177 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return false;
   }
 
-  /** 첫 밤: 무엇보다 먼저 내 직업을 확인한다. */
-  /** 마피아 지령. 어기면 어떻게 되는지 크게 경고한다. */
-  function directiveCard(text: string): string {
-    if (!text) return '';
-    const fails = self?.directive?.fails ?? 0;
-    const oneLeft = fails % 2 === 1;
-    return `<div class="directive-card ${oneLeft ? 'is-last' : ''}" data-directive>
-      <p class="dc-title">☠ 마피아 공통 지령</p>
-      <p class="dc-text directive">오늘의 지령: ${esc(text)}</p>
-      <p class="dc-warn">지령을 어기면 <b>실패</b>! 실패가 두 번 쌓이면 러시안 룰렛이 돌고 <b>마피아 한 명이 죽습니다.</b></p>
-      <p class="dc-count">지금까지 실패 <b>${fails}</b>번${oneLeft ? ' · <em>한 번만 더 어기면 룰렛!</em>' : ''}</p>
+  /** 지금 지령(마피아 화면 전용). 동료 보드가 더 새로우면 그쪽 글을 쓴다. */
+  function orderNow(): { text: string; howTo: string; hint: string; fails: number } | null {
+    if (!self || self.role !== 'mafia' || !self.directive) return null;
+    return {
+      text: board?.directiveText || self.directive.text,
+      howTo: board?.directiveHowTo || self.directive.howTo || '',
+      hint: board?.directiveHint || self.directive.hint || '',
+      fails: self.directive.fails ?? 0,
+    };
+  }
+
+  /**
+   * 마피아 두목이 보낸 메시지. 붉은 봉인 편지처럼 한 줄씩 떠오른다.
+   * full이면 조건 설명과 힌트, 실패 경고까지 모두 보인다.
+   */
+  function bossLetter(full = true): string {
+    const order = orderNow();
+    if (!order) return '';
+    const oneLeft = order.fails % 2 === 1;
+    // 처음 본 뒤 잠깐만 한 줄씩 떠오르게 하고, 그 뒤 다시 그릴 때는 바로 보인다.
+    const born = letterBorn.get(order.text) ?? Date.now();
+    letterBorn.set(order.text, born);
+    const typing = Date.now() - born < 2600;
+    return `<div class="boss-letter ${oneLeft ? 'is-last' : ''} ${typing ? 'is-typing' : ''}" data-directive>
+      <p class="bl-from">☠ 마피아 두목이 보낸 메시지</p>
+      <p class="bl-warn">${esc(BOSS_WARNING)}</p>
+      <p class="bl-order"><small>오늘의 지령</small>${esc(order.text)}</p>
+      ${full && order.howTo ? `<p class="bl-how"><b>이렇게 하면 성공</b>${esc(order.howTo)}</p>` : ''}
+      ${order.hint ? `<p class="bl-hint"><b>💡 힌트</b>${esc(order.hint)}</p>` : ''}
+      ${full ? `<p class="bl-count">지령을 어기면 실패. 실패가 두 번 쌓이면 러시안 룰렛으로 <b>마피아 한 명이 처단</b>됩니다. 지금까지 실패 <b>${order.fails}</b>번${oneLeft ? ' · <em>한 번만 더 어기면 룰렛!</em>' : ''}</p>` : ''}
     </div>`;
   }
 
-  function roleReveal(): string {
-    if (!self || !self.role) return '';
+  /** 마피아 지령(오른쪽 내 직업 카드 안). */
+  function directiveCard(_text: string): string {
+    return bossLetter(true);
+  }
+
+  /** 게임 시작: 직업 카드가 뒷면으로 뜨고, 눌러서 뒤집는다. */
+  function roleModal(): string {
+    if (!needsRoleCheck() || !self || !self.role) return '';
+    const flipped = roleFlipped === gameKey() && Date.now() - flipAt >= 760;
     const role = roleDef(self.role);
-    const directive = board?.directiveText ?? self.directive?.text ?? '';
     const fellows = myFellows().filter((fellow) => fellow.seat !== self!.seat);
-    return `<section class="role-reveal" data-role-reveal>
-      <p class="guide"><b>먼저</b>내 직업을 확인하세요. 옆 사람에게 보이지 않게!</p>
-      <div class="role-face role-${self.role}">
-        <p class="role-name">${esc(role.name)}</p>
-        <p>${esc(role.blurb)}</p>
-        ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
-        ${directiveCard(directive)}
+    return `<div class="modal-veil role-modal ${flipped ? 'is-flipped' : ''} ${self.role === 'mafia' ? 'is-mafia' : ''}" data-role-modal role="dialog" aria-modal="true">
+      <div class="rm-card">
+      <p class="whisper">아무도 모르게 확인하세요…</p>
+      <button type="button" class="flip-card" data-act="flip-role" aria-label="직업 카드 뒤집기" ${flipped ? 'disabled' : ''}>
+        <span class="flip-inner">
+          <span class="flip-back"><b>?</b><em>눌러서 뒤집기</em><small>옆 사람에게 보이지 않게 손으로 가리세요</small></span>
+          <span class="flip-front role-${self.role}">
+            <span class="role-name">${esc(role.name)}</span>
+            <span class="role-blurb">${esc(role.blurb)}</span>
+            ${fellows.length ? `<span class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</span>` : ''}
+          </span>
+        </span>
+      </button>
       </div>
-      <button type="button" class="primary big" data-act="role-seen">확인했어요</button>
-    </section>`;
+      <div class="rm-side">
+      ${flipped && self.role === 'mafia' ? bossLetter(true) : ''}
+      <button type="button" class="primary big" data-act="role-seen" ${flipped ? '' : 'disabled'}>${flipped ? '확인했어요 · 카드 덮기' : '카드를 먼저 뒤집으세요'}</button>
+      </div>
+    </div>`;
+  }
+
+  /** 밤: 모두가 같은 모양의 화면에서 고른다. 고개를 들 틈이 없게 화면 전체를 덮는다. */
+  function nightModal(): string {
+    if (!pub || !self || !self.joined || pub.phase !== 'night' || needsRoleCheck()) return '';
+    const art = `style="--omen-art:url('${ART.omenNight}')"`;
+    const head = `<header class="nv-head">
+        <p class="nv-scary">마피아가 희생자를 물색하고 있습니다…</p>
+        <p class="nv-sub">고개를 들지 마세요. 밤이 끝날 때까지 화면만 보세요.</p>
+        <em class="nv-clock"><span data-clock></span>초</em>
+      </header>`;
+    if (!self.alive || self.spectate) {
+      return `<div class="night-veil is-ghost" ${art} data-night-modal role="dialog" aria-modal="true">${head}
+        <h2 class="nv-ask">유령은 조용히 기다리세요</h2>
+        <p class="nv-tip">말하거나 손짓하면 안 됩니다. 낮이 되면 화면이 돌아와요.</p>
+      </div>`;
+    }
+    const role = self.role;
+    const done = self.ack != null;
+    const pick = myPick();
+    const fellows = myFellows().filter((f) => f.seat !== self!.seat);
+    const fellowSeats = new Set(fellows.map((f) => f.seat));
+    const seats = joinedSeats().filter((i) => pub!.seats[i]?.alive && (i !== self!.seat || role === 'doctor'));
+    const cards = seats
+      .map((i) => {
+        const seat = pub!.seats[i];
+        const blocked = role === 'doctor' && self!.blockedTarget === i;
+        const mate = role === 'mafia' && fellowSeats.has(i);
+        const mateHere = fellows.filter((f) => f.pick === i).length;
+        const on = pick === i;
+        const tag = blocked ? '어제 지킴' : mate ? '같은 편' : on ? (done ? '확정' : '고름') : mateHere ? `동료 ${mateHere}` : '';
+        return `<button type="button" class="nv-seat ${on ? 'is-pick' : ''} ${mateHere ? 'is-mate-pick' : ''}" data-seat-card="${i}" ${done || blocked || mate ? 'disabled' : ''}>
+          ${tag ? `<i>${esc(tag)}</i>` : ''}
+          <img src="${seatIcon(seat, i)}" alt="">
+          <span>${esc(seat.name)}${i === self!.seat ? ' (나)' : ''}</span>
+        </button>`;
+      })
+      .join('');
+    const tip =
+      role === 'mafia'
+        ? '같은 편과 같은 사람을 고르세요. 동료가 고른 카드에 표시가 떠요.'
+        : role === 'police'
+          ? '고르고 확인을 누르면 마피아인지 바로 알려 줘요.'
+          : role === 'doctor'
+            ? '마피아가 노릴 것 같은 사람을 지키세요. 어젯밤 지킨 사람은 또 못 지켜요.'
+            : '맞히면 추리왕 점수! 끝까지 고개를 들지 마세요.';
+    const order = role === 'mafia' ? bossLetter(false) : '';
+    const bottom = done
+      ? `${self.nightCard ? phaseCard(self.nightCard, 'night') : ''}
+         <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>고개를 들지 말고 그대로 화면을 보세요.</p>`
+      : `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '한 명을 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · 확인`}</button>`;
+    return `<div class="night-veil" ${art} data-night-modal role="dialog" aria-modal="true">
+      <div class="nv-side">${head}${order}</div>
+      <div class="nv-main">
+      <h2 class="nv-ask">${esc(nightPromptOf(role))}을 고르세요</h2>
+      <p class="nv-tip">${esc(tip)}</p>
+      <div class="nv-grid" data-count="${seats.length}">${cards}</div>
+      ${bottom}
+      </div>
+    </div>`;
+  }
+
+  /** 맨 앞 팝업 하나. 확인을 눌러야 다음 팝업이 보인다. */
+  function noticeHtml(): string {
+    const item = notices[0];
+    if (!item || !pub || !self) return '';
+    const more = notices.length > 1 ? `<small class="nt-more">다음 안내 ${notices.length - 1}개</small>` : '';
+    const ok = (label = '확인') => `<button type="button" class="primary big" data-act="notice-ok">${label}</button>${more}`;
+    if (item.kind === 'danger') {
+      return `<div class="notice-veil tone-danger" role="alertdialog" aria-modal="true" data-notice="danger">
+        <div class="notice-card"><p class="nt-title">위험합니다!</p>
+        <p class="nt-big">내 아이콘에 의심 마크가 ${pub.suspectCounts?.[self.seat] ?? 3}개입니다.</p>
+        <p class="nt-line">의심을 털어 내세요. 왜 아닌지 차분히 설명하고, 더 수상한 사람을 짚어 보세요.</p>${ok('알겠어요')}</div></div>`;
+    }
+    if (item.kind === 'boss') {
+      if (!orderNow()) {
+        notices = notices.slice(1);
+        return noticeHtml();
+      }
+      return `<div class="notice-veil tone-boss" role="alertdialog" aria-modal="true" data-notice="boss">
+        <div class="notice-card">${bossLetter(true)}${ok('명령을 받들겠습니다')}</div></div>`;
+    }
+    if (item.kind === 'vote') {
+      const counts = [...(item.counts ?? [])].sort((a, b) => b.count - a.count);
+      const max = counts[0]?.count ?? 0;
+      const rows = counts
+        .map((row) => `<li class="${row.count === max && max > 0 ? 'is-top' : ''}"><span>${esc(pub!.seats[row.seat]?.name ?? '')}</span><i style="--w:${max ? Math.round((row.count / max) * 100) : 0}%"></i><b>${row.count}표</b></li>`)
+        .join('');
+      return `<div class="notice-veil tone-vote" role="alertdialog" aria-modal="true" data-notice="vote">
+        <div class="notice-card"><p class="nt-title">🗳 투표 결과</p>
+        <p class="nt-big">${esc(item.outcome ?? '')}</p>
+        ${rows ? `<ol class="nt-votes">${rows}</ol>` : '<p class="nt-line">아무도 표를 받지 않았어요.</p>'}
+        <p class="nt-line">누가 누구를 찍었는지는 비밀입니다.</p>${ok()}</div></div>`;
+    }
+    // 밤사이 일어난 일
+    const text = pub.morningText || '조용한 밤이었습니다.';
+    const tone = text === SAVED_MORNING_TEXT ? 'saved' : /사라졌/.test(text) ? 'kill' : 'calm';
+    const title = tone === 'saved' ? '💉 의사가 살렸습니다!' : tone === 'kill' ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다';
+    const look = self.role === 'police' && self.investigation && self.investigation.day === pub.day ? self.investigation : null;
+    const memo = look
+      ? `🔍 내 조사: ${look.name} 님은 ${look.mafia ? '마피아입니다!' : '마피아가 아닙니다.'}`
+      : self.morningCard?.detail || '특이 사항 없음';
+    const next = pub.phase === 'ended' ? '게임이 끝났습니다. 결과를 확인하세요.' : self.alive ? '이제 낮 토론! 이야기하고 의심 가는 사람에게 ?를 붙이세요.' : '유령은 조용히 지켜봐요.';
+    return `<div class="notice-veil tone-${tone}" role="alertdialog" aria-modal="true" data-notice="dawn">
+      <div class="notice-card"><p class="nt-title">${title}</p>
+      <p class="nt-big">${esc(text)}</p>
+      <p class="nt-me"><small>내 메모</small>${esc(memo)}</p>
+      <p class="nt-line">${esc(next)}</p>${ok()}</div></div>`;
   }
 
   /** 아래 내 화면: 지금 할 일 한 줄 → 내 선택 → 버튼 → 내 직업 카드. */
@@ -988,7 +1203,6 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
               : ' 맞히면 추리왕 점수!';
       return `${title} 카드를 누르세요.${tip}`;
     }
-    if (pub.phase === 'morning') return '지난밤 결과를 확인하고 \'다음 단계로\'를 누르세요.';
     if (pub.phase === 'day') {
       if (!self.alive) return '조용히 지켜봐요.';
       const ratio = clockOf(pub, Date.now())?.ratio ?? 1;
@@ -1030,7 +1244,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const tally = nextAgreeTally(pub);
     return `<button type="button" class="agree-next ${mine ? 'is-on' : ''}" data-act="agree-next" aria-pressed="${mine}">
       <b>${mine ? '✓ 다음 단계 동의함' : '다음 단계로 ▶'}</b>
-      <small>${tally.agree}/${tally.alive}명 동의 · ${tally.need}명이 누르면 바로 넘어가요${mine ? ' · 다시 누르면 취소' : ''}</small>
+      <small>${tally.agree}/${tally.alive}명 동의 · ${Math.round(NEXT_AGREE_RATIO * 100)}%(${tally.need}명)가 누르면 바로 투표로 · AI는 사람을 따라 동의해요${mine ? ' · 다시 누르면 취소' : ''}</small>
     </button>`;
   }
 
@@ -1345,11 +1559,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function paintClock() {
     if (!pub) return;
-    const node = el.querySelector<HTMLElement>('[data-clock]');
+    const nodes = [...el.querySelectorAll<HTMLElement>('[data-clock]')];
+    const node = nodes[0];
     const bar = el.querySelector<HTMLElement>('[data-clock-bar]');
     if (!node || pub.phaseEndsAt == null || pub.phaseDurationMs <= 0) return;
     const left = Math.max(0, pub.phaseEndsAt - Date.now());
-    node.textContent = String(Math.ceil(left / 1000));
+    for (const one of nodes) one.textContent = String(Math.ceil(left / 1000));
     if (bar) bar.style.width = `${Math.min(100, (left / pub.phaseDurationMs) * 100)}%`;
   }
 }
