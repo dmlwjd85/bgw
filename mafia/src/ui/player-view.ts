@@ -452,6 +452,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
+    // 대기실로 돌아오면(다시 하기) 지난 판의 팝업 기록과 직업 카드 확인을 지운다.
+    // 그래야 같은 직업을 또 맡아도 새 판의 직업 카드·투표 결과·밤사이 팝업이 다시 뜬다.
+    if (state.phase === 'lobby' && pub?.phase !== 'lobby') {
+      notices = [];
+      shownNotices.clear();
+      letterBorn.clear();
+      roleFlipped = '';
+      markRoleSeen('');
+      omen = null;
+    }
     const turned = pub != null && pub.phase !== state.phase && ALERT_PHASES.includes(state.phase);
     const prev = pub;
     const talkBefore = prev?.botTalk?.length ?? 0;
