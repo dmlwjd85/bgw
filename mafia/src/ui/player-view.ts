@@ -47,6 +47,27 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let holdTimer = 0;
   let lastScene = '';
   let roleSeenKey = '';
+  /**
+   * 누른 즉시 화면에 보여 주는 내 선택. 방장 기기가 받아 돌려주면(self에 같은 값) 지운다.
+   * 예전에는 답이 올 때까지 화면이 멈춰 있어 반응이 느리게 느껴졌다.
+   */
+  let optimistic: { key: string; field: 'vote' | 'pick' | 'suspect'; target: number | null; at: number } | null = null;
+  function phaseKey(): string {
+    return pub ? `${pub.phase}:${pub.day}` : '';
+  }
+  function guess(field: 'vote' | 'pick' | 'suspect', actual: number | null | undefined): number | null {
+    if (optimistic && optimistic.field === field && optimistic.key === phaseKey() && Date.now() - optimistic.at < 6000) return optimistic.target;
+    return actual ?? null;
+  }
+  const myVote = () => guess('vote', self?.vote);
+  const myPick = () => guess('pick', self?.pick);
+  const mySuspect = () => guess('suspect', self?.suspect);
+  /** 아직 방장 기기가 받지 않은 선택인지(카드에 '보내는 중' 표시). */
+  function inFlight(field: 'vote' | 'pick' | 'suspect'): boolean {
+    if (!optimistic || optimistic.field !== field || optimistic.key !== phaseKey()) return false;
+    const actual = field === 'vote' ? self?.vote : field === 'pick' ? self?.pick : self?.suspect;
+    return (actual ?? null) !== optimistic.target && Date.now() - optimistic.at < 6000;
+  }
   /** 기록창: 진행 해설·지난밤 일·내 조사 결과·AI 대화를 시간 순서로 모은다. */
   type FeedRow = { at: number; kind: 'sys' | 'me'; text: string };
   const feed: FeedRow[] = [];
@@ -74,7 +95,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       lastFeedKey = key;
       if (state.phase !== 'lobby') pushFeed('sys', `${phaseLabel(state)} · ${state.caption}`);
       if (state.phase === 'morning' && state.morningText) pushFeed('sys', state.morningText);
-      if (state.phase === 'day' && state.day === 1) pushFeed('sys', '테이블 위에서 의심 가는 사람을 찍으세요.');
+      const hint: Partial<Record<string, string>> = {
+        night: '📢 밤에는 말하지 마세요. 각자 폰에서 한 명을 고르고 확인을 누르세요.',
+        morning: '📢 아침입니다. 지난밤 결과를 확인하고, 다 봤으면 \'다음 단계로\'.',
+        day: '📢 토론 시간! 어젯밤 일을 이야기하고, 의심 가는 사람 카드를 눌러 ?를 붙이세요.',
+        vote: '📢 투표 시간! 떠나보낼 사람 한 명을 누르세요. 누가 누구를 찍었는지는 비밀이에요.',
+        reveal: '📢 표를 하나씩 공개합니다.',
+        roulette: '📢 마피아가 지령을 두 번 어겼어요. 러시안 룰렛!',
+      };
+      if (hint[state.phase]) pushFeed('sys', hint[state.phase]!);
       if (state.phase === 'ended' && state.winReason) pushFeed('sys', state.winReason);
     }
     if (state.outcome && state.phase !== 'morning') pushFeed('sys', state.outcome);
@@ -108,6 +137,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
   let omenTimer = 0;
   let wasDanger = false;
+  /** 단계가 바뀔 때 탁자 위에 잠깐 크게 띄우는 안내. */
+  let banner: { title: string; line: string; tone: string; until: number } | null = null;
+  let bannerTimer = 0;
+  function showBanner(title: string, line: string, tone: string) {
+    banner = { title, line, tone, until: Date.now() + 2800 };
+    window.clearTimeout(bannerTimer);
+    bannerTimer = window.setTimeout(() => {
+      banner = null;
+      draw();
+    }, 2850);
+  }
+  function phaseBannerHtml(): string {
+    if (!banner || banner.until <= Date.now()) return '';
+    return `<div class="phase-banner tone-${banner.tone}" role="status"><b>${esc(banner.title)}</b><span>${esc(banner.line)}</span></div>`;
+  }
   function showOmen(kind: 'night' | 'ghost' | 'danger', ms: number) {
     // 유령 선고는 다른 연출에 덮이지 않는다.
     if (omen?.kind === 'ghost' && kind !== 'ghost' && omen.until > Date.now()) return;
@@ -295,8 +339,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         kind === 'vote'
           ? { type: 'vote', seat: self.seat, target: Number(target.dataset.target) }
           : { type: 'night', seat: self.seat, target: Number(target.dataset.target) };
-      busy = true;
+      if (kind === 'vote') optimistic = { key: phaseKey(), field: 'vote', target: action.target, at: Date.now() };
       player.submit(action);
+      tapFeedback();
       draw();
     }
   };
@@ -381,6 +426,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         }
         showOmen('ghost', 9000);
       } else if (prev.phase !== 'night' && state.phase === 'night' && state.seats[seat]?.alive) showOmen('night', 3600);
+      else if (prev.phase !== state.phase) {
+        const alive = state.seats[seat]?.alive === true;
+        if (state.phase === 'morning') showBanner('☀ 아침이 밝았습니다', state.morningText || '지난밤 결과를 확인하세요', 'morning');
+        if (state.phase === 'day') showBanner('💬 낮 · 토론 시간', alive ? '이야기하고 의심 가는 사람에게 ?를 붙이세요' : '유령은 조용히 지켜봐요', 'day');
+        if (state.phase === 'vote') showBanner('🗳 투표 시간', alive ? '떠나보낼 사람 카드를 누르세요' : '유령은 투표할 수 없어요', 'vote');
+        if (state.phase === 'reveal') showBanner('개표', '표가 하나씩 열립니다', 'vote');
+      }
       // 의심 마크가 3개 이상으로 올라선 순간 한 번 경고한다.
       const danger = state.seats[seat]?.alive === true && (state.phase === 'day' || state.phase === 'vote') && (state.suspectCounts?.[seat] ?? 0) >= 3;
       if (danger && !wasDanger) {
@@ -402,6 +454,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   const offSecret = player.onSecret((view) => {
     const wasJoined = self?.joined === true;
     self = view.self;
+    if (optimistic && !inFlight(optimistic.field)) optimistic = null;
     const found = self?.investigation;
     const foundKey = found ? `${found.day}:${found.name}:${found.mafia}` : '';
     if (found && foundKey !== lastInvestigation) {
@@ -467,25 +520,39 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return seenRole() !== gameKey();
   }
 
+  function tapFeedback() {
+    try {
+      navigator.vibrate?.(18);
+    } catch {
+      /* 진동을 지원하지 않는 기기 */
+    }
+  }
+
   /** 위쪽 참가자 카드를 누르면 단계에 맞는 일을 한다. */
   function tapCard(seat: number) {
     if (!pub || !self || busy || covered || needsRoleCheck() || !Number.isInteger(seat)) return;
     const kind = effectiveActKind(pub, self);
     if (kind === 'vote') {
-      busy = true;
+      optimistic = { key: phaseKey(), field: 'vote', target: seat, at: Date.now() };
       player.submit({ type: 'vote', seat: self.seat, target: seat });
+      tapFeedback();
       draw();
       return;
     }
     if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') {
       if (self.ack != null) return;
-      busy = true;
+      optimistic = { key: phaseKey(), field: 'pick', target: seat, at: Date.now() };
       player.submit({ type: 'night', seat: self.seat, target: seat });
+      tapFeedback();
       draw();
       return;
     }
     if (self.alive && canMarkSuspect(pub.phase) && seat !== self.seat && pub.seats[seat]?.alive) {
+      const now = mySuspect();
+      optimistic = { key: phaseKey(), field: 'suspect', target: now === seat ? null : seat, at: Date.now() };
       player.setSuspect(seat);
+      tapFeedback();
+      draw();
     }
   }
 
@@ -619,7 +686,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const gate = needsRoleCheck();
     // 직업 카드를 읽을 때는 내 화면을 넉넉하게 연다(지령 경고와 확인 단추까지 한눈에).
     return `<div class="split ${gate ? 'is-gate' : cardOpen ? 'is-card' : ''}" data-split>
-      <section class="split-board" aria-label="참가자">
+      <section class="split-board tod-${timeOfDay()}" aria-label="참가자">
+        ${phaseBannerHtml()}
         ${backdropHtml(sceneKey(pub))}
         ${pub.phase === 'roulette' ? `<div class="board-roulette">${rouletteSceneHtml(pub)}<p class="board-roulette-cap"><b>${esc(pub.caption)}</b><span>${esc(pub.subcaption)}</span></p></div>` : roundTable()}
       </section>
@@ -630,6 +698,38 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         </div>
       </section>
     </div>`;
+  }
+
+  /** 탁자 가운데에 크게 적는 '지금 할 일'. 단계와 직업에 따라 다르다. */
+  function mission(): { title: string; line: string } {
+    if (!pub || !self) return { title: '', line: '' };
+    const ghost = self.spectate || !self.alive;
+    if (pub.phase === 'night') {
+      if (ghost) return { title: '밤', line: '유령은 조용히' };
+      if (self.ack != null) return { title: '밤 · 확인 완료', line: '다른 사람을 기다려요' };
+      const what = { mafia: '없앨 사람 고르기', police: '조사할 사람 고르기', doctor: '지킬 사람 고르기', citizen: '의심 가는 사람 고르기' } as const;
+      return { title: '밤 · 몰래 고르기', line: self.role ? what[self.role] : '한 명 고르기' };
+    }
+    if (pub.phase === 'morning') return { title: '아침', line: '지난밤 결과 확인' };
+    if (pub.phase === 'day') return { title: '낮 · 토론 시간', line: ghost ? '유령은 조용히' : '이야기하고 ? 붙이기' };
+    if (pub.phase === 'vote') {
+      if (ghost) return { title: '투표 시간', line: '유령은 조용히' };
+      return { title: '투표 시간', line: myVote() == null ? '떠나보낼 사람 누르기' : '투표 완료 · 바꿀 수 있어요' };
+    }
+    if (pub.phase === 'reveal') return { title: '개표 중', line: '표가 하나씩 열려요' };
+    if (pub.phase === 'roulette') return { title: '러시안 룰렛', line: '숨죽이고 지켜봐요' };
+    if (pub.phase === 'ended') return { title: pub.winner === 'mafia' ? '마피아 승리' : '시민 승리', line: 'MVP 추리왕 발표' };
+    return { title: '', line: '' };
+  }
+
+  /** 낮(아침·토론·투표)인지 밤인지. 탁자와 배경 색이 달라진다. */
+  function timeOfDay(): 'night' | 'morning' | 'day' | 'vote' | 'end' {
+    if (!pub) return 'day';
+    if (pub.phase === 'night' || pub.phase === 'roulette') return 'night';
+    if (pub.phase === 'morning') return 'morning';
+    if (pub.phase === 'vote' || pub.phase === 'reveal') return 'vote';
+    if (pub.phase === 'ended') return 'end';
+    return 'day';
   }
 
   /** 원탁: 나는 맨 아래, 나머지는 시계 방향으로 둘러앉는다. 가운데에 단계와 시간. */
@@ -658,11 +758,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           : canAgreeNext(pub.phase)
             ? `넘어가기 ${nextAgreeTally(pub).agree}/${nextAgreeTally(pub).need}`
             : `${pub.alive}명 남음`;
+    const todo = mission();
     return `<div class="round-table ${size}" data-count="${n}">
       <div class="table-top">
-        <b>${esc(phaseLabel(pub))}</b>
+        <i class="sky" aria-hidden="true"></i>
+        <b>${esc(todo.title || phaseLabel(pub))}</b>
         ${clock ? `<em class="${clock.low ? 'is-low' : ''}"><span data-clock>${clock.text}</span>초</em>` : ''}
-        <small>${esc(cast)}</small>
+        ${todo.line ? `<strong class="todo">${esc(todo.line)}</strong>` : ''}
+        <small>${esc(phaseLabel(pub))} · ${esc(cast)}</small>
       </div>
       ${cards}
     </div>`;
@@ -720,13 +823,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const gone = !seat.alive;
     let pick = false;
     let tag = '';
-    if (kind === 'vote' && self.vote === index) {
+    if (kind === 'vote' && myVote() === index) {
       pick = true;
       tag = '내 표';
-    } else if (pub.phase === 'night' && self.pick === index) {
+    } else if (pub.phase === 'night' && myPick() === index) {
       pick = true;
       tag = self.ack != null ? '확정' : '고름';
-    } else if ((pub.phase === 'day' || pub.phase === 'vote') && self.suspect === index && kind !== 'vote') {
+    } else if ((pub.phase === 'day' || pub.phase === 'vote') && mySuspect() === index && kind !== 'vote') {
       pick = true;
       tag = '내 의심';
     }
@@ -841,15 +944,30 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (self.spectate) return '쉿… 당신은 유령입니다. 말하지 말고 지켜보세요.';
     const kind = effectiveActKind(pub, self);
     if (pub.phase === 'night') {
-      if (self.ack != null) return '확인 완료! 다른 친구들을 기다려요.';
+      if (self.ack != null) return `확인 완료! 다른 사람을 기다려요 (${pub.nightCast ?? 0}/${pub.alive}).`;
       const title = nightTitleOf(pub, self);
-      return self.pick == null ? `${title} 카드를 누르세요.` : '확인을 누르세요. 바꾸려면 다른 카드.';
+      if (myPick() != null) return '아래 확인을 누르세요. 바꾸려면 다른 카드를 누르세요.';
+      const tip =
+        self.role === 'mafia'
+          ? ' 같은 편과 같은 사람을 고르고, 지령도 지키세요.'
+          : self.role === 'police'
+            ? ' 고르면 마피아인지 바로 알려 줘요.'
+            : self.role === 'doctor'
+              ? ' 어젯밤 지킨 사람은 또 못 지켜요.'
+              : ' 맞히면 추리왕 점수!';
+      return `${title} 카드를 누르세요.${tip}`;
     }
-    if (pub.phase === 'morning') return '아침 결과를 보고 \'다음 단계로\'.';
-    if (pub.phase === 'day') return self.alive ? '테이블 위에서 의심 가는 사람을 찍으세요.' : '조용히 지켜봐요.';
-    if (kind === 'vote') return self.vote == null ? '떠나보낼 사람 카드를 누르세요.' : '투표했어요. 다른 카드를 누르면 바뀌어요.';
+    if (pub.phase === 'morning') return '지난밤 결과를 확인하고 \'다음 단계로\'를 누르세요.';
+    if (pub.phase === 'day') {
+      if (!self.alive) return '조용히 지켜봐요.';
+      const ratio = clockOf(pub, Date.now())?.ratio ?? 1;
+      if (ratio > 0.65) return '토론 시간! 어젯밤 일과 수상한 사람을 이야기하세요.';
+      if (ratio > 0.25) return '의심 가는 사람 카드를 눌러 ?를 붙이세요. 다시 누르면 지워져요.';
+      return '곧 투표예요! 떠나보낼 사람을 마음속으로 정하세요.';
+    }
+    if (kind === 'vote') return myVote() == null ? '떠나보낼 사람 카드를 누르세요. 모르겠으면 기권도 돼요.' : '투표 완료! 마감 전까지 다른 카드를 누르면 바뀌어요.';
     if (pub.phase === 'vote') return '투표가 끝나기를 기다려요.';
-    if (pub.phase === 'reveal') return '표가 하나씩 공개돼요.';
+    if (pub.phase === 'reveal') return '표가 하나씩 열려요. 누가 떠날까요…';
     if (pub.phase === 'roulette') return '마피아가 지령을 두 번 어겼어요. 러시안 룰렛!';
     return '';
   }
@@ -858,16 +976,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || !self) return '';
     const name = (seat: number | null | undefined) => (seat == null || seat < 0 ? '' : pub!.seats[seat]?.name ?? '');
     if (pub.phase === 'vote' && effectiveActKind(pub, self) === 'vote') {
-      if (self.vote == null) return '<p class="echo is-empty">아직 투표 안 함</p>';
-      const who = self.vote === ABSTAIN_TARGET ? '기권' : name(self.vote);
+      const vote = myVote();
+      if (vote == null) return '<p class="echo is-empty">아직 투표 안 함</p>';
+      const who = vote === ABSTAIN_TARGET ? '기권' : name(vote);
       return `<p class="echo" data-vote-echo>내 표 → <b>${esc(who)}</b></p>`;
     }
     if (pub.phase === 'night' && self.alive) {
-      if (self.pick == null) return '';
-      return `<p class="echo" data-night-echo>${esc(nightTitleOf(pub, self))} → <b>${esc(name(self.pick))}</b>${self.ack != null ? ' · 확정' : ''}</p>`;
+      const pick = myPick();
+      if (pick == null) return '';
+      return `<p class="echo" data-night-echo>${esc(nightTitleOf(pub, self))} → <b>${esc(name(pick))}</b>${self.ack != null ? ' · 확정' : inFlight('pick') ? ' · 보내는 중…' : ''}</p>`;
     }
-    if ((pub.phase === 'day' || pub.phase === 'vote') && self.alive && self.suspect != null && self.suspect >= 0) {
-      return `<p class="echo">내 의심 → <b>${esc(name(self.suspect))}</b><small>같은 카드를 다시 누르면 지워져요</small></p>`;
+    const suspect = mySuspect();
+    if ((pub.phase === 'day' || pub.phase === 'vote') && self.alive && suspect != null && suspect >= 0) {
+      return `<p class="echo">내 의심 → <b>${esc(name(suspect))}</b><small>같은 카드를 다시 누르면 지워져요</small></p>`;
     }
     return '';
   }
@@ -886,14 +1007,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || !self) return '';
     const kind = effectiveActKind(pub, self);
     if (kind === 'vote') {
-      return `<button type="button" class="target abstain ${self.vote === ABSTAIN_TARGET ? 'is-on' : ''}" data-target="${ABSTAIN_TARGET}">기권하기</button>`;
+      return `<button type="button" class="target abstain ${myVote() === ABSTAIN_TARGET ? 'is-on' : ''}" data-target="${ABSTAIN_TARGET}">기권하기</button>`;
     }
     if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') {
       const confirmed = self.ack != null;
       const peers = nightPeerLine();
       const order = self.role === 'mafia' && self.alive ? directiveCard(board?.directiveText ?? self.directive?.text ?? '') : '';
       return `${order}${peers !== '&nbsp;' ? `<p class="night-peers">같은 편 고른 것: ${peers}</p>` : ''}
-        <button type="button" class="primary big night-confirm" data-act="night-confirm" ${self.pick == null || confirmed ? 'disabled' : ''}>${confirmed ? '확인 완료' : '확인'}</button>`;
+        <button type="button" class="primary big night-confirm" data-act="night-confirm" ${self.pick == null || confirmed || busy ? 'disabled' : ''}>${confirmed ? '확인 완료' : busy ? '보내는 중…' : '확인'}</button>`;
     }
     return '';
   }

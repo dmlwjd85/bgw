@@ -4,7 +4,7 @@ import {
   refreshRoster,
   SEAT_COUNT,
 } from '../game/engine';
-import type { GameState, MorningCard, PrivateState, PublicState, SeatPublic, SecretState } from '../game/types';
+import type { BotLine, Dossier, GameState, GuessScorePublic, MorningCard, PrivateState, PublicState, SeatPublic, SecretState } from '../game/types';
 import { padList } from './fb-clean';
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -116,7 +116,23 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   if (typeof src.phase === 'string') pub.phase = src.phase as PublicState['phase'];
   if (pub.phase === 'night') pub.nightStep = 'all';
   else if (src.nightStep === null || typeof src.nightStep === 'string') pub.nightStep = src.nightStep as PublicState['nightStep'];
+  // RTDB는 빈 배열을 지운다. 결과 화면의 추리 기록(rounds)·공개 목록이 비어 오면 채워 둔다.
+  const list = <T,>(value: unknown): T[] => (Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : []) as T[];
+  if (pub.guessScores) pub.guessScores = list<GuessScorePublic>(pub.guessScores).map((row) => ({ ...row, rounds: list(row?.rounds) }));
+  if (pub.revealedRoles) pub.revealedRoles = list(pub.revealedRoles);
+  if (pub.revealedDirectives) pub.revealedDirectives = list(pub.revealedDirectives);
+  if (pub.detectiveKings) pub.detectiveKings = list(pub.detectiveKings);
+  if (pub.voteCounts) pub.voteCounts = list(pub.voteCounts);
+  pub.botTalk = list<BotLine>(pub.botTalk).filter((line) => line && typeof line.text === 'string');
   return pub;
+}
+
+/** 관전·결과 기록. 빈 목록이 지워져 와도 화면이 멈추지 않게 한다. */
+export function dossierFromRtdb(raw: unknown): Dossier | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = raw as Partial<Dossier>;
+  const list = <T,>(value: unknown): T[] => (Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : []) as T[];
+  return { roles: list(src.roles), nights: list(src.nights), directives: list(src.directives) };
 }
 
 /** 학생 개인 문서. 빈 배열이 RTDB에서 빠지면 fellows 등이 없다. */
