@@ -326,11 +326,14 @@ export class MansionAudio {
     this.playSfx('steps', { gain: 0.95, delay: 3.0 });
   }
 
-  /** 아침 총성: 공이를 젖히는 장전 소리 → 총성. 총성까지 걸린 시간(ms)을 돌려준다. */
-  execute(): number {
-    const wait = this.playSfx('reload', { gain: 1 }) ? RELOAD_LEAD_MS : 0;
-    if (wait) window.setTimeout(() => this.gunshot(), wait);
-    else this.gunshot();
+  /**
+   * 아침 총성: (lead ms 뒤) 공이를 젖히는 장전 소리 → 총성.
+   * 장전 소리 파일이 없어도 총성은 같은 순간에 울려, 컷신의 섬광과 맞는다. 총성까지 걸린 시간(ms)을 돌려준다.
+   */
+  execute(lead = 0): number {
+    this.playSfx('reload', { gain: 1, delay: lead / 1000 });
+    const wait = lead + RELOAD_LEAD_MS;
+    window.setTimeout(() => this.gunshot(), wait);
     return wait;
   }
 

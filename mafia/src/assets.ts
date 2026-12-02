@@ -24,7 +24,7 @@ export const ART = {
   revolver: art('revolver.webp'),
   omenNight: art('omen-night.webp'),
   omenGhost: art('omen-ghost.webp'),
-  /** 컷신(리코스로 그린 도트 장면). 없으면 연출만 건너뛴다. */
+  /** 컷신(Gemini로 그린 도트 장면). 그림이 넘어가는 방식으로 쓴다. */
   cut: {
     door: art('cut-door.webp'),
     steps: art('cut-steps.webp'),

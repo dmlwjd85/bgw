@@ -18,7 +18,7 @@ import { runMosaic } from './scene';
 import { esc } from './text';
 import { patchHtml } from './patch';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
-import { DayAmbience, ambienceHtml, cutsceneHtml, type CutKind } from './cinema';
+import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, type CutKind } from './cinema';
 
 const VOLUME_KEY = 'mafia-volume';
 const MODE_KEY = 'mafia-host-mode';
@@ -536,7 +536,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       tvNotice = { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until: 0 };
     } else return;
     // 컷신이 있으면 그만큼 결과 팝업을 오래 둔다(컷신이 닫히면 결과가 보인다).
-    const cutMs = cutKind ? 5600 : 0;
+    const cutMs = cutKind ? CUT_MS[cutKind] : 0;
     tvNotice.until = Date.now() + 8000 + cutMs;
     if (cutKind) {
       tvCut = { kind: cutKind, pick: pub.day, line, until: Date.now() + cutMs };
@@ -609,7 +609,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const aliveNow = state.public.alive;
     if (lastTvPhase === 'night' && phase !== 'night' && (aliveNow < lastAlive || state.public.morningText === SAVED_MORNING_TEXT)) {
       // 장전 → 총성. 섬광은 총이 울리는 순간에.
-      const wait = audio.execute();
+      const wait = audio.execute(CUT_RELOAD_AT_MS);
       window.setTimeout(() => {
         el.querySelector('[data-flash]')?.classList.add('is-on');
         window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 200);

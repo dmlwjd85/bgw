@@ -28,7 +28,7 @@ import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
-import { DayAmbience, ambienceHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
+import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
@@ -154,7 +154,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 죽음 컷신(밤 총성·투표로 떠남). 몇 초 뒤 저절로 닫히고, 누르면 바로 닫힌다. */
   let cut: { kind: CutKind; pick: number; line: string; until: number } | null = null;
   let cutTimer = 0;
-  function showCut(kind: CutKind, pick: number, line: string, ms = 5600) {
+  function showCut(kind: CutKind, pick: number, line: string, ms = CUT_MS[kind]) {
     cut = { kind, pick, line, until: Date.now() + ms };
     window.clearTimeout(cutTimer);
     cutTimer = window.setTimeout(() => {
@@ -543,9 +543,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const nightKill = nightOver && (state.alive < prev.alive || state.morningText === SAVED_MORNING_TEXT);
       const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
       if (rouletteShot && !phoneMuted) audio.gunshot();
-      // 아침: 장전 소리 → 총성 → 쓰러진 장면(의사가 살렸으면 빈 복도).
+      // 아침: 구둣발 장면 → 장전 소리 → 총성 → 쓰러진 자리(의사가 살렸으면 문을 나서는 그림자).
       if (nightKill) {
-        if (!phoneMuted) audio.execute();
+        if (!phoneMuted) audio.execute(CUT_RELOAD_AT_MS);
         showCut(state.morningText === SAVED_MORNING_TEXT ? 'night-saved' : 'night-kill', state.day, state.morningText ?? '');
       }
       if (iDied) {
