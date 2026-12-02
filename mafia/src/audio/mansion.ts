@@ -384,6 +384,11 @@ export class MansionAudio {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
+    // mp3 앞뒤에 붙는 짧은 빈 구간을 건너뛰어 이음매에서 뚝 끊기지 않게 한다.
+    if (buffer.duration > 1) {
+      src.loopStart = 0.06;
+      src.loopEnd = buffer.duration - 0.06;
+    }
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), ctx.currentTime + 2.5);
