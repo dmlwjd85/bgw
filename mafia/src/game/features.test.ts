@@ -186,3 +186,33 @@ describe('결과 화면 되감기와 난이도', () => {
     expect(slips.easy).toBeGreaterThan(slips.hard);
   });
 });
+
+describe('대사량과 판의 다양성', () => {
+  it('100판을 돌려도 같은 대화가 나오는 판은 없다', () => {
+    const seen = new Set<string>();
+    const opening = new Set<string>();
+    for (let seed = 1; seed <= 100; seed++) {
+      const g = room(seed * 7919, {}, false, 8);
+      runUntil(g, (s) => s.public.phase === 'ended', 80_000);
+      const talk = (g.state.public.botTalk ?? []).map((line) => line.text);
+      seen.add(talk.join('\n'));
+      opening.add(talk.slice(0, 6).join('\n'));
+    }
+    expect(seen.size).toBe(100);
+    expect(opening.size).toBe(100);
+  }, 120_000);
+
+  it('같은 운(시드)으로 시작해도 판이 다르면 말버릇이 달라 대화가 갈린다', () => {
+    const talkOf = (start: number) => {
+      const rng = seeded(42);
+      let state: GameState = createRoom('7777');
+      for (let i = 0; i < 8; i++) state = addBot(state, rng).state;
+      state.public.config = { ...state.public.config, mafia: 2, police: 1, doctor: 1, rolesCustom: true };
+      state = startGame(state, rng, start).state;
+      const g = { state, now: start, rng };
+      runUntil(g, (s) => s.public.phase === 'ended', 80_000);
+      return (g.state.public.botTalk ?? []).map((line) => line.text).join('\n');
+    };
+    expect(talkOf(1_000_000)).not.toBe(talkOf(2_000_003));
+  });
+});

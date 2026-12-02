@@ -369,6 +369,12 @@ export function talkSpeedOf(config: { talkSpeed?: number } | null | undefined): 
   return typeof v === 'number' && (TALK_SPEEDS as readonly number[]).includes(v) ? v : 1;
 }
 
+/** 실제로 대사 간격에 쓰는 빠르기. 예전 0.8배가 지금의 1배(기본)다. */
+export const TALK_BASE_PACE = 0.8;
+export function talkPaceOf(config: { talkSpeed?: number } | null | undefined): number {
+  return talkSpeedOf(config) * TALK_BASE_PACE;
+}
+
 export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   // 대사 빠르기는 게임 중에도 바꿀 수 있다.
   if (patch.talkSpeed != null) {
@@ -660,6 +666,8 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.secret.lovers = next.public.config.lovers && town.length >= 4 && joined.length >= 6 ? shuffle(town, rng).slice(0, 2) : null;
   next.secret.lawyerUsed = false;
   next.secret.quiet = [];
+  // 판마다 다른 값. AI 말버릇을 판마다 새로 고르는 데 쓴다.
+  next.secret.flavor = Math.floor(now % 1_000_000_007);
   next.secret.defense = null;
   next.secret.highlights = [];
   next.public.defense = null;

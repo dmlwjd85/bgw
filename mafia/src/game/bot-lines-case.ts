@@ -4,9 +4,10 @@
  * 그래서 대화를 거슬러 읽으면 그 말이 맞는지 확인할 수 있고, 그것이 추리의 단서가 된다.
  * 이름은 모두 "○○ 님" 꼴로 들어온다(조사: 님이/님은/님을/님한테/님도).
  */
-import type { Pool } from './bot-lines';
+import { layerPools, type Pool } from './bot-lines';
+import { CASE_X2 } from './bot-lines-x2c';
 
-export const CASE = {
+const BASE_CASE = {
   // ── 단서: 시민을 몰아 보낸 사람 ──
   pushedTown: (t: string, x: string): Pool => ({
     all: [
@@ -357,6 +358,9 @@ export const CASE = {
     ],
   }),
 };
+
+/** 1차분에 6차분(두 배 대사)을 겹친 전체 추리 대사. */
+export const CASE = layerPools(BASE_CASE, CASE_X2);
 
 /** 투표 이유를 한 문장으로. 단서 종류와 관련된 사람 이름을 받는다. */
 export function reasonShort(code: string, x: string, y: string): string {

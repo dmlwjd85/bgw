@@ -111,7 +111,7 @@ describe('시험용 AI', () => {
   it('대화가 사건 기록에 근거한다: 단서로 지목하면 그 단서는 실제로 있었던 일이다', () => {
     const codes = new Set<string>();
     let rebuts = 0;
-    for (const seed of [3, 5, 11, 12, 29, 47, 71, 97]) {
+    for (const seed of [3, 5, 11, 12, 29, 47, 71, 97, 101, 131, 157, 199]) {
       const { state, all } = play(8, 0, seed, { mafia: 2, police: 1, doctor: 1 });
       const memo = state.secret.botMemo ?? [];
       const roleOf = (seat: number) => state.secret.roles[seat];
