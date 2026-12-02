@@ -19,7 +19,7 @@ import {
   onNameTyped,
   shownSeatName,
 } from './name-commit';
-import { boardPocket, guessBoardHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
+import { boardPocket, guessBoardHtml, replayHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
 import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
@@ -179,10 +179,26 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!sayOpts.length) return '';
     const wait = sayWait();
     return `<section class="say-bar ${wait > 0 ? 'is-wait' : ''}" data-say-bar aria-label="말하기">
+      ${trustHtml()}
       <h3>💬 말하기 <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요` : '대사를 하나 골라요. AI가 대답해요.'}</small></h3>
       ${sayOpts.map((opt, i) => `<button type="button" class="say-opt" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
     </section>`;
   }
+  /** 신뢰도 게이지: 대화 흐름에 맞는 말을 고를수록 오르고, 오를수록 AI가 내 말을 믿는다. */
+  let trustSeen: { v: number; delta: number; at: number } | null = null;
+  function trustHtml(): string {
+    if (!pub || !self) return '';
+    const v = Math.round(pub.trust?.[self.seat] ?? 50);
+    if (!trustSeen) trustSeen = { v, delta: 0, at: 0 };
+    else if (trustSeen.v !== v) trustSeen = { v, delta: v - trustSeen.v, at: Date.now() };
+    const fresh = trustSeen.delta !== 0 && Date.now() - trustSeen.at < 2600;
+    const tier = v >= 80 ? '명탐정' : v >= 62 ? '믿음직함' : v >= 40 ? '보통' : v >= 22 ? '의심받음' : '늑대소년';
+    return `<div class="trust" aria-label="신뢰도 ${v}">
+      <span>신뢰도</span><i class="trust-bar"><b style="width:${v}%"></b></i><em>${v} · ${tier}</em>
+      ${fresh ? `<strong class="trust-delta ${trustSeen.delta > 0 ? 'is-up' : 'is-down'}">${trustSeen.delta > 0 ? '+' : ''}${trustSeen.delta}</strong>` : '<strong class="trust-delta"></strong>'}
+    </div>`;
+  }
+
   /** 5초가 지나면 버튼을 다시 연다(시계와 함께 0.2초마다 본다). */
   function paintSay() {
     const bar = el.querySelector<HTMLElement>('[data-say-bar]');
@@ -194,6 +210,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const note = bar.querySelector<HTMLElement>('[data-say-wait]');
     if (note && wait > 0) note.textContent = `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요`;
+  }
+
+  /** 변호사: 추방될 사람을 최후의 변론으로 살릴지 묻는 창. */
+  function defenseHtml(): string {
+    const ask = self?.lawyer?.ask;
+    if (!pub || !self || !ask || pub.phase !== 'reveal' || !pub.defense) return '';
+    return `<div id="pop-defense-${pub.day}" class="notice-veil tone-vote" role="alertdialog" aria-modal="true" data-defense>
+      <div class="notice-card"><p class="nt-title">⚖️ 최후의 변론</p>
+        <p class="nt-big">${esc(ask.name)} 님이 추방되려 합니다.</p>
+        <p class="nt-line">변호사인 당신은 한 판에 한 번, 이 사람을 살릴 수 있어요. 마피아일 것 같으면 그냥 두세요.</p>
+        <p class="nt-line">남은 시간 <b data-clock-defense>${Math.max(0, Math.ceil((pub.defense.endsAt - Date.now()) / 1000))}</b>초</p>
+        <div class="defense-buttons">
+          <button type="button" class="primary" data-act="defense-save">변론해서 살리기</button>
+          <button type="button" data-act="defense-pass">그냥 두기</button>
+        </div></div></div>`;
   }
 
   let lastObjAt = 0;
@@ -423,6 +454,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       } catch {
         /* 사생활 보호 모드 */
       }
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'defense-save' || target.dataset.act === 'defense-pass') {
+      const ask = self?.lawyer?.ask;
+      if (!self || !ask) return;
+      player.submit({ type: 'vote', seat: self.seat, target: target.dataset.act === 'defense-save' ? ask.target : -1 });
+      if (self.lawyer) self.lawyer = { ...self.lawyer, ask: null };
+      tapFeedback();
       draw();
       return;
     }
@@ -935,7 +975,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1029,7 +1069,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub.phase === 'night') {
       if (ghost) return { title: '밤', line: '유령은 조용히' };
       if (self.ack != null) return { title: '밤 · 확인 완료', line: '다른 사람을 기다려요' };
-      const what = { mafia: '없앨 사람 고르기', police: '조사할 사람 고르기', doctor: '지킬 사람 고르기', citizen: '의심 가는 사람 고르기' } as const;
+      const what = { mafia: '없앨 사람 고르기', police: '조사할 사람 고르기', doctor: '지킬 사람 고르기', lawyer: '의심 가는 사람 고르기', citizen: '의심 가는 사람 고르기' } as const;
       return { title: '밤 · 몰래 고르기', line: self.role ? what[self.role] : '한 명 고르기' };
     }
     if (pub.phase === 'day') return { title: '낮 · 토론 시간', line: ghost ? '유령은 조용히' : '이야기하고 ? 붙이기' };
@@ -1037,6 +1077,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (ghost) return { title: '투표 시간', line: '유령은 조용히' };
       return { title: '투표 시간', line: myVote() == null ? '떠나보낼 사람 누르기' : '투표 완료 · 바꿀 수 있어요' };
     }
+    if (pub.phase === 'reveal' && pub.defense) return { title: '최후의 변론', line: '변호사가 고민 중…' };
     if (pub.phase === 'reveal') return { title: '개표 중', line: '표가 하나씩 열려요' };
     if (pub.phase === 'roulette') return { title: '러시안 룰렛', line: '숨죽이고 지켜봐요' };
     if (pub.phase === 'ended') return { title: pub.winner === 'mafia' ? '마피아 승리' : '시민 승리', line: 'MVP 추리왕 발표' };
@@ -1256,6 +1297,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             <span class="role-name">${esc(role.name)}</span>
             <span class="role-blurb">${esc(role.blurb)}</span>
             ${fellows.length ? `<span class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</span>` : ''}
+            ${self.lover ? `<span class="lover-line">💕 연인: ${esc(self.lover.name)} — 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.</span>` : ''}
           </span>
         </span>
       </button>
@@ -1469,6 +1511,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (kind === 'vote') return myVote() == null ? '떠나보낼 사람 카드를 누르세요. 모르겠으면 기권도 돼요.' : '투표 완료! 마감 전까지 다른 카드를 누르면 바뀌어요.';
     if (pub.phase === 'vote') return '투표가 끝나기를 기다려요.';
+    if (pub.phase === 'reveal' && pub.defense) return `${pub.seats[pub.defense.target]?.name ?? ''} 님이 추방되려 해요. 변호사가 최후의 변론을 고민하는 중…`;
     if (pub.phase === 'reveal') return '표가 하나씩 열려요. 누가 떠날까요…';
     if (pub.phase === 'roulette') return '마피아가 지령을 두 번 어겼어요. 러시안 룰렛!';
     return '';
@@ -1532,6 +1575,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <p class="role-name">${esc(role.name)}</p>
       <p>${esc(role.blurb)}</p>
       ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
+      ${self.lover ? `<p class="lover-line">💕 연인: ${esc(self.lover.name)} — 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.</p>` : ''}
+      ${self.lawyer ? `<p class="lawyer-line">⚖️ 최후의 변론: ${self.lawyer.used ? '이미 썼어요' : '한 번 남았어요'}</p>` : ''}
       ${directiveCard(directive)}
       ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
     </section>`;
@@ -1650,7 +1695,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function endedGuesses(): string {
     if (!pub || pub.phase !== 'ended') return '';
-    return guessBoardHtml(pub, self?.seat ?? -1);
+    return guessBoardHtml(pub, self?.seat ?? -1) + replayHtml(pub);
   }
 
   function suspectPrompt(): string {
@@ -1756,6 +1801,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <ul class="log">${nights || '<li>아직 없습니다.</li>'}</ul>
       ${orders ? `<h2>판정된 지령</h2><ul class="log">${orders}</ul>` : ''}
       ${pub?.phase === 'ended' ? guessBoardHtml(pub, self?.seat ?? -1) : ''}
+      ${pub?.phase === 'ended' ? replayHtml(pub) : ''}
       ${leaveButton()}
     </section>`;
   }
@@ -1821,6 +1867,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function paintClock() {
     if (!pub) return;
+    const dc = el.querySelector<HTMLElement>('[data-clock-defense]');
+    if (dc && pub.defense) dc.textContent = String(Math.max(0, Math.ceil((pub.defense.endsAt - Date.now()) / 1000)));
     const nodes = [...el.querySelectorAll<HTMLElement>('[data-clock]')];
     const node = nodes[0];
     const bar = el.querySelector<HTMLElement>('[data-clock-bar]');

@@ -134,6 +134,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'add-bot') host.addBot();
     if (act === 'clear-bots') host.clearBots();
     if (act === 'talk-speed') host.setConfig({ talkSpeed: Number(target.dataset.speed) });
+    if (act === 'cfg-diff') host.setConfig({ difficulty: target.dataset.v as 'easy' | 'normal' | 'hard' });
+    if (act === 'cfg-lawyer') host.setConfig({ lawyer: (host.getState()?.public.config.lawyer ?? 0) > 0 ? 0 : 1 });
+    if (act === 'cfg-lovers') host.setConfig({ lovers: host.getState()?.public.config.lovers !== true });
     if (act === 'start') host.start();
     if (act === 'skip') host.skip();
     if (act === 'end-game') {

@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { addBot, runBots } from './bots';
+import { applyHumanSay } from './chat';
+import { applyPlayerAction, buildPrivate, createRoom, joinSeat, setConfig, setSeatReady, startGame, tick, TRUST_START } from './engine';
+import type { GameState, RoomConfig } from './types';
+
+function seeded(seed = 7) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+/** 사람 한 명(0번, 원하면)과 AI로 이루어진 방을 시작한다. */
+function room(seed: number, extra: Partial<RoomConfig>, human = true, bots = 7) {
+  const rng = seeded(seed);
+  let state: GameState = createRoom('5555');
+  if (human) {
+    state = joinSeat(state, 0, 'human-0', '나').state;
+    state = setSeatReady(state, 0, true).state;
+  }
+  for (let i = 0; i < bots; i++) state = addBot(state, rng).state;
+  state.public.config = { ...state.public.config, mafia: 2, police: 1, doctor: 1, rolesCustom: true, ...extra };
+  state = startGame(state, rng, 1_000_000).state;
+  return { state, now: 1_000_000, rng };
+}
+
+function step(g: { state: GameState; now: number; rng: () => number }, ms = 250) {
+  g.now += ms;
+  g.state = runBots(tick(g.state, g.now, g.rng), g.now, g.rng);
+}
+
+function runUntil(g: { state: GameState; now: number; rng: () => number }, done: (s: GameState) => boolean, limit = 40_000) {
+  for (let i = 0; i < limit && !done(g.state); i++) step(g);
+  return done(g.state);
+}
+
+describe('신뢰도 게이지', () => {
+  it('처음엔 50, 흐름에 안 맞는 말은 깎이고 0~100 안에 머문다', () => {
+    const g = room(9, {});
+    expect(g.state.public.trust?.[0]).toBe(TRUST_START);
+    runUntil(g, (s) => s.public.phase === 'day');
+    let state = g.state;
+    let now = g.now;
+    for (let i = 0; i < 30; i++) {
+      now += 6000;
+      const said = applyHumanSay(state, 0, { kind: 'unsure', to: -1, about: -1, n: i % 3 }, now);
+      if (!said.error) state = said.state;
+    }
+    const trust = state.public.trust?.[0] ?? -1;
+    expect(trust).toBeLessThan(TRUST_START);
+    expect(trust).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('변호사의 최후 변론', () => {
+  /** 0번이 변호사이고, 0번이 아닌 누군가가 추방되려는 순간까지 간다. */
+  function defenseRoom() {
+    for (let seed = 1; seed < 400; seed++) {
+      const g = room(seed, { lawyer: 1 });
+      if (g.state.secret.roles[0] !== 'lawyer') continue;
+      const hit = runUntil(g, (s) => s.public.phase === 'ended' || (s.public.defense != null && s.public.defense.target !== 0));
+      if (hit && g.state.public.defense) return g;
+    }
+    throw new Error('변론 장면을 찾지 못했습니다');
+  }
+
+  it('변호사가 살리면 추방을 면하고, 한 판에 한 번뿐이다', () => {
+    const g = defenseRoom();
+    const target = g.state.public.defense!.target;
+    const mine = buildPrivate(g.state, 0);
+    expect(mine.lawyer?.ask?.target).toBe(target);
+    // 변호사가 아닌 사람은 변론할 수 없다.
+    const other = g.state.public.seats.findIndex((seat, i) => i !== 0 && seat.alive && g.state.secret.roles[i] !== 'lawyer');
+    expect(applyPlayerAction(g.state, { type: 'vote', seat: other, target }, g.now).error).toBeTruthy();
+    g.state = applyPlayerAction(g.state, { type: 'vote', seat: 0, target }, g.now).state;
+    step(g);
+    expect(g.state.public.seats[target].alive).toBe(true);
+    expect(g.state.secret.lawyerUsed).toBe(true);
+    expect(g.state.public.defense).toBeNull();
+    expect(g.state.secret.highlights?.some((row) => row.kind === 'defense' && row.seat === target)).toBe(true);
+    // 다음 투표부터는 변론 없이 바로 추방된다.
+    const again = runUntil(g, (s) => s.public.phase === 'ended' || s.public.defense != null);
+    expect(again && g.state.public.defense == null).toBe(true);
+  });
+
+  it('시간 안에 고르지 않으면 그대로 추방된다', () => {
+    const g = defenseRoom();
+    const target = g.state.public.defense!.target;
+    runUntil(g, (s) => s.public.defense == null);
+    expect(g.state.public.seats[target].alive).toBe(false);
+    expect(g.state.secret.lawyerUsed).toBeFalsy();
+  });
+
+  it('AI 변호사도 스스로 판단하고 게임은 끝까지 간다', () => {
+    let defended = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const g = room(seed, { lawyer: 1 }, false, 8);
+      expect(runUntil(g, (s) => s.public.phase === 'ended', 80_000)).toBe(true);
+      defended += g.state.public.replay?.filter((row) => row.kind === 'defense').length ?? 0;
+    }
+    expect(defended).toBeGreaterThan(0);
+  });
+});
+
+describe('연인', () => {
+  it('연인 한 명이 떠나면 다른 한 명도 같은 날 슬픔에 떠난다', () => {
+    let griefs = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = room(seed, { lovers: true }, false, 8);
+      const lovers = g.state.secret.lovers!;
+      expect(lovers).toHaveLength(2);
+      for (const seat of lovers) expect(g.state.secret.roles[seat]).not.toBe('mafia');
+      expect(buildPrivate(g.state, lovers[0]).lover?.seat).toBe(lovers[1]);
+      runUntil(g, (s) => s.public.phase === 'ended', 80_000);
+      const alive = lovers.map((seat) => g.state.public.seats[seat].alive);
+      expect(alive[0]).toBe(alive[1]);
+      griefs += g.state.public.replay?.filter((row) => row.kind === 'grief').length ?? 0;
+    }
+    expect(griefs).toBeGreaterThan(0);
+  });
+});
+
+describe('결과 화면 되감기와 난이도', () => {
+  it('끝나면 날짜별 장면이 직업과 함께 남는다', () => {
+    const g = room(3, { lawyer: 1, lovers: true }, false, 8);
+    runUntil(g, (s) => s.public.phase === 'ended', 80_000);
+    const rows = g.state.public.replay ?? [];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.day >= 0 && row.text.length > 0)).toBe(true);
+    expect(rows.some((row) => row.role)).toBe(true);
+    for (const lie of rows.filter((row) => row.kind === 'lie')) expect(lie.note).toMatch(/실제로는/);
+  });
+
+  it('난이도는 로비에서만 바뀌고, 쉬움일수록 마피아가 말실수를 더 한다', () => {
+    let state = createRoom('1234');
+    state = setConfig(state, { difficulty: 'hard' }).state;
+    expect(state.public.config.difficulty).toBe('hard');
+    const slips = { easy: 0, hard: 0 };
+    for (const diff of ['easy', 'hard'] as const) {
+      for (let seed = 1; seed <= 14; seed++) {
+        const g = room(seed, { difficulty: diff }, false, 8);
+        runUntil(g, (s) => s.public.phase === 'ended', 80_000);
+        slips[diff] += (g.state.public.replay ?? []).filter((row) => row.kind === 'lie' || row.kind === 'fluster' || row.kind === 'breakdown').length;
+      }
+    }
+    expect(slips.easy).toBeGreaterThan(slips.hard);
+  });
+});

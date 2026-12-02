@@ -27,7 +27,7 @@ function mergeSeat(row: unknown, fallback: SeatPublic): SeatPublic {
     icon: Number.isInteger(src.icon) ? (src.icon as number) : fallback.icon,
     ready: src.ready === true,
     // 떠난 사람의 드러난 정체도 그대로 옮긴다(빠뜨리면 학생 화면에서 직업 표시가 사라진다).
-    ...(src.deadRole === 'mafia' || src.deadRole === 'police' || src.deadRole === 'doctor' || src.deadRole === 'citizen' ? { deadRole: src.deadRole } : {}),
+    ...(src.deadRole === 'mafia' || src.deadRole === 'police' || src.deadRole === 'doctor' || src.deadRole === 'citizen' || src.deadRole === 'lawyer' ? { deadRole: src.deadRole } : {}),
   };
 }
 
@@ -125,6 +125,8 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   if (pub.revealedDirectives) pub.revealedDirectives = list(pub.revealedDirectives);
   if (pub.detectiveKings) pub.detectiveKings = list(pub.detectiveKings);
   if (pub.voteCounts) pub.voteCounts = list(pub.voteCounts);
+  if (pub.replay) pub.replay = list(pub.replay);
+  if (pub.trust) pub.trust = list<number>(pub.trust);
   pub.botTalk = list<BotLine>(pub.botTalk).filter((line) => line && typeof line.text === 'string');
   return pub;
 }
@@ -160,6 +162,8 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
     nightCard: morningCardFrom(src.nightCard),
     suspect: Number.isInteger(src.suspect) ? (src.suspect as number) : null,
     vote: src.vote ?? null,
+    lover: src.lover && Number.isInteger(src.lover.seat) && typeof src.lover.name === 'string' ? { seat: src.lover.seat, name: src.lover.name } : null,
+    lawyer: src.lawyer ? { used: src.lawyer.used === true, ask: src.lawyer.ask && Number.isInteger(src.lawyer.ask.target) ? { target: src.lawyer.ask.target, name: String(src.lawyer.ask.name ?? '') } : null } : null,
     sayHint:
       src.sayHint && typeof src.sayHint.code === 'string' && Number.isInteger(src.sayHint.to)
         ? { code: src.sayHint.code, to: src.sayHint.to, x: Number.isInteger(src.sayHint.x) ? src.sayHint.x : -1, ...(Number.isInteger(src.sayHint.y) ? { y: src.sayHint.y } : {}) }

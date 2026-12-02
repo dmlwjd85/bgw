@@ -9,6 +9,7 @@ import { appendLine, HINT_CODES, isBotSeat, verifyHint, type TalkOut } from './b
 import { STAMPS, TRIAL } from './bot-lines-trial';
 import { LINES, type Pool } from './bot-lines';
 import { CASE } from './bot-lines-case';
+import { TRUST_START } from './engine';
 import type { BotLine, GameState, PublicState } from './types';
 
 export const SAY_KINDS = ['accuse', 'agree', 'doubt', 'defend', 'counter', 'ask', 'ask-vote', 'self', 'unsure', 'police-mafia', 'police-clear', 'ask-result', 'trust', 'object'] as const;
@@ -275,7 +276,55 @@ export function applyHumanSay(state: GameState, seat: number, pick: SayPick, now
     default:
       out = { text, tag: 'unsure' };
   }
-  return { state: appendLine(state, seat, now, out) };
+  const scored = scoreSay(state, seat, clean, out, now);
+  return { state: withTrust(appendLine(state, seat, now, out), seat, scored) };
+}
+
+/**
+ * 고른 말이 대화 흐름에 얼마나 맞았는지(0~3). 공개된 대화만 보고 매긴다(정답 직업은 보지 않는다).
+ * 3: 기록으로 확인되는 결정적 지적 · 경찰의 조사 결과
+ * 2: 나를 지목한 사람에게 해명·되받아치기 / 근거(단서·물음표·지목)가 있는 의심·맞장구
+ * 1.5: 방금 해명한 사람을 캐묻기 / 1: 근거 없는 의심·질문 / 0.5: 지켜보기 / 0: 몰렸는데 딴소리
+ */
+export function scoreSay(state: GameState, seat: number, pick: SayPick, out: TalkOut, now: number): number {
+  const pub = state.public;
+  const today = (pub.botTalk ?? []).filter((line) => line.key === `day:${pub.day}`);
+  const mineLastAt = [...today].reverse().find((line) => line.seat === seat)?.at ?? 0;
+  const hit = [...today].reverse().find((line) => line.to === seat && line.seat !== seat && line.at > mineLastAt && ['accuse', 'police-mafia', 'agree', 'band', 'intent', 'gasp'].includes(line.tag ?? ''));
+  const asked = [...today].reverse().find((line) => line.to === seat && line.seat !== seat && line.at > mineLastAt && (line.tag === 'ask' || line.tag === 'ask-vote'));
+  const to = out.to ?? -1;
+  if (out.obj) return 3;
+  if (pick.kind === 'police-mafia' || pick.kind === 'police-clear') return 3;
+  if (hit) {
+    if ((pick.kind === 'defend' || pick.kind === 'counter') && to === hit.seat) return 2;
+    if (pick.kind === 'self') return 1.5;
+    return pick.kind === 'unsure' ? 0 : 0.5;
+  }
+  const basis = (t: number) => {
+    if (t < 0) return false;
+    if ((pub.suspectCounts?.[t] ?? 0) >= 2) return true;
+    const pointed = today.filter((line) => line.to === t && ['accuse', 'police-mafia', 'agree', 'intent'].includes(line.tag ?? '') && line.seat !== seat).length;
+    return pointed >= 2 || (state.secret.sayHints ?? []).some((h) => h.seat === seat && h.to === t);
+  };
+  if (pick.kind === 'accuse' || pick.kind === 'agree' || pick.kind === 'counter' || pick.kind === 'object') return basis(to) ? 2 : 1;
+  if (pick.kind === 'ask-vote' || pick.kind === 'ask') {
+    const justDefended = today.slice(-4).some((line) => line.seat === to && line.tag === 'defend');
+    if (asked && pick.kind === 'ask') return 0.5;
+    return justDefended ? 1.5 : 1;
+  }
+  if (pick.kind === 'doubt' || pick.kind === 'trust') return basis(pick.about >= 0 ? pick.about : to) ? 0.5 : 1;
+  if (asked) return pick.kind === 'unsure' ? 0 : 0.5;
+  void now;
+  return pick.kind === 'unsure' || pick.kind === 'self' ? 0.5 : 1;
+}
+
+/** 점수만큼 신뢰도를 옮긴다(0~100). */
+export const TRUST_STEP: Record<number, number> = { 3: 9, 2: 4, 1.5: 2, 1: 0, 0.5: -3, 0: -6 };
+function withTrust(state: GameState, seat: number, score: number): GameState {
+  const trust = [...(state.public.trust ?? Array(15).fill(TRUST_START))];
+  const delta = TRUST_STEP[score] ?? 0;
+  trust[seat] = Math.max(0, Math.min(100, (trust[seat] ?? TRUST_START) + delta));
+  return { ...state, public: { ...state.public, trust } };
 }
 
 // ───────────────────────── 숫자 하나로 싣기 ─────────────────────────

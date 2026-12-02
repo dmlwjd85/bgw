@@ -15,6 +15,7 @@ export const NIGHT_PROMPT: Record<RoleId, string> = {
   mafia: '제거할 사람',
   doctor: '지킬 사람',
   police: '조사할 사람',
+  lawyer: '의심가는 사람',
   citizen: '의심가는 사람',
 };
 
@@ -124,7 +125,7 @@ export function nightCardDetailOf(args: {
 }): string {
   if (args.role === 'mafia') return '지목 완료';
   if (args.role === 'doctor') return '보호 완료';
-  if (args.role === 'citizen') return '의심 기록 완료';
+  if (args.role === 'citizen' || args.role === 'lawyer') return '의심 기록 완료';
   if (args.role === 'police') {
     if (args.targetSeat == null) return '조사 결과 없음';
     return `${args.targetSeat + 1}번 · ${args.mafia ? '마피아' : '시민'}`;

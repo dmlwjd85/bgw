@@ -2,7 +2,7 @@
  * 직업은 이 파일에만 정의한다.
  * 새 직업을 더할 때는 여기에 항목을 넣고, 밤 행동이 있으면 engine의 밤 단계에 연결한다.
  */
-export type RoleId = 'mafia' | 'police' | 'doctor' | 'citizen';
+export type RoleId = 'mafia' | 'police' | 'doctor' | 'lawyer' | 'citizen';
 
 export type TeamId = 'mafia' | 'town';
 
@@ -38,6 +38,13 @@ export const ROLES: readonly RoleDef[] = [
     blurb: '밤마다 한 명을 지킵니다. 자신도 지킬 수 있지만, 바로 다음 밤에는 같은 사람을 지키지 못합니다.',
   },
   {
+    id: 'lawyer',
+    name: '변호사',
+    team: 'town',
+    wakesAtNight: false,
+    blurb: '투표로 누군가 추방될 때, 한 판에 한 번 최후의 변론으로 그 사람을 살릴 수 있습니다. 밤에는 시민처럼 의심가는 사람을 고릅니다.',
+  },
+  {
     id: 'citizen',
     name: '시민',
     team: 'town',
@@ -49,7 +56,7 @@ export const ROLES: readonly RoleDef[] = [
 const BY_ID = new Map(ROLES.map((role) => [role.id, role]));
 
 export function roleDef(id: RoleId): RoleDef {
-  return BY_ID.get(id) ?? ROLES[3];
+  return BY_ID.get(id) ?? ROLES[ROLES.length - 1];
 }
 
 export function roleName(id: RoleId): string {
