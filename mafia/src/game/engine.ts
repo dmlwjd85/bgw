@@ -49,7 +49,7 @@ export const ABSTAIN_TARGET = -1;
 export const LIMITS = {
   day: { min: 30, max: 600, def: 180 },
   /** 밤은 한 단계이므로, 옛 단계 길이보다 길게 둔다. */
-  night: { min: 8, max: 180, def: 20 },
+  night: { min: 8, max: 180, def: 30 },
   vote: { min: 15, max: 180, def: 40 },
 } as const;
 
@@ -98,6 +98,8 @@ function normalizeSeat(row: Partial<SeatPublic> | null | undefined, index: numbe
     alive: row?.alive === true,
     icon: typeof row?.icon === 'number' && Number.isInteger(row.icon) ? row.icon : index + 1,
     ready: row?.ready === true,
+    // 떠난 사람의 드러난 정체. 빠뜨리면 다음 틱에 지워져 화면과 AI 추리에서 사라진다.
+    ...(row?.deadRole === 'mafia' || row?.deadRole === 'police' || row?.deadRole === 'doctor' || row?.deadRole === 'citizen' ? { deadRole: row.deadRole } : {}),
   };
 }
 
@@ -128,6 +130,7 @@ export function hydrateGameState(state: GameState): GameState {
   secret.logs = asHistory(secret.logs, []);
   secret.investigations = asHistory(secret.investigations, []);
   secret.guessLog = asHistory(secret.guessLog, []);
+  if (secret.botMemo !== undefined) secret.botMemo = asHistory(secret.botMemo, []);
   state.seatTokens = padList(state.seatTokens, SEAT_COUNT, null);
   const seats = padList(state.public.seats, SEAT_COUNT, fallbackSeat);
   state.public.seats = seats.map((row, index) => normalizeSeat(row, index));
@@ -673,6 +676,7 @@ function beginNight(state: GameState, now: number) {
   state.public.phaseEndsAt = now + nightLengthMs(state);
   state.public.roulette = null;
   state.public.nightCast = 0;
+  state.public.nightHush = false;
   state.secret.beatAt = null;
   state.secret.acks = Array(SEAT_COUNT).fill(null);
   state.secret.picks = Array(SEAT_COUNT).fill(null);
@@ -768,8 +772,30 @@ function allNightConfirmed(state: GameState): boolean {
   return seats.every((seat) => state.secret.acks[seat] != null);
 }
 
+/** 마피아가 고르기를 마친 뒤 밤이 끝나기까지의 정적(ms). 이 사이에 발소리가 멎는다. */
+export const NIGHT_HUSH_MS = 3000;
+/** 마피아가 아무리 빨리 골라도 밤은 이만큼은 이어진다(경찰·의사가 고를 시간). */
+export const NIGHT_MIN_MS = 12000;
+
+function mafiaConfirmed(state: GameState): boolean {
+  const seats = livingMafia(state);
+  return seats.length > 0 && seats.every((seat) => state.secret.acks[seat] != null);
+}
+
+/**
+ * 밤을 닫을 때가 되었는지: 모두 확인했거나, 살아 있는 마피아가 모두 확인했고 밤이 충분히 지났을 때.
+ * 닫기로 하면 발소리가 멎고(nightHush) 3초 뒤에 밤이 끝난다.
+ */
+function shouldHushNight(state: GameState, now: number): boolean {
+  const pub = state.public;
+  if (pub.phase !== 'night' || pub.nightHush) return false;
+  if (allNightConfirmed(state)) return true;
+  if (!mafiaConfirmed(state)) return false;
+  const startedAt = pub.phaseEndsAt != null ? pub.phaseEndsAt - pub.phaseDurationMs : now;
+  return now >= startedAt + NIGHT_MIN_MS - NIGHT_HUSH_MS;
+}
+
 function due(state: GameState, now: number): boolean {
-  if (state.public.phase === 'night' && allNightConfirmed(state)) return true;
   if (canAgreeNext(state.public.phase)) {
     const tally = nextAgreeTally(state.public);
     if (tally.alive > 0 && tally.agree >= tally.need) return true;
@@ -788,6 +814,13 @@ function due(state: GameState, now: number): boolean {
 export function tick(state: GameState, now: number, rng: () => number): GameState {
   hydrateGameState(state);
   let current = state;
+  if (shouldHushNight(current, now)) {
+    current = clone(current);
+    current.public.nightHush = true;
+    const end = now + NIGHT_HUSH_MS;
+    if (current.public.phaseEndsAt == null || current.public.phaseEndsAt > end) current.public.phaseEndsAt = end;
+    current.public.subcaption = '발소리가 멈췄습니다…';
+  }
   for (let i = 0; i < 8; i++) {
     if (!due(current, now)) return current;
     const next = advance(current, now, rng);

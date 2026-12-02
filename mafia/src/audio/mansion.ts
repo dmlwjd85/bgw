@@ -3,11 +3,14 @@
 export const GUNSHOT_URL = `${import.meta.env.BASE_URL}sfx/gunshot.mp3`;
 
 /** Gemini로 만든 효과음(실제 녹음처럼 들리는 소리). 파일 이름 = sfx/<이름>.mp3 */
-export type SfxName = 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind';
+export type SfxName = 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind' | 'slam';
 /** 장전 소리 파일에서 두 번째 딸깍까지의 길이. 그 직후에 총이 울린다. */
 export const RELOAD_LEAD_MS = 1450;
 
-export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind'];
+export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind', 'slam'];
+
+/** 밤에 문·구둣발 소리가 한 바퀴 도는 길이(ms). 밤 화면 뒤 장면도 이 박자로 넘어간다. */
+export const PROWL_ROUND_MS = 10000;
 
 /** 총소리 파일을 낼 때 리미터 뒤에서 키우는 정도. */
 const SAMPLE_BOOST = 1.75;
@@ -320,10 +323,53 @@ export class MansionAudio {
     }
   }
 
-  /** 밤이 시작될 때: 문이 끼익 열리고 → 구둣발이 다가온다. 파일이 없으면 합성 삐걱 소리. */
-  prowl() {
-    if (!this.playSfx('door', { gain: 1, delay: 0.5 })) this.creak();
-    this.playSfx('steps', { gain: 0.95, delay: 3.0 });
+  private prowlTimer = 0;
+  private prowling = false;
+  private prowlLive: Array<{ src: AudioBufferSourceNode; gain: GainNode }> = [];
+
+  /**
+   * 밤 내내: 문이 끼익 열리고 → 구둣발이 천천히 걷고 → 잠깐 조용했다가 → 다음 방 문이 열린다.
+   * 방마다 소리가 나는 쪽(좌우)과 빠르기가 조금씩 다르다. stopProwl을 부를 때까지 되풀이한다.
+   */
+  startProwl() {
+    if (this.prowling) return;
+    this.prowling = true;
+    let room = 0;
+    const round = () => {
+      if (!this.prowling) return;
+      const pan = (room % 2 === 0 ? -1 : 1) * (0.25 + Math.random() * 0.45);
+      const track = this.prowlLive;
+      if (!this.playSfx('door', { gain: 0.9, delay: 0.4, rate: 0.88 + Math.random() * 0.1, pan, track })) this.creak();
+      this.playSfx('steps', { gain: 0.85, delay: 3.0, rate: 0.84 + Math.random() * 0.08, pan: pan * 0.6, track });
+      room += 1;
+      this.prowlTimer = window.setTimeout(round, PROWL_ROUND_MS);
+    };
+    round();
+  }
+
+  /** 발소리를 멈춘다. 나던 소리는 짧게 잦아든다(뚝 끊기지 않게). */
+  stopProwl() {
+    if (!this.prowling && !this.prowlLive.length) return;
+    this.prowling = false;
+    window.clearTimeout(this.prowlTimer);
+    const ctx = this.ctx;
+    for (const row of this.prowlLive.splice(0)) {
+      try {
+        if (ctx) {
+          row.gain.gain.cancelScheduledValues(ctx.currentTime);
+          row.gain.gain.setValueAtTime(row.gain.gain.value, ctx.currentTime);
+          row.gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+          row.src.stop(ctx.currentTime + 0.55);
+        } else row.src.stop();
+      } catch {
+        /* 이미 끝난 소리 */
+      }
+    }
+  }
+
+  /** 문을 쾅 열어젖히는 소리. 파일이 없으면 창문 덜컹 소리로 대신한다. */
+  slam(): boolean {
+    return this.playSfx('slam', { gain: 1 }) || this.playSfx('window', { gain: 1, rate: 0.8 });
   }
 
   /**
@@ -347,7 +393,7 @@ export class MansionAudio {
   }
 
   /** 효과음 한 번. 받은 파일이 없으면 false를 돌려준다(부르는 쪽이 대신할 소리를 정한다). */
-  playSfx(name: SfxName, opts: { gain?: number; delay?: number; rate?: number; pan?: number } = {}): boolean {
+  playSfx(name: SfxName, opts: { gain?: number; delay?: number; rate?: number; pan?: number; fade?: number; track?: Array<{ src: AudioBufferSourceNode; gain: GainNode }> } = {}): boolean {
     const buffer = this.bank.get(name);
     if (!buffer) {
       if (this.ctx) this.loadSfx([name]);
@@ -360,7 +406,16 @@ export class MansionAudio {
     src.buffer = buffer;
     src.playbackRate.value = opts.rate ?? 1;
     const gain = ctx.createGain();
-    gain.gain.value = opts.gain ?? 1;
+    const level = opts.gain ?? 1;
+    if (opts.fade) {
+      // 서서히 커졌다가 서서히 사라지는 소리(돌풍).
+      const len = buffer.duration / (opts.rate ?? 1);
+      const fade = Math.min(opts.fade, len / 2.2);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.linearRampToValueAtTime(level, at + fade);
+      gain.gain.setValueAtTime(level, at + len - fade);
+      gain.gain.linearRampToValueAtTime(0.0001, at + len);
+    } else gain.gain.value = level;
     let tail: AudioNode = src.connect(gain);
     if (opts.pan && typeof ctx.createStereoPanner === 'function') {
       const pan = ctx.createStereoPanner();
@@ -369,6 +424,14 @@ export class MansionAudio {
     }
     tail.connect(this.bus());
     src.start(at);
+    if (opts.track) {
+      const row = { src, gain };
+      opts.track.push(row);
+      src.onended = () => {
+        const index = opts.track!.indexOf(row);
+        if (index >= 0) opts.track!.splice(index, 1);
+      };
+    }
     return true;
   }
 
@@ -427,6 +490,7 @@ export class MansionAudio {
   }
 
   stop() {
+    this.stopProwl();
     for (const name of [...this.loops.keys()]) this.stopLoop(name);
     this.wantLoop.clear();
     this.sfxBus = null;

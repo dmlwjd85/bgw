@@ -951,7 +951,11 @@ describe('동시 밤 확인', () => {
     expect(buildPrivate(state, citizen).nightCard?.detail).toBe('의심 기록 완료');
     expect(buildPrivate(state, mafia).nightCard?.title).toBe(buildPrivate(state, citizen).nightCard?.title);
     expect(buildPrivate(state, police).nightCard?.kicker).toBe(buildPrivate(state, doctor).nightCard?.kicker);
+    // 모두 확인하면 발소리가 멎고, 3초 뒤에 밤이 끝난다.
     state = tick(state, now, zero);
+    expect(state.public.phase).toBe('night');
+    expect(state.public.nightHush).toBe(true);
+    state = tick(state, now + 3000, zero);
     expect(state.public.phase).toBe('day');
     expect(state.public.seats[citizen].alive).toBe(false);
     expect(state.secret.resolvedTarget).toBe(citizen);
@@ -971,9 +975,24 @@ describe('동시 밤 확인', () => {
       state = confirm(state, seat, now);
     }
     expect(state.public.nightCast).toBe(4);
-    const early = tick(state, now + 10, zero);
+    const hush = tick(state, now + 10, zero);
+    expect(hush.public.phase).toBe('night');
+    expect(hush.public.nightHush).toBe(true);
+    expect(hush.public.phaseEndsAt).toBe(now + 10 + 3000);
+    const early = tick(hush, now + 10 + 3000, zero);
     expect(early.public.phase).toBe('day');
-    expect(ends).toBeGreaterThan(now + 10);
+    expect(ends).toBeGreaterThan(now + 10 + 3000);
+
+    // 마피아만 확인했으면: 밤이 12초는 이어지고, 그 3초 전에 발소리가 멎는다.
+    let quick = begin(4, { mafia: 1, police: 0, doctor: 0 }, now);
+    const m = seatsOf(quick, 'mafia')[0];
+    const t = seatsOf(quick, 'citizen');
+    quick = confirm(act(quick, m, t[0], now), m, now);
+    expect(tick(quick, now + 5000, zero).public.nightHush).toBeFalsy();
+    const closing = tick(quick, now + 9000, zero);
+    expect(closing.public.nightHush).toBe(true);
+    expect(closing.public.phaseEndsAt).toBe(now + 12000);
+    expect(tick(closing, now + 12000, zero).public.phase).toBe('day');
 
     let forced = begin(4, { mafia: 1, police: 0, doctor: 0 }, now);
     forced = forceAdvance(forced, now, zero);

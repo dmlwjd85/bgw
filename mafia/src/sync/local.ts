@@ -1,4 +1,5 @@
 import { addBot, clearBots, runBots } from '../game/bots';
+import { applyHumanSay, type SayPick } from '../game/chat';
 import {
   applyPlayerAction,
   applyRecommendation,
@@ -360,6 +361,18 @@ export class LocalHost implements HostHandle {
       this.enqueue();
       return;
     }
+    if (msg.kind === 'say') {
+      const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
+      if (seat < 0) return;
+      const res = applyHumanSay(this.state, seat, msg.pick, Date.now());
+      if (res.error) {
+        this.notice(msg.token, res.error);
+        return;
+      }
+      this.state = res.state;
+      this.enqueue();
+      return;
+    }
     if (msg.kind === 'suspect') {
       const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
       if (seat < 0) {
@@ -510,6 +523,11 @@ export class LocalPlayer implements PlayerHandle {
   setSuspect(target: number): void {
     if (!this.code) return;
     this.channel.postMessage({ kind: 'suspect', code: this.code, token: this.token, target } satisfies LocalMessage);
+  }
+
+  say(pick: SayPick): void {
+    if (!this.code) return;
+    this.channel.postMessage({ kind: 'say', code: this.code, token: this.token, pick } satisfies LocalMessage);
   }
 
   leave(): Promise<void> {

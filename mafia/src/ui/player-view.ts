@@ -28,6 +28,7 @@ import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
+import { SAY_COOLDOWN_MS, sayOptions, type SayOption } from '../game/chat';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 
 /** 이 단계가 되면 폰을 깨운다. */
@@ -151,6 +152,49 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
   let omenTimer = 0;
   let wasDanger = false;
+  /**
+   * 낮 토론 채팅: 대사 세 가지 가운데 하나를 골라 말한다. 한 번 말하면 5초 쉰다.
+   * 선택지는 내가 말했거나, 누가 내게 말을 걸었거나, 대화가 몇 줄 흘렀을 때만 바뀐다(누르려는 순간 바뀌지 않게).
+   */
+  let saidAt = 0;
+  let sayOpts: SayOption[] = [];
+  let sayKey = '';
+  function sayWait(): number {
+    // 이 기기에서 누른 시각으로만 잰다(방장 기기와 시계가 달라도 5초가 5초이게). 방장 쪽에서도 한 번 더 막는다.
+    return Math.max(SAY_COOLDOWN_MS - (Date.now() - saidAt), 0);
+  }
+  function sayBar(): string {
+    if (!pub || !self || pub.phase !== 'day' || !self.alive || self.spectate) return '';
+    const me = self.seat;
+    const today = (pub.botTalk ?? []).filter((line) => line.key === `day:${pub!.day}`);
+    const mine = today.filter((line) => line.seat === me).length;
+    const hitAt = [...today].reverse().find((line) => line.to === me && line.seat !== me)?.at ?? 0;
+    const key = `${pub.roomCode}:${pub.day}:${mine}:${hitAt}:${Math.floor(today.length / 4)}:${mySuspect() ?? ''}`;
+    if (key !== sayKey || !sayOpts.length) {
+      sayKey = key;
+      const inv = self.role === 'police' && self.investigation ? { target: self.investigation.seat, mafia: self.investigation.mafia } : null;
+      sayOpts = sayOptions(pub, me, { mark: mySuspect(), inv });
+    }
+    if (!sayOpts.length) return '';
+    const wait = sayWait();
+    return `<section class="say-bar ${wait > 0 ? 'is-wait' : ''}" data-say-bar aria-label="말하기">
+      <h3>💬 말하기 <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요` : '대사를 하나 골라요. AI가 대답해요.'}</small></h3>
+      ${sayOpts.map((opt, i) => `<button type="button" class="say-opt" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
+    </section>`;
+  }
+  /** 5초가 지나면 버튼을 다시 연다(시계와 함께 0.2초마다 본다). */
+  function paintSay() {
+    const bar = el.querySelector<HTMLElement>('[data-say-bar]');
+    if (!bar) return;
+    const wait = sayWait();
+    if (bar.classList.contains('is-wait') !== wait > 0) {
+      draw();
+      return;
+    }
+    const note = bar.querySelector<HTMLElement>('[data-say-wait]');
+    if (note && wait > 0) note.textContent = `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요`;
+  }
+
   /** 죽음 컷신(밤 총성·투표로 떠남). 몇 초 뒤 저절로 닫히고, 누르면 바로 닫힌다. */
   let cut: { kind: CutKind; pick: number; line: string; until: number } | null = null;
   let cutTimer = 0;
@@ -364,6 +408,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
+    if (target.dataset.act === 'say') {
+      const opt = sayOpts[Number(target.dataset.say)];
+      if (!opt || sayWait() > 0) return;
+      saidAt = Date.now();
+      sayKey = '';
+      player.say({ kind: opt.kind, to: opt.to, about: opt.about, n: opt.n });
+      tapFeedback();
+      draw();
+      return;
+    }
     if (target.dataset.act === 'cut-close') {
       cut = null;
       window.clearTimeout(cutTimer);
@@ -543,9 +597,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const nightKill = nightOver && (state.alive < prev.alive || state.morningText === SAVED_MORNING_TEXT);
       const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
       if (rouletteShot && !phoneMuted) audio.gunshot();
-      // 아침: 구둣발 장면 → 장전 소리 → 총성 → 쓰러진 자리(의사가 살렸으면 문을 나서는 그림자).
+      // 밤 내내 돌던 문·구둣발 소리는 마피아가 고르기를 마치면(또는 밤이 끝나면) 멎는다.
+      if (state.phase !== 'night' || state.nightHush) audio.stopProwl();
+      // 아침: 문이 쾅 열리고 → 철컥 → 탕! → 쓰러진 자리(의사가 살렸으면 빈 복도).
       if (nightKill) {
-        if (!phoneMuted) audio.execute(CUT_RELOAD_AT_MS);
+        if (!phoneMuted) {
+          audio.slam();
+          audio.execute(CUT_RELOAD_AT_MS);
+        }
         showCut(state.morningText === SAVED_MORNING_TEXT ? 'night-saved' : 'night-kill', state.day, state.morningText ?? '');
       }
       if (iDied) {
@@ -560,8 +619,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         // 밤에는 화면 가리기를 풀고 모두 같은 밤 화면을 본다.
         covered = false;
         cardOpen = false;
-        // 문이 끼익 열리고 구둣발 소리가 다가온다.
-        if (!phoneMuted) audio.prowl();
+        // 문이 하나씩 끼익 열리고 구둣발 소리가 복도를 돈다.
+        audio.startProwl();
       }
       // 투표가 끝난 순간: 결과 팝업.
       const voteOver = (prev.phase === 'vote' || prev.phase === 'reveal') && state.phase !== 'vote' && state.phase !== 'reveal' && state.phase !== 'lobby';
@@ -639,7 +698,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     closeManual(el);
   };
   window.addEventListener('keydown', onEsc);
-  const clock = window.setInterval(() => paintClock(), 200);
+  const clock = window.setInterval(() => {
+    paintClock();
+    paintSay();
+  }, 200);
   const offVersion = watchNewVersion(() => {
     if (newVersion) return;
     newVersion = true;
@@ -917,6 +979,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <div class="me-info" aria-label="내 정보">
           ${covered ? `${meHead()}${cover()}` : myPanel()}
         </div>
+        ${covered ? '' : sayBar()}
       </section>
     </div>`;
   }
@@ -1210,7 +1273,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ? `${self.nightCard ? phaseCard(self.nightCard, 'night') : ''}
          <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>고개를 들지 마세요. 누군가와 눈이 마주치면 의심 받을 수 있습니다….</p>`
       : `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '한 명을 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · 확인`}</button>`;
-    return `<div id="pop-night-${pub.day}" class="night-veil" ${art} data-night-modal role="dialog" aria-modal="true">
+    return `<div id="pop-night-${pub.day}" class="night-veil ${pub.nightHush ? 'is-hush' : ''}" ${art} data-night-modal role="dialog" aria-modal="true">
       ${nightReelHtml()}
       <button type="button" class="pop-x" data-act="night-hide" aria-label="닫기">✕</button>
       <div class="nv-side">${head}${order}</div>

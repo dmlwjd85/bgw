@@ -66,17 +66,18 @@ describe('낮 분위기', () => {
     for (const hit of b.played) expect(a.played).toContain(hit);
     // 늦게 온 기기는 들어오기 전 사건만 빠지고, 그 뒤 사건은 모두 같이 낸다(겹치는 구간 6초 여유 제외).
     expect(a.played.filter((hit) => Number(hit.split('@')[1]) > 1_000_000 + 26_000)).toEqual(b.played);
-    expect(a.loops).toEqual(['+wind']);
+    // 계속 깔리는 소리는 없다. 바람도 가끔 한 번씩만 분다.
+    expect(a.loops).toEqual([]);
   });
 
-  it('낮이 끝나면 바람을 멈추고 남은 사건을 취소한다', () => {
+  it('낮이 끝나면 남은 사건을 취소한다', () => {
     const a = fakeAudio();
     const amb = new DayAmbience(a.audio, () => null, () => false);
     amb.sync(true, 'ABCD:3', Date.now() + 120_000);
     amb.sync(false, '', null);
     vi.advanceTimersByTime(130_000);
     expect(a.played).toEqual([]);
-    expect(a.loops).toEqual(['+wind', '-wind']);
+    expect(a.loops).toEqual([]);
   });
 
   it('소리를 끈 기기는 소리 없이 흔들림만', () => {

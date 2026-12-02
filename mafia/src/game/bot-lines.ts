@@ -538,6 +538,7 @@ const BASE_LINES = {
 };
 
 import { MORE } from './bot-lines-more';
+import { EXTRA } from './bot-lines-extra';
 
 function mergePool(a: Pool, b: Pool): Pool {
   const out: Pool = { all: [...a.all, ...b.all] };
@@ -549,11 +550,12 @@ function mergePool(a: Pool, b: Pool): Pool {
 }
 
 type Lines = typeof BASE_LINES;
-/** 1차 대사에 2차분을 합친 전체 대사. */
+type Maker = (...args: unknown[]) => Pool;
+const LAYERS = [MORE, EXTRA] as unknown as Array<Record<string, Maker>>;
+/** 1차 대사에 2차·4차분을 합친 전체 대사. */
 export const LINES = Object.fromEntries(
   Object.entries(BASE_LINES).map(([key, make]) => {
-    const extra = (MORE as Record<string, (...args: unknown[]) => Pool>)[key];
-    const base = make as (...args: unknown[]) => Pool;
-    return [key, extra ? (...args: unknown[]) => mergePool(base(...args), extra(...args)) : base];
+    const makers = [make as Maker, ...LAYERS.map((layer) => layer[key]).filter(Boolean)];
+    return [key, makers.length > 1 ? (...args: unknown[]) => makers.map((m) => m(...args)).reduce(mergePool) : makers[0]];
   }),
 ) as Lines;

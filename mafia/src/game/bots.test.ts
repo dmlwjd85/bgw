@@ -108,6 +108,54 @@ describe('시험용 AI', () => {
     for (const tag of ['accuse', 'defend', 'agree', 'vote', 'police-mafia', 'night', 'morning', 'end']) expect(tags.has(tag)).toBe(true);
   });
 
+  it('대화가 사건 기록에 근거한다: 단서로 지목하면 그 단서는 실제로 있었던 일이다', () => {
+    const codes = new Set<string>();
+    let rebuts = 0;
+    for (const seed of [3, 5, 11, 12, 29, 47, 71, 97]) {
+      const { state, all } = play(8, 0, seed, { mafia: 2, police: 1, doctor: 1 });
+      const memo = state.secret.botMemo ?? [];
+      const roleOf = (seat: number) => state.secret.roles[seat];
+      for (const line of all.filter((row) => row.why && (row.tag === 'accuse' || row.tag === 'vouch'))) {
+        const [code, about, x] = (line.why as string).split(':');
+        const i = Number(about);
+        const t = Number(x);
+        codes.add(code);
+        // 마피아는 동료를 단서로 몰지 않는다.
+        if (roleOf(line.seat) === 'mafia') expect(roleOf(i)).not.toBe('mafia');
+        if (code === 'shielded') {
+          expect(roleOf(t)).toBe('mafia');
+          expect(memo.some((m) => m.s === i && m.k === 'def' && m.t === t)).toBe(true);
+        }
+        if (code === 'hunted') {
+          expect(roleOf(t)).toBe('mafia');
+          expect(memo.some((m) => m.s === i && m.t === t && ['acc', 'vote', 'ans'].includes(m.k))).toBe(true);
+        }
+        if (code === 'pushedTown' || code === 'pushedFirst') {
+          expect(roleOf(t)).not.toBe('mafia');
+          expect(memo.some((m) => m.s === i && m.t === t && ['acc', 'vote', 'ans'].includes(m.k))).toBe(true);
+        }
+        if (code === 'never') {
+          expect(roleOf(t)).toBe('mafia');
+          expect(memo.some((m) => m.s === i && m.k === 'acc' && m.t === t)).toBe(false);
+        }
+        if (code === 'slip') {
+          // 표에 대한 말이 바뀌는 것은 마피아뿐이다(시민은 사실대로 대답한다).
+          expect(roleOf(i)).toBe('mafia');
+        }
+      }
+      // 단서로 지목당한 사람은 그 단서에 맞춰 해명한다.
+      for (const line of all.filter((row) => row.why && row.tag === 'accuse' && row.to != null)) {
+        if (all.some((row) => row.seat === line.to && row.to === line.seat && row.tag === 'defend' && row.at > line.at && row.at - line.at < 20000)) rebuts += 1;
+      }
+      // 시민은 어제 누구를 찍었느냐는 물음에 실제 표대로 대답한다.
+      for (const m of memo.filter((row) => row.k === 'ans' && roleOf(row.s) !== 'mafia')) {
+        expect(memo.some((row) => row.k === 'cast' && row.s === m.s && row.d === m.d - 1 && row.t === m.t)).toBe(true);
+      }
+    }
+    expect(codes.size).toBeGreaterThanOrEqual(4);
+    expect(rebuts).toBeGreaterThan(3);
+  });
+
   it('물음표가 몰린 AI는 더 자주, 더 세게 해명한다', () => {
     const count = (marks: number) => {
       const rng = seeded(5);

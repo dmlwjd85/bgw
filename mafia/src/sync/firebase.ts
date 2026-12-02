@@ -1,4 +1,5 @@
 import { addBot, clearBots, runBots } from '../game/bots';
+import { applyHumanSay, packSay, sayText, unpackSay, type SayPick } from '../game/chat';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
@@ -412,6 +413,22 @@ export class FirebaseHost implements HostHandle {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
           return;
         }
+        // 낮 토론 채팅은 의심 표시 칸에 실려 온다(game/chat.ts의 packSay).
+        const said = unpackSay(target, at);
+        if (said) {
+          // 방장이 화면을 새로 열었을 때 예전 말을 다시 올리지 않는다(기기 시계가 조금 달라도 받아 준다).
+          if (Math.abs(Date.now() - said.sentAt) > 90000) return;
+          const mineLast = [...(this.state.public.botTalk ?? [])].reverse().find((line) => line.seat === seat);
+          if (mineLast && mineLast.text === sayText(this.state.public, said.pick)) return;
+          const spoke = applyHumanSay(this.state, seat, said.pick, Date.now());
+          if (spoke.error) {
+            await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), spoke.error);
+            return;
+          }
+          this.state = spoke.state;
+          await this.flush();
+          return;
+        }
         const res = applySuspectPick(this.state, seat, target);
         if (res.error) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
@@ -794,6 +811,13 @@ export class FirebasePlayer implements PlayerHandle {
     if (!this.code || !this.uid) return;
     void set(ref(this.db, `mafiaRooms/${this.code}/suspectPicks/${this.uid}`), { target, at: Date.now() }).catch(() => {
       for (const cb of this.noticeCb) cb('의심 표시를 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+    });
+  }
+
+  say(pick: SayPick): void {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `mafiaRooms/${this.code}/suspectPicks/${this.uid}`), packSay(pick, Date.now())).catch(() => {
+      for (const cb of this.noticeCb) cb('말을 전하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
     });
   }
 
