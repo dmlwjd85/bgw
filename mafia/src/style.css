@@ -1587,7 +1587,7 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 .cut-line { font-size: clamp(1.05rem, 4.6vmin, 1.8rem); max-width: 24em; opacity: 0; animation: cut-rise 0.5s steps(4, end) forwards; }
 /* 밤: 구둣발(0~1.2초) → 장전(1.2~2.65초) → 섬광·탕! → 쓰러진 자리. 장면은 계단처럼 툭툭 넘어간다. */
 .cut-frame.cut-2, .cut-frame.cut-3 { opacity: 0; }
-.cut-night .cut-1 { animation: cut-drift 1.4s linear forwards; }
+.cut-night .cut-1 { animation: cut-push 1.4s linear forwards; }
 .cut-night .cut-2 { animation: cut-show 0.3s steps(3, end) 1.2s forwards, cut-push 1.5s linear 1.2s forwards, omen-shake 0.12s steps(2) 2.35s 2; }
 .cut-night .cut-3 { animation: cut-show 0.01s 2.65s forwards, cut-drift 5s linear 2.65s forwards; }
 .cut-flash { position: absolute; inset: 0; z-index: 3; background: #fff6e0; opacity: 0; pointer-events: none; animation: cut-flash 0.45s steps(3, end) 2.65s forwards; }
