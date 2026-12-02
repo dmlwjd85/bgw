@@ -603,12 +603,14 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       lastScene = scene;
       audio.unlock();
       audio.setScene(scene);
-      if (phase === 'night') audio.prowl();
+      if (phase === 'night') audio.startProwl();
     }
-    // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 총소리와 섬광.
+    if (phase !== 'night' || state.public.nightHush) audio.stopProwl();
+    // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 문 쾅 → 철컥 → 탕, 그리고 섬광.
     const aliveNow = state.public.alive;
     if (lastTvPhase === 'night' && phase !== 'night' && (aliveNow < lastAlive || state.public.morningText === SAVED_MORNING_TEXT)) {
       // 장전 → 총성. 섬광은 총이 울리는 순간에.
+      audio.slam();
       const wait = audio.execute(CUT_RELOAD_AT_MS);
       window.setTimeout(() => {
         el.querySelector('[data-flash]')?.classList.add('is-on');

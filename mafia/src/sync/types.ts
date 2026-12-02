@@ -1,5 +1,6 @@
 import type { ConfigPatch } from '../game/engine';
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
+import type { SayPick } from '../game/chat';
 
 export interface HostHandle {
   readonly mode: 'local' | 'firebase';
@@ -39,6 +40,8 @@ export interface PlayerHandle {
   setReady(ready: boolean): void;
   /** 낮·투표에서 다른 자리를 찍어 의심 표시를 켜거나 끈다. */
   setSuspect(target: number): void;
+  /** 낮 토론에서 고른 대사를 말한다. */
+  say(pick: SayPick): void;
   /** 나가기 요청을 보낸다. 보내기가 끝나면(또는 실패하면) 끝난다. */
   leave(): Promise<void>;
   submit(action: PlayerAction): void;
@@ -56,6 +59,7 @@ export type LocalMessage =
   | { kind: 'name'; code: string; token: string; name: string }
   | { kind: 'ready'; code: string; token: string; ready: boolean }
   | { kind: 'suspect'; code: string; token: string; target: number }
+  | { kind: 'say'; code: string; token: string; pick: SayPick }
   | { kind: 'leave'; code: string; token: string }
   | { kind: 'public'; code: string; state: PublicState }
   | { kind: 'private'; code: string; token: string; payload: string }

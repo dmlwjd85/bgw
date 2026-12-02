@@ -18,12 +18,14 @@ import {
   setSeatReady,
 } from './engine';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
+import { CASE, reasonShort } from './bot-lines-case';
 import { NIGHT_CONFIRM_TARGET } from './night';
 import { VOTE_LAST_WINDOW_MS } from './directives';
-import type { BotLine, GameState, Phase, RoleId } from './types';
+import type { BotLine, BotMemo, GameState, Phase, RoleId } from './types';
 
 const BOT_PREFIX = 'ai:';
-const TALK_KEEP = 50;
+const TALK_KEEP = 80;
+const MEMO_KEEP = 360;
 
 export function isBotSeat(state: GameState, seat: number): boolean {
   return (state.seatTokens[seat] ?? '').startsWith(BOT_PREFIX);
@@ -92,7 +94,7 @@ function jitterOf(state: GameState, seat: number): number {
 /** 말이 많은 정도. 수다쟁이는 자주, 시크는 드물게. */
 const TALK_RATE: Record<Persona, number> = { chatty: 1.8, hothead: 1.45, sunny: 1.1, sleuth: 0.95, timid: 0.6, cool: 0.5 };
 /** 한 번 말한 뒤 다시 입을 열기까지(ms). */
-const OWN_COOLDOWN: Record<Persona, number> = { chatty: 4500, hothead: 5500, sunny: 7500, sleuth: 8500, timid: 11000, cool: 13000 };
+const OWN_COOLDOWN: Record<Persona, number> = { chatty: 3200, hothead: 3800, sunny: 5200, sleuth: 5600, timid: 7500, cool: 8500 };
 /** 지목당했을 때 받아치기까지(ms). 다혈질은 바로, 겁쟁이는 한참 뒤. */
 const REACT_MS: Record<Persona, number> = { hothead: 900, chatty: 1500, sunny: 2300, sleuth: 2900, cool: 3300, timid: 4300 };
 /** 고르고 누르는 빠르기. */
@@ -100,7 +102,7 @@ const ACT_SPEED: Record<Persona, number> = { hothead: 1.6, chatty: 1.3, cool: 1.
 /** 밤·투표에서 고르기 전에 뜸 들이는 시간(ms). */
 const THINK_MS: Record<Persona, number> = { hothead: 1500, cool: 2500, chatty: 3000, sunny: 3500, sleuth: 5500, timid: 6500 };
 /** 낮 토론에서 '다음 단계로'를 누르기까지 버티는 시간(ms). */
-const DAY_PATIENCE: Record<Persona, number> = { hothead: 16000, cool: 20000, sunny: 26000, timid: 30000, chatty: 36000, sleuth: 40000 };
+const DAY_PATIENCE: Record<Persona, number> = { hothead: 26000, cool: 32000, sunny: 40000, timid: 46000, chatty: 54000, sleuth: 60000 };
 
 // ───────────────────────── 맥락 ─────────────────────────
 
@@ -110,6 +112,21 @@ interface Out {
   tag?: string;
   /** 이 말과 함께 물음표를 붙일 자리. */
   suspect?: number;
+  /** 말 속에서 다룬 제3의 자리(감싼 사람 등). */
+  about?: number;
+  /** 이 말의 근거(단서 열쇠). */
+  why?: string;
+  /** 사건 기록에 남길 종류. 없으면 말의 종류에서 정한다. */
+  memo?: string;
+}
+
+/** 대화에서 찾아낸 단서 하나. w가 클수록 수상하고, 음수면 믿을 만하다는 단서다. */
+interface Clue {
+  code: string;
+  about: number;
+  x: number;
+  y?: number;
+  w: number;
 }
 
 interface Ctx {
@@ -133,6 +150,11 @@ interface Ctx {
   iClaimed: boolean;
   /** 내게 붙은 물음표 수. */
   marks: number;
+  /** 사건 기록(남의 실제 표는 빠져 있다). */
+  memo: BotMemo[];
+  /** 내가 실제로 던진 표 기록. */
+  myCasts: BotMemo[];
+  clueCache?: Clue[];
 }
 
 function pickFrom<T>(list: T[], rng: () => number): T | undefined {
@@ -165,8 +187,12 @@ function ctxOf(state: GameState, seat: number, now: number, rng: () => number): 
   const today = log.filter((line) => !line.key.startsWith('ended:') && line.key.endsWith(`:${day}`));
   const mine = log.filter((line) => line.seat === seat);
   const living = alive(state);
-  const claimers = [...new Set(log.filter((line) => isPoliceTag(line.tag) && line.seat !== seat).map((line) => line.seat))];
+  const allMemo = state.secret.botMemo ?? [];
+  const claimed = new Set([...log.filter((line) => isPoliceTag(line.tag)).map((line) => line.seat), ...allMemo.filter((row) => row.k === 'claim').map((row) => row.s)]);
+  const claimers = [...claimed].filter((i) => i !== seat);
   return {
+    memo: allMemo.filter((row) => row.k !== 'cast'),
+    myCasts: allMemo.filter((row) => row.k === 'cast' && row.s === seat),
     state,
     seat,
     now,
@@ -181,9 +207,9 @@ function ctxOf(state: GameState, seat: number, now: number, rng: () => number): 
     today,
     mine,
     mineToday: mine.filter((line) => today.includes(line)),
-    recent: new Set(log.slice(-30).map((line) => line.text)),
+    recent: new Set(log.map((line) => line.text)),
     claimers,
-    iClaimed: mine.some((line) => isPoliceTag(line.tag)),
+    iClaimed: claimed.has(seat),
     marks: pub.suspectCounts?.[seat] ?? 0,
   };
 }
@@ -220,6 +246,251 @@ function myInvestigations(c: Ctx) {
   return c.state.secret.investigations.filter((inv) => inv.seat === c.seat).sort((a, b) => b.day - a.day);
 }
 
+// ───────────────────────── 사건 기록과 단서 ─────────────────────────
+
+/** 사건 기록 한 줄을 더한다. 같은 기록은 한 번만 남긴다. */
+function addMemo(state: GameState, row: BotMemo): GameState {
+  const memo = state.secret.botMemo ?? [];
+  if (memo.some((m) => m.d === row.d && m.s === row.s && m.k === row.k && m.t === row.t)) return state;
+  return { ...state, secret: { ...state.secret, botMemo: [...memo, row].slice(-MEMO_KEEP) } };
+}
+
+/** 말의 종류가 사건 기록에서 무엇으로 남는지. */
+const TAG_MEMO: Record<string, string> = {
+  accuse: 'acc',
+  'police-mafia': 'acc',
+  'police-repeat': 'acc',
+  agree: 'acc',
+  intent: 'acc',
+  vouch: 'def',
+  'police-clear': 'def',
+  doubt: 'def',
+  vote: 'vote',
+  'ans-vote': 'ans',
+};
+
+/**
+ * 탈락(투표·밤·그 밖)과 실제로 던진 표를 사건 기록에 옮긴다. 틱마다 불러도 바뀐 게 없으면 같은 객체다.
+ * 실제 표(cast)는 본인만 꺼내 쓴다. 남에게는 말로 밝힌 표(vote)만 보인다.
+ */
+function noteFacts(state: GameState): GameState {
+  const pub = state.public;
+  let next = state;
+  const memo = state.secret.botMemo ?? [];
+  const gone = new Set(memo.filter((m) => m.k === 'out' || m.k === 'shot' || m.k === 'gone').map((m) => m.s));
+  const afterVote = pub.phase === 'night' || pub.phase === 'morning' || pub.phase === 'day';
+  pub.seats.forEach((row, seat) => {
+    if (!row.joined || row.alive || gone.has(seat) || pub.phase === 'lobby') return;
+    if (state.secret.lastExiled === seat) next = addMemo(next, { d: afterVote ? pub.day - 1 : pub.day, s: seat, k: 'out' });
+    else if (state.secret.resolvedTarget === seat && afterVote) next = addMemo(next, { d: pub.day, s: seat, k: 'shot' });
+    else next = addMemo(next, { d: pub.day, s: seat, k: 'gone' });
+  });
+  if (pub.phase === 'vote') {
+    state.secret.votes.forEach((vote, seat) => {
+      if (!vote) return;
+      const had = (next.secret.botMemo ?? []).find((m) => m.k === 'cast' && m.s === seat && m.d === pub.day);
+      if (had && had.t === vote.target) return;
+      const rest = (next.secret.botMemo ?? []).filter((m) => m !== had);
+      next = { ...next, secret: { ...next.secret, botMemo: [...rest, { d: pub.day, s: seat, k: 'cast', t: vote.target }].slice(-MEMO_KEEP) } };
+    });
+  }
+  return next;
+}
+
+function clueKey(cl: Clue): string {
+  return `${cl.code}:${cl.about}:${cl.x}${cl.y != null ? `:${cl.y}` : ''}`;
+}
+
+/**
+ * 지금까지의 말과 드러난 정체에서 단서를 뽑는다. 누구나 대화를 거슬러 읽으면 확인할 수 있는 사실만 쓴다.
+ * - pushedTown/pushedFirst: 우리 편으로 밝혀진 사람을 몰았다
+ * - shielded: 마피아로 밝혀진 사람을 감쌌다 / never: 그 사람만 한 번도 의심하지 않았다 / hunted: 일찍 의심했다(믿음)
+ * - victim: 밤에 사라진 사람이 마지막으로 의심한 사람
+ * - flip: 같은 사람을 의심했다가 감쌌다 / slip: 누구를 찍었는지 말이 바뀌었다 / pair: 서로만 의심하지 않는다
+ */
+function cluesOf(c: Ctx): Clue[] {
+  if (c.clueCache) return c.clueCache;
+  const pub = c.state.public;
+  const memo = c.memo;
+  const roleOf = (x: number) => pub.seats[x]?.deadRole ?? null;
+  const deaths = memo.filter((m) => m.k === 'out' || m.k === 'shot' || m.k === 'gone');
+  const deathDay = (x: number) => deaths.find((m) => m.s === x)?.d ?? c.day;
+  const mafiaDead = deaths.map((m) => m.s).filter((x) => roleOf(x) === 'mafia');
+  const townOut = deaths.filter((m) => m.k === 'out').map((m) => m.s).filter((x) => roleOf(x) != null && roleOf(x) !== 'mafia');
+  const shots = deaths.filter((m) => m.k === 'shot').map((m) => m.s);
+  const has = (i: number, kinds: string[], x: number) => memo.some((m) => m.s === i && m.t === x && kinds.includes(m.k));
+  const accSet = (i: number, until = Infinity) => new Set(memo.filter((m) => m.s === i && m.k === 'acc' && m.d <= until).map((m) => m.t as number));
+  const out: Clue[] = [];
+  for (const i of c.others) {
+    if (isMate(c, i)) continue;
+    for (const x of townOut) {
+      if (x === i || !has(i, ['acc', 'vote', 'ans'], x)) continue;
+      const first = memo.find((m) => m.k === 'acc' && m.t === x)?.s === i;
+      out.push({ code: first ? 'pushedFirst' : 'pushedTown', about: i, x, w: first ? 3.2 : 2.2 });
+    }
+    for (const x of mafiaDead) {
+      if (x === i) continue;
+      if (has(i, ['acc', 'vote', 'ans'], x)) out.push({ code: 'hunted', about: i, x, w: -4 });
+      else if (has(i, ['def'], x)) out.push({ code: 'shielded', about: i, x, w: 5 });
+      else if (accSet(i, deathDay(x)).size >= 2) out.push({ code: 'never', about: i, x, w: 1.8 });
+    }
+    for (const v of shots) {
+      const last = [...memo].reverse().find((m) => m.s === v && m.k === 'acc');
+      if (last?.t === i) out.push({ code: 'victim', about: i, x: v, w: 2.4 });
+    }
+    const flipped = memo.find((m) => m.s === i && m.k === 'acc' && m.t != null && isAlive(c, m.t) && memo.some((n) => n.s === i && n.k === 'def' && n.t === m.t && n.d !== m.d));
+    if (flipped?.t != null) out.push({ code: 'flip', about: i, x: flipped.t, w: 1.4 });
+    for (const m of memo) {
+      if (m.s !== i || m.k !== 'vote' || m.t == null) continue;
+      const ans = memo.find((n) => n.s === i && n.k === 'ans' && n.d === m.d + 1 && n.t != null && n.t !== m.t);
+      if (ans?.t != null) out.push({ code: 'slip', about: i, x: m.t, y: ans.t, w: 6 });
+    }
+    if (c.day >= 2 && c.living.length >= 5) {
+      const mine = accSet(i);
+      if (mine.size >= 3) {
+        for (const j of c.others) {
+          if (j === i || isMate(c, j)) continue;
+          const theirs = accSet(j);
+          if (theirs.size >= 3 && !mine.has(j) && !theirs.has(i)) out.push({ code: 'pair', about: i, x: j, w: 1.3 });
+        }
+      }
+    }
+  }
+  c.clueCache = out;
+  return out;
+}
+
+function clueWeight(c: Ctx, i: number): number {
+  return cluesOf(c).reduce((sum, cl) => (cl.about === i ? sum + cl.w : sum), 0);
+}
+
+/** 단서를 말로 옮긴다. 믿을 만하다는 단서는 감싸는 말이 된다. */
+function clueOut(c: Ctx, cl: Clue): Out {
+  const t = N(c, cl.about);
+  const x = N(c, cl.x);
+  const pool =
+    cl.code === 'slip'
+      ? CASE.slip(t, x, N(c, cl.y ?? cl.x))
+      : cl.code === 'pushedFirst'
+        ? CASE.pushedFirst(t, x)
+        : cl.code === 'pushedTown'
+          ? CASE.pushedTown(t, x)
+          : cl.code === 'shielded'
+            ? CASE.shielded(t, x)
+            : cl.code === 'never'
+              ? CASE.never(t, x)
+              : cl.code === 'hunted'
+                ? CASE.hunted(t, x)
+                : cl.code === 'victim'
+                  ? CASE.victim(t, x)
+                  : cl.code === 'flip'
+                    ? CASE.flip(t, x)
+                    : CASE.pair(t, x);
+  if (cl.w < 0) return { text: say(c, pool), to: cl.about, tag: 'vouch', why: clueKey(cl) };
+  return { text: say(c, pool), to: cl.about, tag: 'accuse', suspect: cl.about, why: clueKey(cl) };
+}
+
+/** 근거를 들어 지목당했을 때, 그 근거에 맞춰 해명한다. */
+function rebutOut(c: Ctx, accuser: BotLine): Out | null {
+  const [code, , xs] = (accuser.why ?? '').split(':');
+  const x = Number(xs);
+  if (!code || !Number.isInteger(x)) return null;
+  const s = N(c, accuser.seat);
+  const xn = N(c, x);
+  const to = accuser.seat;
+  switch (code) {
+    case 'pushedTown':
+    case 'pushedFirst': {
+      const too = c.memo.some((m) => m.s === accuser.seat && m.t === x && ['acc', 'vote', 'ans'].includes(m.k));
+      if (too) return { text: say(c, CASE.rebutPushedToo(s, xn)), to, tag: 'defend', suspect: !isMate(c, to) && c.rng() < 0.5 ? to : undefined };
+      return { text: say(c, CASE.rebutPushed(s, xn)), to, tag: 'defend' };
+    }
+    case 'shielded':
+      return { text: say(c, CASE.rebutShielded(s, xn)), to, tag: 'defend' };
+    case 'never':
+      return { text: say(c, CASE.rebutNever(s, xn)), to, tag: 'defend' };
+    case 'victim':
+      return { text: say(c, LINES.morningDeathAccusedMe(xn)), to, tag: 'defend' };
+    case 'flip':
+      return { text: say(c, CASE.rebutFlip(s, xn)), to, tag: 'defend' };
+    case 'slip':
+      return { text: say(c, CASE.rebutSlip(s)), to, tag: 'defend' };
+    case 'pair':
+      return { text: say(c, CASE.rebutPair(s, xn)), to, tag: 'defend' };
+    default:
+      return null;
+  }
+}
+
+/** 어제 누구를 찍었는지 물을 수 있는 상대인지(어제 투표가 있었고, 오늘 아직 대답하지 않은 AI). */
+function canAskVote(c: Ctx, t: number): boolean {
+  if (c.day < 2 || lastExiled(c) == null || !isBotSeat(c.state, t) || !isAlive(c, t)) return false;
+  return !c.memo.some((m) => m.s === t && m.k === 'ans' && m.d === c.day) && !c.today.some((line) => line.tag === 'ask-vote' && line.to === t);
+}
+
+/** 해명을 들은 뒤 캐묻는다: 어제 표를 묻거나, 그럼 누가 수상하냐고 묻는다. */
+function pressOut(c: Ctx, t: number): Out {
+  if (canAskVote(c, t) && c.rng() < 0.65) return { text: say(c, CASE.askVote(N(c, t))), to: t, tag: 'ask-vote' };
+  return { text: say(c, CASE.askWho(N(c, t))), to: t, tag: 'ask' };
+}
+
+/**
+ * 어제 누구를 찍었느냐는 물음에 대답한다. 시민은 사실대로 말한다.
+ * 마피아는 우리 편을 찍어 보낸 것을 숨기려고 가끔 다른 이름을 댄다. 투표 때 한 말과 어긋나면 그것이 단서가 된다.
+ */
+function ansVoteOut(c: Ctx, asker: BotLine): Out {
+  const d = c.day - 1;
+  const real = c.myCasts.find((m) => m.d === d)?.t;
+  let named = real;
+  if (c.role === 'mafia' && real != null && real >= 0) {
+    const sentTown = lastExiled(c) === real && c.state.public.seats[real]?.deadRole !== 'mafia';
+    if (c.rng() < (sentTown ? 0.6 : 0.25)) {
+      const other = c.others.filter((i) => i !== real && !isMate(c, i));
+      named = pickWeighted(other.map((i) => [1 + (c.state.public.suspectCounts?.[i] ?? 0), i] as [number, number]), c.rng) ?? real;
+    }
+  }
+  if (named == null) return { text: say(c, CASE.ansVoteNone()), to: asker.seat, tag: 'ans-vote' };
+  if (named < 0) return { text: say(c, CASE.ansVoteAbstain()), to: asker.seat, tag: 'ans-vote' };
+  return { text: say(c, CASE.ansVote(N(c, named))), to: asker.seat, about: named, tag: 'ans-vote' };
+}
+
+/** 오늘 나온 지목을 모아 정리한다. */
+function recapOut(c: Ctx): Out | null {
+  const rows = c.memo.filter((m) => m.d === c.day && m.k === 'acc' && m.t != null && m.s !== c.seat && m.t !== c.seat && isAlive(c, m.t) && isAlive(c, m.s));
+  const by = new Map<number, number[]>();
+  for (const m of rows) {
+    const list = by.get(m.t as number) ?? [];
+    if (!list.includes(m.s)) list.push(m.s);
+    by.set(m.t as number, list);
+  }
+  const ranked = [...by.entries()].sort((a, b) => b[1].length - a[1].length);
+  const top = ranked[0];
+  if (!top) return null;
+  const names = (seats: number[]) => seats.slice(0, 3).map((i) => N(c, i)).join(', ');
+  if (top[1].length >= 2 && (ranked[1]?.[1].length ?? 0) < top[1].length) {
+    return { text: say(c, CASE.recapFocus(N(c, top[0]), names(top[1]))), tag: 'recap' };
+  }
+  const second = ranked.find((row) => row[0] !== top[0] && row[1][0] !== top[1][0]);
+  if (!second) return null;
+  return { text: say(c, CASE.recapSplit(N(c, top[1][0]), N(c, top[0]), N(c, second[1][0]), N(c, second[0]))), tag: 'recap' };
+}
+
+/** 오늘 누구에게 표를 줄지 미리 밝힌다. 가장 강한 단서를 이유로 든다. */
+function intentOut(c: Ctx): Out | null {
+  const rows = c.others.map((i) => [suspicion(c, i), i] as [number, number]).filter((row) => row[0] > 0);
+  if (!rows.length) return null;
+  const t = rows.reduce((best, row) => (row[0] > best[0] ? row : best))[1];
+  const clue = cluesOf(c)
+    .filter((cl) => cl.about === t && cl.w > 0)
+    .sort((a, b) => b.w - a.w)[0];
+  let why = clue ? reasonShort(clue.code, N(c, clue.x), N(c, clue.y ?? clue.x)) : '';
+  if (!why && c.log.some((line) => line.tag === 'police-mafia' && line.to === t && line.seat !== c.seat)) why = reasonShort('police', '', '');
+  if (!why && c.role === 'police' && myInvestigations(c).some((inv) => inv.mafia && inv.target === t)) why = '제가 직접 조사했으니까요.';
+  // 아무 말 없이 결론부터 내지 않는다. 먼저 의심을 말한 사람만 표를 예고한다.
+  if (!why && !c.memo.some((m) => m.s === c.seat && m.k === 'acc' && m.t === t && m.d === c.day)) return null;
+  return { text: say(c, why ? CASE.intentWhy(N(c, t), why) : CASE.intent(N(c, t))), to: t, tag: 'intent', suspect: t, why: clue ? clueKey(clue) : undefined };
+}
+
 /** 이 자리가 얼마나 수상해 보이는지. 직업마다 아는 것이 달라 값이 다르다. */
 function suspicion(c: Ctx, i: number): number {
   if (i === c.seat || !isAlive(c, i)) return 0;
@@ -245,10 +516,14 @@ function suspicion(c: Ctx, i: number): number {
     }
   }
   if (c.role !== 'police' && c.role !== 'mafia' && aliveClaimers.length >= 2 && aliveClaimers.includes(i)) w += 2;
+  // 경찰이라고 밝힌 사람이 한 명뿐이면 시민은 그 사람을 믿는다.
+  if (c.role !== 'police' && c.role !== 'mafia' && aliveClaimers.length === 1 && aliveClaimers[0] === i) w *= 0.15;
   if (c.role === 'mafia' && c.claimers.includes(i)) w += 2;
   if (c.state.secret.suspects?.[c.seat] === i) w += 3;
   if (c.mine.some((line) => line.tag === 'accuse' && line.to === i)) w += 2;
-  return w;
+  // 대화에서 뽑은 단서. 마피아를 잡는 데 한몫한 사람은 믿는다.
+  w += clueWeight(c, i);
+  return Math.max(0.15, w);
 }
 
 function pickSuspect(c: Ctx): number | undefined {
@@ -295,9 +570,12 @@ function nightLine(c: Ctx): Out | null {
   const exiled = lastExiled(c);
   if (exiled == null) return null;
   if (exiled < 0) return { text: say(c, LINES.nightAfterTie()), tag: 'night' };
-  const accusedIt = c.mine.some((line) => line.tag === 'accuse' && line.to === exiled && line.key.endsWith(`:${c.day - 1}`));
-  if (accusedIt && c.rng() < 0.5) return { text: say(c, LINES.nightAccuserHope(N(c, exiled))), tag: 'night' };
-  return { text: say(c, LINES.nightAfterExile(N(c, exiled))), tag: 'night' };
+  // 떠난 사람의 정체는 바로 드러난다. 그 결과를 두고 말한다.
+  const e = N(c, exiled);
+  const wasMafia = c.state.public.seats[exiled]?.deadRole === 'mafia';
+  const accusedIt = c.memo.some((m) => m.s === c.seat && m.k === 'acc' && m.t === exiled);
+  if (accusedIt && !wasMafia && c.role !== 'mafia' && c.rng() < 0.5) return { text: say(c, LINES.morningDeathISuspected(e)), tag: 'night' };
+  return { text: say(c, wasMafia ? CASE.nightExileMafia(e) : CASE.nightExileTown(e)), tag: 'night' };
 }
 
 /** 밤이 지난 낮의 첫마디는 밤사이 일어난 일에 대한 말이다(아침 단계가 따로 없다). */
@@ -310,7 +588,6 @@ function openingLine(c: Ctx): Out | null {
 
 function morningLine(c: Ctx): Out | null {
   const victim = nightVictim(c);
-  const exiled = lastExiled(c);
   const moves: Move[] = [];
   if (victim != null) {
     const v = N(c, victim);
@@ -327,13 +604,11 @@ function morningLine(c: Ctx): Out | null {
       if (x === c.seat) moves.push([8, () => ({ text: say(c, LINES.morningDeathAccusedMe(v)), tag: 'defend' })]);
       else if (!isMate(c, x)) moves.push([5, () => ({ text: say(c, LINES.morningDeathAccused(v, N(c, x))), to: x, tag: 'accuse', suspect: x })]);
     }
-    if (exiled != null && exiled >= 0) moves.push([3, () => ({ text: say(c, LINES.morningExileThenDeath(N(c, exiled))), tag: 'recall' })]);
   } else {
     moves.push([6, () => ({ text: say(c, LINES.morningSafe()), tag: 'morning' })]);
     const saved = c.state.secret.resolvedTarget != null;
     if (c.role === 'doctor' && saved) moves.push([3, () => ({ text: say(c, LINES.morningSafeDoctor()), tag: 'morning' })]);
     if (c.role === 'mafia') moves.push([2.5, () => ({ text: say(c, LINES.morningSafeMafia()), tag: 'morning' })]);
-    if (exiled != null && exiled >= 0) moves.push([3, () => ({ text: say(c, LINES.morningExileThenSafe(N(c, exiled))), tag: 'recall' })]);
   }
   if (anyoneToday(c, 'count') < 1) moves.push([1.5, () => ({ text: say(c, LINES.morningCount(c.living.length)), tag: 'count' })]);
   return runMoves(c, moves);
@@ -343,7 +618,7 @@ function morningLine(c: Ctx): Out | null {
 function pendingAccusation(c: Ctx): BotLine | null {
   const hit = [...c.today]
     .reverse()
-    .find((line) => line.to === c.seat && line.seat !== c.seat && (line.tag === 'accuse' || line.tag === 'police-mafia' || line.tag === 'ask'));
+    .find((line) => line.to === c.seat && line.seat !== c.seat && (line.tag === 'accuse' || line.tag === 'police-mafia' || line.tag === 'ask' || line.tag === 'ask-vote' || line.tag === 'ask-result'));
   if (!hit) return null;
   const answered = c.mineToday.some((line) => line.at > hit.at);
   return answered ? null : hit;
@@ -373,6 +648,11 @@ function defendLine(c: Ctx, accuser: BotLine | null, heavy: boolean): Out {
   if (c.role === 'mafia' && fakePolice && accuser && !isMate(c, accuser.seat) && !saidToday(c, 'police-mafia', accuser.seat)) {
     return { text: say(c, LINES.counterClaim(s)), to: accuser.seat, tag: 'police-mafia', suspect: accuser.seat };
   }
+  // 근거를 들어 지목했으면 그 근거에 대답한다.
+  if (accuser?.why && c.rng() < 0.85) {
+    const rebut = rebutOut(c, accuser);
+    if (rebut) return rebut;
+  }
   if (heavy) {
     // 나를 모는 사람 가운데 한 명을 되받아친다.
     const pushers = c.today
@@ -380,7 +660,7 @@ function defendLine(c: Ctx, accuser: BotLine | null, heavy: boolean): Out {
       .map((line) => line.seat)
       .filter((seat) => seat !== c.seat && isAlive(c, seat) && !isMate(c, seat));
     const x = pickFrom(pushers, c.rng) ?? (c.role === 'mafia' ? pickSuspect(c) : undefined);
-    if (x != null && c.rng() < 0.45) return { text: say(c, LINES.defendHeavyCounter(N(c, x))), to: x, tag: 'accuse', suspect: x };
+    if (x != null && !saidToday(c, 'accuse', x) && c.rng() < 0.45) return { text: say(c, LINES.defendHeavyCounter(N(c, x))), to: x, tag: 'accuse', suspect: x };
     return { text: say(c, LINES.defendHeavy(c.marks)), tag: 'defend' };
   }
   if (accuser && accuser.tag !== 'ask') {
@@ -404,21 +684,39 @@ function dayLine(c: Ctx): Out | null {
 
   // 1) 나에 대한 지목·질문에 대답한다. 물음표가 몰리면 훨씬 자주 나온다.
   const pending = pendingAccusation(c);
-  if (pending) {
+  if (pending?.tag === 'ask-result') {
+    // 경찰이라고 밝혔으면 조사 결과를 내놓는다. 가짜 경찰(마피아)은 시민 한 명을 마피아로 몬다.
+    add(30, () => {
+      if (c.role === 'police') {
+        const inv = myInvestigations(c);
+        const found = inv.find((row) => row.mafia && isAlive(c, row.target));
+        if (found) return { text: say(c, LINES.policeFoundMafia(N(c, found.target))), to: found.target, tag: 'police-mafia', suspect: found.target };
+        const clear = inv.find((row) => !row.mafia && isAlive(c, row.target));
+        if (clear) return { text: say(c, LINES.policeFoundClear(N(c, clear.target))), to: clear.target, tag: 'police-clear' };
+        return { text: say(c, LINES.unsure()), tag: 'unsure' };
+      }
+      const t = pickSuspect(c);
+      return t == null ? null : { text: say(c, LINES.fakeClaim(N(c, t))), to: t, tag: 'police-mafia', suspect: t };
+    });
+  } else if (pending?.tag === 'ask-vote') {
+    return ansVoteOut(c, pending);
+  } else if (pending) {
     if (pending.tag === 'ask') {
-      add(9, () => {
-        const t = pickSuspect(c);
-        if (t == null) return { text: say(c, LINES.unsure()), tag: 'unsure' };
-        return { text: say(c, LINES.accuse(N(c, t))), to: t, tag: 'accuse', suspect: t };
-      });
+      // 누가 수상하냐고 물으면 딴소리하지 않고 이름을 댄다. 단서가 있으면 그 단서로 대답한다.
+      const t = pickSuspect(c);
+      if (t == null) return { text: say(c, LINES.unsure()), tag: 'unsure' };
+      const clue = cluesOf(c).find((cl) => cl.about === t && cl.w > 0 && !c.today.some((line) => line.why === clueKey(cl)));
+      if (clue && c.rng() < 0.7) return clueOut(c, clue);
+      return { text: say(c, LINES.accuse(N(c, t))), to: t, tag: 'accuse', suspect: t };
     } else {
       // 지목당하면 딴소리하지 않고 먼저 받아친다.
       if (c.rng() < 0.85) return defendLine(c, pending, heavy);
       add(14, () => defendLine(c, pending, heavy));
     }
   }
-  if (heavy && !saidToday(c, 'defend') && c.rng() < 0.7) return defendLine(c, null, true);
-  if (heavy) add(saidToday(c, 'defend') ? 7 : 22, () => defendLine(c, null, true));
+  const defended = c.mineToday.filter((line) => line.tag === 'defend').length;
+  if (heavy && !defended && c.rng() < 0.7) return defendLine(c, null, true);
+  if (heavy && defended < 3) add(defended ? 5 : 22, () => defendLine(c, null, true));
   else if (c.marks === 1 && !saidToday(c, 'marks') && !pending) add(4, () => ({ text: say(c, LINES.defendOneMark()), tag: 'marks' }));
 
   // 2) 경찰: 조사 결과.
@@ -492,19 +790,90 @@ function dayLine(c: Ctx): Out | null {
       if (known && !known.mafia) return { text: say(c, LINES.vouchKnown(N(c, t))), to: t, tag: 'vouch' };
       const agrees = isMate(c, t) ? false : c.role === 'mafia' || known?.mafia ? true : suspicion(c, t) >= 3 || c.rng() < 0.5;
       if (agrees) return { text: say(c, LINES.agree(N(c, s), N(c, t))), to: t, tag: 'agree', suspect: c.rng() < 0.6 ? t : undefined };
-      return { text: say(c, LINES.doubt(N(c, s), N(c, t))), to: s, tag: 'doubt' };
+      return { text: say(c, LINES.doubt(N(c, s), N(c, t))), to: s, about: t, tag: 'doubt' };
     });
+  }
+
+  // 5-1) 방금 나온 해명·대답을 듣고 어느 쪽 말이 맞는지 거든다.
+  const lastLine = dayLines[dayLines.length - 1];
+  if (lastLine && lastLine.seat !== c.seat && lastLine.to != null && lastLine.to !== c.seat && lastLine.tag === 'defend' && isAlive(c, lastLine.to) && isAlive(c, lastLine.seat)) {
+    const t = lastLine.seat;
+    const s = lastLine.to;
+    add(5, () => {
+      const known = c.role === 'police' ? myInvestigations(c).find((row) => row.target === t) : undefined;
+      const withAccuser = known
+        ? known.mafia
+        : isMate(c, t)
+          ? false
+          : isMate(c, s) || c.role === 'mafia'
+            ? true
+            : clueWeight(c, t) >= 2
+              ? c.rng() < 0.8
+              : c.rng() < (suspicion(c, t) >= 3 ? 0.6 : 0.35);
+      return withAccuser
+        ? { text: say(c, CASE.sideAccuser(N(c, s), N(c, t))), to: t, tag: 'agree', suspect: c.rng() < 0.5 ? t : undefined }
+        : { text: say(c, CASE.sideTarget(N(c, s), N(c, t))), to: s, about: t, tag: 'doubt' };
+    });
+  }
+
+  // 5-2) 대화에서 찾은 단서를 짚는다. 아직 아무도 말하지 않은 것부터.
+  if (c.mineToday.filter((line) => line.why).length < (endgame ? 4 : 3)) {
+    const fresh = cluesOf(c).filter((cl) => {
+      if (c.today.some((line) => line.why === clueKey(cl))) return false;
+      if (c.role === 'mafia' && cl.w < 0) return false; // 마피아는 시민을 믿어 주자고 나서지 않는다.
+      if (c.role === 'police') {
+        const known = myInvestigations(c).find((row) => row.target === cl.about);
+        if (known && known.mafia !== cl.w > 0) return false; // 조사 결과와 어긋나는 단서는 입에 올리지 않는다.
+      }
+      return true;
+    });
+    const best = pickWeighted(fresh.map((cl) => [cl.w * cl.w, cl] as [number, Clue]), c.rng);
+    if (best) add(Math.abs(best.w) >= 5 ? 22 : heavy ? 5 : 10, () => clueOut(c, best));
+  }
+
+  // 5-3) 내가 지목한 사람이 해명했으면, 구체적으로 캐묻는다.
+  const myAcc = [...c.mineToday].reverse().find((line) => (line.tag === 'accuse' || line.tag === 'agree') && line.to != null);
+  if (myAcc?.to != null && isAlive(c, myAcc.to)) {
+    const t = myAcc.to;
+    const replied = c.today.some((line) => line.seat === t && line.at > myAcc.at && (line.tag === 'defend' || line.tag === 'self' || line.tag === 'marks'));
+    const asked = c.today.some((line) => line.to === t && line.at > myAcc.at && (line.tag === 'ask' || line.tag === 'ask-vote'));
+    if (replied && !asked && !isMate(c, t)) add(8, () => pressOut(c, t));
+  }
+  if (c.day >= 2 && c.mineToday.filter((line) => line.tag === 'ask-vote').length < 1 && !heavy) {
+    add(2.2, () => {
+      const t = pickSuspect(c);
+      return t != null && canAskVote(c, t) && !isMate(c, t) ? { text: say(c, CASE.askVote(N(c, t))), to: t, tag: 'ask-vote' } : null;
+    });
+  }
+
+  // 5-4) 얘기가 쌓이면 누군가 정리하고, 각자 오늘 누구를 찍을지 밝힌다.
+  if (dayLines.length >= 6 && !saidToday(c, 'recap') && anyoneToday(c, 'recap') < Math.floor(dayLines.length / 12) + 1) {
+    add(c.persona === 'sleuth' ? 6 : 2.5, () => recapOut(c));
+  }
+  if (!saidToday(c, 'intent') && c.mineToday.length >= 3 && dayLines.length >= 10) add(endgame ? 7 : 4, () => intentOut(c));
+
+  // 5-5) 경찰이라고 밝힌 사람이 몰리면 시민은 막아서고, 조사 결과를 묻는다.
+  const lone = aliveClaimers.length === 1 ? aliveClaimers[0] : null;
+  if (lone != null && c.role !== 'police' && !isMate(c, lone)) {
+    const loneMarks = pub.suspectCounts?.[lone] ?? 0;
+    if (c.role !== 'mafia' && loneMarks >= 1 && !saidToday(c, 'vouch', lone) && anyoneToday(c, 'trust') < 3) {
+      add(loneMarks >= 2 ? 16 : 6, () => ({ text: say(c, CASE.trustClaim(N(c, lone))), to: lone, tag: 'vouch', memo: 'def' }));
+    }
+    const told = c.log.some((line) => line.seat === lone && (line.tag === 'police-mafia' || line.tag === 'police-clear'));
+    if (!told && isBotSeat(c.state, lone) && !c.today.some((line) => line.tag === 'ask-result')) {
+      add(5, () => ({ text: say(c, CASE.askResult(N(c, lone))), to: lone, tag: 'ask-result' }));
+    }
   }
 
   // 6) 물음표가 몰린 사람.
   const counts = pub.suspectCounts ?? [];
   const top = c.others.reduce<number | null>((best, i) => ((counts[i] ?? 0) >= 2 && (best == null || (counts[i] ?? 0) > (counts[best] ?? 0)) ? i : best), null);
-  if (top != null && !saidToday(c, 'band')) {
+  if (top != null && !saidToday(c, 'band') && anyoneToday(c, 'band') < 3) {
     add(3, () => {
       const push = isMate(c, top) ? false : c.role === 'mafia' ? true : suspicion(c, top) >= 3 || c.rng() < 0.6;
       return push
-        ? { text: say(c, LINES.bandwagon(N(c, top), counts[top] ?? 0)), to: top, tag: 'band', suspect: c.rng() < 0.5 ? top : undefined }
-        : { text: say(c, LINES.antiBandwagon(N(c, top))), tag: 'band' };
+        ? { text: say(c, LINES.bandwagon(N(c, top), counts[top] ?? 0)), to: top, memo: 'acc', tag: 'band', suspect: c.rng() < 0.5 ? top : undefined }
+        : { text: say(c, LINES.antiBandwagon(N(c, top))), about: top, memo: 'def', tag: 'band' };
     });
   }
 
@@ -561,7 +930,8 @@ function voteCastLine(c: Ctx, target: number): Out | null {
   }
   const claim = [...c.log].reverse().find((line) => line.tag === 'police-mafia' && line.to === target && line.seat !== c.seat);
   if (claim && c.role !== 'mafia' && c.rng() < 0.45) return { text: say(c, LINES.voteFollow(N(c, claim.seat), t)), to: target, tag: 'vote' };
-  const open = c.role === 'mafia' ? 0.4 : 0.6;
+  if (c.mineToday.some((line) => line.tag === 'intent' && line.to === target) && c.rng() < 0.5) return { text: say(c, CASE.voteAsSaid(t)), to: target, tag: 'vote' };
+  const open = c.role === 'mafia' ? 0.55 : 0.65;
   return c.rng() < open ? { text: say(c, LINES.voteOpen(t)), to: target, tag: 'vote' } : { text: say(c, LINES.voteSecret()), tag: 'vote' };
 }
 
@@ -601,20 +971,27 @@ function endedLine(c: Ctx): Out | null {
 /** 한 사람이 한 단계에서 하는 말 수. 몰리면 더 한다. */
 function lineCap(c: Ctx): number {
   const extra = c.marks >= 2 ? 4 : c.marks === 1 ? 1 : 0;
-  if (c.phase === 'day') return 6 + extra;
+  if (c.phase === 'day') return 12 + extra;
   if (c.phase === 'morning' || c.phase === 'ended') return 2;
   if (c.phase === 'vote') return 2 + (c.marks >= 2 ? 1 : 0);
   return 1;
 }
 
 /** 누가 말한 뒤 다음 말이 나오기까지의 최소 간격(ms). 대화가 읽히게 한다. */
-const GLOBAL_GAP: Partial<Record<Phase, number>> = { night: 1700, morning: 1800, day: 2100, vote: 1300, roulette: 600, ended: 1700 };
+const GLOBAL_GAP: Partial<Record<Phase, number>> = { night: 1700, morning: 1800, day: 1500, vote: 1300, roulette: 600, ended: 1700 };
 
-function appendLine(state: GameState, seat: number, now: number, out: Out): GameState {
+/** 앞사람 말이 길수록 읽을 틈을 더 준다(글자당 45ms, 최대 2.6초 더). */
+function readingGap(base: number, last: BotLine | undefined): number {
+  return base + Math.min(2600, (last?.text.length ?? 0) * 45);
+}
+
+export function appendLine(state: GameState, seat: number, now: number, out: Out): GameState {
   const key = `${state.public.phase}:${state.public.day}`;
   const line: BotLine = { seat, text: out.text, at: now, key };
   if (out.to != null) line.to = out.to;
   if (out.tag) line.tag = out.tag;
+  if (out.why) line.why = out.why;
+  if (out.about != null) line.about = out.about;
   let next: GameState = {
     ...state,
     public: { ...state.public, botTalk: [...(state.public.botTalk ?? []), line].slice(-TALK_KEEP) },
@@ -624,8 +1001,15 @@ function appendLine(state: GameState, seat: number, now: number, out: Out): Game
     const res = applySuspectPick(next, seat, out.suspect);
     if (!res.error) next = res.state;
   }
+  // 누가 누구를 의심했고 감쌌는지 사건 기록에 남긴다.
+  const kind = out.memo ?? (out.tag ? TAG_MEMO[out.tag] : undefined) ?? (out.suspect != null ? 'acc' : undefined);
+  const target = kind === 'acc' ? (out.suspect ?? out.to) : kind === 'ans' ? out.about : (out.about ?? (out.tag === 'doubt' ? undefined : out.to));
+  if (kind && target != null && target !== seat) next = addMemo(next, { d: state.public.day, s: seat, k: kind, t: target });
+  if (isPoliceTag(out.tag)) next = addMemo(next, { d: 0, s: seat, k: 'claim' });
   return next;
 }
+
+export type { Out as TalkOut };
 
 /** 말할 수 있으면 한마디 한다. urgent는 물음표가 몰렸거나 지목당해 급히 대답할 때. */
 function talk(state: GameState, seat: number, now: number, rng: () => number, urgent = false, forced?: (c: Ctx) => Out | null): GameState {
@@ -634,13 +1018,12 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
   if (gap == null) return state;
   const log = state.public.botTalk ?? [];
   const last = log[log.length - 1];
-  if (last && now - last.at < (urgent ? gap * 0.5 : gap)) return state;
+  if (last && now - last.at < readingGap(gap, last) * (urgent ? 0.6 : 1)) return state;
   const c = ctxOf(state, seat, now, rng);
   const key = `${phase}:${c.day}`;
   if (c.mine.filter((line) => line.key === key).length >= lineCap(c)) return state;
   // 혼자 연달아 떠들지 않는다. 남이 한마디 한 뒤에 다시 말한다.
-  const tail = log.slice(-2);
-  if (!forced && tail.length === 2 && tail.every((line) => line.seat === seat && line.key === key)) return state;
+  if (!forced && last && last.seat === seat && last.key === key) return state;
   const mineLast = c.mine[c.mine.length - 1];
   const cooldown = OWN_COOLDOWN[c.persona] * jitterOf(state, seat) * (urgent ? 0.35 : 1);
   if (!forced && mineLast && mineLast.key === key && now - mineLast.at < cooldown) return state;
@@ -651,7 +1034,7 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
       : phase === 'morning'
         ? morningLine(c)
         : phase === 'day'
-          ? openingLine(c) ?? dayLine(c)
+          ? (pendingAccusation(c) ? null : openingLine(c)) ?? dayLine(c)
           : phase === 'vote'
             ? voteLine(c)
             : phase === 'roulette'
@@ -722,6 +1105,9 @@ function nightTarget(c: Ctx): number | undefined {
 }
 
 function voteTarget(c: Ctx): number {
+  // 낮에 밝힌 대로 찍는다(말과 표가 같아야 믿음이 간다).
+  const intent = [...c.mineToday].reverse().find((line) => line.tag === 'intent' && line.to != null);
+  if (intent?.to != null && isAlive(c, intent.to) && c.rng() < 0.9) return intent.to;
   const rows = c.others.map((i) => [suspicion(c, i), i] as [number, number]).filter((row) => row[0] > 0);
   if (!rows.length) return ABSTAIN_TARGET;
   const strongest = Math.max(...rows.map((row) => row[0]));
@@ -734,7 +1120,7 @@ function voteTarget(c: Ctx): number {
 // ───────────────────────── 틱 ─────────────────────────
 
 /** 단계마다 한 틱에 입을 열 확률(성격 배수 전). */
-const TALK_BASE: Partial<Record<Phase, number>> = { night: 0.05, morning: 0.07, day: 0.05, vote: 0.03, roulette: 0.25, ended: 0.05 };
+const TALK_BASE: Partial<Record<Phase, number>> = { night: 0.05, morning: 0.07, day: 0.09, vote: 0.03, roulette: 0.25, ended: 0.05 };
 
 /** 살아 있는 사람(AI가 아닌) 가운데 '다음 단계로'를 누른 사람이 있는지. */
 function humanAgreed(state: GameState): boolean {
@@ -798,7 +1184,7 @@ function directiveVote(state: GameState, seat: number, now: number): VotePlan | 
 export function runBots(state: GameState, now: number, rng: () => number = Math.random): GameState {
   const bots = botSeats(state);
   if (!bots.length) return state;
-  let next = state;
+  let next = noteFacts(state);
   const phase = next.public.phase;
   const elapsed = elapsedMs(next, now);
   for (const seat of bots) {
@@ -840,14 +1226,20 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
           urgent = true;
         }
         const log = next.public.botTalk ?? [];
-        const hit = [...log].reverse().find((line) => line.key === `day:${next.public.day}` && line.to === seat && line.seat !== seat && (line.tag === 'accuse' || line.tag === 'police-mafia' || line.tag === 'ask'));
+        const hit = [...log].reverse().find((line) => line.key === `day:${next.public.day}` && line.to === seat && line.seat !== seat && (line.tag === 'accuse' || line.tag === 'police-mafia' || line.tag === 'ask' || line.tag === 'ask-vote'));
         if (hit && !log.some((line) => line.seat === seat && line.at > hit.at)) {
-          // 지목당하면 성격에 따라 바로, 또는 뜸 들였다가 받아친다.
-          if (now - hit.at >= REACT_MS[persona] * jitter) {
+          // 지목당하면 성격에 따라 바로, 또는 뜸 들였다가 받아친다. 사람이 건 말에는 더 빨리 대답한다.
+          if (now - hit.at >= REACT_MS[persona] * jitter * (isBotSeat(next, hit.seat) ? 1 : 0.6)) {
             chance = Math.max(chance, 0.5);
             urgent = true;
           } else chance = 0;
         }
+      }
+      // 마피아를 찾아낸 경찰은 낮이 되면 뜸 들이지 않고 말한다.
+      if (phase === 'day' && next.secret.roles[seat] === 'police' && chance > 0 && elapsed > 6000) {
+        const found = next.secret.investigations.find((inv) => inv.seat === seat && inv.mafia && next.public.seats[inv.target]?.alive);
+        const told = found && (next.public.botTalk ?? []).some((line) => line.seat === seat && line.tag === 'police-mafia' && line.to === found.target && line.key === `day:${next.public.day}`);
+        if (found && !told) chance = Math.max(chance, 0.25);
       }
       if (rng() < chance) next = talk(next, seat, now, rng, urgent);
     }
@@ -884,7 +1276,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
         continue;
       }
       // 말없이 물음표만 붙이기도 한다.
-      if (ordered == null && next.secret.suspects?.[seat] == null && elapsed >= think && rng() < 0.012 * speed) {
+      if (ordered == null && next.secret.suspects?.[seat] == null && elapsed >= think + 20000 && rng() < 0.012 * speed) {
         const target = pickSuspect(ctxOf(next, seat, now, rng));
         if (target != null) {
           const res = applySuspectPick(next, seat, target);

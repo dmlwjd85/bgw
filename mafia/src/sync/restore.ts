@@ -26,6 +26,8 @@ function mergeSeat(row: unknown, fallback: SeatPublic): SeatPublic {
     alive: src.alive === true,
     icon: Number.isInteger(src.icon) ? (src.icon as number) : fallback.icon,
     ready: src.ready === true,
+    // 떠난 사람의 드러난 정체도 그대로 옮긴다(빠뜨리면 학생 화면에서 직업 표시가 사라진다).
+    ...(src.deadRole === 'mafia' || src.deadRole === 'police' || src.deadRole === 'doctor' || src.deadRole === 'citizen' ? { deadRole: src.deadRole } : {}),
   };
 }
 

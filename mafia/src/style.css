@@ -1585,18 +1585,22 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 }
 .cutscene p { position: relative; z-index: 2; margin: 0; text-shadow: 3px 3px 0 #000; word-break: keep-all; }
 .cut-line { font-size: clamp(1.05rem, 4.6vmin, 1.8rem); max-width: 24em; opacity: 0; animation: cut-rise 0.5s steps(4, end) forwards; }
-/* 밤: 구둣발(0~1.2초) → 장전(1.2~2.65초) → 섬광·탕! → 쓰러진 자리. 장면은 계단처럼 툭툭 넘어간다. */
+/* 밤: 문이 쾅(0~0.7초) → 장전·철컥(0.7~2.15초) → 섬광·탕! → 쓰러진 자리. 장면은 계단처럼 툭툭 넘어간다. */
 .cut-frame.cut-2, .cut-frame.cut-3 { opacity: 0; }
-.cut-night .cut-1 { animation: cut-push 1.4s linear forwards; }
-.cut-night .cut-2 { animation: cut-show 0.3s steps(3, end) 1.2s forwards, cut-push 1.5s linear 1.2s forwards, omen-shake 0.12s steps(2) 2.35s 2; }
-.cut-night .cut-3 { animation: cut-show 0.01s 2.65s forwards, cut-drift 5s linear 2.65s forwards; }
-.cut-flash { position: absolute; inset: 0; z-index: 3; background: #fff6e0; opacity: 0; pointer-events: none; animation: cut-flash 0.45s steps(3, end) 2.65s forwards; }
+.cut-night .cut-1 { animation: cut-push 0.8s linear forwards, omen-shake 0.09s steps(2) 5; }
+.cut-slam {
+  position: absolute !important; top: 30%; left: 0; right: 0; font-size: clamp(2.6rem, 15vmin, 6rem); color: #ffd36b;
+  animation: cut-bang 0.7s steps(5, end) forwards;
+}
+.cut-night .cut-2 { animation: cut-show 0.2s steps(2, end) 0.7s forwards, cut-push 1.5s linear 0.7s forwards, omen-shake 0.12s steps(2) 1.9s 2; }
+.cut-night .cut-3 { animation: cut-show 0.01s 2.15s forwards, cut-drift 5s linear 2.15s forwards; }
+.cut-flash { position: absolute; inset: 0; z-index: 3; background: #fff6e0; opacity: 0; pointer-events: none; animation: cut-flash 0.45s steps(3, end) 2.15s forwards; }
 .cut-bang {
   font-size: clamp(3rem, 18vmin, 7rem); color: #ff4a36; letter-spacing: 0.06em;
   position: absolute !important; top: 34%; left: 0; right: 0; opacity: 0;
-  animation: cut-bang 1.2s steps(6, end) 2.65s forwards;
+  animation: cut-bang 1.2s steps(6, end) 2.15s forwards;
 }
-.cut-night .cut-line { animation-delay: 3.3s; }
+.cut-night .cut-line { animation-delay: 2.8s; }
 .cut-night.is-saved .cut-3 { filter: saturate(0.8) brightness(1.1); }
 .cut-night.is-saved .cut-bang { color: #ffd36b; }
 /* 투표로 떠남: 끌려 나감(비명) → 저택 문이 닫힘 */
@@ -1620,8 +1624,13 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 /* ───────── 밤 화면 뒤 장면: 문이 열리고 → 복도를 걷는 구둣발 ───────── */
 .night-reel { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0.42; }
 .night-reel i { position: absolute; inset: -3%; background: center / cover no-repeat; image-rendering: pixelated; }
-.night-reel .reel-a { animation: cut-push 4.5s linear forwards, reel-out 0.6s steps(3, end) 4s forwards; }
-.night-reel .reel-b { opacity: 0; animation: reel-in 0.6s steps(3, end) 4s forwards, reel-walk 2.6s steps(2) 4s infinite; }
+.night-reel { transition: opacity 0.5s ease; }
+/* 10초마다: 문이 열리고(0~3초) → 마피아가 복도를 걷는다(3~8.5초) → 잠깐 어둠. 소리와 같은 박자다. */
+.night-reel .reel-a { opacity: 0; animation: reel-door 10s steps(1) infinite, cut-push 10s linear infinite; }
+.night-reel .reel-b { opacity: 0; animation: reel-steps 10s steps(1) infinite, reel-walk 1.2s steps(2) infinite; }
+.night-veil.is-hush .night-reel { opacity: 0; }
+@keyframes reel-door { 0% { opacity: 0; } 3% { opacity: 1; } 30% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes reel-steps { 0% { opacity: 0; } 30% { opacity: 1; } 85% { opacity: 0; } 100% { opacity: 0; } }
 .night-veil > :not(.night-reel):not(.pop-x) { position: relative; z-index: 1; }
 .night-veil > .pop-x { z-index: 2; }
 @keyframes reel-out { to { opacity: 0; } }
@@ -1630,27 +1639,53 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 
 /* ───────── 낮 토론 분위기: 샹들리에 · 어른거리는 유령 · 창문 흔들림 · 접시 깨짐 ───────── */
 .ambience { position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
-.ambience img { position: absolute; image-rendering: pixelated; mix-blend-mode: screen; }
-.amb-chandelier {
-  top: -2vh; left: 50%; width: min(34vw, 240px); margin-left: calc(min(34vw, 240px) / -2);
-  opacity: 0.5; transform-origin: 50% 0; animation: amb-sway 5.5s ease-in-out infinite alternate;
-}
-.amb-ghost { top: 30%; left: -30%; width: min(38vw, 260px); opacity: 0; animation: amb-ghost 19s linear 3s infinite; }
-.amb-ghost-2 { top: 55%; width: min(30vw, 200px); transform: scaleX(-1); animation: amb-ghost-back 23s linear 11s infinite; }
-html.is-rattle .amb-chandelier { animation: amb-rattle 0.12s steps(2) infinite; }
+.ambience img { position: absolute; image-rendering: pixelated; opacity: 0; }
+.amb-chandelier { top: -1vh; left: 50%; width: min(30vw, 210px); margin-left: calc(min(30vw, 210px) / -2); transform-origin: 50% 0; transition: opacity 1.2s ease; }
+.amb-ghost { top: var(--ghost-top, 30%); left: -30%; width: min(34vw, 220px); }
+/* 바람이 불 때만 샹들리에가 어슴푸레 보이며 흔들린다. */
+html.is-gust .amb-chandelier { opacity: 0.55; animation: amb-sway 1.7s ease-in-out infinite alternate; }
+html.is-rattle .amb-chandelier { opacity: 0.7; animation: amb-rattle 0.12s steps(2) infinite; }
+/* 유령은 가끔 한 번 스쳐 지나간다. */
+html.is-ghost .amb-ghost { animation: amb-ghost 7s linear forwards; }
+html.is-ghost.ghost-back .amb-ghost { animation-name: amb-ghost-back; }
 html.is-rattle .player-sheet, html.is-rattle .stage { animation: amb-jolt 0.14s steps(2) 6; }
 html.is-crash .ambience::after { content: ''; position: absolute; inset: 0; background: rgba(255, 240, 220, 0.22); animation: cut-flash 0.5s steps(3, end) forwards; }
 html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s steps(2) 3; }
-@keyframes amb-sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+@keyframes amb-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
 @keyframes amb-rattle { 0% { transform: rotate(-5deg) translateX(-2px); } 100% { transform: rotate(5deg) translateX(2px); } }
 @keyframes amb-jolt { 0% { transform: translate(-2px, 1px); } 100% { transform: translate(2px, -1px); } }
-@keyframes amb-ghost { 0% { left: -30%; opacity: 0; } 15% { opacity: 0.32; } 50% { opacity: 0.12; } 70% { opacity: 0.3; } 100% { left: 110%; opacity: 0; } }
-@keyframes amb-ghost-back { 0% { left: 110%; opacity: 0; } 20% { opacity: 0.25; } 60% { opacity: 0.08; } 80% { opacity: 0.22; } 100% { left: -30%; opacity: 0; } }
+@keyframes amb-ghost { 0% { left: -30%; opacity: 0; } 15% { opacity: 0.4; } 50% { opacity: 0.16; } 70% { opacity: 0.36; } 100% { left: 110%; opacity: 0; } }
+@keyframes amb-ghost-back { 0% { left: 110%; opacity: 0; transform: scaleX(-1); } 20% { opacity: 0.38; } 60% { opacity: 0.14; } 80% { opacity: 0.34; } 100% { left: -30%; opacity: 0; transform: scaleX(-1); } }
 @media (prefers-reduced-motion: reduce) {
-  .cut-night .cut-1, .cut-exile .cut-1, .cut-scream, .night-reel i, .amb-chandelier, .amb-ghost,
+  .cut-night .cut-1, .cut-exile .cut-1, .cut-scream, .night-reel i, html.is-gust .amb-chandelier, html.is-ghost .amb-ghost,
   html.is-rattle .amb-chandelier, html.is-rattle .player-sheet, html.is-rattle .stage, html.is-crash .player-sheet, html.is-crash .stage { animation: none; }
-  .cut-night .cut-2 { animation: cut-show 0.01s 1.2s forwards; }
-  .cut-night .cut-3 { animation: cut-show 0.01s 2.65s forwards; }
+  .cut-night .cut-2 { animation: cut-show 0.01s 0.7s forwards; }
+  .cut-night .cut-3 { animation: cut-show 0.01s 2.15s forwards; }
+  .night-reel .reel-a { animation: reel-door 10s steps(1) infinite; }
   .cut-exile .cut-2 { animation: cut-show 0.01s 2.8s forwards; }
   .night-reel .reel-b { display: none; }
+}
+
+/* ───────── 낮 토론 채팅: 대사 세 가지 가운데 하나 ───────── */
+.me-info { grid-template-columns: minmax(0, 1fr); }
+/* 기록과 내 정보 아래, 칸 전체 너비로 깔린다. 세 대사가 한눈에 보여야 한다. */
+.split-me { grid-template-rows: minmax(0, 1fr) auto; }
+.split-me > .say-bar { grid-column: 1 / -1; grid-row: 2; }
+.say-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.28rem; min-width: 0; padding: 0.4rem 0.5rem max(0.5rem, env(safe-area-inset-bottom, 0px)); background: rgba(24, 14, 26, 0.98); border-top: 3px solid var(--edge); }
+.say-bar h3 { margin: 0; font-size: 0.9rem; font-weight: 400; color: #ffd98a; display: flex; flex-wrap: wrap; gap: 0.1rem 0.4rem; align-items: baseline; }
+.say-bar h3 small { font-size: 0.72rem; color: #c9b5c4; }
+.say-opt {
+  display: block; width: 100%; min-width: 0; text-align: left; white-space: normal;
+  padding: 0.35rem 0.5rem; min-height: 2.5rem; font-size: 0.86rem; line-height: 1.35;
+  background: #2a1a2c; color: #f6ead9; border: 2px solid #6d4a66; cursor: pointer; word-break: keep-all; overflow-wrap: anywhere;
+}
+.say-opt em { font-style: normal; font-size: 0.68rem; padding: 0.05rem 0.35rem; margin-right: 0.35rem; background: #7a3148; color: #fff; white-space: nowrap; vertical-align: 0.08em; }
+.say-opt:hover:not(:disabled), .say-opt:focus-visible { border-color: #ffd98a; background: #3a2238; }
+.say-opt:active:not(:disabled) { transform: translateY(1px); }
+.say-opt:disabled { opacity: 0.45; cursor: default; }
+.say-bar.is-wait h3 small { color: #ff9c8a; }
+/* 말하기 줄이 있을 때는 아래 칸을 넓혀 기록도 여러 줄 보이게 한다(세로 화면). */
+@media (orientation: portrait) {
+  .split:has(.say-bar) .split-me { height: 58svh; max-height: 58svh; }
+  .split:has(.say-bar) .split-board { min-height: 38svh; }
 }

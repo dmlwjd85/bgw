@@ -117,6 +117,8 @@ export interface PublicState {
   voteCast: number;
   /** 살아 있는 사람 가운데 밤 확인을 누른 수. 누구를 골랐는지는 없다. */
   nightCast: number;
+  /** 밤: 마피아가 고르기를 마쳤다. 발소리가 멎고, 3초 뒤 밤이 끝난다. */
+  nightHush?: boolean;
   revealShown: number;
   revealTotal: number;
   roulette: RoulettePublic | null;
@@ -152,6 +154,23 @@ export interface BotLine {
   to?: number;
   /** 말의 종류. 'accuse'·'defend'·'police-mafia'처럼 AI끼리 주고받는 맥락을 잇는 데 쓴다. */
   tag?: string;
+  /** 이 말의 근거(단서 종류:대상:관련 자리). 받아치는 쪽이 그 근거에 맞춰 대답한다. */
+  why?: string;
+  /** 말 속에서 다룬 제3의 자리(누구를 감쌌는지 등). */
+  about?: number;
+}
+
+/**
+ * AI 대화에서 뽑은 사건 기록. 대화 줄은 오래되면 지워지지만 이 기록은 판이 끝날 때까지 남아,
+ * "어제 누가 누구를 몰았는지"를 다음 날에도 짚을 수 있다.
+ * k: acc(의심) · def(감쌈) · vote(공개한 표) · cast(실제 표, 본인만 안다) · ans(어제 누구 찍었냐는 물음의 대답)
+ *    · out(투표로 떠남) · shot(밤에 사라짐) · gone(그 밖의 탈락)
+ */
+export interface BotMemo {
+  d: number;
+  s: number;
+  k: string;
+  t?: number;
 }
 
 export interface Directive {
@@ -217,6 +236,8 @@ export interface SecretState {
   guessLog: GuessLogEntry[];
   /** 낮 의심 표시. 자리마다 고른 대상 하나. 공개 보드에는 숫자만 올린다. */
   suspects: (number | null)[];
+  /** AI 대화의 사건 기록(추리 근거). */
+  botMemo?: BotMemo[];
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
   resolvedTarget: number | null;
   /** 바로 앞 낮 투표로 떠난 자리. 표가 갈려 아무도 안 떠났으면 -1, 아직 투표가 없었으면 null. */
