@@ -32,7 +32,7 @@ import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
 
-export const GAME_LEAVE_CONFIRM = '게임에서 나갈까요? 내 자리는 AI가 이어서 하고, 나는 처음 화면으로 돌아갑니다.';
+export const GAME_LEAVE_CONFIRM = '게임에서 나갈까요? 나는 이 방에서 완전히 빠지고 처음 화면으로 돌아갑니다. 게임은 남은 사람끼리 계속됩니다.';
 export const LEAVE_CONFIRM = '이 방에서 나갈까요? 내 자리는 비워지고, 나는 처음 화면으로 돌아갑니다.';
 /** 방장 기기가 응답하지 않아도 이 시간이 지나면 그냥 나간다. */
 export const LEAVE_WAIT_MS = 1500;
@@ -98,6 +98,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (feed.length > 80) feed.splice(0, feed.length - 80);
   }
   /** 단계가 바뀌거나 결과 문장이 바뀌면 해설 줄을 남긴다. */
+  let lastLeftAt = 0;
   function noteProgress(state: PublicState) {
     const key = `${state.phase}:${state.day}`;
     if (key !== lastFeedKey) {
@@ -115,6 +116,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (state.phase === 'ended' && state.winReason) pushFeed('sys', state.winReason);
     }
     if (state.outcome && state.outcome !== state.morningText) pushFeed('sys', state.outcome);
+    if (state.leftNote && state.leftNote.at !== lastLeftAt) {
+      lastLeftAt = state.leftNote.at;
+      pushFeed('sys', `🚪 ${state.leftNote.name} 님이 방을 나갔습니다.`);
+    }
     if (state.phase === 'roulette' && state.roulette?.step === 'shot' && state.subcaption) pushFeed('sys', state.subcaption);
   }
   function feedRows(): Array<{ at: number; html: string }> {
@@ -746,7 +751,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   /**
    * 나가기: 어디서 누르든 무조건 이 방에서 빠져나와 처음 화면으로 간다.
-   * 자리에 앉아 있었다면 나가기 요청을 보내고(게임 중이면 AI가 이어서 하고, 대기실이면 자리가 비워진다),
+   * 자리에 앉아 있었다면 나가기 요청을 보내고(게임 중이면 방에서 완전히 빠지고, 대기실이면 자리가 비워진다),
    * 방장 기기가 응답하지 않아도 잠깐만 기다린 뒤 나간다. 다시 자동으로 들어오지 않게 저장한 자리도 지운다.
    */
   async function exitRoom() {

@@ -1,4 +1,4 @@
-import { addBot, clearBots, handOverToBot, runBots } from '../game/bots';
+import { addBot, clearBots, runBots } from '../game/bots';
 import {
   applyPlayerAction,
   applyRecommendation,
@@ -9,6 +9,7 @@ import {
   chooseSeatIcon,
   createRoom,
   joinSeat,
+  leaveGame,
   publicSnapshot,
   randomRoomCode,
   releaseSeat,
@@ -378,9 +379,9 @@ export class LocalHost implements HostHandle {
       const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
       if (seat < 0) return;
       if (this.state.public.phase !== 'lobby') {
-        // 게임 중에 나가면 그 자리는 AI가 이어서 한다.
+        // 게임 중에 나가면 그 사람은 방에서 완전히 빠진다.
         this.keys.delete(msg.token);
-        this.state = handOverToBot(this.state, seat);
+        this.state = leaveGame(this.state, seat, Date.now(), Math.random);
         this.enqueue();
         return;
       }

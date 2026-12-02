@@ -1,4 +1,4 @@
-import { addBot, clearBots, handOverToBot, runBots } from '../game/bots';
+import { addBot, clearBots, runBots } from '../game/bots';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
@@ -12,6 +12,7 @@ import {
   chooseSeatIcon,
   createRoom,
   joinSeat,
+  leaveGame,
   publicSnapshot,
   releaseSeat,
   renameSeat,
@@ -510,10 +511,10 @@ export class FirebaseHost implements HostHandle {
       return;
     }
     if (this.state.public.phase !== 'lobby') {
-      // 게임 중에 나가면 그 자리는 AI가 이어서 한다.
+      // 게임 중에 나가면 그 사람은 방에서 완전히 빠진다.
       if (raw?.token && this.state.seatTokens[seat] && raw.token !== this.state.seatTokens[seat]) return;
       this.seatUids[seat] = null;
-      this.state = handOverToBot(this.state, seat);
+      this.state = leaveGame(this.state, seat, Date.now(), Math.random);
       await this.forgetPlayer(code, uid);
       this.enqueue();
       return;
