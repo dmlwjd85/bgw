@@ -1,4 +1,5 @@
 import { ART } from '../assets';
+import { patchHtml } from './patch';
 import { MansionAudio } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
 import { roleDef } from '../game/roles';
@@ -158,6 +159,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
   /** 직업 카드를 뒤집었는지(게임마다 처음엔 뒷면). */
   let roleFlipped = '';
+  /** X로 접어 둔 밤 화면·개표 팝업(그날 번호). */
+  let nightHidden = -1;
+  let revealHidden = -1;
   /** 서버에 더 새 버전이 올라왔는지. */
   let newVersion = false;
   let flipAt = 0;
@@ -192,13 +196,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function omenHtml(): string {
     if (!omen || omen.until <= Date.now()) return '';
     if (omen.kind === 'night') {
-      return `<div class="omen omen-night" style="--omen-art:url('${ART.omenNight}')" data-omen="night" data-act="omen-close" role="alert">
+      return `<div id="pop-omen-night" class="omen omen-night" style="--omen-art:url('${ART.omenNight}')" data-omen="night" data-act="omen-close" role="alert">
         <p class="omen-big">마피아가 희생자를<br>물색하고 있습니다…</p>
         <p class="omen-sub">쉿. 소리 내지 말고, 각자 화면만 보세요.</p>
       </div>`;
     }
     if (omen.kind === 'ghost') {
-      return `<div class="omen omen-ghost" style="--omen-art:url('${ART.omenGhost}')" data-omen="ghost" data-act="omen-close" role="alert">
+      return `<div id="pop-omen-ghost" class="omen omen-ghost" style="--omen-art:url('${ART.omenGhost}')" data-omen="ghost" data-act="omen-close" role="alert">
+        <button type="button" class="pop-x" data-act="omen-close" aria-label="닫기">✕</button>
         <p class="omen-big">쉿…</p>
         <p class="omen-mid">당신은 이제 아무 말도 하지 못하는<br><b>유령</b>입니다….</p>
         <p class="omen-sub">말하거나 손짓하면 안 됩니다. 조용히 지켜보세요.</p>
@@ -253,6 +258,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (roleFlipped !== gameKey()) return;
       markRoleSeen(gameKey());
       cardOpen = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'night-hide') {
+      nightHidden = pub?.day ?? -1;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'night-show') {
+      nightHidden = -1;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'reveal-hide') {
+      revealHidden = pub?.day ?? -1;
       draw();
       return;
     }
@@ -583,6 +603,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   return () => {
     window.clearInterval(clock);
     offVersion();
+    document.documentElement.classList.remove('has-popup');
     window.clearTimeout(holdTimer);
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onDown);
@@ -740,16 +761,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const nameCaret = nameFocus?.selectionStart ?? null;
     const ghost = self?.spectate === true;
     const key = sceneKey(pub);
-    // 팝업 층은 내용이 그대로면 DOM을 그대로 둔다(다시 그리면 등장 연출이 매번 되풀이되어 깜빡인다).
+    // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
+    // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}`;
-    const oldLayer = el.querySelector<HTMLElement>('[data-layer]');
-    const keptLayer = oldLayer && layer === lastLayer ? oldLayer : null;
-    keptLayer?.remove();
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
-    el.innerHTML = `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`;
-    mountLayer(layer, keptLayer);
+    const { main, top } = frames();
+    patch(main, `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div><div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
+    if (layer !== lastLayer) {
+      lastLayer = layer;
+      patch(top, layer);
+    }
+    paintClock();
+    // 팝업이 떠 있는 동안 뒤 화면이 같이 스크롤되지 않게 한다.
+    document.documentElement.classList.toggle('has-popup', layer.trim() !== '');
     if (lastScene && lastScene !== key) runMosaic(el);
     lastScene = key;
     mountRain(el.querySelector('canvas[data-rain]'), key);
@@ -765,17 +791,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (newFeed) newFeed.scrollTop = stick ? newFeed.scrollHeight : oldTop;
   }
 
-  function mountLayer(html: string, kept: HTMLElement | null) {
-    lastLayer = html;
-    if (kept) {
-      el.appendChild(kept);
-      return;
+  /** 화면 본문과 팝업 층. 한 번 만들고 계속 쓴다. */
+  function frames(): { main: HTMLElement; top: HTMLElement } {
+    let main = el.querySelector<HTMLElement>(':scope > [data-main]');
+    let top = el.querySelector<HTMLElement>(':scope > [data-layer]');
+    if (!main || !top) {
+      el.innerHTML = '<div class="screen-main" data-main></div><div class="screen-layer" data-layer></div>';
+      main = el.querySelector<HTMLElement>(':scope > [data-main]')!;
+      top = el.querySelector<HTMLElement>(':scope > [data-layer]')!;
+      lastLayer = '';
     }
-    const box = document.createElement('div');
-    box.dataset.layer = '';
-    box.innerHTML = html;
-    el.appendChild(box);
-    paintClock();
+    return { main, top };
+  }
+
+  function patch(target: HTMLElement, html: string) {
+    patchHtml(target, html);
   }
 
   function stamp() {
@@ -1036,7 +1066,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const flipped = roleFlipped === gameKey() && Date.now() - flipAt >= 760;
     const role = roleDef(self.role);
     const fellows = myFellows().filter((fellow) => fellow.seat !== self!.seat);
-    return `<div class="modal-veil role-modal ${flipped ? 'is-flipped' : ''} ${self.role === 'mafia' ? 'is-mafia' : ''}" data-role-modal role="dialog" aria-modal="true">
+    return `<div id="pop-role" class="modal-veil role-modal ${flipped ? 'is-flipped' : ''} ${self.role === 'mafia' ? 'is-mafia' : ''}" data-role-modal role="dialog" aria-modal="true">
+      ${flipped ? '<button type="button" class="pop-x" data-act="role-seen" aria-label="닫기">✕</button>' : ''}
       <div class="rm-card">
       <p class="whisper">아무도 모르게 확인하세요…</p>
       <button type="button" class="flip-card" data-act="flip-role" aria-label="직업 카드 뒤집기" ${flipped ? 'disabled' : ''}>
@@ -1059,7 +1090,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   /** 밤: 모두가 같은 모양의 화면에서 고른다. 고개를 들 틈이 없게 화면 전체를 덮는다. */
   function nightModal(): string {
-    if (!pub || !self || !self.joined || pub.phase !== 'night' || needsRoleCheck()) return '';
+    if (!pub || !self || !self.joined || pub.phase !== 'night' || needsRoleCheck() || nightHidden === pub.day) return '';
     const art = `style="--omen-art:url('${ART.omenNight}')"`;
     const head = `<header class="nv-head">
         <p class="nv-scary">마피아가 희생자를 물색하고 있습니다…</p>
@@ -1067,7 +1098,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <em class="nv-clock"><span data-clock></span>초</em>
       </header>`;
     if (!self.alive || self.spectate) {
-      return `<div class="night-veil is-ghost" ${art} data-night-modal role="dialog" aria-modal="true">${head}
+      return `<div id="pop-night-${pub.day}" class="night-veil is-ghost" ${art} data-night-modal role="dialog" aria-modal="true"><button type="button" class="pop-x" data-act="night-hide" aria-label="닫기">✕</button>${head}
         <h2 class="nv-ask">유령은 조용히 기다리세요</h2>
         <p class="nv-tip">말하거나 손짓하면 안 됩니다. 낮이 되면 화면이 돌아와요.</p>
       </div>`;
@@ -1106,7 +1137,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ? `${self.nightCard ? phaseCard(self.nightCard, 'night') : ''}
          <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>고개를 들지 말고 그대로 화면을 보세요.</p>`
       : `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '한 명을 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · 확인`}</button>`;
-    return `<div class="night-veil" ${art} data-night-modal role="dialog" aria-modal="true">
+    return `<div id="pop-night-${pub.day}" class="night-veil" ${art} data-night-modal role="dialog" aria-modal="true">
+      <button type="button" class="pop-x" data-act="night-hide" aria-label="닫기">✕</button>
       <div class="nv-side">${head}${order}</div>
       <div class="nv-main">
       <h2 class="nv-ask">${esc(nightPromptOf(role))}을 고르세요</h2>
@@ -1115,6 +1147,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${bottom}
       </div>
     </div>`;
+  }
+
+  function popId(key: string): string {
+    return `pop-${key.replace(/[^0-9A-Za-z가-힣]+/g, '-')}`;
   }
 
   /** 개표 중: 표가 열리는 대로 막대가 자라는 팝업. 끝나면 결과 팝업으로 바뀐다. */
@@ -1126,8 +1162,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       .map((row) => `<li class="${row.count === max && max > 0 ? 'is-top' : ''}"><span>${esc(pub!.seats[row.seat]?.name ?? '')}</span><i style="--w:${max ? Math.round((row.count / max) * 100) : 0}%"></i><b>${row.count}표</b></li>`)
       .join('');
     const total = pub.revealTotal || 0;
-    return `<div class="notice-veil tone-vote is-live" role="status" data-notice="reveal">
-      <div class="notice-card"><p class="nt-title">🗳 개표 중…</p>
+    return `<div id="pop-reveal-${pub.day}" class="notice-veil tone-vote is-live" role="status" data-notice="reveal">
+      <div class="notice-card"><button type="button" class="pop-x" data-act="reveal-hide" aria-label="닫기">✕</button><p class="nt-title">🗳 개표 중…</p>
       <p class="nt-big">${total ? `${pub.revealShown}/${total}표 열림` : '표를 세고 있어요'}</p>
       ${rows ? `<ol class="nt-votes">${rows}</ol>` : '<p class="nt-line">첫 표를 여는 중…</p>'}
       <p class="nt-line">누가 누구를 찍었는지는 비밀입니다. 곧 결과가 나와요.</p></div></div>`;
@@ -1136,13 +1172,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 맨 앞 팝업 하나. 확인을 눌러야 다음 팝업이 보인다. */
   function noticeHtml(): string {
     const item = notices[0];
-    if (!item && pub && self && pub.phase === 'reveal') return revealPopup();
+    if (!item && pub && self && pub.phase === 'reveal' && revealHidden !== pub.day) return revealPopup();
     if (!item || !pub || !self) return '';
     const more = notices.length > 1 ? `<small class="nt-more">다음 안내 ${notices.length - 1}개</small>` : '';
     const ok = (label = '확인') => `<button type="button" class="primary big" data-act="notice-ok">${label}</button>${more}`;
     if (item.kind === 'danger') {
-      return `<div class="notice-veil tone-danger" role="alertdialog" aria-modal="true" data-notice="danger">
-        <div class="notice-card"><p class="nt-title">위험합니다!</p>
+      return `<div id="${popId(item.key)}" class="notice-veil tone-danger" role="alertdialog" aria-modal="true" data-notice="danger">
+        <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button><p class="nt-title">위험합니다!</p>
         <p class="nt-big">내 아이콘에 의심 마크가 ${pub.suspectCounts?.[self.seat] ?? 3}개입니다.</p>
         <p class="nt-line">의심을 털어 내세요. 왜 아닌지 차분히 설명하고, 더 수상한 사람을 짚어 보세요.</p>${ok('알겠어요')}</div></div>`;
     }
@@ -1151,8 +1187,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         notices = notices.slice(1);
         return noticeHtml();
       }
-      return `<div class="notice-veil tone-boss" role="alertdialog" aria-modal="true" data-notice="boss">
-        <div class="notice-card">${bossLetter(true)}${ok('명령을 받들겠습니다')}</div></div>`;
+      return `<div id="${popId(item.key)}" class="notice-veil tone-boss" role="alertdialog" aria-modal="true" data-notice="boss">
+        <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button>${bossLetter(true)}${ok('명령을 받들겠습니다')}</div></div>`;
     }
     if (item.kind === 'vote') {
       const counts = [...(item.counts ?? [])].sort((a, b) => b.count - a.count);
@@ -1160,8 +1196,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const rows = counts
         .map((row) => `<li class="${row.count === max && max > 0 ? 'is-top' : ''}"><span>${esc(pub!.seats[row.seat]?.name ?? '')}</span><i style="--w:${max ? Math.round((row.count / max) * 100) : 0}%"></i><b>${row.count}표</b></li>`)
         .join('');
-      return `<div class="notice-veil tone-vote" role="alertdialog" aria-modal="true" data-notice="vote">
-        <div class="notice-card"><p class="nt-title">🗳 투표 결과</p>
+      return `<div id="${popId(item.key)}" class="notice-veil tone-vote" role="alertdialog" aria-modal="true" data-notice="vote">
+        <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button><p class="nt-title">🗳 투표 결과</p>
         <p class="nt-big">${esc(item.outcome ?? '')}</p>
         ${rows ? `<ol class="nt-votes">${rows}</ol>` : '<p class="nt-line">아무도 표를 받지 않았어요.</p>'}
         <p class="nt-line">누가 누구를 찍었는지는 비밀입니다.</p>${ok()}</div></div>`;
@@ -1175,8 +1211,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ? `🔍 내 조사: ${look.name} 님은 ${look.mafia ? '마피아입니다!' : '마피아가 아닙니다.'}`
       : self.morningCard?.detail || '특이 사항 없음';
     const next = pub.phase === 'ended' ? '게임이 끝났습니다. 결과를 확인하세요.' : self.alive ? '이제 낮 토론! 이야기하고 의심 가는 사람에게 ?를 붙이세요.' : '유령은 조용히 지켜봐요.';
-    return `<div class="notice-veil tone-${tone}" role="alertdialog" aria-modal="true" data-notice="dawn">
-      <div class="notice-card"><p class="nt-title">${title}</p>
+    return `<div id="${popId(item.key)}" class="notice-veil tone-${tone}" role="alertdialog" aria-modal="true" data-notice="dawn">
+      <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button><p class="nt-title">${title}</p>
       <p class="nt-big">${esc(text)}</p>
       <p class="nt-me"><small>내 메모</small>${esc(memo)}</p>
       <p class="nt-line">${esc(next)}</p>${ok()}</div></div>`;
@@ -1296,9 +1332,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') {
       const confirmed = self.ack != null;
+      const reopen = nightHidden === pub.day ? '<button type="button" class="primary big" data-act="night-show">밤 화면 다시 열기</button>' : '';
       const peers = nightPeerLine();
       const order = self.role === 'mafia' && self.alive ? directiveCard(board?.directiveText ?? self.directive?.text ?? '') : '';
-      return `${order}${peers !== '&nbsp;' ? `<p class="night-peers">같은 편 고른 것: ${peers}</p>` : ''}
+      return `${reopen}${order}${peers !== '&nbsp;' ? `<p class="night-peers">같은 편 고른 것: ${peers}</p>` : ''}
         <button type="button" class="primary big night-confirm" data-act="night-confirm" ${self.pick == null || confirmed || busy ? 'disabled' : ''}>${confirmed ? '확인 완료' : busy ? '보내는 중…' : '확인'}</button>`;
     }
     return '';
