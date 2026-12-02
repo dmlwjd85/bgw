@@ -129,7 +129,9 @@ export interface PublicState {
   /** 아침·낮에 "다음 단계로"를 누른 자리. 살아 있는 사람의 80%가 누르면 바로 넘어간다. */
   nextReady: boolean[];
   /** AI 참가자가 아침·낮·투표에 한 말. 최근 것만 남긴다. */
-  botTalk: BotLine[];
+/** 방금 게임 중에 나간 사람(안내용). */
+  leftNote?: { name: string; at: number } | null;
+    botTalk: BotLine[];
   /** 게임이 끝난 뒤에만 채운다. 진행 중에는 맞았는지를 숨긴다. */
   guessScores: GuessScorePublic[] | null;
   /** 시민 승리일 때 추리왕 자리. 동점이면 여러 명. 마피아 승리나 0점이면 빈 배열. */
@@ -229,6 +231,8 @@ export interface SecretState {
   beatAt: number | null;
   /** 이번 실패로 룰렛을 이미 소모했는지. 같은 실패 횟수에서 두 번 열리지 않게. */
   rouletteArmed: boolean;
+  /** 지령 실패가 짝수 번째가 되어 다음 낮이 끝날 때 룰렛을 돌려야 하는지. */
+  rouletteDue?: boolean;
 }
 
 export interface FellowView {

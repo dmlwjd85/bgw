@@ -1,5 +1,5 @@
 import { padList } from '../sync/fb-clean';
-import { createDirective, directiveSucceeds, livingIndexes, livingMafia } from './directives';
+import { createDirective, directiveSucceeds, livingIndexes, livingMafia, NIGHT_DIRECTIVE_KINDS } from './directives';
 import { citizenGuesses, guessScoresFromLog, pickDetectiveKings } from './guess';
 import {
   doctorSavedTarget,
@@ -186,6 +186,7 @@ export function emptySecret(): SecretState {
     rouletteStep: 0,
     beatAt: null,
     rouletteArmed: false,
+    rouletteDue: false,
   };
 }
 
@@ -828,6 +829,7 @@ function advance(state: GameState, now: number, rng: () => number): GameState {
 function advanceNight(state: GameState, now: number, rng: () => number): GameState {
   resolveNight(state, rng);
   if (state.secret.pendingWin) return enterEnded(state, state.secret.pendingWin, now);
+  settleNightOrder(state, rng);
   enterDay(state, now);
   state.public.caption = '낮이 되었습니다. 밤사이 일을 이야기하세요.';
   return state;
@@ -1026,6 +1028,40 @@ function fastReveal(state: GameState, now: number, rng: () => number): GameState
   return finishDay(next, now, rng);
 }
 
+/**
+ * 게임 중에 나가기: 그 사람은 방에서 완전히 빠진다(자리·표·물음표·밤 선택 모두 지운다).
+ * 정체는 공개하지 않는다. 빠진 뒤 승패가 갈리면 바로 끝내고, 나간 사람이 걸린 지령은 새로 만든다.
+ */
+export function leaveGame(state: GameState, seat: number, now: number, rng: () => number): GameState {
+  if (state.public.phase === 'lobby') return releaseSeat(state, seat);
+  const row = state.public.seats[seat];
+  if (!row?.joined) return state;
+  const next = clone(state);
+  const name = seatName(next, seat);
+  const gone = next.public.seats[seat];
+  gone.joined = false;
+  gone.alive = false;
+  gone.ready = false;
+  gone.deadRole = null;
+  next.seatTokens[seat] = null;
+  next.secret.votes[seat] = null;
+  if (next.secret.picks) next.secret.picks[seat] = null;
+  if (next.secret.acks) next.secret.acks[seat] = null;
+  if (Array.isArray(next.secret.suspects)) {
+    next.secret.suspects[seat] = null;
+    next.secret.suspects = next.secret.suspects.map((target) => (target === seat ? null : target));
+  }
+  if (next.public.nextReady) next.public.nextReady[seat] = false;
+  next.public.leftNote = { name, at: now };
+  refreshRoster(next);
+  if (next.public.phase !== 'ended') {
+    const win = evaluateWinner(next);
+    if (win) return enterEnded(next, win, now);
+    refreshDirective(next, rng, next.public.phase === 'night');
+  }
+  return next;
+}
+
 /** 죽은 사람은 정체를 공개한다(탁자 카드와 안내 문구). */
 function markDead(state: GameState, seat: number) {
   const row = state.public.seats[seat];
@@ -1081,13 +1117,41 @@ function judgeDirective(state: GameState) {
   if (!success) {
     state.secret.failCount += 1;
     state.secret.rouletteArmed = true;
+    if (state.secret.failCount % 2 === 0) state.secret.rouletteDue = true;
   }
 }
 
+/** 밤 지목 지령인지(밤이 끝날 때 판정한다). */
+function isNightOrder(kind: string): boolean {
+  return (NIGHT_DIRECTIVE_KINDS as readonly string[]).includes(kind);
+}
+
+/**
+ * 죽거나 나간 사람이 걸린 지령은 두지 않는다.
+ * 대상 중 한 명이라도 살아 있지 않으면 산 사람만으로 낮 지령을 새로 만든다.
+ */
+function refreshDirective(state: GameState, rng: () => number, withNight: boolean) {
+  const order = state.secret.directive;
+  if (!order || order.status !== 'pending') return;
+  const alive = new Set(livingIndexes(state));
+  const ids = Array.isArray(order.targetIds) ? order.targetIds : [];
+  if (ids.every((seat) => alive.has(seat))) return;
+  state.secret.directive = createDirective(state, rng, withNight && isNightOrder(order.kind));
+}
+
+/** 밤이 끝나면 밤 지령은 바로 판정하고, 낮에는 산 사람만 걸린 새 지령을 내린다. */
+function settleNightOrder(state: GameState, rng: () => number) {
+  const order = state.secret.directive;
+  if (order && order.status === 'pending' && isNightOrder(order.kind)) {
+    judgeDirective(state);
+    state.secret.directive = createDirective(state, rng, false);
+    return;
+  }
+  refreshDirective(state, rng, false);
+}
+
 function shouldRoulette(state: GameState): boolean {
-  if (!state.secret.rouletteArmed) return false;
-  if (state.secret.directive?.status !== 'fail') return false;
-  if (state.secret.failCount <= 0 || state.secret.failCount % 2 !== 0) return false;
+  if (!state.secret.rouletteDue) return false;
   return livingMafia(state).length > 0;
 }
 
@@ -1120,6 +1184,7 @@ function beginRoulette(state: GameState, now: number, rng: () => number): GameSt
   state.secret.rouletteVictim = victim;
   state.secret.rouletteStep = 0;
   state.secret.rouletteArmed = false;
+  state.secret.rouletteDue = false;
   state.secret.beatAt = now + ROULETTE_SPIN_MS;
   state.public.phase = 'roulette';
   state.public.phaseEndsAt = null;
