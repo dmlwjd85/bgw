@@ -39,7 +39,8 @@ export interface PlayerHandle {
   setReady(ready: boolean): void;
   /** 낮·투표에서 다른 자리를 찍어 의심 표시를 켜거나 끈다. */
   setSuspect(target: number): void;
-  leave(): void;
+  /** 나가기 요청을 보낸다. 보내기가 끝나면(또는 실패하면) 끝난다. */
+  leave(): Promise<void>;
   submit(action: PlayerAction): void;
   onPublic(cb: (state: PublicState | null) => void): () => void;
   onSecret(cb: (view: SecretView) => void): () => void;

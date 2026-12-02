@@ -33,7 +33,9 @@ import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
 
 export const GAME_LEAVE_CONFIRM = '게임에서 나갈까요? 내 자리는 AI가 이어서 하고, 나는 처음 화면으로 돌아갑니다.';
-export const LEAVE_CONFIRM = '이 자리를 비우고 나가시겠어요? 다른 친구가 앉을 수 있습니다.';
+export const LEAVE_CONFIRM = '이 방에서 나갈까요? 내 자리는 비워지고, 나는 처음 화면으로 돌아갑니다.';
+/** 방장 기기가 응답하지 않아도 이 시간이 지나면 그냥 나간다. */
+export const LEAVE_WAIT_MS = 1500;
 
 export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean): () => void {
   const ident = tabIdentity();
@@ -159,6 +161,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
   /** 직업 카드를 뒤집었는지(게임마다 처음엔 뒷면). */
   let roleFlipped = '';
+  /** 나가기 확인 팝업: null이면 닫힘, 'ask'이면 묻는 중, 'going'이면 나가는 중. */
+  let leaveStep: null | 'ask' | 'going' = null;
   /** X로 접어 둔 밤 화면·개표 팝업(그날 번호). */
   let nightHidden = -1;
   let revealHidden = -1;
@@ -312,8 +316,18 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
-    if (target.dataset.act === 'leave-game') {
-      leaveGame();
+    if ((target.dataset.act === 'leave-game' || target.dataset.act === 'leave') && !inHostSlot) {
+      if (leaveStep !== 'going') leaveStep = 'ask';
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'leave-no') {
+      if (leaveStep === 'ask') leaveStep = null;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'leave-yes') {
+      void exitRoom();
       return;
     }
     if (target.dataset.act === 'log-toggle') {
@@ -376,10 +390,6 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'ready-off') {
       player.setReady(false);
-      return;
-    }
-    if (target.dataset.act === 'leave') {
-      requestLeave();
       return;
     }
     if (busy || face === 'board' || covered) return;
@@ -734,23 +744,42 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     draw();
   }
 
-  /** 게임 중 나가기: 내 자리는 AI가 이어서 하고, 나는 처음 화면으로. */
-  function leaveGame() {
-    if (!self?.joined || !pub || pub.phase === 'lobby') return;
-    if (typeof window.confirm === 'function' && !window.confirm(GAME_LEAVE_CONFIRM)) return;
-    player.leave();
+  /**
+   * 나가기: 어디서 누르든 무조건 이 방에서 빠져나와 처음 화면으로 간다.
+   * 자리에 앉아 있었다면 나가기 요청을 보내고(게임 중이면 AI가 이어서 하고, 대기실이면 자리가 비워진다),
+   * 방장 기기가 응답하지 않아도 잠깐만 기다린 뒤 나간다. 다시 자동으로 들어오지 않게 저장한 자리도 지운다.
+   */
+  async function exitRoom() {
+    if (leaveStep === 'going') return;
+    leaveStep = 'going';
+    draw();
+    if (self?.joined) {
+      await Promise.race([player.leave().catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, LEAVE_WAIT_MS))]);
+    }
     forgetSeat();
-    window.setTimeout(() => {
-      location.href = `${location.pathname}`;
-    }, 400);
+    try {
+      markRoleSeen('');
+    } catch {
+      /* 저장소를 못 써도 나간다 */
+    }
+    location.replace(location.pathname);
   }
 
-  function requestLeave() {
-    if (!self?.joined || pub?.phase !== 'lobby') return;
-    if (typeof window.confirm === 'function' && !window.confirm(LEAVE_CONFIRM)) return;
-    notice = '자리를 비우는 중…';
-    player.leave();
-    draw();
+  /** 나가기 확인. 브라우저 기본 확인 창은 앱 안 브라우저에서 막힐 수 있어 화면 안 팝업으로 묻는다. */
+  function leaveConfirmHtml(): string {
+    if (!leaveStep) return '';
+    const inGame = !!self?.joined && !!pub && pub.phase !== 'lobby';
+    const text = inGame ? GAME_LEAVE_CONFIRM : LEAVE_CONFIRM;
+    if (leaveStep === 'going') {
+      return `<div id="pop-leave" class="notice-veil tone-calm" role="alertdialog" aria-modal="true" data-leave-confirm>
+        <div class="notice-card"><p class="nt-title">나가는 중…</p><p class="nt-line">곧 처음 화면으로 돌아갑니다.</p></div></div>`;
+    }
+    return `<div id="pop-leave" class="notice-veil tone-calm" role="alertdialog" aria-modal="true" data-leave-confirm>
+      <div class="notice-card"><button type="button" class="pop-x" data-act="leave-no" aria-label="닫기">✕</button>
+      <p class="nt-title">방에서 나갈까요?</p>
+      <p class="nt-line">${esc(text)}</p>
+      <div class="leave-row"><button type="button" class="primary big" data-act="leave-yes">나가기</button>
+      <button type="button" class="big" data-act="leave-no">취소</button></div></div></div>`;
   }
 
   function draw() {
@@ -763,7 +792,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const key = sceneKey(pub);
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1385,7 +1414,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       .join('');
     return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>자리 고르기</h1></header>
       <div class="seat-grid">${seats}</div>
-      ${note()}`;
+      ${note()}
+      ${leaveButton()}`;
   }
 
   function cover(): string {
@@ -1574,6 +1604,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <ul class="log">${nights || '<li>아직 없습니다.</li>'}</ul>
       ${orders ? `<h2>판정된 지령</h2><ul class="log">${orders}</ul>` : ''}
       ${pub?.phase === 'ended' ? guessBoardHtml(pub, self?.seat ?? -1) : ''}
+      ${leaveButton()}
     </section>`;
   }
 
@@ -1595,7 +1626,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function leaveButton(): string {
-    return `<button type="button" data-act="leave">나가기</button>`;
+    // 방장이 참가하는 칸에서는 숨긴다(방장은 방장 메뉴의 '방 나가기'로 방을 닫는다).
+    if (inHostSlot) return '';
+    return `<button type="button" class="leave-game" data-act="leave">나가기</button>`;
   }
 
   function iconPicker(): string {

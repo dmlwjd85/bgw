@@ -1557,3 +1557,6 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 .notice-card .nt-title { padding: 0 40px; }
 .tone-boss .notice-card > .pop-x { top: 8px; right: 8px; }
 .tone-boss .bl-from { padding-right: 44px; }
+/* 나가기 확인 팝업 */
+.leave-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.leave-row .big { min-height: 52px; }

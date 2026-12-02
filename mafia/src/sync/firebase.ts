@@ -796,13 +796,13 @@ export class FirebasePlayer implements PlayerHandle {
     });
   }
 
-  leave(): void {
-    if (!this.code || !this.uid) return;
-    void set(ref(this.db, `mafiaRooms/${this.code}/leaveRequests/${this.uid}`), {
+  leave(): Promise<void> {
+    if (!this.code || !this.uid) return Promise.resolve();
+    return set(ref(this.db, `mafiaRooms/${this.code}/leaveRequests/${this.uid}`), {
       token: this.token,
       at: Date.now(),
     }).catch(() => {
-      for (const cb of this.noticeCb) cb('나가기를 보내지 못했습니다. 데이터베이스 규칙을 확인하세요.');
+      /* 보내지 못해도 나는 나간다(방장이 자리를 정리하지 못할 뿐). */
     });
   }
 
