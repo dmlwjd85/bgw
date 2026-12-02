@@ -1693,7 +1693,10 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
   background: #2a1a2c; color: #f6ead9; border: 2px solid #6d4a66; cursor: pointer; word-break: keep-all; overflow-wrap: anywhere;
 }
 .say-opt em { font-style: normal; font-size: 0.68rem; padding: 0.05rem 0.35rem; margin-right: 0.35rem; background: #7a3148; color: #fff; white-space: nowrap; vertical-align: 0.08em; }
-.say-opt:hover:not(:disabled), .say-opt:focus-visible { border-color: #ffd98a; background: #3a2238; }
+/* 휴대폰은 누른 뒤에도 hover가 남아 한 대사만 색이 달라 보이므로, 마우스가 있는 기기에서만 칠한다. */
+@media (hover: hover) { .say-opt:hover:not(:disabled) { border-color: #ffd98a; background: #3a2238; } }
+.say-opt:focus { outline: none; }
+.say-opt:focus-visible { outline: 3px solid #ffd98a; outline-offset: 1px; }
 .say-opt:active:not(:disabled) { transform: translateY(1px); }
 .say-opt:disabled { opacity: 0.45; cursor: default; }
 .say-bar.is-wait h3 small { color: #ff9c8a; }

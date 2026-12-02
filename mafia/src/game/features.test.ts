@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addBot, runBots } from './bots';
-import { applyHumanSay } from './chat';
+import { addBot, runBots, SILENCE_MS, SILENCE_STEP } from './bots';
+import { applyHumanSay, sayOptions } from './chat';
 import { applyPlayerAction, buildPrivate, createRoom, joinSeat, setConfig, setSeatReady, startGame, tick, TRUST_START } from './engine';
 import type { GameState, RoomConfig } from './types';
 
@@ -51,6 +51,44 @@ describe('신뢰도 게이지', () => {
     const trust = state.public.trust?.[0] ?? -1;
     expect(trust).toBeLessThan(TRUST_START);
     expect(trust).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('흐름에 어긋나는 대사와 침묵', () => {
+  it('대사 셋 중 하나는 흐름에 어긋나 고르면 신뢰도가 깎인다', () => {
+    const g = room(11, {});
+    runUntil(g, (s) => s.public.phase === 'day');
+    let state = g.state;
+    let now = g.now;
+    let checked = 0;
+    for (let round = 0; round < 12; round++) {
+      now += 6000;
+      const opts = sayOptions(state.public, 0);
+      if (opts.length < 3) continue;
+      const before = state.public.trust?.[0] ?? TRUST_START;
+      const deltas = opts.map((opt) => (applyHumanSay(state, 0, opt, now).state.public.trust?.[0] ?? TRUST_START) - before);
+      expect(deltas.filter((d) => d < 0).length).toBeGreaterThanOrEqual(1);
+      checked++;
+      // 다음 판을 위해 손해 없는 말을 하나 골라 대화를 이어 간다.
+      const good = opts[deltas.findIndex((d) => d >= 0)] ?? opts[0];
+      state = applyHumanSay(state, 0, good, now).state;
+      for (let k = 0; k < 8; k++) {
+        now += 250;
+        state = runBots(tick(state, now, g.rng), now, g.rng);
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
+
+  it('낮에 말없이 시간이 지나면 신뢰도가 조금씩 깎인다', () => {
+    const g = room(13, {});
+    runUntil(g, (s) => s.public.phase === 'day');
+    g.state.public.trust![0] = 50;
+    const start = g.now;
+    runUntil(g, (s) => s.public.phase !== 'day' || g.now - start > SILENCE_MS * 3 + 22_000);
+    const trust = g.state.public.trust?.[0] ?? 50;
+    if (g.state.public.phase === 'day') expect(trust).toBeLessThanOrEqual(50 - SILENCE_STEP * 2);
+    else expect(trust).toBeLessThan(50);
   });
 });
 

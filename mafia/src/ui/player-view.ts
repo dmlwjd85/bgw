@@ -472,6 +472,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       saidAt = Date.now();
       sayKey = '';
       player.say({ kind: opt.kind, to: opt.to, about: opt.about, n: opt.n });
+      target.blur();
       tapFeedback();
       draw();
       return;

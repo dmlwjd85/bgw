@@ -19,6 +19,7 @@ import {
   setSeatReady,
   talkSpeedOf,
   TRUST_START,
+  FIRST_DAY_EXTRA_MS,
 } from './engine';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
 import { CASE, reasonShort } from './bot-lines-case';
@@ -1353,11 +1354,39 @@ function refreshHints(state: GameState, now: number): GameState {
   return { ...state, secret: { ...state.secret, sayHints: rows, sayHintsAt: size } };
 }
 
+/** 낮 토론에서 이만큼 말이 없으면 신뢰도가 조금 깎인다. */
+export const SILENCE_MS = 25000;
+export const SILENCE_STEP = 3;
+
+/** 사람이 낮 토론에서 오래 말하지 않으면 신뢰도를 깎는다(25초마다 −3). */
+export function silenceDecay(state: GameState, now: number): GameState {
+  const pub = state.public;
+  if (pub.phase !== 'day' || pub.phaseEndsAt == null || !pub.phaseDurationMs) return state;
+  // 첫 낮은 직업 카드를 보는 시간이 더 있으므로 그만큼 늦게 센다.
+  const dayStart = pub.phaseEndsAt - pub.phaseDurationMs + (pub.day <= 1 ? FIRST_DAY_EXTRA_MS : 0);
+  const today = (pub.botTalk ?? []).filter((line) => line.key === `day:${pub.day}`);
+  let trust: number[] | null = null;
+  let quiet: number[] | null = null;
+  pub.seats.forEach((row, seat) => {
+    if (!row.joined || !row.alive || isBotSeat(state, seat)) return;
+    const said = [...today].reverse().find((line) => line.seat === seat)?.at ?? 0;
+    const base = Math.max(dayStart, said, (quiet ?? state.secret.quiet ?? [])[seat] ?? 0);
+    const periods = Math.floor((now - base) / SILENCE_MS);
+    if (periods < 1) return;
+    trust ??= [...(pub.trust ?? Array(15).fill(TRUST_START))];
+    quiet ??= [...(state.secret.quiet ?? Array(15).fill(0))];
+    trust[seat] = Math.max(0, (trust[seat] ?? TRUST_START) - SILENCE_STEP * periods);
+    quiet[seat] = base + periods * SILENCE_MS;
+  });
+  if (!trust || !quiet) return state;
+  return { ...state, public: { ...pub, trust }, secret: { ...state.secret, quiet } };
+}
+
 /** 틱마다 부른다. 바뀐 것이 없으면 같은 객체를 돌려준다. */
 export function runBots(state: GameState, now: number, rng: () => number = Math.random): GameState {
   const bots = botSeats(state);
   if (!bots.length) return state;
-  let next = refreshHints(noteFacts(state), now);
+  let next = silenceDecay(refreshHints(noteFacts(state), now), now);
   const phase = next.public.phase;
   // 대사 빠르기: 말을 꺼낼 확률·간격·대답까지의 뜸을 함께 바꾼다.
   const talkSpeed = talkSpeedOf(next.public.config);

@@ -134,6 +134,7 @@ export function hydrateGameState(state: GameState): GameState {
   if (secret.botMemo !== undefined) secret.botMemo = asHistory(secret.botMemo, []);
   if (secret.highlights !== undefined) secret.highlights = asHistory(secret.highlights, []);
   if (secret.lovers) secret.lovers = asHistory<number>(secret.lovers, []);
+  if (secret.quiet) secret.quiet = padList(secret.quiet, SEAT_COUNT, 0);
   if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
   if (state.public.replay) state.public.replay = asHistory(state.public.replay, []);
   if (secret.lastBallots) secret.lastBallots.targets = padList(asHistory<number>(secret.lastBallots.targets, []), SEAT_COUNT, -2);
@@ -658,6 +659,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   const town = joined.filter((seat) => next.secret.roles[seat] !== 'mafia');
   next.secret.lovers = next.public.config.lovers && town.length >= 4 && joined.length >= 6 ? shuffle(town, rng).slice(0, 2) : null;
   next.secret.lawyerUsed = false;
+  next.secret.quiet = [];
   next.secret.defense = null;
   next.secret.highlights = [];
   next.public.defense = null;
