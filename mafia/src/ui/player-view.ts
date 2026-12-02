@@ -1020,7 +1020,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
       <img src="${seatIcon(seat, index)}" alt="">
       <span>${esc(seat.name)}</span>
-      ${gone ? '<small>떠남</small>' : ''}
+      ${gone ? (seat.deadRole ? `<small class="dead-role role-${seat.deadRole}">${esc(roleDef(seat.deadRole).name)}</small>` : '<small>떠남</small>') : ''}
     </button>`;
   }
 
@@ -1123,7 +1123,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const art = `style="--omen-art:url('${ART.omenNight}')"`;
     const head = `<header class="nv-head">
         <p class="nv-scary">마피아가 희생자를 물색하고 있습니다…</p>
-        <p class="nv-sub">고개를 들지 마세요. 밤이 끝날 때까지 화면만 보세요.</p>
+        <p class="nv-sub">고개를 들지 마세요. 누군가와 눈이 마주치면 의심 받을 수 있습니다….</p>
         <em class="nv-clock"><span data-clock></span>초</em>
       </header>`;
     if (!self.alive || self.spectate) {
@@ -1164,7 +1164,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const order = role === 'mafia' ? bossLetter(false) : '';
     const bottom = done
       ? `${self.nightCard ? phaseCard(self.nightCard, 'night') : ''}
-         <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>고개를 들지 말고 그대로 화면을 보세요.</p>`
+         <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>고개를 들지 마세요. 누군가와 눈이 마주치면 의심 받을 수 있습니다….</p>`
       : `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '한 명을 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · 확인`}</button>`;
     return `<div id="pop-night-${pub.day}" class="night-veil" ${art} data-night-modal role="dialog" aria-modal="true">
       <button type="button" class="pop-x" data-act="night-hide" aria-label="닫기">✕</button>

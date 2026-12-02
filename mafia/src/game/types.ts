@@ -36,6 +36,8 @@ export interface SeatPublic {
   icon: number;
   /** 대기실에서 학생이 시작해도 된다고 표시했는지. 게임이 시작되면 보지 않는다. */
   ready: boolean;
+  /** 죽은 뒤 공개된 정체. 살아 있으면 없다. */
+  deadRole?: RoleId | null;
 }
 
 export interface RoomConfig {
