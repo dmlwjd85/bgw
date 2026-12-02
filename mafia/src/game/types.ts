@@ -160,6 +160,8 @@ export interface BotLine {
   why?: string;
   /** 말 속에서 다룬 제3의 자리(누구를 감쌌는지 등). */
   about?: number;
+  /** 결정적 지적(이의 제기). 화면에 "잠깐!" 같은 한마디가 찍힌다. */
+  obj?: string;
 }
 
 /**
@@ -240,6 +242,10 @@ export interface SecretState {
   suspects: (number | null)[];
   /** AI 대화의 사건 기록(추리 근거). */
   botMemo?: BotMemo[];
+  /** 사람 참가자마다 지금 짚을 수 있는 결정적 단서(낮 토론 대사 선택지에 몰래 섞는다). */
+  sayHints?: Array<{ seat: number; code: string; to: number; x: number; y?: number }>;
+  /** sayHints를 계산할 때의 대화 길이(다시 계산할지 정한다). */
+  sayHintsAt?: number;
   /** 가장 최근 투표의 표. targets[자리] = 찍은 자리(-1 기권, -2 안 냄). 본인을 찍은 사람만 본인에게 알린다. */
   lastBallots?: { day: number; targets: number[] } | null;
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
@@ -326,6 +332,8 @@ export interface PrivateState {
   /** 내가 낮에 찍은 자리. 남에게는 안 보이고, 화면 강조에만 쓴다. */
   suspect: number | null;
   vote: number | null;
+  /** 지금 짚을 수 있는 결정적 단서. 대사 선택지 하나로 몰래 섞인다. */
+  sayHint?: { code: string; to: number; x: number; y?: number } | null;
   /** 지난 투표에서 나를 찍은 사람들(나만 본다). */
   votedBy?: { day: number; names: string[] } | null;
 }

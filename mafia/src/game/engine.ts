@@ -1445,12 +1445,15 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
       : null;
   const vote = state.secret.votes[seat];
   const canSeeSuspect = alive && canMarkSuspect(state.public.phase);
+  const hintRow = state.public.phase === 'day' && alive ? asHistory<NonNullable<SecretState['sayHints']>[number]>(state.secret.sayHints, []).find((row) => row?.seat === seat) : undefined;
+  const sayHint = hintRow ? { code: hintRow.code, to: hintRow.to, x: hintRow.x, ...(hintRow.y != null ? { y: hintRow.y } : {}) } : null;
   const ballots = state.secret.lastBallots;
   const votedBy =
     ballots && state.public.phase !== 'vote' && state.public.phase !== 'reveal' && state.public.phase !== 'lobby'
       ? { day: ballots.day, names: ballots.targets.map((t, i) => (t === seat && i !== seat ? seatName(state, i) : null)).filter((n): n is string => n != null) }
       : null;
   return {
+    sayHint,
     votedBy,
     seat,
     joined: state.public.seats[seat]?.joined === true,
