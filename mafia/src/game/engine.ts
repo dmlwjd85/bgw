@@ -131,6 +131,7 @@ export function hydrateGameState(state: GameState): GameState {
   secret.investigations = asHistory(secret.investigations, []);
   secret.guessLog = asHistory(secret.guessLog, []);
   if (secret.botMemo !== undefined) secret.botMemo = asHistory(secret.botMemo, []);
+  if (secret.lastBallots) secret.lastBallots.targets = padList(asHistory<number>(secret.lastBallots.targets, []), SEAT_COUNT, -2);
   state.seatTokens = padList(state.seatTokens, SEAT_COUNT, null);
   const seats = padList(state.public.seats, SEAT_COUNT, fallbackSeat);
   state.public.seats = seats.map((row, index) => normalizeSeat(row, index));
@@ -343,12 +344,32 @@ export interface ConfigPatch {
   police?: number;
   doctor?: number;
   rolesCustom?: boolean;
+  talkSpeed?: number;
+}
+
+/** AI 대사 빠르기 단계. */
+export const TALK_SPEEDS = [0.5, 0.8, 1, 1.2, 1.5] as const;
+
+export function talkSpeedOf(config: { talkSpeed?: number } | null | undefined): number {
+  const v = config?.talkSpeed;
+  return typeof v === 'number' && (TALK_SPEEDS as readonly number[]).includes(v) ? v : 1;
 }
 
 export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
+  // 대사 빠르기는 게임 중에도 바꿀 수 있다.
+  if (patch.talkSpeed != null) {
+    const speed = (TALK_SPEEDS as readonly number[]).includes(patch.talkSpeed) ? patch.talkSpeed : 1;
+    const only = Object.keys(patch).every((key) => key === 'talkSpeed');
+    if (only || state.public.phase !== 'lobby') {
+      const next = clone(state);
+      next.public.config.talkSpeed = speed;
+      return { state: next };
+    }
+  }
   if (state.public.phase !== 'lobby') return { state, error: '대기실에서만 설정을 바꿉니다.' };
   const next = clone(state);
   const config = next.public.config;
+  if (patch.talkSpeed != null) config.talkSpeed = (TALK_SPEEDS as readonly number[]).includes(patch.talkSpeed) ? patch.talkSpeed : 1;
   if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
   if (patch.nightStepSeconds != null) {
     config.nightStepSeconds = clampInt(patch.nightStepSeconds, LIMITS.night.min, LIMITS.night.max, config.nightStepSeconds);
@@ -1116,6 +1137,11 @@ export function identityLine(state: GameState, seat: number): string {
 function finishDay(state: GameState, now: number, rng: () => number): GameState {
   // 지령은 투표로 누군가 떠나기 전에 판정한다. 낮에 살아 있던 마피아 전원을 기준으로 본다.
   judgeDirective(state);
+  // 누가 나를 찍었는지는 본인에게만 알린다(공개 보드에는 숫자만).
+  state.secret.lastBallots = {
+    day: state.public.day,
+    targets: Array.from({ length: SEAT_COUNT }, (_, seat) => state.secret.votes[seat]?.target ?? -2),
+  };
   const counts = countsFrom(
     state.secret.votes.filter((vote): vote is VoteBallot => vote != null && vote.target >= 0).map((vote) => vote.target),
   );
@@ -1419,7 +1445,13 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
       : null;
   const vote = state.secret.votes[seat];
   const canSeeSuspect = alive && canMarkSuspect(state.public.phase);
+  const ballots = state.secret.lastBallots;
+  const votedBy =
+    ballots && state.public.phase !== 'vote' && state.public.phase !== 'reveal' && state.public.phase !== 'lobby'
+      ? { day: ballots.day, names: ballots.targets.map((t, i) => (t === seat && i !== seat ? seatName(state, i) : null)).filter((n): n is string => n != null) }
+      : null;
   return {
+    votedBy,
     seat,
     joined: state.public.seats[seat]?.joined === true,
     role: state.public.phase === 'lobby' ? null : role,

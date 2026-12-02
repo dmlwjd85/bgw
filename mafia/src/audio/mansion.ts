@@ -3,11 +3,11 @@
 export const GUNSHOT_URL = `${import.meta.env.BASE_URL}sfx/gunshot.mp3`;
 
 /** Gemini로 만든 효과음(실제 녹음처럼 들리는 소리). 파일 이름 = sfx/<이름>.mp3 */
-export type SfxName = 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind' | 'slam';
+export type SfxName = 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind' | 'slam' | 'giggle' | 'paper';
 /** 장전 소리 파일에서 두 번째 딸깍까지의 길이. 그 직후에 총이 울린다. */
 export const RELOAD_LEAD_MS = 1450;
 
-export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind', 'slam'];
+export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind', 'slam', 'giggle', 'paper'];
 
 /** 밤에 문·구둣발 소리가 한 바퀴 도는 길이(ms). 밤 화면 뒤 장면도 이 박자로 넘어간다. */
 export const PROWL_ROUND_MS = 10000;

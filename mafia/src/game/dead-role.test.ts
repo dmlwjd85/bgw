@@ -37,3 +37,31 @@ describe('죽은 사람의 정체 공개', () => {
     expect(state.public.seats[target].alive).toBe(false);
   });
 });
+
+describe('나를 찍은 사람', () => {
+  it('투표가 끝나면 나를 찍은 사람의 이름이 나에게만 간다', async () => {
+    const { buildPrivate } = await import('./engine');
+    let state = skipPhase(room(), 1_000_000, zero);
+    const target = 2;
+    for (const seat of [0, 1, 3]) state = applyPlayerAction(state, { type: 'vote', seat, target }, 1_000_500).state;
+    state = applyPlayerAction(state, { type: 'vote', seat: 4, target: 5 }, 1_000_500).state;
+    state = skipPhase(skipPhase(state, 1_001_000, zero), 1_002_000, zero);
+    const mine = buildPrivate(state, target).votedBy;
+    expect(mine?.names).toEqual(['학생1', '학생2', '학생4']);
+    expect(buildPrivate(state, 5).votedBy?.names).toEqual(['학생5']);
+    expect(buildPrivate(state, 6).votedBy?.names).toEqual([]);
+  });
+});
+
+describe('AI 대사 속도', () => {
+  it('0.5~1.5배만 받고, 게임 중에도 바꿀 수 있다', async () => {
+    const { setConfig, talkSpeedOf } = await import('./engine');
+    const state = room();
+    expect(state.public.phase).not.toBe('lobby');
+    const fast = setConfig(state, { talkSpeed: 1.5 });
+    expect(fast.error).toBeUndefined();
+    expect(talkSpeedOf(fast.state.public.config)).toBe(1.5);
+    expect(talkSpeedOf(setConfig(state, { talkSpeed: 3 }).state.public.config)).toBe(1);
+    expect(setConfig(state, { daySeconds: 60 }).error).toBeTruthy();
+  });
+});
