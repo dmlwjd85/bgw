@@ -163,18 +163,18 @@ export function sayOptions(
     if (picks.length < 3 && !picks.some((p) => p.kind === kind && p.to === to && p.about === about)) picks.push({ kind, to, about, n: (salt + picks.length * 3) % 8 });
   };
   const hit = [...today].reverse().find((line) => line.to === seat && line.seat !== seat && line.at > mineLastAt && (HIT_TAGS.includes(line.tag ?? '') || line.tag === 'ask'));
+  const attacked = hit && hit.tag !== 'ask' && alive(hit.seat);
   // 경찰: 아직 말하지 않은 조사 결과.
   const inv = extra.inv && alive(extra.inv.target) ? extra.inv : null;
   const told = inv && today.some((line) => line.seat === seat && line.to === inv.target && (line.tag === 'police-mafia' || line.tag === 'police-clear'));
   if (inv && !told) add(inv.mafia ? 'police-mafia' : 'police-clear', inv.target);
-  if (hit && hit.tag !== 'ask' && alive(hit.seat)) {
+  if (attacked) {
     add('defend', hit.seat);
     add('counter', hit.seat);
     add('self');
   } else if (hit) {
     add('accuse', t1);
     add('accuse', t2);
-    add('unsure');
   } else {
     const lastAcc = [...today].reverse().find((line) => line.seat !== seat && line.to != null && line.to !== seat && HIT_TAGS.includes(line.tag ?? '') && alive(line.to) && alive(line.seat));
     if (lastAcc?.to != null && lastAcc.at > mineLastAt) {
@@ -189,19 +189,42 @@ export function sayOptions(
   }
   add('accuse', t1);
   add('ask', t2);
-  add('unsure');
+  add('accuse', t2);
   // 결정적 지적 하나를 몰래 섞는다. 자리는 그때그때 달라 어느 것인지 티가 나지 않는다.
   const hint = extra.hint && alive(extra.hint.to) ? extra.hint : null;
   const code = hint ? (HINT_CODES as readonly string[]).indexOf(hint.code) : -1;
   const said = hint && today.some((line) => line.seat === seat && line.to === hint.to && line.at > mineLastAt - 1 && line.tag === 'accuse');
-  if (hint && code >= 0 && !said && !(hit && hit.tag !== 'ask')) {
+  if (hint && code >= 0 && !said && !attacked) {
     const object: SayPick = { kind: 'object', to: hint.to, about: hint.x >= 0 && hint.x !== hint.to ? hint.x : -1, n: code };
-    picks.splice(Math.min(2, (salt + pub.day) % 3), 0, object);
-    picks.length = Math.min(picks.length, 3);
+    picks.splice(Math.min(1, (salt + pub.day) % 2), 0, object);
   }
+  // 셋 중 하나는 지금 흐름과 어긋나는 말이다(고르면 신뢰도가 깎인다). 자리와 모양은 그때그때 바뀐다.
+  picks.length = Math.min(picks.length, 2);
+  const off = offPick(pub, seat, others, counts, attacked ? 'hit' : hit ? 'asked' : 'free', hit?.seat ?? -1, salt);
+  const offOk = !picks.some((p) => p.kind === off.kind && p.to === off.to) ? off : { kind: 'unsure' as const, to: -1, about: -1, n: 0 };
+  picks.splice((salt * 7 + pub.day * 2 + seat) % (picks.length + 1), 0, { ...offOk, n: (salt + 5) % 8 });
   return picks
     .map((pick) => ({ ...pick, text: sayText(pub, pick, pick.kind === 'object' ? hint?.y : undefined), label: LABEL[pick.kind] }))
     .filter((opt) => opt.text);
+}
+
+/**
+ * 흐름에서 벗어난 말 하나. 지목당했을 때 "모르겠다", 질문받았을 때 되묻기,
+ * 아무도 나를 찍지 않았는데 뜬금없이 "저 시민이에요", 의심받는 사람을 덮어놓고 믿기.
+ */
+function offPick(pub: PublicState, seat: number, others: number[], counts: number[], mode: 'hit' | 'asked' | 'free', from: number, salt: number): SayPick {
+  const base = { about: -1, n: 0 };
+  if (mode === 'hit') return { kind: 'unsure', to: -1, ...base };
+  if (mode === 'asked') return salt % 2 && from >= 0 ? { kind: 'ask', to: from, ...base } : { kind: 'unsure', to: -1, ...base };
+  const top = [...others].sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))[0];
+  const pool: SayPick[] = [
+    { kind: 'unsure', to: -1, ...base },
+    { kind: 'self', to: -1, ...base },
+  ];
+  if (top != null && (counts[top] ?? 0) >= 1) pool.push({ kind: 'trust', to: top, ...base });
+  void pub;
+  void seat;
+  return pool[salt % pool.length];
 }
 
 /** 내가 마지막으로 말한 뒤 지난 시간으로, 다시 말할 수 있을 때까지 남은 ms. */
@@ -312,7 +335,9 @@ export function scoreSay(state: GameState, seat: number, pick: SayPick, out: Tal
     if (asked && pick.kind === 'ask') return 0.5;
     return justDefended ? 1.5 : 1;
   }
-  if (pick.kind === 'doubt' || pick.kind === 'trust') return basis(pick.about >= 0 ? pick.about : to) ? 0.5 : 1;
+  if (pick.kind === 'doubt') return basis(pick.about >= 0 ? pick.about : to) ? 0.5 : 1;
+  // 의심이 쌓이기 시작한 사람을 근거 없이 덮어놓고 믿는 것은 흐름과 어긋난다.
+  if (pick.kind === 'trust') return to >= 0 && ((pub.suspectCounts?.[to] ?? 0) >= 1 || basis(to)) ? 0.5 : 1;
   if (asked) return pick.kind === 'unsure' ? 0 : 0.5;
   void now;
   return pick.kind === 'unsure' || pick.kind === 'self' ? 0.5 : 1;

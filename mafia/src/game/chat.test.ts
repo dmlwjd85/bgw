@@ -82,7 +82,7 @@ describe('사람의 낮 토론 채팅', () => {
     const pub = structuredClone(state.public);
     pub.botTalk.push({ seat: 2, to: 0, tag: 'accuse', text: '나 님이 수상해요.', at: now + 1, key: `day:${pub.day}` });
     const kinds = sayOptions(pub, 0).map((opt) => opt.kind);
-    expect(kinds).toEqual(['defend', 'counter', 'self']);
+    expect([...kinds].sort()).toEqual(['counter', 'defend', 'unsure']);
   });
 
   it('조사 결과는 진짜 경찰만, 실제 결과대로만 말할 수 있다', () => {

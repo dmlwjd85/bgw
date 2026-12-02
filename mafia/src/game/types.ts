@@ -270,6 +270,8 @@ export interface SecretState {
   sayHints?: Array<{ seat: number; code: string; to: number; x: number; y?: number }>;
   /** sayHints를 계산할 때의 대화 길이(다시 계산할지 정한다). */
   sayHintsAt?: number;
+  /** 말없이 지난 시간을 어디까지 셌는지(자리별 시각). 침묵하면 신뢰도가 서서히 깎인다. */
+  quiet?: number[];
   /** 연인 두 자리. */
   lovers?: number[] | null;
   /** 변호사가 최후의 변론을 이미 썼는지. */
