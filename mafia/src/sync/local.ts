@@ -511,9 +511,9 @@ export class LocalPlayer implements PlayerHandle {
     this.channel.postMessage({ kind: 'suspect', code: this.code, token: this.token, target } satisfies LocalMessage);
   }
 
-  leave(): void {
-    if (!this.code) return;
-    this.channel.postMessage({ kind: 'leave', code: this.code, token: this.token } satisfies LocalMessage);
+  leave(): Promise<void> {
+    if (this.code) this.channel.postMessage({ kind: 'leave', code: this.code, token: this.token } satisfies LocalMessage);
+    return Promise.resolve();
   }
 
   onPublic(cb: (state: import('../game/types').PublicState | null) => void): () => void {
