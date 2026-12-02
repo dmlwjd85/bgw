@@ -10,7 +10,7 @@ export interface RoleDef {
   id: RoleId;
   name: string;
   team: TeamId;
-  /** 밤 지목이 판정에 쓰이는가. 주민은 같은 화면을 쓰지만 결과는 무시한다. */
+  /** 밤 지목이 판정에 쓰이는가. 시민은 같은 화면을 쓰지만 결과는 무시한다. */
   wakesAtNight: boolean;
   blurb: string;
 }
@@ -39,10 +39,10 @@ export const ROLES: readonly RoleDef[] = [
   },
   {
     id: 'citizen',
-    name: '주민',
+    name: '시민',
     team: 'town',
     wakesAtNight: false,
-    blurb: '밤마다 의심가는 사람을 고릅니다. 맞았는지는 게임이 끝난 뒤에만 봅니다. 시민이 이기면 가장 많이 맞힌 주민이 추리왕입니다.',
+    blurb: '밤마다 의심가는 사람을 고릅니다. 맞았는지는 게임이 끝난 뒤에만 봅니다. 시민이 이기면 가장 많이 맞힌 시민이 추리왕입니다.',
   },
 ] as const;
 
@@ -57,7 +57,7 @@ export function roleName(id: RoleId): string {
 }
 
 /**
- * 12명 기준 마피아 3, 경찰 1, 의사 1, 주민 7의 비율.
+ * 12명 기준 마피아 3, 경찰 1, 의사 1, 시민 7의 비율.
  * 13명: 3·1·1·8, 14명: 4·1·1·8, 15명: 4·1·1·9.
  * 마피아는 항상 나머지보다 적게 잡는다.
  */

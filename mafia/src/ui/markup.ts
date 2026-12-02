@@ -145,7 +145,7 @@ export function guessBoardHtml(pub: PublicState, highlightSeat = -1): string {
   const banner =
     kingNames.length > 0
       ? `<p class="king-banner" data-detective-king><small>MVP</small> ${esc(DETECTIVE_KING)} · ${kingNames.join(', ')}</p>`
-      : `<p class="quiet">이번 판에는 ${esc(DETECTIVE_KING)}이 없습니다. 밤에 마피아를 맞힌 주민이 없어요.</p>`;
+      : `<p class="quiet">이번 판에는 ${esc(DETECTIVE_KING)}이 없습니다. 밤에 마피아를 맞힌 시민이 없어요.</p>`;
   const rows = pub.guessScores
     .map((row) => {
       const name = pub.seats[row.seat]?.name ?? `${row.seat + 1}번`;
@@ -161,9 +161,9 @@ export function guessBoardHtml(pub: PublicState, highlightSeat = -1): string {
     })
     .join('');
   return `<div class="guess-board" data-guess-board>
-    <h3>주민 추리</h3>
+    <h3>시민 추리</h3>
     ${banner}
-    <ul>${rows || '<li>주민 기록이 없습니다.</li>'}</ul>
+    <ul>${rows || '<li>시민 기록이 없습니다.</li>'}</ul>
   </div>`;
 }
 
@@ -193,12 +193,12 @@ export function settingsHtml(pub: PublicState): string {
     <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="${SEAT_COUNT}" value="${config.mafia}"></label>
     <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="${SEAT_COUNT}" value="${config.police}"></label>
     <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="${SEAT_COUNT}" value="${config.doctor}"></label>
-    <p class="citizen-count">주민 ${citizens}명 · 앉은 사람 ${n}명</p>
+    <p class="citizen-count">시민 ${citizens}명 · 앉은 사람 ${n}명</p>
     <label>낮 토론(초) <input id="cfg-day" data-cfg="day" type="number" min="30" max="600" value="${config.daySeconds}"></label>
     <label>밤(초) <input id="cfg-night" data-cfg="night" type="number" min="8" max="180" value="${config.nightStepSeconds}"></label>
     <label>투표(초) <input id="cfg-vote" data-cfg="vote" type="number" min="15" max="180" value="${config.voteSeconds}"></label>
     <button type="button" data-act="recommend">추천 적용</button>
-    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : `<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 주민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 주민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
+    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : `<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 시민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 시민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
   </form>`;
 }
 

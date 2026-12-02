@@ -61,7 +61,7 @@ export interface RevealedRole {
   role: RoleId;
 }
 
-/** 비밀에만 남는 주민 의심 기록. 맞았는지는 게임이 끝나기 전에 공개하지 않는다. */
+/** 비밀에만 남는 시민 의심 기록. 맞았는지는 게임이 끝나기 전에 공개하지 않는다. */
 export interface GuessLogEntry {
   day: number;
   seat: number;
@@ -232,7 +232,7 @@ export interface SecretState {
   revealDone: boolean;
   logs: NightLogEntry[];
   investigations: Investigation[];
-  /** 주민 의심의 밤별 채점. 진행 중에는 호스트만 본다. */
+  /** 시민 의심의 밤별 채점. 진행 중에는 호스트만 본다. */
   guessLog: GuessLogEntry[];
   /** 낮 의심 표시. 자리마다 고른 대상 하나. 공개 보드에는 숫자만 올린다. */
   suspects: (number | null)[];

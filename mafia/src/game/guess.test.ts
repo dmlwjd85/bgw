@@ -3,8 +3,8 @@ import { citizenGuesses, DETECTIVE_KING, guessScoresFromLog, pickDetectiveKings 
 
 const living = (n: number) => new Set(Array.from({ length: n }, (_, i) => i));
 
-describe('주민 추리 기록', () => {
-  it('살아 있는 주민의 지목이 마피아면 맞고, 아니면 틀린다', () => {
+describe('시민 추리 기록', () => {
+  it('살아 있는 시민의 지목이 마피아면 맞고, 아니면 틀린다', () => {
     const roles = ['mafia', 'citizen', 'citizen', 'police', 'doctor'] as const;
     const rows = citizenGuesses([null, 0, 4, 0, 1], [...roles], living(5), 2);
     expect(rows).toEqual([
@@ -25,7 +25,7 @@ describe('추리왕', () => {
     expect(DETECTIVE_KING).toBe('추리왕');
   });
 
-  it('시민 승리에서 맞힌 횟수가 가장 많은 주민이 추리왕이고, 동점이면 모두 받는다', () => {
+  it('시민 승리에서 맞힌 횟수가 가장 많은 시민이 추리왕이고, 동점이면 모두 받는다', () => {
     const log = [
       { day: 1, seat: 1, target: 0, correct: true },
       { day: 2, seat: 1, target: 0, correct: true },
@@ -50,7 +50,7 @@ describe('추리왕', () => {
     expect(pickDetectiveKings('town', tied)).toEqual([1, 2]);
   });
 
-  it('0점은 추리왕이 아니고, 마피아가 이겨도 가장 많이 맞힌 주민이 추리왕이다', () => {
+  it('0점은 추리왕이 아니고, 마피아가 이겨도 가장 많이 맞힌 시민이 추리왕이다', () => {
     const roles = ['mafia', 'citizen', 'citizen'] as const;
     const zero = guessScoresFromLog([{ day: 1, seat: 1, target: 2, correct: false }], [...roles]);
     expect(pickDetectiveKings('town', zero)).toEqual([]);
@@ -59,7 +59,7 @@ describe('추리왕', () => {
     expect(pickDetectiveKings(null, scored)).toEqual([]);
   });
 
-  it('죽은 주민도 살아 있을 때 고른 밤만 세어 자격이 있다', () => {
+  it('죽은 시민도 살아 있을 때 고른 밤만 세어 자격이 있다', () => {
     const roles = ['mafia', 'citizen', 'citizen'] as const;
     const scores = guessScoresFromLog(
       [

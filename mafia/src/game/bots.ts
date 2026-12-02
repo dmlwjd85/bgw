@@ -443,7 +443,8 @@ function ansVoteOut(c: Ctx, asker: BotLine): Out {
   const real = c.myCasts.find((m) => m.d === d)?.t;
   let named = real;
   if (c.role === 'mafia' && real != null && real >= 0) {
-    const sentTown = lastExiled(c) === real && c.state.public.seats[real]?.deadRole !== 'mafia';
+    // 어제 표로 떠난 사람을 찍었으면(동료가 아니니 시민이다) 숨기고 싶어진다.
+    const sentTown = lastExiled(c) === real;
     if (c.rng() < (sentTown ? 0.6 : 0.25)) {
       const other = c.others.filter((i) => i !== real && !isMate(c, i));
       named = pickWeighted(other.map((i) => [1 + (c.state.public.suspectCounts?.[i] ?? 0), i] as [number, number]), c.rng) ?? real;
@@ -570,12 +571,15 @@ function nightLine(c: Ctx): Out | null {
   const exiled = lastExiled(c);
   if (exiled == null) return null;
   if (exiled < 0) return { text: say(c, LINES.nightAfterTie()), tag: 'night' };
-  // 떠난 사람의 정체는 바로 드러난다. 그 결과를 두고 말한다.
   const e = N(c, exiled);
-  const wasMafia = c.state.public.seats[exiled]?.deadRole === 'mafia';
-  const accusedIt = c.memo.some((m) => m.s === c.seat && m.k === 'acc' && m.t === exiled);
-  if (accusedIt && !wasMafia && c.role !== 'mafia' && c.rng() < 0.5) return { text: say(c, LINES.morningDeathISuspected(e)), tag: 'night' };
-  return { text: say(c, wasMafia ? CASE.nightExileMafia(e) : CASE.nightExileTown(e)), tag: 'night' };
+  // 투표로 떠난 사람의 정체는 밝혀지지 않는다. 정체가 드러난 경우에만 그 결과를 두고 말한다.
+  const known = c.state.public.seats[exiled]?.deadRole;
+  if (!known) {
+    const accusedIt = c.memo.some((m) => m.s === c.seat && m.k === 'acc' && m.t === exiled);
+    if (accusedIt && c.rng() < 0.5) return { text: say(c, LINES.nightAccuserHope(e)), tag: 'night' };
+    return { text: say(c, LINES.nightAfterExile(e)), tag: 'night' };
+  }
+  return { text: say(c, known === 'mafia' ? CASE.nightExileMafia(e) : CASE.nightExileTown(e)), tag: 'night' };
 }
 
 /** 밤이 지난 낮의 첫마디는 밤사이 일어난 일에 대한 말이다(아침 단계가 따로 없다). */

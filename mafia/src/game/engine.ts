@@ -774,25 +774,23 @@ function allNightConfirmed(state: GameState): boolean {
 
 /** 마피아가 고르기를 마친 뒤 밤이 끝나기까지의 정적(ms). 이 사이에 발소리가 멎는다. */
 export const NIGHT_HUSH_MS = 3000;
-/** 마피아가 아무리 빨리 골라도 밤은 이만큼은 이어진다(경찰·의사가 고를 시간). */
-export const NIGHT_MIN_MS = 12000;
-
-function mafiaConfirmed(state: GameState): boolean {
-  const seats = livingMafia(state);
+/** 밤에 고를 일이 있는 직업(마피아·경찰·의사)이 살아 있는 만큼 모두 확인했는지. */
+function rolesConfirmed(state: GameState): boolean {
+  const seats = living(state).filter((seat) => {
+    const role = state.secret.roles[seat];
+    return role === 'mafia' || role === 'police' || role === 'doctor';
+  });
   return seats.length > 0 && seats.every((seat) => state.secret.acks[seat] != null);
 }
 
 /**
- * 밤을 닫을 때가 되었는지: 모두 확인했거나, 살아 있는 마피아가 모두 확인했고 밤이 충분히 지났을 때.
+ * 밤을 닫을 때가 되었는지: 살아 있는 마피아·경찰·의사가 모두 확인했을 때(시민은 기다리지 않는다).
  * 닫기로 하면 발소리가 멎고(nightHush) 3초 뒤에 밤이 끝난다.
  */
-function shouldHushNight(state: GameState, now: number): boolean {
+function shouldHushNight(state: GameState): boolean {
   const pub = state.public;
   if (pub.phase !== 'night' || pub.nightHush) return false;
-  if (allNightConfirmed(state)) return true;
-  if (!mafiaConfirmed(state)) return false;
-  const startedAt = pub.phaseEndsAt != null ? pub.phaseEndsAt - pub.phaseDurationMs : now;
-  return now >= startedAt + NIGHT_MIN_MS - NIGHT_HUSH_MS;
+  return allNightConfirmed(state) || rolesConfirmed(state);
 }
 
 function due(state: GameState, now: number): boolean {
@@ -814,7 +812,7 @@ function due(state: GameState, now: number): boolean {
 export function tick(state: GameState, now: number, rng: () => number): GameState {
   hydrateGameState(state);
   let current = state;
-  if (shouldHushNight(current, now)) {
+  if (shouldHushNight(current)) {
     current = clone(current);
     current.public.nightHush = true;
     const end = now + NIGHT_HUSH_MS;
@@ -1095,12 +1093,13 @@ export function leaveGame(state: GameState, seat: number, now: number, rng: () =
   return next;
 }
 
-/** 죽은 사람은 정체를 공개한다(탁자 카드와 안내 문구). */
-function markDead(state: GameState, seat: number) {
+/** 밤에 사라진 사람은 정체를 공개한다(탁자 카드와 안내 문구). 투표로 추방된 사람은 hide로 숨긴다. */
+function markDead(state: GameState, seat: number, hide = false) {
   const row = state.public.seats[seat];
   if (!row) return;
   row.alive = false;
-  row.deadRole = state.secret.roles[seat] ?? null;
+  if (hide) delete row.deadRole;
+  else row.deadRole = state.secret.roles[seat] ?? null;
 }
 
 /** "정체는 경찰이었습니다." 받침에 따라 이었/였을 고른다. */
@@ -1123,9 +1122,10 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   const leaders = counts.filter((row) => row.count === max && max > 0);
   if (leaders.length === 1) {
     const seat = leaders[0].seat;
-    markDead(state, seat);
+    // 투표로 추방된 사람의 직업은 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
+    markDead(state, seat, true);
     state.secret.lastExiled = seat;
-    state.public.subcaption = `${seatName(state, seat)} 님이 마을을 떠났습니다. ${identityLine(state, seat)}`;
+    state.public.subcaption = `시민 ${seatName(state, seat)} 님이 추방당해 사망했습니다.`;
   } else {
     state.secret.lastExiled = -1;
     state.public.subcaption = '표가 갈려, 아무도 떠나지 않았습니다.';

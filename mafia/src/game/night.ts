@@ -9,7 +9,7 @@ export const NIGHT_CAPTION = '마피아가 희생자를 물색하고 있습니�
 
 /**
  * 직업마다 다른 짧은 제목. 화면 상자 크기는 같고, 글자 수만 비슷하게 맞춘다.
- * 마피아·의사·경찰·주민 모두 같은 자리 격자와 확인 단추를 쓴다.
+ * 마피아·의사·경찰·시민 모두 같은 자리 격자와 확인 단추를 쓴다.
  */
 export const NIGHT_PROMPT: Record<RoleId, string> = {
   mafia: '제거할 사람',

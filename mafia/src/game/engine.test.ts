@@ -134,7 +134,7 @@ function setDirective(state: GameState, kind: DirectiveKind, targetIds: number[]
 }
 
 describe('직업 배정', () => {
-  it('12명 기본 비율은 마피아 3, 경찰 1, 의사 1, 주민 7이다', () => {
+  it('12명 기본 비율은 마피아 3, 경찰 1, 의사 1, 시민 7이다', () => {
     expect(recommendRoles(12)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 7 });
     expect(recommendFromRoles(12)).toEqual(recommendRoles(12));
     const state = sit(12);
@@ -671,8 +671,8 @@ describe('룰렛과 승리', () => {
   });
 });
 
-describe('주민 추리와 추리왕', () => {
-  it('시민 승리에서 맞힌 횟수가 가장 많은 주민이 추리왕이고, 진행 중에는 맞았는지를 숨긴다', () => {
+describe('시민 추리와 추리왕', () => {
+  it('시민 승리에서 맞힌 횟수가 가장 많은 시민이 추리왕이고, 진행 중에는 맞았는지를 숨긴다', () => {
     const now = 23_000_000;
     let state = begin(5, { mafia: 1, police: 0, doctor: 0 }, now);
     const mafia = seatsOf(state, 'mafia')[0];
@@ -915,7 +915,7 @@ describe('대기실 나가기', () => {
 });
 
 describe('동시 밤 확인', () => {
-  it('살아 있는 모두가 같은 밤에 고르고 확인하며, 주민 선택은 지목에 쓰이지 않는다', () => {
+  it('살아 있는 모두가 같은 밤에 고르고 확인하며, 시민 선택은 지목에 쓰이지 않는다', () => {
     const now = 21_000_000;
     let state = begin(5, { mafia: 1, police: 1, doctor: 1 }, now);
     const mafia = seatsOf(state, 'mafia')[0];
@@ -983,16 +983,20 @@ describe('동시 밤 확인', () => {
     expect(early.public.phase).toBe('day');
     expect(ends).toBeGreaterThan(now + 10 + 3000);
 
-    // 마피아만 확인했으면: 밤이 12초는 이어지고, 그 3초 전에 발소리가 멎는다.
-    let quick = begin(4, { mafia: 1, police: 0, doctor: 0 }, now);
+    // 마피아·경찰·의사가 모두 확인하면(시민은 기다리지 않음) 발소리가 멎고 3초 뒤에 끝난다.
+    let quick = begin(6, { mafia: 1, police: 1, doctor: 1 }, now);
     const m = seatsOf(quick, 'mafia')[0];
+    const p = seatsOf(quick, 'police')[0];
+    const d = seatsOf(quick, 'doctor')[0];
     const t = seatsOf(quick, 'citizen');
     quick = confirm(act(quick, m, t[0], now), m, now);
-    expect(tick(quick, now + 5000, zero).public.nightHush).toBeFalsy();
-    const closing = tick(quick, now + 9000, zero);
+    quick = confirm(act(quick, p, t[0], now), p, now);
+    expect(tick(quick, now + 2000, zero).public.nightHush).toBeFalsy();
+    quick = confirm(act(quick, d, t[1], now + 2000), d, now + 2000);
+    const closing = tick(quick, now + 2000, zero);
     expect(closing.public.nightHush).toBe(true);
-    expect(closing.public.phaseEndsAt).toBe(now + 12000);
-    expect(tick(closing, now + 12000, zero).public.phase).toBe('day');
+    expect(closing.public.phaseEndsAt).toBe(now + 5000);
+    expect(tick(closing, now + 5000, zero).public.phase).toBe('day');
 
     let forced = begin(4, { mafia: 1, police: 0, doctor: 0 }, now);
     forced = forceAdvance(forced, now, zero);
