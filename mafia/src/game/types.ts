@@ -49,6 +49,8 @@ export interface RoomConfig {
   doctor: number;
   /** 선생님이 직업 수를 직접 고치면 자동 추천을 멈춘다. */
   rolesCustom: boolean;
+  /** AI 대사 빠르기(0.5·0.8·1·1.2·1.5배). 게임 중에도 바꿀 수 있다. 없으면 1배. */
+  talkSpeed?: number;
 }
 
 export interface VoteCount {
@@ -238,6 +240,8 @@ export interface SecretState {
   suspects: (number | null)[];
   /** AI 대화의 사건 기록(추리 근거). */
   botMemo?: BotMemo[];
+  /** 가장 최근 투표의 표. targets[자리] = 찍은 자리(-1 기권, -2 안 냄). 본인을 찍은 사람만 본인에게 알린다. */
+  lastBallots?: { day: number; targets: number[] } | null;
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
   resolvedTarget: number | null;
   /** 바로 앞 낮 투표로 떠난 자리. 표가 갈려 아무도 안 떠났으면 -1, 아직 투표가 없었으면 null. */
@@ -322,6 +326,8 @@ export interface PrivateState {
   /** 내가 낮에 찍은 자리. 남에게는 안 보이고, 화면 강조에만 쓴다. */
   suspect: number | null;
   vote: number | null;
+  /** 지난 투표에서 나를 찍은 사람들(나만 본다). */
+  votedBy?: { day: number; names: string[] } | null;
 }
 
 export interface MafiaBoard {

@@ -26,8 +26,8 @@ export function seeded(text: string): () => number {
 }
 
 /** 새 컷신 그림 위, 기존 장면 아래로 두 겹 배경. 새 그림이 없으면 기존 장면이 보인다. */
-function bg(img: string, fallback: string): string {
-  return `background-image:url('${img}'),url('${fallback}')`;
+function bg(img: string, _fallback?: string): string {
+  return `background-image:url('${img}')`;
 }
 
 export type CutKind = 'night-kill' | 'night-saved' | 'exile';
@@ -77,14 +77,22 @@ export function nightReelHtml(): string {
  * 낮 토론 중 탁자 위 분위기 층(샹들리에·유령). 평소에는 보이지 않다가, 일이 일어날 때만 잠깐 나타난다.
  * 그림은 바탕이 투명하다.
  */
-export function ambienceHtml(): string {
+export function ambienceHtml(withChandelier = true): string {
   return `<div class="ambience" aria-hidden="true">
-    <img class="amb-chandelier" src="${ART.chandelier}" alt="" onerror="this.remove()">
+    ${withChandelier ? chandelierHtml() : ''}
     <img class="amb-ghost" src="${ART.ghostSprite}" alt="" onerror="this.remove()">
   </div>`;
 }
 
+/** 샹들리에. 폰 화면에서는 탁자 바로 위에 매단다(창가가 아니라). */
+export function chandelierHtml(extra = ''): string {
+  return `<img class="amb-chandelier ${extra}" src="${ART.chandelier}" alt="" aria-hidden="true" onerror="this.remove()">`;
+}
+
 export type AmbKind = 'gust' | 'window' | 'plate' | 'ghost';
+
+/** 유령이 떠돌다 사라지기까지(ms). */
+const GHOST_MS = 7600;
 
 /** 일의 종류를 고른다(바람이 가장 흔하고, 접시는 드물다). */
 export function ambKindOf(roll: number): AmbKind {
@@ -149,14 +157,13 @@ export class DayAmbience {
     const root = this.root();
     const rnd = seeded(`${this.key}:fx:${Math.round(at / 1000)}`);
     const cls = `is-${kind === 'plate' ? 'crash' : kind === 'window' ? 'rattle' : kind}`;
-    const ms = { gust: 5200, ghost: 7000, window: 2600, plate: 900 }[kind];
-    if (root) {
-      // 유령은 매번 다른 높이·방향으로 지나간다.
-      root.style.setProperty('--ghost-top', `${18 + Math.round(rnd() * 44)}%`);
-      root.classList.toggle('ghost-back', rnd() < 0.5);
-      root.classList.add(cls);
-    }
+    const ms = { gust: 5200, ghost: GHOST_MS, window: 2600, plate: 900 }[kind];
+    root?.classList.add(cls);
     this.timers.push(window.setTimeout(() => root?.classList.remove(cls), ms));
+    if (kind === 'ghost') {
+      this.haunt(rnd);
+      return;
+    }
     if (this.muted()) return;
     const pan = rnd() * 1.4 - 0.7;
     if (kind === 'gust') this.audio.playSfx('wind', { gain: 0.3 + rnd() * 0.35, rate: 0.8 + rnd() * 0.35, pan, fade: 1.3 });
@@ -165,6 +172,45 @@ export class DayAmbience {
       this.audio.playSfx('wind', { gain: 0.25, rate: 0.9 + rnd() * 0.2, pan, fade: 1.0 });
       this.audio.playSfx('window', { gain: 0.8, pan, delay: 0.5 });
     } else if (kind === 'plate') this.audio.playSfx('plate', { gain: 0.9, pan });
+  }
+
+  /**
+   * 유령 한 번: 이리저리 떠돌다가 → 화면 앞으로 다가와 커지며 작게 웃고 → 흐려지며 사라진다.
+   * 길은 방·날짜·시각으로 정해 모든 기기에서 같다.
+   */
+  private haunt(rnd: () => number) {
+    const ghost = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.amb-ghost');
+    const fromLeft = rnd() < 0.5;
+    const pt = () => ({ x: 12 + rnd() * 76, y: 14 + rnd() * 50 });
+    const a = pt();
+    const b = pt();
+    const c = pt();
+    const at = (x: number, y: number, s: number, o: number, blur = 0) => ({
+      left: `${x}%`,
+      top: `${y}%`,
+      opacity: o,
+      transform: `translate(-50%, -50%) scale(${s}) scaleX(${fromLeft ? 1 : -1})`,
+      filter: `blur(${blur}px)`,
+    });
+    if (ghost && typeof ghost.animate === 'function') {
+      ghost.animate(
+        [
+          { ...at(fromLeft ? -15 : 115, a.y, 0.8, 0), offset: 0 },
+          { ...at(a.x, a.y, 0.85, 0.34), offset: 0.16 },
+          { ...at(b.x, b.y, 0.8, 0.14), offset: 0.33 },
+          { ...at(c.x, c.y, 0.9, 0.32), offset: 0.5 },
+          { ...at(50, 42, 1.0, 0.3), offset: 0.62 },
+          // 앞으로 확 다가온다(클로즈업).
+          { ...at(50, 46, 3.2, 0.72), offset: 0.74 },
+          { ...at(50, 46, 3.5, 0.6, 1), offset: 0.86 },
+          // 흐려지며 사라진다.
+          { ...at(50, 46, 4.2, 0, 8), offset: 1 },
+        ],
+        { duration: GHOST_MS, easing: 'ease-in-out' },
+      );
+    }
+    // 다가온 순간 작게 웃는다. 웃음소리 파일이 없으면 조용히 넘어간다.
+    if (!this.muted()) this.audio.playSfx('giggle', { gain: 0.55, delay: (GHOST_MS * 0.72) / 1000 });
   }
 
   stop() {

@@ -16,6 +16,7 @@ import {
   releaseSeat,
   SEAT_COUNT,
   setSeatReady,
+  talkSpeedOf,
 } from './engine';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
 import { CASE, reasonShort } from './bot-lines-case';
@@ -1022,14 +1023,15 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
   if (gap == null) return state;
   const log = state.public.botTalk ?? [];
   const last = log[log.length - 1];
-  if (last && now - last.at < readingGap(gap, last) * (urgent ? 0.6 : 1)) return state;
+  const speed = talkSpeedOf(state.public.config);
+  if (last && now - last.at < (readingGap(gap, last) * (urgent ? 0.6 : 1)) / speed) return state;
   const c = ctxOf(state, seat, now, rng);
   const key = `${phase}:${c.day}`;
   if (c.mine.filter((line) => line.key === key).length >= lineCap(c)) return state;
   // 혼자 연달아 떠들지 않는다. 남이 한마디 한 뒤에 다시 말한다.
   if (!forced && last && last.seat === seat && last.key === key) return state;
   const mineLast = c.mine[c.mine.length - 1];
-  const cooldown = OWN_COOLDOWN[c.persona] * jitterOf(state, seat) * (urgent ? 0.35 : 1);
+  const cooldown = (OWN_COOLDOWN[c.persona] * jitterOf(state, seat) * (urgent ? 0.35 : 1)) / speed;
   if (!forced && mineLast && mineLast.key === key && now - mineLast.at < cooldown) return state;
   const out = forced
     ? forced(c)
@@ -1190,6 +1192,8 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
   if (!bots.length) return state;
   let next = noteFacts(state);
   const phase = next.public.phase;
+  // 대사 빠르기: 말을 꺼낼 확률·간격·대답까지의 뜸을 함께 바꾼다.
+  const talkSpeed = talkSpeedOf(next.public.config);
   const elapsed = elapsedMs(next, now);
   for (const seat of bots) {
     const me = next.public.seats[seat];
@@ -1199,7 +1203,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     }
     const persona = personaOf(next, seat);
     const jitter = jitterOf(next, seat);
-    const rate = TALK_RATE[persona] * jitter;
+    const rate = TALK_RATE[persona] * jitter * talkSpeed;
     const speed = ACT_SPEED[persona] * jitter;
     const think = THINK_MS[persona] * jitter;
     if (phase === 'ended') {
@@ -1233,7 +1237,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
         const hit = [...log].reverse().find((line) => line.key === `day:${next.public.day}` && line.to === seat && line.seat !== seat && (line.tag === 'accuse' || line.tag === 'police-mafia' || line.tag === 'ask' || line.tag === 'ask-vote'));
         if (hit && !log.some((line) => line.seat === seat && line.at > hit.at)) {
           // 지목당하면 성격에 따라 바로, 또는 뜸 들였다가 받아친다. 사람이 건 말에는 더 빨리 대답한다.
-          if (now - hit.at >= REACT_MS[persona] * jitter * (isBotSeat(next, hit.seat) ? 1 : 0.6)) {
+          if (now - hit.at >= (REACT_MS[persona] * jitter * (isBotSeat(next, hit.seat) ? 1 : 0.6)) / talkSpeed) {
             chance = Math.max(chance, 0.5);
             urgent = true;
           } else chance = 0;

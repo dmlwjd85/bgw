@@ -29,7 +29,7 @@ import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
 import { SAY_COOLDOWN_MS, sayOptions, type SayOption } from '../game/chat';
-import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
+import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
@@ -193,6 +193,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const note = bar.querySelector<HTMLElement>('[data-say-wait]');
     if (note && wait > 0) note.textContent = `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요`;
+  }
+
+  /** 투표 결과 팝업 안: 나를 찍은 사람(나만 본다). key = 'vote:날짜'. */
+  function myVotersHtml(key: string): string {
+    const day = Number(key.split(':')[1]);
+    const mine = self?.votedBy;
+    if (!mine || mine.day !== day) return '';
+    return mine.names.length
+      ? `<p class="nt-mine">🔒 나를 찍은 사람: <b>${mine.names.map(esc).join(', ')}</b></p>`
+      : '<p class="nt-mine">🔒 나를 찍은 사람은 없어요.</p>';
   }
 
   /** 죽음 컷신(밤 총성·투표로 떠남). 몇 초 뒤 저절로 닫히고, 누르면 바로 닫힌다. */
@@ -596,6 +606,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const nightOver = prev.phase === 'night' && state.phase !== 'night' && state.phase !== 'lobby';
       const nightKill = nightOver && (state.alive < prev.alive || state.morningText === SAVED_MORNING_TEXT);
       const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
+      // 개표: 표가 하나 열릴 때마다 접힌 종이를 펴는 소리.
+      if (state.phase === 'reveal' && (state.revealShown ?? 0) > (prev.phase === 'reveal' ? prev.revealShown ?? 0 : 0) && !phoneMuted) {
+        audio.playSfx('paper', { gain: 0.9, rate: 0.92 + Math.random() * 0.16 });
+      }
       if (rouletteShot && !phoneMuted) audio.gunshot();
       // 밤 내내 돌던 문·구둣발 소리는 마피아가 고르기를 마치면(또는 밤이 끝나면) 멎는다.
       if (state.phase !== 'night' || state.nightHush) audio.stopProwl();
@@ -658,6 +672,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (nameUi.notice && state.phase === 'lobby') notice = nameUi.notice;
     draw();
   });
+  let lastVoters = '';
   const offSecret = player.onSecret((view) => {
     const wasJoined = self?.joined === true;
     self = view.self;
@@ -669,6 +684,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (found && foundKey !== lastInvestigation) {
       lastInvestigation = foundKey;
       feed.push({ at: Date.now(), kind: 'me', text: `🔍 내 조사: ${found.name} 님은 ${found.mafia ? '마피아입니다!' : '마피아가 아닙니다.'}` });
+    }
+    const voters = self?.votedBy;
+    const votersKey = voters ? `${voters.day}:${voters.names.join(',')}` : '';
+    if (voters && votersKey !== lastVoters) {
+      lastVoters = votersKey;
+      feed.push({ at: Date.now(), kind: 'me', text: voters.names.length ? `🔒 나를 찍은 사람: ${voters.names.join(', ')}` : '🔒 나를 찍은 사람은 없었어요.' });
     }
     dossier = view.dossier;
     board = view.mafiaBoard;
@@ -903,7 +924,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
     const { main, top } = frames();
-    patch(main, `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
+    patch(main, `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
     if (layer !== lastLayer) {
       lastLayer = layer;
       patch(top, layer);
@@ -972,6 +993,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <section class="split-board tod-${timeOfDay()}" aria-label="참가자">
         ${phaseBannerHtml()}
         ${backdropHtml(sceneKey(pub))}
+        ${pub.phase === 'day' ? ambienceHtml(false) : ''}
         ${pub.phase === 'roulette' ? `<div class="board-roulette">${rouletteSceneHtml(pub)}<p class="board-roulette-cap"><b>${esc(pub.caption)}</b><span>${esc(pub.subcaption)}</span></p></div>` : roundTable()}
       </section>
       <section class="split-me ${logHidden || gate ? 'is-log-hidden' : ''}" aria-label="내 화면">
@@ -1044,6 +1066,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const todo = mission();
     return `<div class="round-table ${size}" data-count="${n}">
       <div class="table-top">
+        ${pub.phase === 'day' ? chandelierHtml('table-chandelier') : ''}
         <i class="sky" aria-hidden="true"></i>
         <b>${esc(todo.title || phaseLabel(pub))}</b>
         ${clock ? `<em class="${clock.low ? 'is-low' : ''}"><span data-clock>${clock.text}</span>초</em>` : ''}
@@ -1135,10 +1158,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function bubbleFor(index: number, where: string): string {
     if (!pub) return '';
     const now = Date.now();
-    const fresh = (pub.botTalk ?? []).filter((line) => now - line.at <= 5000 && line.key.endsWith(`:${pub!.day}`)).slice(-1);
+    // 긴 말은 더 오래 띄운다(5초 + 글자당 60ms, 최대 9초).
+    const shown = (text: string) => Math.min(9000, 5000 + text.length * 60);
+    const fresh = (pub.botTalk ?? []).filter((line) => now - line.at <= shown(line.text) && line.key.endsWith(`:${pub!.day}`)).slice(-1);
     const last = [...fresh].reverse().find((line) => line.seat === index);
     if (!last) return '';
-    return `<i class="talk-bubble ${where}">${esc(last.text)}</i>`;
+    const size = last.text.length > 60 ? 'is-long' : last.text.length > 36 ? 'is-mid' : '';
+    return `<i class="talk-bubble ${where} ${size}">${esc(last.text)}</i>`;
   }
 
   /** 이번 판 같은 편. 마피아가 아니면 늘 빈 목록(지난 판 기록이 섞이지 않게). */
@@ -1337,7 +1363,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button><p class="nt-title">🗳 투표 결과</p>
         <p class="nt-big">${esc(item.outcome ?? '')}</p>
         ${rows ? `<ol class="nt-votes">${rows}</ol>` : '<p class="nt-line">아무도 표를 받지 않았어요.</p>'}
-        <p class="nt-line">누가 누구를 찍었는지는 비밀입니다.</p>${ok()}</div></div>`;
+        ${myVotersHtml(item.key)}
+        <p class="nt-line">누가 누구를 찍었는지는 비밀입니다. 나를 찍은 사람만 나에게 보여요.</p>${ok()}</div></div>`;
     }
     // 밤사이 일어난 일
     const text = pub.morningText || '조용한 밤이었습니다.';

@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
-import { readyTally, startBlockReason, tensionOf, validateSeatName, type ConfigPatch, SAVED_MORNING_TEXT } from '../game/engine';
+import { readyTally, startBlockReason, talkSpeedOf, TALK_SPEEDS, tensionOf, validateSeatName, type ConfigPatch, SAVED_MORNING_TEXT } from '../game/engine';
 import { roleName } from '../game/roles';
 import { connectPlayer } from '../sync';
 import { mountPlayer } from './player-view';
@@ -75,6 +75,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   /** TV 죽음 컷신. 결과 팝업 위에 먼저 뜨고, 닫히면 결과 팝업이 보인다. */
   let tvCut: { kind: CutKind; pick: number; line: string; until: number } | null = null;
   let tvCutTimer = 0;
+  let lastShown = 0;
   let tvPrevPhase = '';
   let newVersion = false;
   let lastAlive = 0;
@@ -132,6 +133,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     if (act === 'add-bot') host.addBot();
     if (act === 'clear-bots') host.clearBots();
+    if (act === 'talk-speed') host.setConfig({ talkSpeed: Number(target.dataset.speed) });
     if (act === 'start') host.start();
     if (act === 'skip') host.skip();
     if (act === 'end-game') {
@@ -415,6 +417,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       <p class="phase">방장 메뉴 · 참가 모드</p>
       <p class="quiet">방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.</p>
       ${pub.phase === 'ended' ? '<button class="primary big" data-act="rematch">다시 하기</button>' : '<button class="big" data-act="skip">넘어가기</button>'}
+      ${botSeats(state).length ? talkSpeedHtml(state) : ''}
       <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
     </section>`;
@@ -482,6 +485,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       ${pub.phase === 'ended' ? '<button class="primary" data-act="rematch">다시 하기</button>' : '<button data-act="skip">넘어가기</button>'}
       <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
       ${pub.phase === 'ended' ? '' : '<p class="quiet">화면이 멈추면 이 단추로 다음 단계로 강제 진행합니다.</p>'}
+      ${botSeats(state).length ? talkSpeedHtml(state) : ''}
       ${manualButtonHtml()}
       ${soundHtml()}
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
@@ -506,6 +510,16 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
         ${count ? '<button type="button" data-act="clear-bots">AI 모두 빼기</button>' : ''}
       </div>
       <p class="quiet">AI는 알아서 밤에 고르고, 낮에 말하고, 투표합니다.</p>
+      ${talkSpeedHtml(state)}
+    </div>`;
+  }
+
+  /** AI 대사 빠르기. 게임 중에도 바꿀 수 있다. */
+  function talkSpeedHtml(state: GameState): string {
+    const now = talkSpeedOf(state.public.config);
+    return `<div class="talk-speed" role="group" aria-label="AI 대사 속도">
+      <span>AI 대사 속도</span>
+      ${TALK_SPEEDS.map((v) => `<button type="button" data-act="talk-speed" data-speed="${v}" aria-pressed="${v === now}" class="${v === now ? 'is-on' : ''}">${v}배</button>`).join('')}
     </div>`;
   }
 
@@ -622,6 +636,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     tvAmbience.sync(phase === 'day', `${state.public.roomCode}:${state.public.day}`, state.public.phaseEndsAt);
     lastTvPhase = phase;
     lastAlive = aliveNow;
+    // 개표: 표가 하나 열릴 때마다 종이 펴는 소리.
+    const shown = phase === 'reveal' ? state.public.revealShown ?? 0 : 0;
+    if (shown > lastShown) audio.playSfx('paper', { gain: 0.9, rate: 0.92 + Math.random() * 0.16 });
+    lastShown = shown;
     const roulette = state.public.roulette?.step ?? '';
     if (roulette !== lastRoulette) {
       if (roulette === 'spin') audio.startCylinder();

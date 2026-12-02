@@ -160,5 +160,9 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
     nightCard: morningCardFrom(src.nightCard),
     suspect: Number.isInteger(src.suspect) ? (src.suspect as number) : null,
     vote: src.vote ?? null,
+    votedBy:
+      src.votedBy && Number.isInteger(src.votedBy.day)
+        ? { day: src.votedBy.day, names: (Array.isArray(src.votedBy.names) ? src.votedBy.names : Object.values(src.votedBy.names ?? {})).filter((n): n is string => typeof n === 'string') }
+        : null,
   };
 }
