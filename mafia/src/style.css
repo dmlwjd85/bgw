@@ -1560,3 +1560,9 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 /* 나가기 확인 팝업 */
 .leave-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .leave-row .big { min-height: 52px; }
+/* 죽은 사람의 정체 */
+.seat-card .dead-role { color: #fff3e0; background: #3a2a2e; padding: 0 4px; filter: none; }
+.seat-card .dead-role.role-mafia { background: #8c1a1a; }
+.seat-card .dead-role.role-police { background: #1f4f8a; }
+.seat-card .dead-role.role-doctor { background: #1f6b3a; }
+.nv-sub { font-size: clamp(0.92rem, 3.8vmin, 1.1rem); color: #ffcfb8; text-shadow: 2px 2px 0 #000; }

@@ -588,6 +588,9 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   joined.forEach((seat) => {
     next.public.seats[seat].alive = true;
   });
+  next.public.seats.forEach((seat) => {
+    if (seat) seat.deadRole = null;
+  });
   // 마피아를 골고루: 지금까지 마피아를 적게 한 기기부터 마피아를 맡는다(같으면 무작위).
   // 경찰·의사도 같은 방식으로 적게 해 본 사람에게 먼저 돌아간다.
   const tokenOf = (seat: number) => next.seatTokens[seat] ?? `seat:${seat}`;
@@ -861,8 +864,8 @@ function resolveNight(state: GameState, rng: () => number) {
     state.secret.doctorLast[seat] = pick;
   }
   if (chosen != null && !saved) {
-    state.public.seats[chosen].alive = false;
-    state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
+    markDead(state, chosen);
+    state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다. ${identityLine(state, chosen)}`;
   } else if (chosen != null && saved) {
     state.public.morningText = SAVED_MORNING_TEXT;
   } else {
@@ -1023,6 +1026,24 @@ function fastReveal(state: GameState, now: number, rng: () => number): GameState
   return finishDay(next, now, rng);
 }
 
+/** 죽은 사람은 정체를 공개한다(탁자 카드와 안내 문구). */
+function markDead(state: GameState, seat: number) {
+  const row = state.public.seats[seat];
+  if (!row) return;
+  row.alive = false;
+  row.deadRole = state.secret.roles[seat] ?? null;
+}
+
+/** "정체는 경찰이었습니다." 받침에 따라 이었/였을 고른다. */
+export function identityLine(state: GameState, seat: number): string {
+  const role = state.secret.roles[seat];
+  if (!role) return '';
+  const name = roleName(role);
+  const code = (name.at(-1) ?? '').charCodeAt(0);
+  const batchim = code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0;
+  return `정체는 ${name}${batchim ? '이었' : '였'}습니다.`;
+}
+
 function finishDay(state: GameState, now: number, rng: () => number): GameState {
   // 지령은 투표로 누군가 떠나기 전에 판정한다. 낮에 살아 있던 마피아 전원을 기준으로 본다.
   judgeDirective(state);
@@ -1033,9 +1054,9 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   const leaders = counts.filter((row) => row.count === max && max > 0);
   if (leaders.length === 1) {
     const seat = leaders[0].seat;
-    state.public.seats[seat].alive = false;
+    markDead(state, seat);
     state.secret.lastExiled = seat;
-    state.public.subcaption = `${seatName(state, seat)} 님이 마을을 떠났습니다.`;
+    state.public.subcaption = `${seatName(state, seat)} 님이 마을을 떠났습니다. ${identityLine(state, seat)}`;
   } else {
     state.secret.lastExiled = -1;
     state.public.subcaption = '표가 갈려, 아무도 떠나지 않았습니다.';
@@ -1113,7 +1134,7 @@ function beginRoulette(state: GameState, now: number, rng: () => number): GameSt
 function advanceRoulette(state: GameState, now: number, rng: () => number): GameState {
   if (state.secret.rouletteStep === 0) {
     const victim = state.secret.rouletteVictim;
-    if (victim != null && state.public.seats[victim]) state.public.seats[victim].alive = false;
+    if (victim != null && state.public.seats[victim]) markDead(state, victim);
     state.secret.rouletteStep = 1;
     state.public.roulette = { step: 'shot', victim, count: state.public.roulette?.count ?? 1 };
     state.public.caption = '탕!';

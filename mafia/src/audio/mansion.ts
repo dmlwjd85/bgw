@@ -1,4 +1,10 @@
-/** 외부 파일 없이 비, 심장, 드론, 삐걱, 천둥, 탄창, 총성을 합성한다. */
+/** 비, 심장, 드론, 삐걱, 천둥, 탄창, 총성을 합성한다. 총성은 파일이 있으면 그 소리를 쓴다. */
+/** Gemini로 만든 실제 총소리(리볼버 한 발 + 방 울림). 받지 못하면 합성 총성을 쓴다. */
+export const GUNSHOT_URL = `${import.meta.env.BASE_URL}sfx/gunshot.mp3`;
+
+/** 총소리 파일을 낼 때 리미터 뒤에서 키우는 정도. */
+const SAMPLE_BOOST = 1.75;
+
 export class MansionAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -30,6 +36,7 @@ export class MansionAudio {
   unlock() {
     const ctx = this.ensure();
     if (ctx.state === 'suspended') void ctx.resume();
+    this.loadShot(this.shotUrl);
     this.startBeds();
   }
 
@@ -37,6 +44,7 @@ export class MansionAudio {
   wake() {
     const ctx = this.ensure();
     if (ctx.state === 'suspended') void ctx.resume();
+    this.loadShot(this.shotUrl);
   }
 
   setScene(scene: 'idle' | 'lobby' | 'night' | 'day' | 'roulette' | 'ended') {
@@ -97,20 +105,163 @@ export class MansionAudio {
     this.onFlash?.();
   }
 
+  /** 녹음(또는 생성)한 총소리 파일. 불러오지 못하면 합성 총성을 쓴다. */
+  private shotSample: AudioBuffer | null = null;
+  private shotLoading = false;
+  private shotUrl = GUNSHOT_URL;
+
+  /** 실제 총소리 파일을 미리 받아 둔다. */
+  loadShot(url: string) {
+    this.shotUrl = url;
+    if (!url || this.shotSample || this.shotLoading || !this.ctx || typeof fetch !== 'function') return;
+    this.shotLoading = true;
+    const ctx = this.ctx;
+    void fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        this.shotSample = buffer;
+      })
+      .catch(() => {
+        /* 합성 총성으로 대신한다 */
+      })
+      .finally(() => {
+        this.shotLoading = false;
+      });
+  }
+
+  /**
+   * 총성. 크고 실감 나게: 날카로운 파열음 + 폭발음 + 낮은 울림 + 방 안 메아리를 겹치고,
+   * 리미터를 거쳐 찢어지지 않게 크게 낸다. 총소리 파일이 있으면 그 소리를 쓴다.
+   */
   gunshot() {
-    this.noiseBurst(0.18, 1800, 0.7);
     const ctx = this.ensure();
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(40, now + 0.25);
-    gain.gain.setValueAtTime(0.4, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
-    osc.connect(gain).connect(this.masterNode());
-    osc.start(now);
-    osc.stop(now + 0.34);
+    if (ctx.state === 'suspended') void ctx.resume();
+    if (!this.shotSample && this.shotUrl) this.loadShot(this.shotUrl);
+    const now = ctx.currentTime + 0.01;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 16;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.2;
+    const boost = ctx.createGain();
+    boost.gain.value = 2.2;
+    limiter.connect(boost).connect(this.masterNode());
+
+    if (this.shotSample) {
+      // 파일 자체가 이미 크게 다듬어져 있어 키우는 폭을 줄이고, 끝에서 한 번 더 눌러 찢어지지 않게 한다.
+      boost.gain.value = SAMPLE_BOOST;
+      const src = ctx.createBufferSource();
+      src.buffer = this.shotSample;
+      src.connect(limiter);
+      src.start(now);
+      return;
+    }
+
+    // 방 안 메아리(짧은 잔향 + 되울림)
+    const verb = ctx.createConvolver();
+    const len = Math.floor(ctx.sampleRate * 1.3);
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    verb.buffer = ir;
+    const verbGain = ctx.createGain();
+    verbGain.gain.value = 0.55;
+    const verbTone = ctx.createBiquadFilter();
+    verbTone.type = 'lowpass';
+    verbTone.frequency.value = 2200;
+    verb.connect(verbTone).connect(verbGain).connect(limiter);
+    const echo = ctx.createDelay(1);
+    echo.delayTime.value = 0.16;
+    const echoBack = ctx.createGain();
+    echoBack.gain.value = 0.32;
+    const echoTone = ctx.createBiquadFilter();
+    echoTone.type = 'lowpass';
+    echoTone.frequency.value = 1200;
+    echo.connect(echoTone).connect(echoBack).connect(echo);
+    echoBack.connect(limiter);
+
+    const noise = (seconds: number, curve: number) => {
+      const n = Math.floor(ctx.sampleRate * seconds);
+      const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, curve);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      return src;
+    };
+    const send = (node: AudioNode, dry: number, wet: number) => {
+      const d = ctx.createGain();
+      d.gain.value = dry;
+      node.connect(d).connect(limiter);
+      const w = ctx.createGain();
+      w.gain.value = wet;
+      node.connect(w);
+      w.connect(verb);
+      w.connect(echo);
+    };
+
+    // 1) 파열음: 아주 짧고 날카로운 '딱'
+    const crack = noise(0.03, 1.5);
+    const crackHp = ctx.createBiquadFilter();
+    crackHp.type = 'highpass';
+    crackHp.frequency.value = 2500;
+    const crackG = ctx.createGain();
+    crackG.gain.setValueAtTime(1.8, now);
+    crackG.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+    crack.connect(crackHp).connect(crackG);
+    send(crackG, 1, 0.6);
+    crack.start(now);
+
+    // 2) 폭발음: 밝게 터졌다가 빠르게 어두워지는 '쾅'
+    const blast = noise(0.45, 2.6);
+    const blastLp = ctx.createBiquadFilter();
+    blastLp.type = 'lowpass';
+    blastLp.Q.value = 0.8;
+    blastLp.frequency.setValueAtTime(6000, now);
+    blastLp.frequency.exponentialRampToValueAtTime(260, now + 0.35);
+    const blastG = ctx.createGain();
+    blastG.gain.setValueAtTime(0.0001, now);
+    blastG.gain.exponentialRampToValueAtTime(1.6, now + 0.004);
+    blastG.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    blast.connect(blastLp).connect(blastG);
+    send(blastG, 1, 0.8);
+    blast.start(now);
+
+    // 3) 가슴을 치는 낮은 울림 '둥'
+    const boom = ctx.createOscillator();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(110, now);
+    boom.frequency.exponentialRampToValueAtTime(38, now + 0.4);
+    const boomG = ctx.createGain();
+    boomG.gain.setValueAtTime(0.0001, now);
+    boomG.gain.exponentialRampToValueAtTime(1.3, now + 0.006);
+    boomG.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    boom.connect(boomG);
+    send(boomG, 1, 0.25);
+    boom.start(now);
+    boom.stop(now + 0.55);
+
+    // 4) 탄피가 바닥에 떨어지는 작은 '팅'(조금 뒤)
+    const ting = ctx.createOscillator();
+    ting.type = 'triangle';
+    ting.frequency.setValueAtTime(3400, now + 0.55);
+    const tingG = ctx.createGain();
+    tingG.gain.setValueAtTime(0.0001, now + 0.55);
+    tingG.gain.exponentialRampToValueAtTime(0.08, now + 0.56);
+    tingG.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+    ting.connect(tingG).connect(limiter);
+    ting.start(now + 0.55);
+    ting.stop(now + 0.85);
+
+    window.setTimeout(() => {
+      limiter.disconnect();
+      echo.disconnect();
+      echoBack.disconnect();
+    }, 3000);
   }
 
   startCylinder() {

@@ -90,7 +90,7 @@ export function survivorHtml(pub: PublicState, withRelease = false): string {
       const gone = pub.phase !== 'lobby' && !seat.alive;
       const release = withRelease && pub.phase === 'lobby';
       const lobbyReady = pub.phase === 'lobby' ? `<em class="${seat.ready ? 'is-ready' : ''}">${seat.ready ? '준비완료' : '대기'}</em>` : '';
-      const status = release ? lobbyReady : `<em>${pub.phase === 'lobby' ? (seat.ready ? '준비완료' : '대기') : gone ? '떠남' : '남음'}</em>`;
+      const status = release ? lobbyReady : `<em>${pub.phase === 'lobby' ? (seat.ready ? '준비완료' : '대기') : gone ? (seat.deadRole ? `떠남 · ${esc(roleName(seat.deadRole))}` : '떠남') : '남음'}</em>`;
       const name = release
         ? `<span class="name-row"><input id="name-${index}" data-name-seat="${index}" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off"><button type="button" class="tiny" data-name-commit="${index}">정하기</button></span>`
         : `<span>${esc(seat.name)}</span>`;
