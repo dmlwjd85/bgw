@@ -897,8 +897,9 @@ function resolveNight(state: GameState, rng: () => number) {
     state.secret.doctorLast[seat] = pick;
   }
   if (chosen != null && !saved) {
-    markDead(state, chosen);
-    state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다. ${identityLine(state, chosen)}`;
+    // 밤에 희생된 사람의 직업도 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
+    markDead(state, chosen, true);
+    state.public.morningText = `시민 ${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
   } else if (chosen != null && saved) {
     state.public.morningText = SAVED_MORNING_TEXT;
   } else {
@@ -1093,7 +1094,7 @@ export function leaveGame(state: GameState, seat: number, now: number, rng: () =
   return next;
 }
 
-/** 밤에 사라진 사람은 정체를 공개한다(탁자 카드와 안내 문구). 투표로 추방된 사람은 hide로 숨긴다. */
+/** 떠난 사람을 표시한다. 투표·밤 희생은 hide로 직업을 숨기고, 룰렛처럼 정체가 뻔한 경우만 공개한다. */
 function markDead(state: GameState, seat: number, hide = false) {
   const row = state.public.seats[seat];
   if (!row) return;
