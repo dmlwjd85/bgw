@@ -16,6 +16,7 @@ import { announceOnce } from './narrate';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { runMosaic } from './scene';
 import { esc } from './text';
+import { patchHtml } from './patch';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
 
 const VOLUME_KEY = 'mafia-volume';
@@ -266,11 +267,13 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       el.className = 'screen screen-host';
     }
     if (state && mode !== 'player') noteTvNotice(state);
-    view.innerHTML =
+    patchHtml(
+      view,
       (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) +
       (state && mode !== 'player' ? tvNoticeHtml(state) : '') +
       (newVersion && mode !== 'player' && state?.public.phase !== 'night' ? newVersionBarHtml() : '') +
-      manualDialogHtml();
+      manualDialogHtml(),
+    );
     stamp(state);
     if (mode !== 'player') syncAudio(state);
     if (state) lastNarration = announceOnce(lastNarration, state.public, muted || mode === 'player');

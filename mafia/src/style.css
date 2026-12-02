@@ -1537,3 +1537,23 @@ img { max-width: 100%; }
 }
 /* 개표 팝업이 결과 팝업으로 바로 바뀌므로 결과 팝업도 깜빡이지 않게 등장 연출을 끈다 */
 .notice-veil.tone-vote, .notice-veil.tone-vote .notice-card { animation: none; }
+
+/* ── 팝업 안정화: 본문·팝업 묶음은 상자를 만들지 않는다(배치는 예전과 같다) ── */
+.screen-main, .screen-layer { display: contents; }
+html.has-popup, html.has-popup body { overflow: hidden; }
+.modal-veil, .night-veil, .notice-veil, .omen { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* 우측 상단 닫기(X) */
+.notice-card { position: relative; }
+.pop-x {
+  position: absolute; top: 6px; right: 6px; z-index: 3;
+  width: 40px; height: 40px; min-height: 40px; padding: 0;
+  display: grid; place-items: center; font-size: 1.1rem; line-height: 1;
+  background: rgba(0, 0, 0, 0.55); color: #fff3e0;
+  box-shadow: 2px 0 0 #fff3e0, -2px 0 0 #fff3e0, 0 2px 0 #fff3e0, 0 -2px 0 #fff3e0;
+}
+.night-veil > .pop-x, .modal-veil > .pop-x, .omen > .pop-x {
+  position: fixed; top: max(10px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px));
+}
+.notice-card .nt-title { padding: 0 40px; }
+.tone-boss .notice-card > .pop-x { top: 8px; right: 8px; }
+.tone-boss .bl-from { padding-right: 44px; }
