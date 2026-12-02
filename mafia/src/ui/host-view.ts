@@ -18,6 +18,7 @@ import { runMosaic } from './scene';
 import { esc } from './text';
 import { patchHtml } from './patch';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
+import { DayAmbience, ambienceHtml, cutsceneHtml, type CutKind } from './cinema';
 
 const VOLUME_KEY = 'mafia-volume';
 const MODE_KEY = 'mafia-host-mode';
@@ -46,6 +47,8 @@ function roomUrl(code: string): string {
 
 export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   const audio = new MansionAudio();
+  // 낮 토론 중 TV에서 바람·창문·접시 소리와 흔들림.
+  const tvAmbience = new DayAmbience(audio, () => document.documentElement, () => muted);
   let mode: HostMode = savedMode();
   /** 그리는 자리. 참가 모드에서는 방장 메뉴 안쪽이다. */
   let view: HTMLElement = el;
@@ -69,6 +72,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   /** TV에 크게 띄우는 결과 팝업(투표 결과·밤사이 일). 8초 뒤 또는 누르면 닫힌다. */
   let tvNotice: { kind: 'vote' | 'dawn'; title: string; big: string; counts: Array<{ seat: number; count: number }>; until: number } | null = null;
   let tvNoticeTimer = 0;
+  /** TV 죽음 컷신. 결과 팝업 위에 먼저 뜨고, 닫히면 결과 팝업이 보인다. */
+  let tvCut: { kind: CutKind; pick: number; line: string; until: number } | null = null;
+  let tvCutTimer = 0;
   let tvPrevPhase = '';
   let newVersion = false;
   let lastAlive = 0;
@@ -90,6 +96,12 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const act = target.dataset.act;
     if (act === 'reload-new') {
       reloadFresh();
+      return;
+    }
+    if (act === 'cut-close') {
+      tvCut = null;
+      window.clearTimeout(tvCutTimer);
+      draw();
       return;
     }
     if (act === 'tv-notice-close') {
@@ -228,6 +240,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     el.removeEventListener('submit', preventSubmit);
     offState();
     offNotice();
+    window.clearTimeout(tvCutTimer);
+    tvAmbience.stop();
     audio.stop();
     stopPlayer?.();
   };
@@ -270,12 +284,15 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     patchHtml(
       view,
       (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) +
+      (state && mode !== 'player' && state.public.phase === 'day' ? ambienceHtml() : '') +
       (state && mode !== 'player' ? tvNoticeHtml(state) : '') +
+      (state && mode !== 'player' && tvCut && tvCut.until > Date.now() ? cutsceneHtml(tvCut.kind, tvCut.pick, tvCut.line) : '') +
       (newVersion && mode !== 'player' && state?.public.phase !== 'night' ? newVersionBarHtml() : '') +
       manualDialogHtml(),
     );
     stamp(state);
     if (mode !== 'player') syncAudio(state);
+    else tvAmbience.stop();
     if (state) lastNarration = announceOnce(lastNarration, state.public, muted || mode === 'player');
     for (const [seat, draft] of [...nameDrafts]) {
       const saved = state?.public.seats[seat]?.name;
@@ -505,19 +522,35 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const prev = tvPrevPhase;
     tvPrevPhase = pub.phase;
     if (!prev || prev === pub.phase) return;
-    const until = Date.now() + 8000;
+    let cutKind: CutKind | null = null;
+    let line = '';
     if ((prev === 'vote' || prev === 'reveal') && pub.phase !== 'vote' && pub.phase !== 'reveal' && pub.phase !== 'lobby' && pub.outcome) {
-      tvNotice = { kind: 'vote', title: '🗳 투표 결과', big: pub.outcome, counts: [...(pub.voteCounts ?? [])], until };
+      if (pub.alive < lastAlive) cutKind = 'exile';
+      line = pub.outcome;
+      tvNotice = { kind: 'vote', title: '🗳 투표 결과', big: pub.outcome, counts: [...(pub.voteCounts ?? [])], until: 0 };
     } else if (prev === 'night' && pub.phase !== 'night' && pub.phase !== 'lobby' && pub.morningText) {
       const saved = pub.morningText === SAVED_MORNING_TEXT;
       const kill = /사라졌/.test(pub.morningText);
-      tvNotice = { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until };
+      if (saved || pub.alive < lastAlive) cutKind = saved ? 'night-saved' : 'night-kill';
+      line = pub.morningText;
+      tvNotice = { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until: 0 };
     } else return;
+    // 컷신이 있으면 그만큼 결과 팝업을 오래 둔다(컷신이 닫히면 결과가 보인다).
+    const cutMs = cutKind ? 5600 : 0;
+    tvNotice.until = Date.now() + 8000 + cutMs;
+    if (cutKind) {
+      tvCut = { kind: cutKind, pick: pub.day, line, until: Date.now() + cutMs };
+      window.clearTimeout(tvCutTimer);
+      tvCutTimer = window.setTimeout(() => {
+        tvCut = null;
+        draw();
+      }, cutMs + 30);
+    }
     window.clearTimeout(tvNoticeTimer);
     tvNoticeTimer = window.setTimeout(() => {
       tvNotice = null;
       draw();
-    }, 8050);
+    }, 8050 + cutMs);
   }
 
   function tvNoticeHtml(state: GameState): string {
@@ -547,6 +580,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
 
   function syncAudio(state: GameState | null) {
     if (!state) {
+      tvAmbience.stop();
       if (lastScene !== 'lobby') {
         lastScene = 'lobby';
         audio.unlock();
@@ -569,16 +603,21 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       lastScene = scene;
       audio.unlock();
       audio.setScene(scene);
-      if (phase === 'night') audio.creak();
+      if (phase === 'night') audio.prowl();
     }
     // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 총소리와 섬광.
     const aliveNow = state.public.alive;
     if (lastTvPhase === 'night' && phase !== 'night' && (aliveNow < lastAlive || state.public.morningText === SAVED_MORNING_TEXT)) {
-      audio.gunshot();
-      const flash = el.querySelector<HTMLElement>('[data-flash]');
-      flash?.classList.add('is-on');
-      window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 200);
+      // 장전 → 총성. 섬광은 총이 울리는 순간에.
+      const wait = audio.execute();
+      window.setTimeout(() => {
+        el.querySelector('[data-flash]')?.classList.add('is-on');
+        window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 200);
+      }, wait);
     }
+    // 투표로 누군가 떠나면 비명.
+    if ((lastTvPhase === 'vote' || lastTvPhase === 'reveal') && phase !== 'vote' && phase !== 'reveal' && phase !== 'lobby' && aliveNow < lastAlive) audio.scream();
+    tvAmbience.sync(phase === 'day', `${state.public.roomCode}:${state.public.day}`, state.public.phaseEndsAt);
     lastTvPhase = phase;
     lastAlive = aliveNow;
     const roulette = state.public.roulette?.step ?? '';

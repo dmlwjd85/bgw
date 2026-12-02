@@ -1,0 +1,92 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MansionAudio } from '../audio/mansion';
+import { DayAmbience, cutsceneHtml, seeded } from './cinema';
+
+describe('죽음 컷신', () => {
+  it('밤 총성은 장전 장면 → 탕! → 쓰러진 장면 순서로 그린다', () => {
+    const html = cutsceneHtml('night-kill', 2, '철수 님이 사라졌습니다');
+    expect(html).toContain('cut-a');
+    expect(html).toContain('cut-b');
+    expect(html).toContain('탕!');
+    expect(html).toContain('철수 님이 사라졌습니다');
+    expect(html).toContain('data-act="cut-close"');
+  });
+
+  it('투표로 떠나면 비명 장면', () => {
+    const html = cutsceneHtml('exile', 3, '영희 님이 떠났습니다');
+    expect(html).toContain('cut-scream');
+    expect(html).not.toContain('탕!');
+  });
+
+  it('글자는 이스케이프한다', () => {
+    expect(cutsceneHtml('exile', 1, '<b>x</b>')).not.toContain('<b>x</b>');
+  });
+});
+
+describe('낮 분위기', () => {
+  const g = globalThis as unknown as { window?: unknown };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    g.window = globalThis;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    delete g.window;
+  });
+
+  function fakeAudio() {
+    const played: string[] = [];
+    const loops: string[] = [];
+    const audio = {
+      playSfx: (name: string) => {
+        played.push(`${name}@${Date.now()}`);
+        return true;
+      },
+      startLoop: (name: string) => loops.push(`+${name}`),
+      stopLoop: (name: string) => loops.push(`-${name}`),
+    } as unknown as MansionAudio;
+    return { audio, played, loops };
+  }
+
+  it('같은 방·같은 날이면 모든 기기가 같은 순간에 같은 소리를 낸다', () => {
+    const a = fakeAudio();
+    const b = fakeAudio();
+    const endsAt = Date.now() + 120_000;
+    new DayAmbience(a.audio, () => null, () => false).sync(true, 'ABCD:2', endsAt);
+    // 다른 기기는 20초 늦게 들어왔다.
+    vi.advanceTimersByTime(20_000);
+    new DayAmbience(b.audio, () => null, () => false).sync(true, 'ABCD:2', endsAt);
+    vi.advanceTimersByTime(100_000);
+    expect(a.played.length).toBeGreaterThan(1);
+    expect(b.played.length).toBeGreaterThan(0);
+    for (const hit of b.played) expect(a.played).toContain(hit);
+    // 늦게 온 기기는 들어오기 전 사건만 빠지고, 그 뒤 사건은 모두 같이 낸다(겹치는 구간 6초 여유 제외).
+    expect(a.played.filter((hit) => Number(hit.split('@')[1]) > 1_000_000 + 26_000)).toEqual(b.played);
+    expect(a.loops).toEqual(['+wind']);
+  });
+
+  it('낮이 끝나면 바람을 멈추고 남은 사건을 취소한다', () => {
+    const a = fakeAudio();
+    const amb = new DayAmbience(a.audio, () => null, () => false);
+    amb.sync(true, 'ABCD:3', Date.now() + 120_000);
+    amb.sync(false, '', null);
+    vi.advanceTimersByTime(130_000);
+    expect(a.played).toEqual([]);
+    expect(a.loops).toEqual(['+wind', '-wind']);
+  });
+
+  it('소리를 끈 기기는 소리 없이 흔들림만', () => {
+    const a = fakeAudio();
+    new DayAmbience(a.audio, () => null, () => true).sync(true, 'ABCD:4', Date.now() + 120_000);
+    vi.advanceTimersByTime(130_000);
+    expect(a.played).toEqual([]);
+    expect(a.loops).toEqual([]);
+  });
+
+  it('seeded는 같은 글자에 같은 수열', () => {
+    const x = seeded('room');
+    const y = seeded('room');
+    expect([x(), x(), x()]).toEqual([y(), y(), y()]);
+  });
+});

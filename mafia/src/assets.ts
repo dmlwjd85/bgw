@@ -24,6 +24,25 @@ export const ART = {
   revolver: art('revolver.webp'),
   omenNight: art('omen-night.webp'),
   omenGhost: art('omen-ghost.webp'),
+  /** 컷신(리코스로 그린 도트 장면). 없으면 연출만 건너뛴다. */
+  cut: {
+    door: art('cut-door.webp'),
+    steps: art('cut-steps.webp'),
+    reload: art('cut-reload.webp'),
+    nightDeath: [art('cut-night-death-1.webp'), art('cut-night-death-2.webp')],
+    exile: [art('cut-exile-1.webp'), art('cut-exile-2.webp')],
+  },
+  /** 컷신 그림이 아직 없을 때 대신 깔리는 기존 장면(새 그림 아래 겹쳐 두어, 새 그림이 오면 저절로 가려진다). */
+  cutFallback: {
+    door: art('night-hall.webp'),
+    steps: art('night-hall.webp'),
+    reload: art('revolver.webp'),
+    nightDeath: [art('omen-night.webp'), art('morning-hall.webp')],
+    exile: [art('omen-ghost.webp'), art('day-hall.webp')],
+  },
+  /** 토론 중 분위기: 어른거리는 유령, 흔들리는 샹들리에. 검은 바탕 그림을 밝게 겹쳐(screen) 쓴다. */
+  ghostSprite: art('fx-ghost.webp'),
+  chandelier: art('fx-chandelier.webp'),
   font: `${base}fonts/neodgm.woff2`,
   icons: [
     asset('seat-1.webp'),
@@ -59,7 +78,8 @@ export function sceneSrc(key: SceneKey): string {
 
 export function preloadArt() {
   // 밤 연출·유령 그림도 미리 받아 둔다. 처음 뜰 때 빈 화면이 보이지 않게.
-  for (const src of [...Object.values(ART.scenes), ART.omenNight, ART.omenGhost, ART.revolver]) {
+  const cuts = [ART.cut.door, ART.cut.steps, ART.cut.reload, ...ART.cut.nightDeath, ...ART.cut.exile, ART.ghostSprite, ART.chandelier];
+  for (const src of [...Object.values(ART.scenes), ART.omenNight, ART.omenGhost, ART.revolver, ...cuts]) {
     const img = new Image();
     img.decoding = 'async';
     img.src = src;

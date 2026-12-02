@@ -2,6 +2,13 @@
 /** Gemini로 만든 실제 총소리(리볼버 한 발 + 방 울림). 받지 못하면 합성 총성을 쓴다. */
 export const GUNSHOT_URL = `${import.meta.env.BASE_URL}sfx/gunshot.mp3`;
 
+/** Gemini로 만든 효과음(실제 녹음처럼 들리는 소리). 파일 이름 = sfx/<이름>.mp3 */
+export type SfxName = 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind';
+/** 장전 소리 파일에서 두 번째 딸깍까지의 길이. 그 직후에 총이 울린다. */
+export const RELOAD_LEAD_MS = 1450;
+
+export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind'];
+
 /** 총소리 파일을 낼 때 리미터 뒤에서 키우는 정도. */
 const SAMPLE_BOOST = 1.75;
 
@@ -37,6 +44,7 @@ export class MansionAudio {
     const ctx = this.ensure();
     if (ctx.state === 'suspended') void ctx.resume();
     this.loadShot(this.shotUrl);
+    this.loadSfx();
     this.startBeds();
   }
 
@@ -45,6 +53,7 @@ export class MansionAudio {
     const ctx = this.ensure();
     if (ctx.state === 'suspended') void ctx.resume();
     this.loadShot(this.shotUrl);
+    this.loadSfx();
   }
 
   setScene(scene: 'idle' | 'lobby' | 'night' | 'day' | 'roulette' | 'ended') {
@@ -281,7 +290,138 @@ export class MansionAudio {
     this.cylinderTimer = 0;
   }
 
+  // ───────── Gemini 효과음 ─────────
+  private bank = new Map<SfxName, AudioBuffer>();
+  private bankLoading = new Set<SfxName>();
+  private sfxBus: GainNode | null = null;
+  private loops = new Map<SfxName, { src: AudioBufferSourceNode; gain: GainNode }>();
+  /** 파일이 아직 안 왔을 때 켜 달라고 한 반복 소리. 도착하면 바로 켠다. */
+  private wantLoop = new Map<SfxName, number>();
+
+  /** 효과음을 미리 받아 둔다(첫 탭 뒤에 부른다). */
+  loadSfx(names: readonly SfxName[] = SFX_NAMES) {
+    const ctx = this.ctx;
+    if (!ctx || typeof fetch !== 'function') return;
+    for (const name of names) {
+      if (this.bank.has(name) || this.bankLoading.has(name)) continue;
+      this.bankLoading.add(name);
+      void fetch(`${import.meta.env.BASE_URL}sfx/${name}.mp3`)
+        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => {
+          this.bank.set(name, buffer);
+          const want = this.wantLoop.get(name);
+          if (want != null) this.startLoop(name, want);
+        })
+        .catch(() => {
+          /* 없으면 조용히 넘긴다 */
+        })
+        .finally(() => this.bankLoading.delete(name));
+    }
+  }
+
+  /** 밤이 시작될 때: 문이 끼익 열리고 → 구둣발이 다가온다. 파일이 없으면 합성 삐걱 소리. */
+  prowl() {
+    if (!this.playSfx('door', { gain: 1, delay: 0.5 })) this.creak();
+    this.playSfx('steps', { gain: 0.95, delay: 3.0 });
+  }
+
+  /** 아침 총성: 공이를 젖히는 장전 소리 → 총성. 총성까지 걸린 시간(ms)을 돌려준다. */
+  execute(): number {
+    const wait = this.playSfx('reload', { gain: 1 }) ? RELOAD_LEAD_MS : 0;
+    if (wait) window.setTimeout(() => this.gunshot(), wait);
+    else this.gunshot();
+    return wait;
+  }
+
+  /** 투표로 떠날 때의 비명. 파일이 없으면 조용히 넘어간다. */
+  scream(): boolean {
+    return this.playSfx('scream', { gain: 1 });
+  }
+
+  hasSfx(name: SfxName): boolean {
+    return this.bank.has(name);
+  }
+
+  /** 효과음 한 번. 받은 파일이 없으면 false를 돌려준다(부르는 쪽이 대신할 소리를 정한다). */
+  playSfx(name: SfxName, opts: { gain?: number; delay?: number; rate?: number; pan?: number } = {}): boolean {
+    const buffer = this.bank.get(name);
+    if (!buffer) {
+      if (this.ctx) this.loadSfx([name]);
+      return false;
+    }
+    const ctx = this.ensure();
+    if (ctx.state === 'suspended') void ctx.resume();
+    const at = ctx.currentTime + Math.max(0, opts.delay ?? 0);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = opts.rate ?? 1;
+    const gain = ctx.createGain();
+    gain.gain.value = opts.gain ?? 1;
+    let tail: AudioNode = src.connect(gain);
+    if (opts.pan && typeof ctx.createStereoPanner === 'function') {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = Math.max(-1, Math.min(1, opts.pan));
+      tail = tail.connect(pan);
+    }
+    tail.connect(this.bus());
+    src.start(at);
+    return true;
+  }
+
+  /** 계속 깔리는 소리(바람). 천천히 커지고 천천히 줄어든다. */
+  startLoop(name: SfxName, gainValue: number) {
+    const buffer = this.bank.get(name);
+    this.wantLoop.set(name, gainValue);
+    if (!buffer || this.loops.has(name)) {
+      if (!buffer && this.ctx) this.loadSfx([name]);
+      return;
+    }
+    const ctx = this.ensure();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), ctx.currentTime + 2.5);
+    src.connect(gain).connect(this.bus());
+    src.start();
+    this.loops.set(name, { src, gain });
+  }
+
+  stopLoop(name: SfxName) {
+    this.wantLoop.delete(name);
+    const row = this.loops.get(name);
+    if (!row || !this.ctx) return;
+    this.loops.delete(name);
+    const now = this.ctx.currentTime;
+    row.gain.gain.cancelScheduledValues(now);
+    row.gain.gain.setValueAtTime(Math.max(0.0002, row.gain.gain.value), now);
+    row.gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+    row.src.stop(now + 1.6);
+  }
+
+  /** 효과음 공통 길: 리미터를 거쳐 크게, 찢어지지 않게. */
+  private bus(): AudioNode {
+    if (this.sfxBus) return this.sfxBus;
+    const ctx = this.ensure();
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -8;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.25;
+    const bus = ctx.createGain();
+    bus.gain.value = 1;
+    bus.connect(limiter).connect(this.masterNode());
+    this.sfxBus = bus;
+    return bus;
+  }
+
   stop() {
+    for (const name of [...this.loops.keys()]) this.stopLoop(name);
+    this.wantLoop.clear();
+    this.sfxBus = null;
     this.stopHeart();
     this.stopThunder();
     this.stopCylinder();
