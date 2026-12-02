@@ -133,7 +133,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const seat = pub!.seats[line.seat];
       rows.push({
         at: line.at,
-        html: `<li class="log-talk"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${esc(line.text)}</li>`,
+        html: `<li class="log-talk ${line.obj ? 'is-obj' : ''} ${line.tag === 'fluster' ? 'is-fluster' : ''}"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${line.obj ? `<em class="obj-tag">${esc(line.obj)}</em> ` : ''}${esc(line.text)}</li>`,
       });
     }
     return rows.sort((a, b) => a.at - b.at).slice(-60);
@@ -169,11 +169,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const today = (pub.botTalk ?? []).filter((line) => line.key === `day:${pub!.day}`);
     const mine = today.filter((line) => line.seat === me).length;
     const hitAt = [...today].reverse().find((line) => line.to === me && line.seat !== me)?.at ?? 0;
-    const key = `${pub.roomCode}:${pub.day}:${mine}:${hitAt}:${Math.floor(today.length / 4)}:${mySuspect() ?? ''}`;
+    const hintKey = self.sayHint ? `${self.sayHint.code}:${self.sayHint.to}:${self.sayHint.x}` : '';
+    const key = `${pub.roomCode}:${pub.day}:${mine}:${hitAt}:${Math.floor(today.length / 4)}:${mySuspect() ?? ''}:${hintKey}`;
     if (key !== sayKey || !sayOpts.length) {
       sayKey = key;
       const inv = self.role === 'police' && self.investigation ? { target: self.investigation.seat, mafia: self.investigation.mafia } : null;
-      sayOpts = sayOptions(pub, me, { mark: mySuspect(), inv });
+      sayOpts = sayOptions(pub, me, { mark: mySuspect(), inv, hint: self.sayHint ?? null });
     }
     if (!sayOpts.length) return '';
     const wait = sayWait();
@@ -193,6 +194,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const note = bar.querySelector<HTMLElement>('[data-say-wait]');
     if (note && wait > 0) note.textContent = `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요`;
+  }
+
+  let lastObjAt = 0;
+  let objStamp: { text: string; name: string; until: number } | null = null;
+  function stampHtml(): string {
+    if (!objStamp || objStamp.until < Date.now()) return '';
+    return `<div class="obj-stamp" aria-live="assertive"><b>${esc(objStamp.text)}</b><small>${esc(objStamp.name)}</small></div>`;
   }
 
   /** 투표 결과 팝업 안: 나를 찍은 사람(나만 본다). key = 'vote:날짜'. */
@@ -597,6 +605,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const talkBefore = prev?.botTalk?.length ?? 0;
     pub = state;
     noteProgress(state);
+    // 결정적 지적이 새로 나오면 화면 가득 "잠깐!"을 찍는다.
+    const objLine = [...(state.botTalk ?? [])].reverse().find((line) => line.obj && line.at > lastObjAt);
+    if (objLine && Date.now() - objLine.at < 8000 && state.phase === 'day') {
+      lastObjAt = objLine.at;
+      objStamp = { text: objLine.obj ?? '', name: state.seats[objLine.seat]?.name ?? '', until: Date.now() + 1500 };
+      if (!phoneMuted) audio.playSfx('slam', { gain: 0.45, rate: 1.7 });
+      window.setTimeout(() => draw(), 1550);
+    } else if (objLine) lastObjAt = objLine.at;
     if (logHidden) seenWhileHidden += Math.max(0, (state.botTalk?.length ?? 0) - talkBefore);
     if (turned) window.setTimeout(alertPhase, 0);
     if (self?.joined && prev) {
@@ -919,7 +935,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1164,7 +1180,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const last = [...fresh].reverse().find((line) => line.seat === index);
     if (!last) return '';
     const size = last.text.length > 60 ? 'is-long' : last.text.length > 36 ? 'is-mid' : '';
-    return `<i class="talk-bubble ${where} ${size}">${esc(last.text)}</i>`;
+    const mood = last.tag === 'fluster' ? 'is-fluster' : last.obj ? 'is-obj' : '';
+    return `<i class="talk-bubble ${where} ${size} ${mood}">${esc(last.text)}</i>`;
   }
 
   /** 이번 판 같은 편. 마피아가 아니면 늘 빈 목록(지난 판 기록이 섞이지 않게). */

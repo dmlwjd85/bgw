@@ -5,12 +5,13 @@
  * 보내는 내용은 "무슨 말(kind) · 누구에게(to) · 누구 얘기(about) · 몇 번째 문장(n)"뿐이고,
  * 문장은 양쪽 기기가 같은 대사 묶음에서 꺼낸다. 그래서 아무 글이나 보낼 수 없다.
  */
-import { appendLine, isBotSeat, type TalkOut } from './bots';
+import { appendLine, HINT_CODES, isBotSeat, verifyHint, type TalkOut } from './bots';
+import { STAMPS, TRIAL } from './bot-lines-trial';
 import { LINES, type Pool } from './bot-lines';
 import { CASE } from './bot-lines-case';
 import type { BotLine, GameState, PublicState } from './types';
 
-export const SAY_KINDS = ['accuse', 'agree', 'doubt', 'defend', 'counter', 'ask', 'ask-vote', 'self', 'unsure', 'police-mafia', 'police-clear', 'ask-result', 'trust'] as const;
+export const SAY_KINDS = ['accuse', 'agree', 'doubt', 'defend', 'counter', 'ask', 'ask-vote', 'self', 'unsure', 'police-mafia', 'police-clear', 'ask-result', 'trust', 'object'] as const;
 export type SayKind = (typeof SAY_KINDS)[number];
 
 export interface SayPick {
@@ -46,10 +47,41 @@ const LABEL: Record<SayKind, string> = {
   'police-clear': '조사 결과',
   'ask-result': '질문',
   trust: '믿기',
+  // 결정적 지적도 겉으로는 평범한 '의심'으로 보인다(어느 것이 정답인지 알려 주지 않는다).
+  object: '의심',
 };
 
 function nameOf(pub: PublicState, seat: number): string {
   return `${pub.seats[seat]?.name || `${seat + 1}번`} 님`;
+}
+
+/** 결정적 지적의 문장. n = 단서 종류(HINT_CODES의 순서), about = 관련 자리, y = 표 거짓말의 다른 이름. */
+function objectPool(pub: PublicState, pick: SayPick, y?: number): Pool | null {
+  const code = HINT_CODES[pick.n & 7];
+  const t = pick.to >= 0 ? nameOf(pub, pick.to) : '';
+  const x = pick.about >= 0 ? nameOf(pub, pick.about) : '';
+  const yn = y != null && y >= 0 ? nameOf(pub, y) : '다른 사람';
+  if (!t) return null;
+  switch (code) {
+    case 'slip':
+      return CASE.slip(t, x, yn);
+    case 'intentBreak':
+      return TRIAL.intentBreak(t, x, yn);
+    case 'victim':
+      return CASE.victim(t, x);
+    case 'buddy':
+      return TRIAL.buddy(t, x);
+    case 'flustered':
+      return TRIAL.flustered(t);
+    case 'flip':
+      return CASE.flip(t, x);
+    case 'pair':
+      return CASE.pair(t, x);
+    case 'dodge':
+      return TRIAL.dodge(t);
+    default:
+      return null;
+  }
 }
 
 function poolOf(pub: PublicState, pick: SayPick): Pool | null {
@@ -82,16 +114,20 @@ function poolOf(pub: PublicState, pick: SayPick): Pool | null {
       return to ? CASE.askResult(to) : null;
     case 'trust':
       return to ? CASE.trustClaim(to) : null;
+    case 'object':
+      return objectPool(pub, pick);
     default:
       return null;
   }
 }
 
 /** 고른 대사의 문장. 성격 말투 없이 공통 문장에서만 꺼낸다. */
-export function sayText(pub: PublicState, pick: SayPick): string {
-  const pool = poolOf(pub, pick);
+export function sayText(pub: PublicState, pick: SayPick, y?: number): string {
+  const pool = pick.kind === 'object' ? objectPool(pub, pick, y) : poolOf(pub, pick);
   if (!pool?.all.length) return '';
-  return pool.all[Math.abs(pick.n) % pool.all.length];
+  // 결정적 지적은 n이 단서 종류라, 문장은 날짜로 고른다.
+  const index = pick.kind === 'object' ? pub.day + (pick.to + 1) * 3 : Math.abs(pick.n);
+  return pool.all[index % pool.all.length];
 }
 
 const HIT_TAGS = ['accuse', 'police-mafia', 'agree', 'band', 'intent'];
@@ -104,7 +140,11 @@ const HIT_TAGS = ['accuse', 'police-mafia', 'agree', 'band', 'intent'];
  * - 그 밖에는: 내 의심 · 질문 · 캐묻기(둘째 날부터) 또는 지켜보기
  * 경찰은 조사 결과가 있으면 그것을 밝히는 대사가 하나 들어간다.
  */
-export function sayOptions(pub: PublicState, seat: number, extra: { mark?: number | null; inv?: { target: number; mafia: boolean } | null } = {}): SayOption[] {
+export function sayOptions(
+  pub: PublicState,
+  seat: number,
+  extra: { mark?: number | null; inv?: { target: number; mafia: boolean } | null; hint?: { code: string; to: number; x: number; y?: number } | null } = {},
+): SayOption[] {
   if (pub.phase !== 'day' || !pub.seats[seat]?.alive) return [];
   const alive = (i: number) => i >= 0 && i !== seat && pub.seats[i]?.joined && pub.seats[i]?.alive;
   const others = pub.seats.map((_, i) => i).filter(alive);
@@ -149,7 +189,18 @@ export function sayOptions(pub: PublicState, seat: number, extra: { mark?: numbe
   add('accuse', t1);
   add('ask', t2);
   add('unsure');
-  return picks.map((pick) => ({ ...pick, text: sayText(pub, pick), label: LABEL[pick.kind] })).filter((opt) => opt.text);
+  // 결정적 지적 하나를 몰래 섞는다. 자리는 그때그때 달라 어느 것인지 티가 나지 않는다.
+  const hint = extra.hint && alive(extra.hint.to) ? extra.hint : null;
+  const code = hint ? (HINT_CODES as readonly string[]).indexOf(hint.code) : -1;
+  const said = hint && today.some((line) => line.seat === seat && line.to === hint.to && line.at > mineLastAt - 1 && line.tag === 'accuse');
+  if (hint && code >= 0 && !said && !(hit && hit.tag !== 'ask')) {
+    const object: SayPick = { kind: 'object', to: hint.to, about: hint.x >= 0 && hint.x !== hint.to ? hint.x : -1, n: code };
+    picks.splice(Math.min(2, (salt + pub.day) % 3), 0, object);
+    picks.length = Math.min(picks.length, 3);
+  }
+  return picks
+    .map((pick) => ({ ...pick, text: sayText(pub, pick, pick.kind === 'object' ? hint?.y : undefined), label: LABEL[pick.kind] }))
+    .filter((opt) => opt.text);
 }
 
 /** 내가 마지막으로 말한 뒤 지난 시간으로, 다시 말할 수 있을 때까지 남은 ms. */
@@ -201,6 +252,15 @@ export function applyHumanSay(state: GameState, seat: number, pick: SayPick, now
     case 'trust':
       out = { text, to, tag: 'vouch', memo: 'def' };
       break;
+    case 'object': {
+      // 실제 기록과 맞는 지적만 결정타가 된다. 맞지 않으면 평범한 의심으로 올라간다.
+      const code = HINT_CODES[clean.n & 7];
+      const ok = to >= 0 ? verifyHint(state, seat, code, to, pick.about, now) : null;
+      out = ok
+        ? { text: sayText(pub, { ...clean, about: pick.about }, ok.y), to, tag: 'accuse', suspect: to, why: ok.why, obj: STAMPS.human[pub.day % STAMPS.human.length] }
+        : { text: sayText(pub, { kind: 'accuse', to, about: -1, n: clean.n }), to, tag: 'accuse', suspect: to };
+      break;
+    }
     case 'police-mafia':
     case 'police-clear': {
       // 조사 결과는 진짜 경찰이, 실제 결과대로만 말할 수 있다.

@@ -116,3 +116,59 @@ describe('사람의 낮 토론 채팅', () => {
     expect(unpackSay(3, now)).toBeNull();
   });
 });
+
+describe('결정적 지적(몰래 섞인 정답 대사)', () => {
+  it('단서가 있으면 세 대사 중 하나로 섞이고, 겉으로는 평범한 의심으로 보인다', () => {
+    const { state } = dayRoom();
+    const hint = { code: 'slip', to: 3, x: 4, y: 5 };
+    const opts = sayOptions(state.public, 0, { hint });
+    expect(opts).toHaveLength(3);
+    const obj = opts.find((opt) => opt.kind === 'object');
+    expect(obj).toBeTruthy();
+    expect(obj?.label).toBe('의심');
+    expect(obj?.text).toContain(state.public.seats[3].name);
+  });
+
+  it('기록과 맞지 않는 지적은 결정타가 되지 않고 평범한 의심으로 올라간다', () => {
+    const { state, now } = dayRoom();
+    const res = applyHumanSay(state, 0, { kind: 'object', to: 3, about: 4, n: 0 }, now);
+    expect(res.error).toBeUndefined();
+    const line = res.state.public.botTalk.at(-1) as BotLine;
+    expect(line.tag).toBe('accuse');
+    expect(line.obj).toBeUndefined();
+  });
+
+  it('기록과 맞는 지적은 "잠깐!"이 찍히고, 찔린 마피아 AI는 자주 당황한다', () => {
+    let flustered = 0;
+    let tries = 0;
+    for (const seed of [9, 21, 33, 45, 57, 69]) {
+      const room = dayRoom(seed);
+      let { state, now } = room;
+      if (state.secret.roles[0] === 'mafia') continue; // 사람이 마피아면 동료를 몰지 않는다.
+      const mafia = state.secret.roles.findIndex((r, i) => i !== 0 && r === 'mafia');
+      // 마피아가 어제 예고와 다른 사람을 찍었다고 말한 기록을 둔다.
+      state = structuredClone(state);
+      const d = state.public.day;
+      const x = state.secret.roles.findIndex((r, i) => i !== 0 && i !== mafia && r !== 'mafia');
+      const y = state.secret.roles.findIndex((r, i) => i !== 0 && i !== mafia && i !== x && r !== 'mafia');
+      state.secret.botMemo = [...(state.secret.botMemo ?? []), { d, s: mafia, k: 'int', t: x }, { d, s: mafia, k: 'vote', t: y }];
+      const code = 1; // intentBreak
+      const res = applyHumanSay(state, 0, { kind: 'object', to: mafia, about: x, n: code }, now);
+      const line = res.state.public.botTalk.at(-1) as BotLine;
+      expect(line.obj).toBeTruthy();
+      expect(line.why?.startsWith('intentBreak')).toBe(true);
+      state = res.state;
+      tries += 1;
+      for (let i = 0; i < 80; i++) {
+        now += 250;
+        state = runBots(tick(state, now, room.rng), now, room.rng);
+        const reply = state.public.botTalk.find((l) => l.seat === mafia && l.at > line.at);
+        if (reply) {
+          if (reply.tag === 'fluster') flustered += 1;
+          break;
+        }
+      }
+    }
+    expect(flustered).toBeGreaterThanOrEqual(Math.ceil(tries / 3));
+  });
+});
