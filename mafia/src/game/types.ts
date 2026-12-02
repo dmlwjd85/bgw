@@ -51,6 +51,12 @@ export interface RoomConfig {
   rolesCustom: boolean;
   /** AI 대사 빠르기(0.5·0.8·1·1.2·1.5배). 게임 중에도 바꿀 수 있다. 없으면 1배. */
   talkSpeed?: number;
+  /** 마피아 AI 난이도. 쉬움은 말실수가 잦고, 어려움은 거의 흘리지 않는다. 없으면 보통. */
+  difficulty?: 'easy' | 'normal' | 'hard';
+  /** 변호사 수(0 또는 1). */
+  lawyer?: number;
+  /** 연인 두 명을 넣을지. */
+  lovers?: boolean;
 }
 
 export interface VoteCount {
@@ -119,6 +125,12 @@ export interface PublicState {
   voteCast: number;
   /** 살아 있는 사람 가운데 밤 확인을 누른 수. 누구를 골랐는지는 없다. */
   nightCast: number;
+  /** 사람 참가자의 신뢰도(0~100). 대화 흐름에 맞는 말을 고를수록 오르고, AI가 그 사람 말을 더 믿는다. */
+  trust?: number[];
+  /** 최후의 변론: 추방될 사람과 마감 시각. 누가 변호사인지는 밝히지 않는다. */
+  defense?: { target: number; endsAt: number } | null;
+  /** 결과 화면 되감기: 판의 결정적 장면들. */
+  replay?: ReplayRow[] | null;
   /** 밤: 마피아가 고르기를 마쳤다. 발소리가 멎고, 3초 뒤 밤이 끝난다. */
   nightHush?: boolean;
   revealShown: number;
@@ -144,6 +156,18 @@ export interface PublicState {
   warning: string;
   joined: number;
   alive: number;
+}
+
+export interface ReplayRow {
+  day: number;
+  /** death · exile · saved · defense · lie · obj · fluster · breakdown · grief */
+  kind: string;
+  seat: number;
+  text: string;
+  /** 결과 화면에서 덧붙이는 설명(예: "실제로는 ○○을 찍었다"). */
+  note?: string;
+  /** 그 사람의 진짜 직업 이름(게임이 끝난 뒤에만 채운다). */
+  role?: string;
 }
 
 export interface BotLine {
@@ -246,6 +270,14 @@ export interface SecretState {
   sayHints?: Array<{ seat: number; code: string; to: number; x: number; y?: number }>;
   /** sayHints를 계산할 때의 대화 길이(다시 계산할지 정한다). */
   sayHintsAt?: number;
+  /** 연인 두 자리. */
+  lovers?: number[] | null;
+  /** 변호사가 최후의 변론을 이미 썼는지. */
+  lawyerUsed?: boolean;
+  /** 진행 중인 최후의 변론. saved: null 고민 중 · true 살림 · false 그냥 둠. */
+  defense?: { target: number; saved: boolean | null } | null;
+  /** 되감기용 장면 기록. */
+  highlights?: ReplayRow[];
   /** 가장 최근 투표의 표. targets[자리] = 찍은 자리(-1 기권, -2 안 냄). 본인을 찍은 사람만 본인에게 알린다. */
   lastBallots?: { day: number; targets: number[] } | null;
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
@@ -334,6 +366,10 @@ export interface PrivateState {
   vote: number | null;
   /** 지금 짚을 수 있는 결정적 단서. 대사 선택지 하나로 몰래 섞인다. */
   sayHint?: { code: string; to: number; x: number; y?: number } | null;
+  /** 연인(나와 운명을 같이하는 사람). */
+  lover?: { seat: number; name: string } | null;
+  /** 변호사: 최후의 변론을 아직 쓸 수 있는지, 지금 결정해야 하는지. */
+  lawyer?: { used: boolean; ask: { target: number; name: string } | null } | null;
   /** 지난 투표에서 나를 찍은 사람들(나만 본다). */
   votedBy?: { day: number; names: string[] } | null;
 }

@@ -130,6 +130,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${agreeCastHtml(pub)}
     ${pub.phase === 'roulette' ? rouletteSceneHtml(pub) : ''}
     ${guessBoardHtml(pub)}
+    ${replayHtml(pub)}
     ${roles}
     ${directives}
   </div>`;
@@ -181,6 +182,7 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
     ${voteHtml(pub)}
     ${pub.phase === 'ended' ? `<p class="outcome">${esc(pub.winReason)}</p>` : ''}
     ${guessBoardHtml(pub)}
+    ${replayHtml(pub)}
   </section>`;
 }
 
@@ -197,6 +199,14 @@ export function settingsHtml(pub: PublicState): string {
     <label>낮 토론(초) <input id="cfg-day" data-cfg="day" type="number" min="30" max="600" value="${config.daySeconds}"></label>
     <label>밤(초) <input id="cfg-night" data-cfg="night" type="number" min="8" max="180" value="${config.nightStepSeconds}"></label>
     <label>투표(초) <input id="cfg-vote" data-cfg="vote" type="number" min="15" max="180" value="${config.voteSeconds}"></label>
+    <div class="cfg-row" role="group" aria-label="특별 직업">
+      <button type="button" data-act="cfg-lawyer" aria-pressed="${(config.lawyer ?? 0) > 0}" class="${(config.lawyer ?? 0) > 0 ? 'is-on' : ''}">변호사 ${(config.lawyer ?? 0) > 0 ? '있음' : '없음'}</button>
+      <button type="button" data-act="cfg-lovers" aria-pressed="${config.lovers === true}" class="${config.lovers ? 'is-on' : ''}">연인 ${config.lovers ? '있음' : '없음'}</button>
+    </div>
+    <div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
+      <span>마피아 AI</span>
+      ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}
+    </div>
     <button type="button" data-act="recommend">추천 적용</button>
     ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : `<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 시민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 시민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
   </form>`;
@@ -215,6 +225,28 @@ export function stageFrame(inner: string, pub: PublicState, now: number, dark: b
     ${botChatHtml(pub)}
     ${rosterHtml(pub)}
   </div>`;
+}
+
+const REPLAY_ICON: Record<string, string> = { death: '🔫', saved: '💉', exile: '⚖️', defense: '🛡️', grief: '💔', lie: '🎭', obj: '❗', fluster: '😰', breakdown: '🫥' };
+
+/** 결과 화면 되감기: 날짜별 결정적 장면. 진짜 직업과 거짓말의 진실을 함께 보여 준다. */
+export function replayHtml(pub: PublicState): string {
+  const rows = pub.replay ?? [];
+  if (pub.phase !== 'ended' || !rows.length) return '';
+  const days = [...new Set(rows.map((row) => row.day))].sort((a, b) => a - b);
+  return `<section class="replay" data-replay aria-label="되감기">
+    <h3>⏪ 되감기 · 이 판의 결정적 순간</h3>
+    ${days
+      .map(
+        (day) => `<div class="replay-day"><b>${day}일째</b><ol>${rows
+          .filter((row) => row.day === day)
+          .map(
+            (row) => `<li class="rp-${esc(row.kind)}"><i aria-hidden="true">${REPLAY_ICON[row.kind] ?? '·'}</i><span>${esc(row.text)}${row.role ? ` <em class="rp-role">${esc(row.role)}</em>` : ''}${row.note ? `<small>${row.kind === 'lie' ? '진실: ' : ''}${esc(row.note)}</small>` : ''}</span></li>`,
+          )
+          .join('')}</ol></div>`,
+      )
+      .join('')}
+  </section>`;
 }
 
 /** 이번 날의 AI 대화. 아침·낮·투표·결과에서 최근 줄만 보인다. */

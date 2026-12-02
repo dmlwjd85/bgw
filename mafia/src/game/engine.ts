@@ -37,6 +37,7 @@ import type {
   SecretState,
   VoteBallot,
   VoteCount,
+  ReplayRow,
 } from './types';
 
 export const SEAT_COUNT = 15;
@@ -99,7 +100,7 @@ function normalizeSeat(row: Partial<SeatPublic> | null | undefined, index: numbe
     icon: typeof row?.icon === 'number' && Number.isInteger(row.icon) ? row.icon : index + 1,
     ready: row?.ready === true,
     // 떠난 사람의 드러난 정체. 빠뜨리면 다음 틱에 지워져 화면과 AI 추리에서 사라진다.
-    ...(row?.deadRole === 'mafia' || row?.deadRole === 'police' || row?.deadRole === 'doctor' || row?.deadRole === 'citizen' ? { deadRole: row.deadRole } : {}),
+    ...(row?.deadRole === 'mafia' || row?.deadRole === 'police' || row?.deadRole === 'doctor' || row?.deadRole === 'citizen' || row?.deadRole === 'lawyer' ? { deadRole: row.deadRole } : {}),
   };
 }
 
@@ -131,6 +132,10 @@ export function hydrateGameState(state: GameState): GameState {
   secret.investigations = asHistory(secret.investigations, []);
   secret.guessLog = asHistory(secret.guessLog, []);
   if (secret.botMemo !== undefined) secret.botMemo = asHistory(secret.botMemo, []);
+  if (secret.highlights !== undefined) secret.highlights = asHistory(secret.highlights, []);
+  if (secret.lovers) secret.lovers = asHistory<number>(secret.lovers, []);
+  if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
+  if (state.public.replay) state.public.replay = asHistory(state.public.replay, []);
   if (secret.lastBallots) secret.lastBallots.targets = padList(asHistory<number>(secret.lastBallots.targets, []), SEAT_COUNT, -2);
   state.seatTokens = padList(state.seatTokens, SEAT_COUNT, null);
   const seats = padList(state.public.seats, SEAT_COUNT, fallbackSeat);
@@ -345,7 +350,15 @@ export interface ConfigPatch {
   doctor?: number;
   rolesCustom?: boolean;
   talkSpeed?: number;
+  difficulty?: 'easy' | 'normal' | 'hard';
+  lawyer?: number;
+  lovers?: boolean;
 }
+
+/** 최후의 변론을 고민하는 시간(ms). */
+export const DEFENSE_MS = 10000;
+/** 신뢰도 시작값. */
+export const TRUST_START = 50;
 
 /** AI 대사 빠르기 단계. */
 export const TALK_SPEEDS = [0.5, 0.8, 1, 1.2, 1.5] as const;
@@ -370,6 +383,9 @@ export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   const next = clone(state);
   const config = next.public.config;
   if (patch.talkSpeed != null) config.talkSpeed = (TALK_SPEEDS as readonly number[]).includes(patch.talkSpeed) ? patch.talkSpeed : 1;
+  if (patch.difficulty != null) config.difficulty = patch.difficulty === 'easy' || patch.difficulty === 'hard' ? patch.difficulty : 'normal';
+  if (patch.lawyer != null) config.lawyer = patch.lawyer ? 1 : 0;
+  if (patch.lovers != null) config.lovers = patch.lovers === true;
   if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
   if (patch.nightStepSeconds != null) {
     config.nightStepSeconds = clampInt(patch.nightStepSeconds, LIMITS.night.min, LIMITS.night.max, config.nightStepSeconds);
@@ -631,7 +647,22 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   take('mafia', mafia);
   take('police', police);
   take('doctor', doctor);
+  // 변호사는 시민 자리에서 한 명.
+  if ((next.public.config.lawyer ?? 0) > 0 && pool.length >= 2) {
+    const seat = shuffle(pool, rng)[0];
+    next.secret.roles[seat] = 'lawyer';
+    pool = pool.filter((s) => s !== seat);
+  }
   for (const seat of pool) next.secret.roles[seat] = 'citizen';
+  // 연인: 마피아가 아닌 사람 둘. 한 명이 떠나면 다른 한 명도 슬픔을 못 이기고 떠난다.
+  const town = joined.filter((seat) => next.secret.roles[seat] !== 'mafia');
+  next.secret.lovers = next.public.config.lovers && town.length >= 4 && joined.length >= 6 ? shuffle(town, rng).slice(0, 2) : null;
+  next.secret.lawyerUsed = false;
+  next.secret.defense = null;
+  next.secret.highlights = [];
+  next.public.defense = null;
+  next.public.replay = null;
+  next.public.trust = Array(SEAT_COUNT).fill(TRUST_START);
   for (const seat of joined) {
     const row = (history[tokenOf(seat)] ??= { mafia: 0, police: 0, doctor: 0, games: 0 });
     row.games += 1;
@@ -743,6 +774,7 @@ function applyNight(state: GameState, seat: number, target: number, now: number)
 }
 
 function applyVote(state: GameState, seat: number, target: number, now: number): ActionResult {
+  if (state.public.phase === 'reveal' && state.secret.defense) return applyDefense(state, seat, target, now);
   if (state.public.phase !== 'vote') return { state, error: '지금은 투표 시간이 아닙니다.' };
   if (!isLiving(state, seat)) return { state, error: '마을을 떠난 뒤에는 투표할 수 없습니다.' };
   if (target === ABSTAIN_TARGET) {
@@ -921,8 +953,12 @@ function resolveNight(state: GameState, rng: () => number) {
     // 밤에 희생된 사람의 직업도 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
     markDead(state, chosen, true);
     state.public.morningText = `시민 ${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
+    highlight(state, { day: state.public.day, kind: 'death', seat: chosen, text: `${seatName(state, chosen)} 님이 밤사이 마피아에게 희생되었습니다.` });
+    const grief = griefOf(state, chosen);
+    if (grief != null) state.public.morningText += ` 그리고 ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
   } else if (chosen != null && saved) {
     state.public.morningText = SAVED_MORNING_TEXT;
+    highlight(state, { day: state.public.day, kind: 'saved', seat: chosen, text: `마피아가 ${seatName(state, chosen)} 님을 노렸지만 의사가 살렸습니다.` });
   } else {
     state.public.morningText = '아무도 사라지지 않았습니다.';
   }
@@ -1031,6 +1067,7 @@ function lockVotes(state: GameState, now: number, rng: () => number): GameState 
 }
 
 function advanceReveal(state: GameState, now: number, rng: () => number): GameState {
+  if (state.secret.defense && state.secret.defense.saved === null) state.secret.defense.saved = false;
   if (state.secret.revealDone) return finishDay(state, now, rng);
   const total = state.secret.ballots.length;
   if (state.secret.revealHold) {
@@ -1124,6 +1161,24 @@ function markDead(state: GameState, seat: number, hide = false) {
   else row.deadRole = state.secret.roles[seat] ?? null;
 }
 
+/** 연인이 떠나면 남은 연인도 떠난다. 떠난 연인의 자리를 돌려준다(없으면 null). */
+function griefOf(state: GameState, seat: number): number | null {
+  const lovers = state.secret.lovers;
+  if (!lovers || lovers.length !== 2 || !lovers.includes(seat)) return null;
+  const other = lovers[0] === seat ? lovers[1] : lovers[0];
+  if (!state.public.seats[other]?.alive) return null;
+  markDead(state, other, true);
+  highlight(state, { day: state.public.day, kind: 'grief', seat: other, text: `${seatName(state, other)} 님이 연인 ${seatName(state, seat)} 님을 잃고 슬픔을 견디지 못해 떠났습니다.` });
+  return other;
+}
+
+/** 되감기 장면 하나를 남긴다. */
+export function highlight(state: GameState, row: ReplayRow) {
+  const list = (state.secret.highlights ??= []);
+  list.push(row);
+  if (list.length > 80) list.splice(0, list.length - 80);
+}
+
 /** "정체는 경찰이었습니다." 받침에 따라 이었/였을 고른다. */
 export function identityLine(state: GameState, seat: number): string {
   const role = state.secret.roles[seat];
@@ -1147,12 +1202,35 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   );
   const max = counts.reduce((best, row) => Math.max(best, row.count), 0);
   const leaders = counts.filter((row) => row.count === max && max > 0);
-  if (leaders.length === 1) {
+  if (leaders.length === 1 && defenseOpen(state, leaders[0].seat)) {
+    // 최후의 변론: 변호사가 고민하는 동안 잠깐 멈춘다. 누가 변호사인지는 밝히지 않는다.
+    const seat = leaders[0].seat;
+    state.secret.defense = { target: seat, saved: null };
+    state.public.defense = { target: seat, endsAt: now + DEFENSE_MS };
+    state.public.voteCounts = counts;
+    state.public.caption = '최후의 변론';
+    state.public.subcaption = `${seatName(state, seat)} 님이 추방되려 합니다… 변호사가 최후의 변론을 고민합니다.`;
+    state.secret.beatAt = now + DEFENSE_MS;
+    return state;
+  }
+  const defended = state.secret.defense;
+  state.secret.defense = null;
+  state.public.defense = null;
+  if (leaders.length === 1 && defended?.target === leaders[0].seat && defended.saved === true) {
+    const seat = leaders[0].seat;
+    state.secret.lawyerUsed = true;
+    state.secret.lastExiled = -1;
+    state.public.subcaption = `변호사의 최후 변론! ${seatName(state, seat)} 님이 추방을 면했습니다.`;
+    highlight(state, { day: state.public.day, kind: 'defense', seat, text: state.public.subcaption });
+  } else if (leaders.length === 1) {
     const seat = leaders[0].seat;
     // 투표로 추방된 사람의 직업은 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
     markDead(state, seat, true);
     state.secret.lastExiled = seat;
     state.public.subcaption = `시민 ${seatName(state, seat)} 님이 추방당해 사망했습니다.`;
+    highlight(state, { day: state.public.day, kind: 'exile', seat, text: `${seatName(state, seat)} 님이 투표로 추방되었습니다.` });
+    const grief = griefOf(state, seat);
+    if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
   } else {
     state.secret.lastExiled = -1;
     state.public.subcaption = '표가 갈려, 아무도 떠나지 않았습니다.';
@@ -1165,6 +1243,24 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   if (win) return enterEnded(state, win, now);
   if (shouldRoulette(state)) return beginRoulette(state, now, rng);
   return openNextNight(state, now, rng);
+}
+
+/** 이 사람을 변호사가 살릴 수 있는지: 살아 있는 변호사가 있고, 아직 안 썼고, 추방될 사람이 변호사 본인이 아님. */
+function defenseOpen(state: GameState, seat: number): boolean {
+  if (state.secret.lawyerUsed || state.secret.defense) return false;
+  const lawyer = living(state).find((s) => state.secret.roles[s] === 'lawyer');
+  return lawyer != null && lawyer !== seat;
+}
+
+/** 변호사의 결정: 살리기(target = 추방될 자리) 또는 그냥 두기(-1). 투표 동작 칸을 그대로 쓴다. */
+function applyDefense(state: GameState, seat: number, target: number, now: number): ActionResult {
+  const defense = state.secret.defense;
+  if (!defense || defense.saved !== null) return { state, error: '지금은 변론할 수 없습니다.' };
+  if (state.secret.roles[seat] !== 'lawyer' || !isLiving(state, seat)) return { state, error: '지금은 변론할 수 없습니다.' };
+  const next = clone(state);
+  next.secret.defense = { target: defense.target, saved: target === defense.target };
+  next.secret.beatAt = now;
+  return { state: next };
 }
 
 function judgeDirective(state: GameState) {
@@ -1319,6 +1415,14 @@ export function evaluateWinner(state: GameState): PendingWin | null {
   return null;
 }
 
+/** 결과 화면 되감기: 장면마다 그 사람의 진짜 직업을 붙인다. */
+function replayOf(state: GameState): ReplayRow[] {
+  return (state.secret.highlights ?? []).map((row) => {
+    const role = state.secret.roles[row.seat];
+    return role ? { ...row, role: roleName(role) } : row;
+  });
+}
+
 function enterEnded(state: GameState, win: PendingWin, _now: number): GameState {
   state.public.phase = 'ended';
   state.public.nightStep = null;
@@ -1345,6 +1449,8 @@ function enterEnded(state: GameState, win: PendingWin, _now: number): GameState 
     });
   }
   state.public.revealedDirectives = revealed;
+  state.public.replay = replayOf(state);
+  state.public.defense = null;
   state.secret.pendingWin = win;
   const scores = guessScoresFromLog(state.secret.guessLog, state.secret.roles);
   state.public.guessScores = scores;
@@ -1447,12 +1553,25 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
   const canSeeSuspect = alive && canMarkSuspect(state.public.phase);
   const hintRow = state.public.phase === 'day' && alive ? asHistory<NonNullable<SecretState['sayHints']>[number]>(state.secret.sayHints, []).find((row) => row?.seat === seat) : undefined;
   const sayHint = hintRow ? { code: hintRow.code, to: hintRow.to, x: hintRow.x, ...(hintRow.y != null ? { y: hintRow.y } : {}) } : null;
+  const lovers = state.secret.lovers;
+  const loverSeat = lovers && lovers.length === 2 && lovers.includes(seat) && state.public.phase !== 'lobby' ? (lovers[0] === seat ? lovers[1] : lovers[0]) : null;
+  const lover = loverSeat != null ? { seat: loverSeat, name: seatName(state, loverSeat) } : null;
+  const defense = state.secret.defense;
+  const lawyer =
+    role === 'lawyer' && state.public.phase !== 'lobby'
+      ? {
+          used: state.secret.lawyerUsed === true,
+          ask: alive && defense && defense.saved === null ? { target: defense.target, name: seatName(state, defense.target) } : null,
+        }
+      : null;
   const ballots = state.secret.lastBallots;
   const votedBy =
     ballots && state.public.phase !== 'vote' && state.public.phase !== 'reveal' && state.public.phase !== 'lobby'
       ? { day: ballots.day, names: ballots.targets.map((t, i) => (t === seat && i !== seat ? seatName(state, i) : null)).filter((n): n is string => n != null) }
       : null;
   return {
+    lover,
+    lawyer,
     sayHint,
     votedBy,
     seat,

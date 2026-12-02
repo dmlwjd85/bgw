@@ -14,9 +14,11 @@ import {
   applySuspectPick,
   joinSeat,
   releaseSeat,
+  highlight,
   SEAT_COUNT,
   setSeatReady,
   talkSpeedOf,
+  TRUST_START,
 } from './engine';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
 import { CASE, reasonShort } from './bot-lines-case';
@@ -122,6 +124,8 @@ interface Out {
   memo?: string;
   /** 결정적 지적이면 화면에 찍을 한마디. */
   obj?: string;
+  /** 거짓말이면 실제로 찍은 자리(되감기에만 쓴다). */
+  lie?: number;
 }
 
 /** 대화에서 찾아낸 단서 하나. w가 클수록 수상하고, 음수면 믿을 만하다는 단서다. */
@@ -221,6 +225,18 @@ function ctxOf(state: GameState, seat: number, now: number, rng: () => number): 
 /** "○○ 님" — 조사를 '님이/님은/님을'로 고정할 수 있다. */
 function N(c: Ctx, seat: number): string {
   return `${c.state.public.seats[seat]?.name || `${seat + 1}번`} 님`;
+}
+
+/** 마피아 AI 난이도 배수: 쉬움은 잘 흔들리고 말실수가 잦고, 어려움은 거의 흘리지 않는다. */
+function slipRate(c: Ctx): number {
+  const d = c.state.public.config.difficulty;
+  return d === 'easy' ? 1.45 : d === 'hard' ? 0.4 : 1;
+}
+
+function loverOf(c: Ctx): number | null {
+  const lovers = c.state.secret.lovers;
+  if (!lovers || lovers.length !== 2 || !lovers.includes(c.seat)) return null;
+  return lovers[0] === c.seat ? lovers[1] : lovers[0];
 }
 
 function isMate(c: Ctx, seat: number): boolean {
@@ -490,14 +506,14 @@ function ansVoteOut(c: Ctx, asker: BotLine): Out {
   if (c.role === 'mafia' && real != null && real >= 0) {
     // 어제 표로 떠난 사람을 찍었으면(동료가 아니니 시민이다) 숨기고 싶어진다.
     const sentTown = lastExiled(c) === real;
-    if (c.rng() < (sentTown ? 0.6 : 0.25)) {
+    if (c.rng() < Math.min(0.95, (sentTown ? 0.6 : 0.25) * slipRate(c))) {
       const other = c.others.filter((i) => i !== real && !isMate(c, i));
       named = pickWeighted(other.map((i) => [1 + (c.state.public.suspectCounts?.[i] ?? 0), i] as [number, number]), c.rng) ?? real;
     }
   }
   if (named == null) return { text: say(c, CASE.ansVoteNone()), to: asker.seat, tag: 'ans-vote' };
   if (named < 0) return { text: say(c, CASE.ansVoteAbstain()), to: asker.seat, tag: 'ans-vote' };
-  return { text: say(c, CASE.ansVote(N(c, named))), to: asker.seat, about: named, tag: 'ans-vote' };
+  return { text: say(c, CASE.ansVote(N(c, named))), to: asker.seat, about: named, tag: 'ans-vote', lie: named !== real && real != null ? real : undefined };
 }
 
 /** 오늘 나온 지목을 모아 정리한다. */
@@ -541,6 +557,8 @@ function intentOut(c: Ctx): Out | null {
 function suspicion(c: Ctx, i: number): number {
   if (i === c.seat || !isAlive(c, i)) return 0;
   if (isMate(c, i)) return 0;
+  // 연인은 서로를 끝까지 믿는다.
+  if (loverOf(c) === i) return 0.05;
   const pub = c.state.public;
   if (c.role === 'police') {
     const known = myInvestigations(c).find((inv) => inv.target === i);
@@ -569,6 +587,14 @@ function suspicion(c: Ctx, i: number): number {
   if (c.mine.some((line) => line.tag === 'accuse' && line.to === i)) w += 2;
   // 대화에서 뽑은 단서. 마피아를 잡는 데 한몫한 사람은 믿는다. 시민은 단서를 더 무겁게 본다.
   w += clueWeight(c, i) * (c.role === 'mafia' ? 1 : 2.4);
+  // 사람 참가자의 말: 신뢰도가 높을수록 그 사람이 의심한 사람을 더 의심한다(시민 AI만).
+  if (c.role !== 'mafia') {
+    const trust = c.state.public.trust ?? [];
+    for (const line of c.today) {
+      if (line.to !== i || isBotSeat(c.state, line.seat) || !['accuse', 'agree'].includes(line.tag ?? '')) continue;
+      w += ((trust[line.seat] ?? TRUST_START) - TRUST_START) / 18 + (line.obj ? 1.5 : 0);
+    }
+  }
   return Math.max(0.15, w);
 }
 
@@ -702,7 +728,7 @@ function defendLine(c: Ctx, accuser: BotLine | null, heavy: boolean): Out {
     const code = accuser.why.split(':')[0];
     // 결정적 지적일수록, 그리고 사실(표에 대한 말)일수록 더 흔들린다.
     const hard = (code === 'slip' || code === 'intentBreak' ? 1 : code === 'flustered' ? 0.6 : 0.8) * (accuser.obj ? 1 : 0.55);
-    if (c.role === 'mafia' && !c.mineToday.some((line) => line.tag === 'fluster') && c.rng() < FLUSTER[c.persona] * hard) {
+    if (c.role === 'mafia' && !c.mineToday.some((line) => line.tag === 'fluster') && c.rng() < Math.min(0.98, FLUSTER[c.persona] * hard * slipRate(c))) {
       return { text: say(c, TRIAL.fluster(N(c, accuser.seat))), to: accuser.seat, tag: 'fluster' };
     }
     if (c.role !== 'mafia' && accuser.obj && c.rng() < 0.45) return { text: say(c, TRIAL.composed(N(c, accuser.seat))), to: accuser.seat, tag: 'defend' };
@@ -850,6 +876,8 @@ function dayLine(c: Ctx): Out | null {
     add(4.5, () => {
       const known = c.role === 'police' ? myInvestigations(c).find((row) => row.target === t) : undefined;
       if (known && !known.mafia) return { text: say(c, LINES.vouchKnown(N(c, t))), to: t, tag: 'vouch' };
+      // 어려움 마피아는 동료를 대놓고 감싸지 않는다(감싸기 단서를 남기지 않게).
+      if (isMate(c, t) && c.rng() < 1 - slipRate(c) * 0.6) return null;
       const agrees = isMate(c, t) ? false : c.role === 'mafia' || known?.mafia ? true : suspicion(c, t) >= 3 || c.rng() < 0.5;
       if (agrees) return { text: say(c, LINES.agree(N(c, s), N(c, t))), to: t, tag: 'agree', suspect: c.rng() < 0.6 ? t : undefined };
       return { text: say(c, LINES.doubt(N(c, s), N(c, t))), to: s, about: t, tag: 'doubt' };
@@ -1100,6 +1128,19 @@ export function appendLine(state: GameState, seat: number, now: number, out: Out
   if (isPoliceTag(out.tag)) next = addMemo(next, { d: 0, s: seat, k: 'claim' });
   if (out.tag === 'intent' && out.to != null) next = addMemo(next, { d: state.public.day, s: seat, k: 'int', t: out.to });
   if (out.tag === 'fluster') next = addMemo(next, { d: state.public.day, s: seat, k: 'fl', t: out.to ?? -1 });
+  // 되감기 장면: 결정적 지적 · 당황 · 무너짐 · 거짓말.
+  const kindOf = out.obj ? 'obj' : out.tag === 'fluster' ? 'fluster' : out.tag === 'breakdown' ? 'breakdown' : out.lie != null ? 'lie' : '';
+  if (kindOf) {
+    next = { ...next, secret: { ...next.secret, highlights: [...(next.secret.highlights ?? [])] } };
+    const name = (i: number) => `${next.public.seats[i]?.name || `${i + 1}번`} 님`;
+    highlight(next, {
+      day: state.public.day,
+      kind: kindOf,
+      seat,
+      text: `${name(seat)}: “${out.text}”`,
+      ...(out.lie != null ? { note: out.lie >= 0 ? `실제로는 ${name(out.lie)}을 찍었습니다.` : '실제로는 기권했습니다.' } : {}),
+    });
+  }
   return next;
 }
 
@@ -1338,6 +1379,19 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     }
     if (!me.alive) {
       next = lastWords(next, seat, now, rng);
+      continue;
+    }
+
+    // 변호사 AI: 추방될 사람이 별로 수상하지 않으면 최후의 변론으로 살린다.
+    const defense = next.secret.defense;
+    if (phase === 'reveal' && defense && defense.saved === null && next.secret.roles[seat] === 'lawyer') {
+      const endsAt = next.public.defense?.endsAt ?? now;
+      if (endsAt - now > 10000 - 2500 - think * 0.4) continue;
+      const c = ctxOf(next, seat, now, rng);
+      const doubt = suspicion(c, defense.target);
+      const save = doubt < 4 ? rng() < 0.8 : doubt < 7 ? rng() < 0.35 : rng() < 0.08;
+      const res = applyPlayerAction(next, { type: 'vote', seat, target: save ? defense.target : ABSTAIN_TARGET }, now);
+      if (!res.error) next = res.state;
       continue;
     }
 
