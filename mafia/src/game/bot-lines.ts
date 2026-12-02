@@ -539,8 +539,10 @@ const BASE_LINES = {
 
 import { MORE } from './bot-lines-more';
 import { EXTRA } from './bot-lines-extra';
+import { X2A } from './bot-lines-x2a';
+import { X2B } from './bot-lines-x2b';
 
-function mergePool(a: Pool, b: Pool): Pool {
+export function mergePool(a: Pool, b: Pool): Pool {
   const out: Pool = { all: [...a.all, ...b.all] };
   for (const persona of PERSONAS) {
     const both = [...(a[persona] ?? []), ...(b[persona] ?? [])];
@@ -551,7 +553,7 @@ function mergePool(a: Pool, b: Pool): Pool {
 
 type Lines = typeof BASE_LINES;
 type Maker = (...args: unknown[]) => Pool;
-const LAYERS = [MORE, EXTRA] as unknown as Array<Record<string, Maker>>;
+const LAYERS = [MORE, EXTRA, X2A, X2B] as unknown as Array<Record<string, Maker>>;
 /** 1차 대사에 2차·4차분을 합친 전체 대사. */
 export const LINES = Object.fromEntries(
   Object.entries(BASE_LINES).map(([key, make]) => {
@@ -559,3 +561,14 @@ export const LINES = Object.fromEntries(
     return [key, makers.length > 1 ? (...args: unknown[]) => makers.map((m) => m(...args)).reduce(mergePool) : makers[0]];
   }),
 ) as Lines;
+
+/** 대사 묶음 객체에 같은 이름의 추가분을 겹친다(CASE·TRIAL에도 쓴다). */
+export function layerPools<T extends Record<string, unknown>>(base: T, ...layers: Array<Record<string, unknown>>): T {
+  return Object.fromEntries(
+    Object.entries(base).map(([key, make]) => {
+      if (typeof make !== 'function') return [key, make];
+      const makers = [make as Maker, ...layers.map((layer) => layer[key] as Maker | undefined).filter((m): m is Maker => typeof m === 'function')];
+      return [key, makers.length > 1 ? (...args: unknown[]) => makers.map((m) => m(...args)).reduce(mergePool) : makers[0]];
+    }),
+  ) as T;
+}

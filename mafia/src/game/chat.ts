@@ -114,7 +114,8 @@ function poolOf(pub: PublicState, pick: SayPick): Pool | null {
     case 'ask-result':
       return to ? CASE.askResult(to) : null;
     case 'trust':
-      return to ? CASE.trustClaim(to) : null;
+      // 사람이 고르는 '믿기'는 없는 경찰 주장을 지어내지 않고, 덮어놓고 믿는 말이다.
+      return to ? LINES.vouchKnown(to) : null;
     case 'object':
       return objectPool(pub, pick);
     default:

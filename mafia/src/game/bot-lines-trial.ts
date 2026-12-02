@@ -6,7 +6,8 @@
  * - 새 단서: 예고와 다른 표 · 같은 사람만 감싸기 · 계속 피하기 · 당황한 기록
  * 이름은 모두 "○○ 님" 꼴로 들어온다(조사: 님이/님은/님을/님한테).
  */
-import type { Persona, Pool } from './bot-lines';
+import { layerPools, type Persona, type Pool } from './bot-lines';
+import { TRIAL_X2 } from './bot-lines-x2c';
 
 /** 결정적 지적 앞에 화면 가득 찍히는 한마디. */
 export const STAMPS: Record<Persona | 'human', string[]> = {
@@ -19,7 +20,7 @@ export const STAMPS: Record<Persona | 'human', string[]> = {
   sunny: ['잠깐만요!', '이상한데요?', '앗, 잠깐!'],
 };
 
-export const TRIAL = {
+const BASE_TRIAL = {
   // ── 새 단서 ──
   intentBreak: (t: string, x: string, y: string): Pool => ({
     all: [
@@ -190,6 +191,9 @@ export const TRIAL = {
     ],
   }),
 };
+
+/** 1차분에 6차분(두 배 대사)을 겹친 전체 법정 대사. */
+export const TRIAL = layerPools(BASE_TRIAL, TRIAL_X2);
 
 /** 당황할 확률(성격마다). 시크는 잘 안 흔들리고, 겁쟁이는 쉽게 무너진다. */
 export const FLUSTER: Record<Persona, number> = { timid: 0.95, chatty: 0.85, hothead: 0.8, sunny: 0.75, sleuth: 0.6, cool: 0.45 };

@@ -272,6 +272,8 @@ export interface SecretState {
   sayHintsAt?: number;
   /** 말없이 지난 시간을 어디까지 셌는지(자리별 시각). 침묵하면 신뢰도가 서서히 깎인다. */
   quiet?: number[];
+  /** 판마다 바뀌는 값(AI 말버릇 고르기용). */
+  flavor?: number;
   /** 연인 두 자리. */
   lovers?: number[] | null;
   /** 변호사가 최후의 변론을 이미 썼는지. */

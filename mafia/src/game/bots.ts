@@ -17,7 +17,7 @@ import {
   highlight,
   SEAT_COUNT,
   setSeatReady,
-  talkSpeedOf,
+  talkPaceOf,
   TRUST_START,
   FIRST_DAY_EXTRA_MS,
 } from './engine';
@@ -251,8 +251,47 @@ function isAlive(c: Ctx, seat: number): boolean {
 /** 대사 묶음에서 한 줄. 최근에 나온 말은 피한다. */
 function say(c: Ctx, pool: Pool): string {
   const all = drawPool(pool, c.persona);
-  const fresh = all.filter((text) => !c.recent.has(text));
-  return pickFrom(fresh.length ? fresh : all, c.rng) ?? all[0] ?? '';
+  // 말버릇이 붙어 기록된 줄도 같은 대사로 친다.
+  const said = [...c.recent].join('\n');
+  const fresh = all.filter((text) => !c.recent.has(text) && !said.includes(text));
+  const text = pickFrom(fresh.length ? fresh : all, c.rng) ?? all[0] ?? '';
+  return withTic(c, text);
+}
+
+/**
+ * 말버릇. 판마다 AI마다 말머리 둘·말꼬리 하나를 새로 골라 가끔 붙인다.
+ * 같은 대사도 판과 사람에 따라 다르게 들려서, 똑같은 판이 되풀이되지 않는다.
+ */
+const TIC_HEAD: Record<Persona, string[]> = {
+  timid: ['저기…', '음…', '그, 그게…', '아…', '어…', '저, 저기요…', '그러니까…', '아, 네…'],
+  sleuth: ['흠.', '자.', '음.', '좋아요.', '잠깐요.', '흐음.', '그렇다면,', '자, 그럼.'],
+  chatty: ['아 근데요!', '잠깐잠깐!', '있잖아요!', '아니 진짜,', '와,', '헐,', '대박,', '아 맞다!'],
+  cool: ['…', '음.', '자.', '뭐,', '흠.', '글쎄요.', '그래요.', '좋아요.'],
+  hothead: ['아 진짜!', '잠깐!', '아니,', '들어 봐요!', '참나,', '하!', '이봐요!', '아 답답해!'],
+  sunny: ['음~', '헤헤,', '있잖아요~', '좋아요,', '저기요!', '아하,', '오!', '우와,'],
+};
+const TIC_TAIL: Record<Persona, string[]> = {
+  timid: ['…아마도요.', '…아닐 수도 있지만요.', '…죄송해요.', '…무서워요.'],
+  sleuth: ['제 추리는 그래요.', '기록이 말해 줘요.', '논리상 그래요.', '두고 봐요.'],
+  chatty: ['진짜로요!', '완전요!', '대박이죠?', '저만 그래요?'],
+  cool: ['이상.', '그게 다예요.', '끝.', '판단은 알아서.'],
+  hothead: ['확실해요!', '두고 봐요!', '진짜예요!', '틀림없어요!'],
+  sunny: ['헤헤.', '파이팅!', '그렇죠?', '좋아요!'],
+};
+function withTic(c: Ctx, text: string): string {
+  if (!text || /^[(…\[]/.test(text)) return text;
+  const flavor = c.state.secret.flavor ?? 0;
+  const h = hashOf(`${flavor}:${c.seat}:${c.persona}`);
+  const heads = TIC_HEAD[c.persona];
+  const tails = TIC_TAIL[c.persona];
+  const roll = c.rng();
+  if (roll < 0.16) {
+    const head = heads[(h + (roll < 0.08 ? 0 : 5)) % heads.length];
+    if (text.startsWith(head.replace(/[,.…~!]+$/, ''))) return text;
+    return `${head} ${text}`;
+  }
+  if (roll < 0.22 && /[.!요]$/.test(text) && !text.endsWith('?')) return `${text} ${tails[(h >>> 3) % tails.length]}`;
+  return text;
 }
 
 function saidToday(c: Ctx, tag: string, to?: number): boolean {
@@ -401,7 +440,8 @@ function cluesOf(c: Ctx): Clue[] {
     }
   }
   c.clueCache = out;
-  return out;
+  // 내 얘기가 들어간 단서는 남 얘기처럼 "○○ 님"으로 말하게 되므로 빼 둔다.
+  return out.filter((row) => row.x !== c.seat && row.y !== c.seat);
 }
 
 function clueWeight(c: Ctx, i: number): number {
@@ -1154,7 +1194,7 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
   if (gap == null) return state;
   const log = state.public.botTalk ?? [];
   const last = log[log.length - 1];
-  const speed = talkSpeedOf(state.public.config);
+  const speed = talkPaceOf(state.public.config);
   if (last && now - last.at < (readingGap(gap, last) * (urgent ? 0.6 : 1)) / speed) return state;
   const c = ctxOf(state, seat, now, rng);
   const key = `${phase}:${c.day}`;
@@ -1335,7 +1375,8 @@ export function verifyHint(state: GameState, seat: number, code: string, to: num
   const c = ctxOf(state, seat, now, () => 0);
   const cl = cluesOf(c).find((row) => row.code === code && row.about === to && (row.x === x || code === 'dodge' || code === 'flustered') && row.w > 0);
   if (!cl) return null;
-  const text = clueOut({ ...c, persona: 'sleuth', recent: new Set(), rng: () => 0 }, cl).text;
+  // 말버릇이 붙지 않도록 큰 값을 준다(이 문장은 확인용으로만 쓴다).
+  const text = clueOut({ ...c, persona: 'sleuth', recent: new Set(), rng: () => 0.99 }, cl).text;
   return { text, why: clueKey(cl), y: cl.y };
 }
 
@@ -1389,7 +1430,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
   let next = silenceDecay(refreshHints(noteFacts(state), now), now);
   const phase = next.public.phase;
   // 대사 빠르기: 말을 꺼낼 확률·간격·대답까지의 뜸을 함께 바꾼다.
-  const talkSpeed = talkSpeedOf(next.public.config);
+  const talkSpeed = talkPaceOf(next.public.config);
   const elapsed = elapsedMs(next, now);
   for (const seat of bots) {
     const me = next.public.seats[seat];
