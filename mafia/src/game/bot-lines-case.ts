@@ -7,7 +7,7 @@
 import type { Pool } from './bot-lines';
 
 export const CASE = {
-  // ── 단서: 주민을 몰아 보낸 사람 ──
+  // ── 단서: 시민을 몰아 보낸 사람 ──
   pushedTown: (t: string, x: string): Pool => ({
     all: [
       `${x}은 마피아가 아니었어요. 그런데 ${t}이 ${x}을 의심했었죠.`,
