@@ -1585,27 +1585,30 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 }
 .cutscene p { position: relative; z-index: 2; margin: 0; text-shadow: 3px 3px 0 #000; word-break: keep-all; }
 .cut-line { font-size: clamp(1.05rem, 4.6vmin, 1.8rem); max-width: 24em; opacity: 0; animation: cut-rise 0.5s steps(4, end) forwards; }
-/* 밤: 장전하는 손 → 섬광 → 쓰러진 장면 */
-.cut-night .cut-a { animation: cut-push 1.5s linear forwards, omen-shake 0.12s steps(2) 1.2s 2; }
-.cut-night .cut-b { opacity: 0; animation: cut-show 0.01s 1.45s forwards, cut-drift 6s linear 1.45s forwards; }
-.cut-flash { position: absolute; inset: 0; z-index: 3; background: #fff6e0; opacity: 0; pointer-events: none; animation: cut-flash 0.45s steps(3, end) 1.45s forwards; }
+/* 밤: 구둣발(0~1.2초) → 장전(1.2~2.65초) → 섬광·탕! → 쓰러진 자리. 장면은 계단처럼 툭툭 넘어간다. */
+.cut-frame.cut-2, .cut-frame.cut-3 { opacity: 0; }
+.cut-night .cut-1 { animation: cut-drift 1.4s linear forwards; }
+.cut-night .cut-2 { animation: cut-show 0.3s steps(3, end) 1.2s forwards, cut-push 1.5s linear 1.2s forwards, omen-shake 0.12s steps(2) 2.35s 2; }
+.cut-night .cut-3 { animation: cut-show 0.01s 2.65s forwards, cut-drift 5s linear 2.65s forwards; }
+.cut-flash { position: absolute; inset: 0; z-index: 3; background: #fff6e0; opacity: 0; pointer-events: none; animation: cut-flash 0.45s steps(3, end) 2.65s forwards; }
 .cut-bang {
   font-size: clamp(3rem, 18vmin, 7rem); color: #ff4a36; letter-spacing: 0.06em;
   position: absolute !important; top: 34%; left: 0; right: 0; opacity: 0;
-  animation: cut-bang 1.2s steps(6, end) 1.45s forwards;
+  animation: cut-bang 1.2s steps(6, end) 2.65s forwards;
 }
-.cut-night .cut-line { animation-delay: 2.1s; }
-.cut-night.is-saved .cut-b { filter: saturate(0.7) brightness(1.15); }
+.cut-night .cut-line { animation-delay: 3.3s; }
+.cut-night.is-saved .cut-3 { filter: saturate(0.8) brightness(1.1); }
 .cut-night.is-saved .cut-bang { color: #ffd36b; }
-/* 투표로 떠남: 끌려 나가는 장면 + 비명 */
-.cut-exile .cut-a { animation: cut-push 5.6s linear forwards; filter: saturate(1.1); }
+/* 투표로 떠남: 끌려 나감(비명) → 저택 문이 닫힘 */
+.cut-exile .cut-1 { animation: cut-push 3s linear forwards; }
+.cut-exile .cut-2 { animation: cut-show 0.3s steps(3, end) 2.8s forwards, cut-drift 3.6s linear 2.8s forwards, omen-shake 0.1s steps(2) 2.8s 4; }
 .cut-exile::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse at 50% 40%, transparent 30%, rgba(120, 0, 0, 0.55) 100%); animation: omen-flicker 1.8s steps(1) infinite; pointer-events: none; }
 .cut-scream {
   position: absolute !important; top: 30%; left: 0; right: 0;
   font-size: clamp(2.2rem, 12vmin, 5rem); color: #ff5a48;
   animation: omen-shake 0.1s steps(2) infinite, cut-fade 2.6s steps(8, end) 0.2s forwards;
 }
-.cut-exile .cut-line { animation-delay: 1.1s; }
+.cut-exile .cut-line { animation-delay: 3.1s; }
 @keyframes cut-push { from { transform: scale(1); } to { transform: scale(1.12); } }
 @keyframes cut-drift { from { transform: scale(1.08) translateY(0); } to { transform: scale(1.02) translateY(-2%); } }
 @keyframes cut-show { to { opacity: 1; } }
@@ -1644,8 +1647,10 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 @keyframes amb-ghost { 0% { left: -30%; opacity: 0; } 15% { opacity: 0.32; } 50% { opacity: 0.12; } 70% { opacity: 0.3; } 100% { left: 110%; opacity: 0; } }
 @keyframes amb-ghost-back { 0% { left: 110%; opacity: 0; } 20% { opacity: 0.25; } 60% { opacity: 0.08; } 80% { opacity: 0.22; } 100% { left: -30%; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .cut-night .cut-a, .cut-exile .cut-a, .cut-night .cut-b, .cut-scream, .night-reel i, .amb-chandelier, .amb-ghost,
+  .cut-night .cut-1, .cut-exile .cut-1, .cut-scream, .night-reel i, .amb-chandelier, .amb-ghost,
   html.is-rattle .amb-chandelier, html.is-rattle .player-sheet, html.is-rattle .stage, html.is-crash .player-sheet, html.is-crash .stage { animation: none; }
-  .cut-night .cut-b { animation: cut-show 0.01s 1.45s forwards; }
+  .cut-night .cut-2 { animation: cut-show 0.01s 1.2s forwards; }
+  .cut-night .cut-3 { animation: cut-show 0.01s 2.65s forwards; }
+  .cut-exile .cut-2 { animation: cut-show 0.01s 2.8s forwards; }
   .night-reel .reel-b { display: none; }
 }

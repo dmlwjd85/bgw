@@ -32,12 +32,22 @@ function bg(img: string, fallback: string): string {
 
 export type CutKind = 'night-kill' | 'night-saved' | 'exile';
 
-/** 화면 전체 컷신. 몇 초 뒤 저절로 사라지고, 누르면 바로 닫힌다. */
+/** 밤 컷신: 구둣발 장면이 이만큼 보인 뒤 장전 장면으로 넘어간다(장전 소리도 이때 시작). */
+export const CUT_RELOAD_AT_MS = 1200;
+/** 컷신마다 화면에 머무는 시간. */
+export const CUT_MS: Record<CutKind, number> = { 'night-kill': 7200, 'night-saved': 7200, exile: 6400 };
+
+/**
+ * 화면 전체 컷신. 같은 톤의 그림 몇 장이 차례로 넘어간다. 시간이 지나면 저절로 사라지고, 누르면 바로 닫힌다.
+ * - 밤 총성: 구둣발 → 장전 → 섬광·탕! → 쓰러진 자리(의사가 살렸으면 문을 나서는 그림자)
+ * - 투표로 떠남: 끌려 나감(비명) → 저택 문이 닫힘
+ */
 export function cutsceneHtml(kind: CutKind, pick: number, line: string): string {
   if (kind === 'exile') {
-    const n = pick % ART.cut.exile.length;
+    // 끌려 나감 → 문이 닫힘, 순서는 늘 같다.
     return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-exile" data-cutscene="${kind}" data-act="cut-close" role="alert">
-      <i class="cut-frame cut-a" style="${bg(ART.cut.exile[n], ART.cutFallback.exile[n])}"></i>
+      <i class="cut-frame cut-1" style="${bg(ART.cut.exile[0], ART.cutFallback.exile[0])}"></i>
+      <i class="cut-frame cut-2" style="${bg(ART.cut.exile[1], ART.cutFallback.exile[1])}"></i>
       <p class="cut-scream">으아아아악—!</p>
       <p class="cut-line">${esc(line)}</p>
     </div>`;
@@ -45,9 +55,10 @@ export function cutsceneHtml(kind: CutKind, pick: number, line: string): string 
   const n = pick % ART.cut.nightDeath.length;
   const end = kind === 'night-saved' ? bg(ART.cut.door, ART.cutFallback.door) : bg(ART.cut.nightDeath[n], ART.cutFallback.nightDeath[n]);
   return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-night ${kind === 'night-saved' ? 'is-saved' : ''}" data-cutscene="${kind}" data-act="cut-close" role="alert">
-    <i class="cut-frame cut-a" style="${bg(ART.cut.reload, ART.cutFallback.reload)}"></i>
+    <i class="cut-frame cut-1" style="${bg(ART.cut.steps, ART.cutFallback.steps)}"></i>
+    <i class="cut-frame cut-2" style="${bg(ART.cut.reload, ART.cutFallback.reload)}"></i>
     <i class="cut-flash"></i>
-    <i class="cut-frame cut-b" style="${end}"></i>
+    <i class="cut-frame cut-3" style="${end}"></i>
     <p class="cut-bang">탕!</p>
     <p class="cut-line">${esc(line)}</p>
   </div>`;

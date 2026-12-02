@@ -3,10 +3,11 @@ import type { MansionAudio } from '../audio/mansion';
 import { DayAmbience, cutsceneHtml, seeded } from './cinema';
 
 describe('죽음 컷신', () => {
-  it('밤 총성은 장전 장면 → 탕! → 쓰러진 장면 순서로 그린다', () => {
+  it('밤 총성은 구둣발 → 장전 → 탕! → 쓰러진 자리, 그림 세 장이 넘어간다', () => {
     const html = cutsceneHtml('night-kill', 2, '철수 님이 사라졌습니다');
-    expect(html).toContain('cut-a');
-    expect(html).toContain('cut-b');
+    expect(html.indexOf('cut-steps')).toBeLessThan(html.indexOf('cut-reload'));
+    expect(html.indexOf('cut-reload')).toBeLessThan(html.indexOf('cut-night-death'));
+    expect(html.match(/cut-frame/g)?.length).toBe(3);
     expect(html).toContain('탕!');
     expect(html).toContain('철수 님이 사라졌습니다');
     expect(html).toContain('data-act="cut-close"');
@@ -15,6 +16,8 @@ describe('죽음 컷신', () => {
   it('투표로 떠나면 비명 장면', () => {
     const html = cutsceneHtml('exile', 3, '영희 님이 떠났습니다');
     expect(html).toContain('cut-scream');
+    expect(html.match(/cut-frame/g)?.length).toBe(2);
+    expect(html).toContain('cut-exile-2');
     expect(html).not.toContain('탕!');
   });
 
