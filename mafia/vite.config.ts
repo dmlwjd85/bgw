@@ -50,5 +50,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // AI끼리 여러 판을 끝까지 돌리는 테스트가 있어, 느린 CI에서도 넉넉하게 기다린다.
+    testTimeout: 60000,
   },
 });
