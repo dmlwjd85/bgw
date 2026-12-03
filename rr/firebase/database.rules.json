@@ -85,9 +85,26 @@
         }
       }
     },
+    "mafiaLobby": {
+      ".read": "auth != null",
+      ".indexOn": ["activeAt"],
+      "$code": {
+        ".write": "auth != null && (root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid || (!newData.exists() && (!root.child('mafiaRooms').child($code).exists() || data.child('activeAt').val() < now - 1200000)))",
+        "code": { ".validate": "newData.isString() && newData.val() === $code" },
+        "phase": { ".validate": "newData.isString() && newData.val().length <= 12" },
+        "day": { ".validate": "newData.isNumber()" },
+        "humans": { ".validate": "newData.isNumber()" },
+        "bots": { ".validate": "newData.isNumber()" },
+        "alive": { ".validate": "newData.isNumber()" },
+        "activeAt": { ".validate": "newData.isNumber()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
     "mafiaRooms": {
       "$code": {
-        ".write": "!newData.exists() && auth != null && data.child('hostUid').val() === auth.uid",
+        ".write": "!newData.exists() && auth != null && (data.child('hostUid').val() === auth.uid || root.child('mafiaLobby').child($code).child('activeAt').val() < now - 1200000)",
         "hostUid": {
           ".read": true,
           ".write": "auth != null && (!data.exists() || data.val() === auth.uid)"

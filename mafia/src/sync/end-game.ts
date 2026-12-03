@@ -5,8 +5,8 @@ export const HOST_CODE_KEY = 'mafia-host-code';
 export const ROOM_ENDED = '방이 닫혔어요';
 
 /** 사람(학생·방장)이 아무것도 누르지 않은 채 이만큼 지나면 방을 닫는다. AI의 말·자동 진행은 세지 않는다. */
-export const IDLE_CLOSE_MS = 10 * 60 * 1000;
-export const IDLE_CLOSED = '10분 동안 아무도 움직이지 않아 방을 닫았습니다.';
+export const IDLE_CLOSE_MS = 20 * 60 * 1000;
+export const IDLE_CLOSED = '20분 동안 아무도 움직이지 않아 방을 닫았습니다.';
 
 export const END_GAME_CONFIRM =
   '방에서 나갈까요? 방장이 나가면 방이 없어지고 모든 참가자가 처음 화면으로 돌아갑니다.';

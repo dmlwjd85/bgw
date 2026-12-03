@@ -6,6 +6,8 @@ import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
 import { reloadFresh } from './version-check';
 import { installButtonHtml } from './install';
+import { loadFirebaseSettings } from '../sync/config';
+import { agoText, isStale, leftText, phaseText, STALE_MS, type RoomSummary } from '../sync/room-list';
 import { backdropHtml } from './scene';
 import { startAmbience } from './scene';
 import { keepScreenAwake } from './wake';
@@ -74,6 +76,10 @@ export function boot(root: HTMLElement) {
       void openPlayer(room);
       return;
     }
+    if (location.hash === '#rooms') {
+      void openRooms();
+      return;
+    }
     root.className = 'screen screen-home';
     root.innerHTML = homeHtml();
     mountRain(root.querySelector('canvas[data-rain]'), 'lobby');
@@ -88,6 +94,7 @@ export function boot(root: HTMLElement) {
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (target?.dataset.act === 'go-host') location.hash = '#host';
       if (target?.dataset.act === 'go-play') location.hash = '#play';
+      if (target?.dataset.act === 'go-rooms') location.hash = '#rooms';
     };
   };
 
@@ -102,6 +109,52 @@ export function boot(root: HTMLElement) {
       cleanup = mountHost(root, host);
     } catch (err) {
       if (token === opening) failOpen(err, '교실');
+    }
+  }
+
+  /** 진행 중인 방: 실시간 목록과, 20분 넘게 반응이 없는 방 자동 정리. */
+  async function openRooms() {
+    root.className = 'screen screen-rooms';
+    root.innerHTML = '<p class="loading">진행 중인 방을 불러오는 중</p>';
+    const token = ++opening;
+    let view: { rows: RoomSummary[]; serverNow: number; denied: boolean; at: number } | null = null;
+    const paint = () => {
+      if (token !== opening) return;
+      root.innerHTML = roomsHtml(view);
+    };
+    root.onclick = (event) => {
+      const act = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (act?.dataset.act === 'rooms-home') location.hash = '';
+      if (act?.dataset.act === 'rooms-join' && act.dataset.code) location.href = `${location.pathname}?room=${act.dataset.code}`;
+    };
+    try {
+      const settings = await loadFirebaseSettings();
+      if (!settings) {
+        view = { rows: [], serverNow: Date.now(), denied: false, at: Date.now() };
+        root.innerHTML = roomsHtml(view, '이 화면은 온라인(Firebase) 방에서만 볼 수 있어요.');
+        return;
+      }
+      const { watchRoomList } = await import('../sync/firebase');
+      const stop = await withTimeout(
+        watchRoomList(settings, (next) => {
+          view = { ...next, at: Date.now() };
+          paint();
+        }),
+        OPEN_TIMEOUT_MS,
+      );
+      // '몇 분 전'이 흘러가도록 15초마다 다시 그린다.
+      const timer = window.setInterval(paint, 15_000);
+      if (token !== opening) {
+        stop();
+        window.clearInterval(timer);
+        return;
+      }
+      cleanup = () => {
+        stop();
+        window.clearInterval(timer);
+      };
+    } catch (err) {
+      if (token === opening) failOpen(err, '방 목록');
     }
   }
 
@@ -165,6 +218,35 @@ export function boot(root: HTMLElement) {
   go();
 }
 
+function roomsHtml(view: { rows: RoomSummary[]; serverNow: number; denied: boolean; at: number } | null, note = ''): string {
+  const now = view ? view.serverNow + (Date.now() - view.at) : Date.now();
+  const rows = view?.rows ?? [];
+  const live = rows.filter((row) => !isStale(row, now));
+  const humans = live.reduce((sum, row) => sum + row.humans, 0);
+  const list = live.length
+    ? live
+        .map(
+          (row) => `<li class="room-row ${now - row.activeAt > STALE_MS * 0.75 ? 'is-quiet' : ''}">
+        <b class="room-code">${row.code}</b>
+        <span class="room-state">${phaseText(row)}</span>
+        <span class="room-people">사람 ${row.humans}명${row.bots ? ` · AI ${row.bots}명` : ''}${row.phase !== 'lobby' && row.phase !== 'ended' ? ` · 생존 ${row.alive}명` : ''}</span>
+        <small class="room-time">마지막 반응 ${agoText(now - row.activeAt)} · ${leftText(row, now)}</small>
+        <button type="button" data-act="rooms-join" data-code="${row.code}">입장</button>
+      </li>`,
+        )
+        .join('')
+    : `<li class="room-empty">${view?.denied ? '방 목록을 읽을 권한이 없어요. 데이터베이스 규칙(rr/firebase/database.rules.json)을 Firebase 콘솔에 올려 주세요.' : '지금 열려 있는 방이 없어요.'}</li>`;
+  return `<section class="rooms-screen">
+    <header class="rooms-head">
+      <h1>진행 중인 방</h1>
+      <p>${note || `열린 방 ${live.length}개 · 참가한 사람 ${humans}명`}</p>
+      <p class="rooms-rule">사람이 20분 동안 아무것도 누르지 않은 방은 저절로 지워져요(AI 말·자동 진행은 세지 않음).</p>
+    </header>
+    <ul class="room-list">${list}</ul>
+    <button type="button" class="primary" data-act="rooms-home">처음 화면으로</button>
+  </section>`;
+}
+
 function homeHtml(): string {
   return `<section class="title-screen title-split scene-lobby" data-scene="lobby">
     ${backdropHtml('lobby')}
@@ -180,6 +262,7 @@ function homeHtml(): string {
     <div class="title-dock home-actions">
       <button class="primary" data-act="go-host">방 만들기</button>
       <button data-act="go-play">입장하기</button>
+      <button data-act="go-rooms">진행 중인 방</button>
       ${installButtonHtml()}
     </div>
   </section>`;

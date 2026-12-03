@@ -1850,3 +1850,20 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .install-note { margin: 0 0 0.8rem; font-size: 0.85rem; color: #c8b8a8; }
 .install-card .primary { width: 100%; }
 .ios-share, .ios-add { display: inline-block; min-width: 1.4em; text-align: center; padding: 0 0.2em; background: #2e7cf6; color: #fff; border-radius: 4px; }
+
+/* 진행 중인 방 */
+.screen-rooms { overflow-y: auto; }
+.rooms-screen { max-width: 40rem; margin: 0 auto; padding: 1.2rem 1rem 2rem; color: #f0e2d0; }
+.rooms-head h1 { margin: 0 0 0.3rem; font-size: 1.6rem; color: #ffd98a; font-weight: 400; }
+.rooms-head p { margin: 0 0 0.3rem; }
+.rooms-rule { font-size: 0.82rem; color: #c8b8a8; }
+.room-list { list-style: none; margin: 0.9rem 0 1rem; padding: 0; display: grid; gap: 0.55rem; }
+.room-row { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'code state btn' 'code people btn' 'time time time'; gap: 0.15rem 0.8rem; align-items: center; padding: 0.7rem 0.8rem; background: #1a1016; box-shadow: 0 0 0 3px #4a3040; }
+.room-row.is-quiet { opacity: 0.7; }
+.room-code { grid-area: code; font-size: 1.7rem; font-weight: 400; color: #ffd98a; letter-spacing: 0.08em; }
+.room-state { grid-area: state; color: #f0e2d0; }
+.room-people { grid-area: people; font-size: 0.85rem; color: #c8b8a8; }
+.room-time { grid-area: time; font-size: 0.78rem; color: #a89888; }
+.room-row button { grid-area: btn; padding: 0.35rem 0.8rem; }
+.room-empty { padding: 1rem; background: #1a1016; box-shadow: 0 0 0 3px #4a3040; color: #c8b8a8; line-height: 1.5; }
+.rooms-screen > .primary { width: 100%; }
