@@ -235,3 +235,22 @@ describe('대사량과 판의 다양성', () => {
     expect(talkOf(1_000_000)).not.toBe(talkOf(2_000_003));
   });
 });
+
+describe('변호사의 자기 변론', () => {
+  it('변호사 자신이 추방될 때도 한 번은 스스로를 살릴 수 있다', () => {
+    for (let seed = 1; seed < 600; seed++) {
+      const g = room(seed, { lawyer: 1 });
+      if (g.state.secret.roles[0] !== 'lawyer') continue;
+      const hit = runUntil(g, (s) => s.public.phase === 'ended' || s.public.defense?.target === 0);
+      if (!hit || g.state.public.defense?.target !== 0) continue;
+      expect(buildPrivate(g.state, 0).lawyer?.ask?.target).toBe(0);
+      g.state = applyPlayerAction(g.state, { type: 'vote', seat: 0, target: 0 }, g.now).state;
+      step(g);
+      expect(g.state.public.seats[0].alive).toBe(true);
+      expect(g.state.public.outcome ?? g.state.public.subcaption).toContain('자기 변론');
+      expect(g.state.secret.lawyerUsed).toBe(true);
+      return;
+    }
+    throw new Error('자기 변론 장면을 찾지 못했습니다');
+  });
+});

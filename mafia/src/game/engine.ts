@@ -1239,7 +1239,10 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
     const seat = leaders[0].seat;
     state.secret.lawyerUsed = true;
     state.secret.lastExiled = -1;
-    state.public.subcaption = `변호사의 최후 변론! ${seatName(state, seat)} 님이 추방을 면했습니다.`;
+    state.public.subcaption =
+      state.secret.roles[seat] === 'lawyer'
+        ? `변호사의 자기 변론! ${seatName(state, seat)} 님이 스스로를 변호해 추방을 면했습니다.`
+        : `변호사의 최후 변론! ${seatName(state, seat)} 님이 추방을 면했습니다.`;
     highlight(state, { day: state.public.day, kind: 'defense', seat, text: state.public.subcaption });
   } else if (passed) {
     const seat = leaders[0].seat;
@@ -1280,8 +1283,9 @@ export function majorityNeed(voters: number): number {
 /** 이 사람을 변호사가 살릴 수 있는지: 살아 있는 변호사가 있고, 아직 안 썼고, 추방될 사람이 변호사 본인이 아님. */
 function defenseOpen(state: GameState, seat: number): boolean {
   if (state.secret.lawyerUsed || state.secret.defense) return false;
+  // 변호사 자신이 추방될 때도 한 번은 자기 변론을 할 수 있다.
   const lawyer = living(state).find((s) => state.secret.roles[s] === 'lawyer');
-  return lawyer != null && lawyer !== seat;
+  return lawyer != null && isLiving(state, seat);
 }
 
 /** 변호사의 결정: 살리기(target = 추방될 자리) 또는 그냥 두기(-1). 투표 동작 칸을 그대로 쓴다. */

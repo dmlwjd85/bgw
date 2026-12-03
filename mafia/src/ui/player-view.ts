@@ -218,11 +218,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || !self || !ask || pub.phase !== 'reveal' || !pub.defense) return '';
     return `<div id="pop-defense-${pub.day}" class="notice-veil tone-vote" role="alertdialog" aria-modal="true" data-defense>
       <div class="notice-card"><p class="nt-title">⚖️ 최후의 변론</p>
-        <p class="nt-big">${esc(ask.name)} 님이 추방되려 합니다.</p>
-        <p class="nt-line">변호사인 당신은 한 판에 한 번, 이 사람을 살릴 수 있어요. 마피아일 것 같으면 그냥 두세요.</p>
+        ${
+          ask.target === self.seat
+            ? `<p class="nt-big">당신이 추방되려 합니다!</p>
+        <p class="nt-line">변호사인 당신은 한 판에 한 번, 자기 변론으로 살아남을 수 있어요. 이번에 쓰면 다음엔 아무도 못 살려요.</p>`
+            : `<p class="nt-big">${esc(ask.name)} 님이 추방되려 합니다.</p>
+        <p class="nt-line">변호사인 당신은 한 판에 한 번, 이 사람을 살릴 수 있어요. 마피아일 것 같으면 그냥 두세요.</p>`
+        }
         <p class="nt-line">남은 시간 <b data-clock-defense>${Math.max(0, Math.ceil((pub.defense.endsAt - Date.now()) / 1000))}</b>초</p>
         <div class="defense-buttons">
-          <button type="button" class="primary" data-act="defense-save">변론해서 살리기</button>
+          <button type="button" class="primary" data-act="defense-save">${ask.target === self.seat ? '자기 변론하기' : '변론해서 살리기'}</button>
           <button type="button" data-act="defense-pass">그냥 두기</button>
         </div></div></div>`;
   }
@@ -460,7 +465,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (target.dataset.act === 'defense-save' || target.dataset.act === 'defense-pass') {
       const ask = self?.lawyer?.ask;
       if (!self || !ask) return;
-      player.submit({ type: 'vote', seat: self.seat, target: target.dataset.act === 'defense-save' ? ask.target : -1 });
+      // 그냥 두기는 '추방될 사람이 아닌 자리'로 보낸다(자기 변론 때 내 자리 번호와 헷갈리지 않게).
+      const pass = ask.target === 0 ? 1 : 0;
+      player.submit({ type: 'vote', seat: self.seat, target: target.dataset.act === 'defense-save' ? ask.target : pass });
       if (self.lawyer) self.lawyer = { ...self.lawyer, ask: null };
       tapFeedback();
       draw();

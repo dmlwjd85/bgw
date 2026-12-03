@@ -540,7 +540,8 @@ export class FirebaseHost implements HostHandle {
         if (!type) return;
         // 투표에서 내 자리를 고른 것은 기권이다(자기 자신에게는 투표할 수 없다).
         const picked = Number(raw.target);
-        const target = type === 'vote' && picked === seat ? ABSTAIN_TARGET : picked;
+        // 단, 개표 뒤 변호사의 최후 변론 때는 내 자리를 고른 것이 '자기 변론'이다.
+        const target = type === 'vote' && picked === seat && this.state.public.phase === 'vote' ? ABSTAIN_TARGET : picked;
         const res = applyPlayerAction(this.state, { type, seat, target }, at);
         if (res.error) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
