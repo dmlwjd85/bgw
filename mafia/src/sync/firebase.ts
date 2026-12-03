@@ -2,7 +2,7 @@ import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, packSay, sayText, unpackSay, type SayPick } from '../game/chat';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, inMemoryPersistence, initializeAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
-import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
+import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, serverTimestamp, set, update, type Database } from 'firebase/database';
 import {
   applyPlayerAction,
   applyRecommendation,
@@ -33,6 +33,7 @@ import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, Public
 import type { FirebaseSettings } from './config';
 import { clearHostRestore, HOST_CODE_KEY, ROOM_ENDED, writeHostRestore, IDLE_CLOSE_MS, IDLE_CLOSED } from './end-game';
 import { noUndef, padList } from './fb-clean';
+import { isStale, LOBBY_BEAT_MS, rowsOf, summaryOf, summarySig, SWEEP_EVERY_MS, type RoomSummary } from './room-list';
 import { applyNamePick, seatIndexOfUid } from './name-pick';
 import { dossierFromRtdb, privateFromRtdb, publicFromRtdb, restoreHostState } from './restore';
 import type { HostHandle, PlayerHandle, SecretView } from './types';
@@ -89,10 +90,93 @@ function stripPublic(value: PublicState & { eliminated?: unknown }): PublicState
   return copy;
 }
 
+/** 서버 시각과 이 기기 시각의 차이를 계속 받아 둔다(방 정리는 서버 시각으로 잰다). */
+function watchServerOffset(db: Database, set: (offset: number) => void): () => void {
+  return onValue(
+    ref(db, '.info/serverTimeOffset'),
+    (snap) => set(Number(snap.val()) || 0),
+    () => {},
+  );
+}
+
+/**
+ * 20분 넘게 사람의 반응이 없는 방을 찾아 통째로 지운다(방과 목록 줄 모두).
+ * 데이터베이스 규칙이 '오래된 방'일 때만 남의 방 지우기를 허락한다. 규칙이 아직 없으면 조용히 넘어간다.
+ */
+export async function sweepStaleRooms(db: Database, serverNow: number, keep = ''): Promise<number> {
+  let rows: RoomSummary[] = [];
+  try {
+    rows = await new Promise<RoomSummary[]>((resolve) => {
+      const timer = setTimeout(() => resolve([]), 8000);
+      const stop = onValue(
+        ref(db, 'mafiaLobby'),
+        (snap) => {
+          clearTimeout(timer);
+          stop();
+          resolve(rowsOf(snap.val()));
+        },
+        () => {
+          clearTimeout(timer);
+          resolve([]);
+        },
+        { onlyOnce: true },
+      );
+    });
+  } catch {
+    return 0;
+  }
+  let gone = 0;
+  for (const row of rows) {
+    if (row.code === keep || !isStale(row, serverNow)) continue;
+    try {
+      await remove(ref(db, `mafiaRooms/${row.code}`));
+    } catch {
+      /* 규칙이 막으면 목록 줄만이라도 지워 본다 */
+    }
+    try {
+      await remove(ref(db, `mafiaLobby/${row.code}`));
+      gone += 1;
+    } catch {
+      /* 무시 */
+    }
+  }
+  return gone;
+}
+
+/** '진행 중인 방' 화면: 목록을 실시간으로 보여 주고, 열 때 오래된 방을 한 번 정리한다. */
+export async function watchRoomList(
+  settings: FirebaseSettings,
+  cb: (view: { rows: RoomSummary[]; serverNow: number; denied: boolean }) => void,
+): Promise<() => void> {
+  const app = initializeApp(settings, `mafia-rooms-${Date.now().toString(36)}`);
+  const signed = await signInSafe(app, settings, 'mafia-rooms');
+  const db = signed.db;
+  let offset = 0;
+  const stopOffset = watchServerOffset(db, (value) => (offset = value));
+  void sweepStaleRooms(db, Date.now() + offset);
+  const stop = onValue(
+    ref(db, 'mafiaLobby'),
+    (snap) => cb({ rows: rowsOf(snap.val()), serverNow: Date.now() + offset, denied: false }),
+    () => cb({ rows: [], serverNow: Date.now() + offset, denied: true }),
+  );
+  const timer = setInterval(() => void sweepStaleRooms(db, Date.now() + offset), SWEEP_EVERY_MS);
+  return () => {
+    stop();
+    stopOffset();
+    clearInterval(timer);
+  };
+}
+
 export class FirebaseHost implements HostHandle {
   /** 사람이 마지막으로 무언가 누른 때. AI·자동 진행은 세지 않는다. */
   private lastActivity = Date.now();
   private ticking = false;
+  /** 진행 중인 방 목록에 올리는 요약 관련. */
+  private serverOffset = 0;
+  private lobbyBeatAt = 0;
+  private lobbySig = '';
+  private roomCreatedAt = 0;
+  private lastSweep = 0;
   private touch() {
     this.lastActivity = Date.now();
   }
@@ -133,10 +217,21 @@ export class FirebaseHost implements HostHandle {
         return null;
       }
     })();
+    this.stops.push(watchServerOffset(this.db, (value) => (this.serverOffset = value)));
     if (code) {
       // 예전 방을 되살리다 실패해도 화면은 열려야 한다(새 방을 만들면 된다).
       try {
-        await this.restoreRoom(code);
+        const row = await this.once<Partial<RoomSummary>>(`mafiaLobby/${code}`);
+        if (row && isStale({ activeAt: Number(row.activeAt) || 0, updatedAt: 0 }, this.serverNow())) {
+          // 20분 넘게 아무도 움직이지 않은 방은 되살리지 않고 지운다.
+          await remove(ref(this.db, `mafiaLobby/${code}`)).catch(() => {});
+          await remove(ref(this.db, `mafiaRooms/${code}`)).catch(() => {});
+          clearHostRestore();
+          this.tell('20분 넘게 반응이 없던 방이라 정리했어요. 새 방을 만들어 주세요.');
+        } else {
+          this.roomCreatedAt = Number(row?.createdAt) || this.serverNow();
+          await this.restoreRoom(code);
+        }
       } catch {
         this.state = null;
         clearHostRestore();
@@ -144,6 +239,32 @@ export class FirebaseHost implements HostHandle {
     }
     this.timer = setInterval(() => this.tick(), 250);
     unref(this.timer);
+    this.lastSweep = Date.now();
+    void sweepStaleRooms(this.db, this.serverNow(), this.state?.public.roomCode ?? '');
+  }
+
+  private serverNow(): number {
+    return Date.now() + this.serverOffset;
+  }
+
+  /** 진행 중인 방 목록에 내 방 요약을 올린다(30초마다, 단계·인원이 바뀌면 바로). */
+  private beatLobby(force = false) {
+    if (!this.state) return;
+    const row = summaryOf(this.state);
+    const sig = summarySig(row);
+    const now = Date.now();
+    if (!force && sig === this.lobbySig && now - this.lobbyBeatAt < LOBBY_BEAT_MS) return;
+    this.lobbySig = sig;
+    this.lobbyBeatAt = now;
+    if (!this.roomCreatedAt) this.roomCreatedAt = this.serverNow();
+    void update(ref(this.db, `mafiaLobby/${row.code}`), {
+      ...row,
+      activeAt: this.lastActivity + this.serverOffset,
+      createdAt: this.roomCreatedAt,
+      updatedAt: serverTimestamp(),
+    }).catch(() => {
+      /* 규칙이 아직 없으면 목록에만 안 보일 뿐 게임은 그대로 */
+    });
   }
 
   getState(): GameState | null {
@@ -161,6 +282,8 @@ export class FirebaseHost implements HostHandle {
       writeHostRestore(code);
       this.listen(code);
       this.enqueue();
+      this.roomCreatedAt = this.serverNow();
+      this.beatLobby(true);
       return;
     }
     this.tell('방 코드를 만들지 못했습니다. 다시 눌러 주세요.');
@@ -275,7 +398,10 @@ export class FirebaseHost implements HostHandle {
     this.seenActionAt.clear();
     this.seenLeaveAt.clear();
     clearHostRestore();
+    this.lobbySig = '';
+    this.roomCreatedAt = 0;
     if (code) {
+      await remove(ref(this.db, `mafiaLobby/${code}`)).catch(() => {});
       try {
         await remove(ref(this.db, `mafiaRooms/${code}`));
       } catch (err: unknown) {
@@ -704,6 +830,11 @@ export class FirebaseHost implements HostHandle {
       this.lastActivity = Date.now();
       void this.endGame();
       return;
+    }
+    this.beatLobby();
+    if (Date.now() - this.lastSweep > SWEEP_EVERY_MS) {
+      this.lastSweep = Date.now();
+      void sweepStaleRooms(this.db, this.serverNow(), this.state.public.roomCode);
     }
     this.ticking = true;
     try {

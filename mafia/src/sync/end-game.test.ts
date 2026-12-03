@@ -65,11 +65,12 @@ describe('게임 끝내기', () => {
     expect(isRoomGone(db.get('mafiaRooms/2468/public'))).toBe(true);
   });
 
-  it('규칙 JSON은 호스트만 방 루트를 지우게 한다', () => {
+  it('규칙 JSON은 방 루트 지우기를 호스트와 20분 넘게 반응 없는 방에만 허락한다', () => {
     const rulesPath = join(fileURLToPath(dirname(import.meta.url)), '../../../rr/firebase/database.rules.json');
     const json = readFileSync(rulesPath, 'utf8');
     expect(json).toMatch(/mafiaRooms/);
-    expect(json).toMatch(/!newData\.exists\(\) && auth != null && data\.child\('hostUid'\)\.val\(\) === auth\.uid/);
+    expect(json).toMatch(/!newData\.exists\(\) && auth != null && \(data\.child\('hostUid'\)\.val\(\) === auth\.uid \|\| root\.child\('mafiaLobby'\)\.child\(\$code\)\.child\('activeAt'\)\.val\(\) < now - 1200000\)/);
+    expect(json).toMatch(/"mafiaLobby"/);
     expect(json).toMatch(/suspectPicks/);
   });
 });

@@ -7,7 +7,7 @@ describe('자동으로 방 닫기', () => {
     vi.useRealTimers();
   });
 
-  it('10분 동안 아무도 누르지 않으면 방을 닫고, 누르면 다시 10분을 센다', async () => {
+  it('20분 동안 아무도 누르지 않으면 방을 닫고, 누르면 다시 20분을 센다', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
     const host = new LocalHost();
     const notices: string[] = [];
