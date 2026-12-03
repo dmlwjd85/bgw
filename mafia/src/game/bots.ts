@@ -1463,7 +1463,8 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       if (endsAt - now > 10000 - 2500 - think * 0.4) continue;
       const c = ctxOf(next, seat, now, rng);
       const doubt = suspicion(c, defense.target);
-      const save = doubt < 4 ? rng() < 0.8 : doubt < 7 ? rng() < 0.35 : rng() < 0.08;
+      // 내가 추방될 차례면 자기 변론을 한다(마피아가 아니니까).
+      const save = defense.target === seat ? true : doubt < 4 ? rng() < 0.8 : doubt < 7 ? rng() < 0.35 : rng() < 0.08;
       const res = applyPlayerAction(next, { type: 'vote', seat, target: save ? defense.target : ABSTAIN_TARGET }, now);
       if (!res.error) next = res.state;
       continue;
