@@ -1776,3 +1776,12 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .open-fail-title { font-size: 1.2rem; color: #ffd98a; margin: 0 0 0.5rem; }
 .open-fail-why { font-size: 0.78rem; color: #b8a898; word-break: break-all; }
 .open-fail-buttons { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin-top: 0.8rem; }
+
+/* 자리 그림(도트 초상화 30장): 한 줄에 다섯씩 */
+.icon-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
+.icon-grid .icon-choice img { width: 52px; height: 52px; }
+.icon-grid .icon-choice small { font-size: 0.68rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) {
+  .icon-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
+  .icon-grid .icon-choice img { width: 44px; height: 44px; }
+}

@@ -41,7 +41,8 @@ import type {
 } from './types';
 
 export const SEAT_COUNT = 15;
-export const ICON_COUNT = 18;
+/** 자리 그림: 도트 인물 초상화 30장(남녀 15장씩, 번갈아 번호를 매김). */
+export const ICON_COUNT = 30;
 export const NAME_MAX = 8;
 export const MIN_PLAYERS = 4;
 /** 투표 기권. 비밀 표의 target으로만 쓰고, 공개 숫자에는 넣지 않는다. */
@@ -458,9 +459,11 @@ export function chooseSeatIcon(state: GameState, seat: number, icon: number): Ac
   if (!Number.isInteger(seat) || seat < 0 || seat >= SEAT_COUNT) return { state: ready, error: '자리를 다시 고르세요.' };
   if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT) return { state: ready, error: '아이콘을 다시 고르세요.' };
   const owner = ready.public.seats.findIndex((item, index) => index !== seat && item.icon === icon);
-  if (owner >= 0) return { state: ready, error: '다른 친구가 먼저 고른 아이콘입니다.' };
+  if (owner >= 0 && ready.public.seats[owner].joined) return { state: ready, error: '다른 친구가 먼저 고른 아이콘입니다.' };
   if (ready.public.seats[seat].icon === icon) return { state: ready };
   const next = clone(ready);
+  // 빈자리가 들고 있던 그림이면 서로 바꾼다(모든 자리의 그림은 늘 서로 다르다).
+  if (owner >= 0) next.public.seats[owner].icon = next.public.seats[seat].icon;
   next.public.seats[seat].icon = icon;
   return { state: next };
 }

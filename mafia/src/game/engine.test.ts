@@ -830,12 +830,12 @@ describe('자리 이름', () => {
 
 describe('자리 아이콘', () => {
   it('아이콘은 18개 중 비어 있는 것만 고른다', () => {
-    expect(ICON_COUNT).toBe(18);
+    expect(ICON_COUNT).toBe(30);
     const state = sit(2);
     expect(chooseSeatIcon(state, 1, state.public.seats[0].icon).error).toMatch(/먼저/);
-    const icon = chooseSeatIcon(state, 1, 18);
+    const icon = chooseSeatIcon(state, 1, 30);
     expect(icon.error).toBeUndefined();
-    expect(icon.state.public.seats[1].icon).toBe(18);
+    expect(icon.state.public.seats[1].icon).toBe(30);
   });
 });
 

@@ -1,13 +1,9 @@
 /**
  * 그림과 글꼴 경로는 이 파일만 가리킨다.
  * 배경 다섯 장은 public/art 의 도트 장면이다.
- * 아이콘 18개는 러시안 룰렛과 같다.
+ * 자리 그림은 도트 인물 초상화 30장(public/art/portraits)이다.
  */
 const base = import.meta.env.BASE_URL;
-
-function asset(name: string): string {
-  return `${base}assets/${name}`;
-}
 
 function art(name: string): string {
   return `${base}art/${name}`;
@@ -44,26 +40,8 @@ export const ART = {
   ghostSprite: art('fx-ghost.webp'),
   chandelier: art('fx-chandelier.webp'),
   font: `${base}fonts/neodgm.woff2`,
-  icons: [
-    asset('seat-1.webp'),
-    asset('seat-2.webp'),
-    asset('seat-3.webp'),
-    asset('seat-4.webp'),
-    asset('seat-5.webp'),
-    asset('seat-6.webp'),
-    asset('icon-07.webp'),
-    asset('icon-08.webp'),
-    asset('icon-09.webp'),
-    asset('icon-10.webp'),
-    asset('icon-11.webp'),
-    asset('icon-12.webp'),
-    asset('icon-13.webp'),
-    asset('icon-14.webp'),
-    asset('icon-15.webp'),
-    asset('icon-16.webp'),
-    asset('icon-17.webp'),
-    asset('icon-18.webp'),
-  ],
+  /** 자리 그림: Gemini로 그린 도트 인물 초상화 30장(홀수 남자·짝수 여자). */
+  icons: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}.webp`)),
 } as const;
 
 export type SceneKey = 'lobby' | 'day' | 'reveal' | 'night' | 'morning' | 'roulette' | 'town' | 'mafia';
