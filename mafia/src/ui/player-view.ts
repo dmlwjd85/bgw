@@ -1123,7 +1123,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             : `${pub.alive}명 남음`;
     const todo = mission();
     return `<div class="round-table ${size}" data-count="${n}">
-      <div class="table-top">
+      <div class="table-top has-art" style="--table-img:url(${ART.tableTop})">
         ${pub.phase === 'day' ? chandelierHtml('table-chandelier') : ''}
         <i class="sky" aria-hidden="true"></i>
         <b>${esc(todo.title || phaseLabel(pub))}</b>
