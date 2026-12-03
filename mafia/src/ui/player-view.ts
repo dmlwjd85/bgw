@@ -9,7 +9,7 @@ import { ROOM_ENDED } from '../sync/end-game';
 import { forgetSeat, loadSavedSeat, rememberSeat, tabIdentity } from '../sync/identity';
 import type { PlayerHandle } from '../sync/types';
 import { ABSTAIN_TARGET, NIGHT_CONFIRM_TARGET, effectiveActKind, nightConfirmLabel, nightTitleOf, voteConfirmLabel } from './act';
-import { ICON_NAMES, iconImage, seatIcon } from './icons';
+import { ICON_NAMES, iconImage, seatIcon, faceHtml } from './icons';
 import { ManualSession, closeManual, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import {
   emptyNameUi,
@@ -1080,7 +1080,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const what = { mafia: '없앨 사람 고르기', police: '조사할 사람 고르기', doctor: '지킬 사람 고르기', lawyer: '의심 가는 사람 고르기', citizen: '의심 가는 사람 고르기' } as const;
       return { title: '밤 · 몰래 고르기', line: self.role ? what[self.role] : '한 명 고르기' };
     }
-    if (pub.phase === 'day') return { title: '낮 · 토론 시간', line: ghost ? '유령은 조용히' : '이야기하고 ? 붙이기' };
+    if (pub.phase === 'day') return { title: '낮 · 토론 시간', line: ghost ? '유령은 조용히' : '이야기하고\n? 붙이기' };
     if (pub.phase === 'vote') {
       if (ghost) return { title: '투표 시간', line: '유령은 조용히' };
       return { title: '투표 시간', line: myVote() == null ? '떠나보낼 사람 누르기' : '투표 완료 · 바꿀 수 있어요' };
@@ -1135,7 +1135,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <i class="sky" aria-hidden="true"></i>
         <b>${esc(todo.title || phaseLabel(pub))}</b>
         ${clock ? `<em class="${clock.low ? 'is-low' : ''}"><span data-clock>${clock.text}</span>초</em>` : ''}
-        ${todo.line ? `<strong class="todo">${esc(todo.line)}</strong>` : ''}
+        ${todo.line ? `<strong class="todo">${esc(todo.line).replace(/\n/g, '<br>')}</strong>` : ''}
         <small>${esc(phaseLabel(pub))} · ${esc(cast)}</small>
       </div>
       ${cards}
@@ -1213,7 +1213,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${marks}
       ${bubbleFor(index, bubble)}
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
-      <img src="${seatIcon(seat, index)}" alt="">
+      ${gone ? `<img src="${seatIcon(seat, index)}" alt="">` : faceHtml(pub, seat, index)}
       <span>${esc(seat.name)}</span>
       ${gone ? (seat.deadRole ? `<small class="dead-role role-${seat.deadRole}">${esc(roleDef(seat.deadRole).name)}</small>` : '<small>떠남</small>') : ''}
     </button>`;

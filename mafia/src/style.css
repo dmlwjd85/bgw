@@ -1825,3 +1825,16 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
   .seat-card { border-width: 8px; border-image-width: 8px; }
   .chip img, .icon-choice img { border-width: 7px; border-image-width: 7px; }
 }
+
+/* 살아 있는 표정: 말하는 얼굴을 바탕 얼굴 위에 겹쳐 깜빡이면 입이 열렸다 닫혔다 한다. */
+.face { display: inline-grid; width: 100%; justify-items: center; }
+.chip .face { width: auto; }
+.face > img { grid-area: 1 / 1; }
+.face .face-talk { animation: mouth-flap 0.34s steps(1, end) infinite; pointer-events: none; }
+@keyframes mouth-flap { 0% { opacity: 1; } 50% { opacity: 0; } }
+.face.is-worried > img:first-child { animation: worry-shiver 1.4s steps(2, end) infinite; }
+@keyframes worry-shiver { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(1px); } }
+@media (prefers-reduced-motion: reduce) {
+  .face .face-talk { animation: none; }
+  .face.is-worried > img:first-child { animation: none; }
+}

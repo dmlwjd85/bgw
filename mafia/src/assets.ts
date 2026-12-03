@@ -44,6 +44,9 @@ export const ART = {
   font: `${base}fonts/neodgm.woff2`,
   /** 자리 그림: Gemini로 그린 도트 인물 초상화 30장(홀수 남자·짝수 여자). */
   icons: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}.webp`)),
+  /** 같은 초상화의 말하는 얼굴(입을 벌림)과 의심받는 얼굴(땀방울). Gemini로 같은 그림에서 표정만 바꿨다. */
+  iconsTalk: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}-talk.webp`)),
+  iconsWorry: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}-worry.webp`)),
 } as const;
 
 export type SceneKey = 'lobby' | 'day' | 'reveal' | 'night' | 'morning' | 'roulette' | 'town' | 'mafia';

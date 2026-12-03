@@ -4,7 +4,7 @@ import { recommendRoles } from '../game/roles';
 import { roleName } from '../game/roles';
 import { canMarkSuspect, suspectMarkLabel } from '../game/suspect';
 import type { PublicState, SeatPublic } from '../game/types';
-import { seatIcon } from './icons';
+import { faceHtml, seatIcon } from './icons';
 import { backdropHtml, sceneKey } from './scene';
 import { ART } from '../assets';
 import { esc, nightNumber, phaseLabel } from './text';
@@ -32,7 +32,7 @@ export function rosterHtml(pub: PublicState, me = -1): string {
       const gone = inGame && !seat.alive;
       return `<li class="chip ${seat.joined ? 'is-in' : ''} ${gone ? 'is-gone' : ''} ${me === index ? 'is-me' : ''}">
         ${suspectMarksHtml(pub, index)}
-        <img src="${seatIcon(seat, index)}" alt="">
+        ${gone || !seat.joined ? `<img src="${seatIcon(seat, index)}" alt="">` : faceHtml(pub, seat, index)}
         <b>${index + 1}</b>
         <span>${esc(seat.name)}</span>
         <em>${chipState(seat, inGame)}</em>
