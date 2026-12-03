@@ -3,7 +3,7 @@
  * 화면에서만 막는 간단한 잠금이다(데이터베이스 규칙으로 막는 것은 아님).
  * 비밀번호 원문은 코드에 두지 않고 SHA-256 값만 둔다. 한 번 맞히면 그 기기에 기억한다.
  */
-const PIN_SHA256 = '0c3c35fa6107ecbf655a62a230be8e6c8bcc50391f079da5653965e8efdb2e70';
+const PIN_SHA256 = 'cc8fcb824ab5150c2d90d67324892a911bea2c697fab8835e3752d721d99453d';
 const KEY = 'mafia-rooms-unlocked';
 
 async function sha256(text: string): Promise<string> {
