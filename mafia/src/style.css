@@ -291,11 +291,14 @@ img { max-width: 100%; }
   box-shadow: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000;
 }
 .chip img, .seat-pick img, .icon-choice img, .target img, .fellows img, .survivors img {
-  image-rendering: pixelated;
   background: #120c10;
-  box-shadow: 2px 0 0 #e7d2bc, -2px 0 0 #e7d2bc, 0 2px 0 #e7d2bc, 0 -2px 0 #e7d2bc;
+  /* 예전 크림색 네모 테두리 대신 도트 금박 액자 */
+  box-sizing: border-box;
+  border: 5px solid transparent;
+  border-image: url('./art/portrait-frame.webp') 33 / 5px stretch;
+  object-fit: cover;
 }
-.chip img { width: min(100%, 6.4cqh); aspect-ratio: 1; object-fit: contain; }
+.chip img { width: min(100%, 12cqh); aspect-ratio: 1; object-fit: cover; }
 .chip b, .chip span, .chip em {
   max-width: 100%;
   white-space: nowrap;
@@ -1803,17 +1806,22 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .tod-night .table-top.has-art::before { filter: drop-shadow(0 0 16px rgba(200, 30, 40, 0.5)) brightness(0.7) saturate(0.8); }
 .tod-vote .table-top.has-art::before { filter: drop-shadow(0 0 14px rgba(255, 90, 60, 0.55)) saturate(1.15); }
 
-/* 참가자 초상화마다 도트 금박 액자(Gemini). 아주 작은 그림(대화 기록·이름표)은 액자 없이. */
-img[src*='/portraits/'] {
-  box-sizing: border-box;
-  border: 4px solid transparent;
-  border-image: url('./art/portrait-frame.webp') 33 / 4px stretch;
-  background: #2a1a2e;
-  object-fit: cover;
+/*
+ * 자리 카드의 테두리 = 도트 금박 액자(Gemini). 예전 크림색 네모 테두리 대신 액자를 두르고,
+ * 초상화는 액자 안을 꽉 채워 크게 보이게 한다. 나·지목 표시는 액자 바깥 빛으로 남긴다.
+ */
+.seat-card {
+  border: 6px solid transparent;
+  border-image: url('./art/portrait-frame.webp') 33 / 6px stretch;
+  background-clip: padding-box;
+  padding: 1px 1px 2px; gap: 0;
 }
-.seat-card img[src*='/portraits/'], .icon-choice img[src*='/portraits/'], li.chip img[src*='/portraits/'] { border-width: 5px; border-image-width: 5px; }
-.player-top .chip[src*='/portraits/'] { border-width: 7px; border-image-width: 7px; }
-.log-feed .log-talk img[src*='/portraits/'], .me-name img[src*='/portraits/'] { border: 0; border-image: none; background: none; }
+.seat-card:not(.is-me):not(.is-pick) { box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55); }
+.seat-card img, .round-table .seat-card img, .round-table.is-mid .seat-card img, .round-table.is-tight .seat-card img {
+  width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; display: block;
+}
+.seat-card span { line-height: 1.15; margin-top: 1px; }
 @media (min-width: 900px) {
-  .seat-card img[src*='/portraits/'] { border-width: 6px; border-image-width: 6px; }
+  .seat-card { border-width: 8px; border-image-width: 8px; }
+  .chip img, .icon-choice img { border-width: 7px; border-image-width: 7px; }
 }
