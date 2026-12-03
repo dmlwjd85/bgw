@@ -1838,7 +1838,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const mine = pub.seats[self.seat]?.icon ?? self.seat + 1;
     const buttons = ICON_NAMES.map((name, index) => {
       const id = index + 1;
-      const taken = (Array.isArray(pub!.seats) ? pub!.seats : []).some((seat, seatIndex) => seatIndex !== self!.seat && seat?.icon === id);
+      const taken = (Array.isArray(pub!.seats) ? pub!.seats : []).some((seat, seatIndex) => seatIndex !== self!.seat && seat?.joined && seat?.icon === id);
       return `<button type="button" class="icon-choice${id === mine ? ' is-mine' : ''}" data-icon="${id}" ${taken ? 'disabled' : ''} aria-label="${name}">
         <img src="${iconImage(id)}" alt=""><small>${name}</small>
       </button>`;

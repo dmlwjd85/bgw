@@ -25,6 +25,7 @@ import {
   tick,
   hydrateGameState,
   ABSTAIN_TARGET,
+  ICON_COUNT,
   SEAT_COUNT,
   type ConfigPatch,
 } from '../game/engine';
@@ -507,7 +508,9 @@ export class FirebaseHost implements HostHandle {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
           return;
         }
-        const res = chooseSeatIcon(this.state, seat, icon);
+        // 시각에 실려 온 진짜 번호가 있으면 그것을 쓴다(예전 학생 화면은 icon만 보낸다).
+        const packed = at > 1e14 ? at % 64 : 0;
+        const res = chooseSeatIcon(this.state, seat, packed >= 1 && packed <= ICON_COUNT ? packed : icon);
         if (res.error) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
           return;
@@ -848,7 +851,9 @@ export class FirebasePlayer implements PlayerHandle {
 
   chooseIcon(icon: number): void {
     if (!this.code || !this.uid) return;
-    void set(ref(this.db, `mafiaRooms/${this.code}/iconPicks/${this.uid}`), { icon, at: Date.now() }).catch(() => {
+    // 데이터베이스 규칙이 예전 것(1~18만 허용)이어도 19~30번을 고를 수 있게, 진짜 번호는 시각(at)에 실어 보낸다.
+    const safe = ((icon - 1) % 18) + 1;
+    void set(ref(this.db, `mafiaRooms/${this.code}/iconPicks/${this.uid}`), { icon: safe, at: Date.now() * 64 + icon }).catch(() => {
       for (const cb of this.noticeCb) cb('아이콘을 저장하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
     });
   }

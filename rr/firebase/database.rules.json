@@ -185,7 +185,7 @@
             ".read": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             ".write": "auth != null && (auth.uid === $uid || root.child('mafiaRooms').child($code).child('hostUid').val() === auth.uid)",
             "icon": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 18 && newData.val() % 1 == 0"
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30 && newData.val() % 1 == 0"
             },
             "at": {
               ".validate": "newData.isNumber()"
