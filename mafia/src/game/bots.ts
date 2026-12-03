@@ -377,7 +377,8 @@ function cluesOf(c: Ctx): Clue[] {
   if (c.clueCache) return c.clueCache;
   const pub = c.state.public;
   const memo = c.memo;
-  const roleOf = (x: number) => pub.seats[x]?.deadRole ?? null;
+  // 투표로 떠난 사람 중 마피아가 아니었던 사람은 그 사실만 공개된다(편: 시민).
+  const roleOf = (x: number) => pub.seats[x]?.deadRole ?? (pub.exiledTown?.includes(x) ? 'citizen' : null);
   const deaths = memo.filter((m) => m.k === 'out' || m.k === 'shot' || m.k === 'gone');
   const deathDay = (x: number) => deaths.find((m) => m.s === x)?.d ?? c.day;
   const mafiaDead = deaths.map((m) => m.s).filter((x) => roleOf(x) === 'mafia');
@@ -685,7 +686,7 @@ function nightLine(c: Ctx): Out | null {
   if (exiled < 0) return { text: say(c, LINES.nightAfterTie()), tag: 'night' };
   const e = N(c, exiled);
   // 투표로 떠난 사람의 정체는 밝혀지지 않는다. 정체가 드러난 경우에만 그 결과를 두고 말한다.
-  const known = c.state.public.seats[exiled]?.deadRole;
+  const known = c.state.public.seats[exiled]?.deadRole ?? (c.state.public.exiledTown?.includes(exiled) ? 'citizen' : null);
   if (!known) {
     const accusedIt = c.memo.some((m) => m.s === c.seat && m.k === 'acc' && m.t === exiled);
     if (accusedIt && c.rng() < 0.5) return { text: say(c, LINES.nightAccuserHope(e)), tag: 'night' };

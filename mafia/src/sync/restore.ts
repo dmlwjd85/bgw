@@ -127,6 +127,7 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   if (pub.voteCounts) pub.voteCounts = list(pub.voteCounts);
   if (pub.replay) pub.replay = list(pub.replay);
   if (pub.trust) pub.trust = list<number>(pub.trust);
+  if (pub.exiledTown) pub.exiledTown = list<number>(pub.exiledTown);
   pub.botTalk = list<BotLine>(pub.botTalk).filter((line) => line && typeof line.text === 'string');
   return pub;
 }

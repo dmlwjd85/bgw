@@ -138,12 +138,21 @@ export function boot(root: HTMLElement) {
       ${message && message !== 'timeout' ? `<p class="open-fail-why">${message.replace(/[<>&]/g, '')}</p>` : ''}
       <div class="open-fail-buttons">
         <button type="button" class="primary" data-act="open-retry">새로 고쳐서 다시 시도</button>
+        ${who === '교실' ? '<button type="button" data-act="open-fresh">저장된 방 지우고 새 방 만들기</button>' : ''}
         <button type="button" data-act="open-home">처음 화면으로</button>
       </div>
     </section>`;
     root.onclick = (event) => {
       const act = (event.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
       if (act === 'open-retry') reloadFresh();
+      if (act === 'open-fresh') {
+        try {
+          localStorage.removeItem('mafia-host-code');
+        } catch {
+          /* 무시 */
+        }
+        reloadFresh();
+      }
       if (act === 'open-home') {
         location.hash = '';
         go();
