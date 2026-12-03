@@ -49,3 +49,10 @@ npm run preview
 글꼴은 [Neo둥근모](https://github.com/neodgm/neodgm) 1.601입니다. 1990년대 비트맵 글꼴 둥근모꼴을 은빈 정(Dalgona.)이 트루타입으로 옮긴 글꼴이고, SIL Open Font License 1.1로 상업적 이용이 됩니다. 파일은 `public/fonts/neodgm.woff2`, 라이선스 전문은 `public/fonts/OFL.txt`입니다. 예약된 글꼴 이름 Neo둥근모, NeoDunggeunmo는 바꾸지 않고 그대로 씁니다.
 
 비, 심장, 낮은 소리, 문, 천둥, 탄창, 총성은 WebAudio로 만들고 파일을 받지 않습니다. 음소거, 볼륨, 빗방울 개수는 각 기기에 있습니다. 약한 기기와 움직임 줄이기를 켠 브라우저는 빗방울을 적게 뿌리거나 끕니다.
+
+## 앱으로 설치하기
+
+- 첫 화면·방 코드 화면·대기실에 **📲 앱으로 설치** 버튼이 있습니다(이미 설치한 앱으로 열면 숨김).
+- 안드로이드 Chrome·Edge: 브라우저 설치 창이 바로 뜹니다. 삼성 인터넷·카카오톡 등은 화면에 따라 설치 방법을 안내합니다.
+- 아이폰·아이패드: 웹에서는 설치 창을 띄울 수 없어 공유 버튼 → **홈 화면에 추가** 순서를 안내합니다.
+- `public/manifest.webmanifest`, `public/icons/`, `public/sw.js`(늘 인터넷 먼저, 끊겼을 때만 보관본)로 구성됩니다.

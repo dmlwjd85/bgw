@@ -1,4 +1,5 @@
 import { ART } from '../assets';
+import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
 import { MansionAudio } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
@@ -1608,6 +1609,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 코드" placeholder="숫자 4자리">
       <button class="primary big" data-act="enter-code">들어가기</button>
       ${manualButtonHtml()}
+      ${installButtonHtml('is-wide')}
       ${note()}`;
   }
 
@@ -1644,6 +1646,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${lobby ? readyToggle(mine?.ready === true) : ''}
       ${lobby ? iconPicker() : ''}
       ${lobby ? leaveButton() : ''}
+      ${lobby ? installButtonHtml('is-wide') : ''}
       ${lobby ? '' : rolePlate()}
       ${endedBanner()}
       ${morningCard()}

@@ -5,6 +5,7 @@ import { mountHost } from './host-view';
 import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
 import { reloadFresh } from './version-check';
+import { installButtonHtml } from './install';
 import { backdropHtml } from './scene';
 import { startAmbience } from './scene';
 import { keepScreenAwake } from './wake';
@@ -179,6 +180,7 @@ function homeHtml(): string {
     <div class="title-dock home-actions">
       <button class="primary" data-act="go-host">방 만들기</button>
       <button data-act="go-play">입장하기</button>
+      ${installButtonHtml()}
     </div>
   </section>`;
 }
