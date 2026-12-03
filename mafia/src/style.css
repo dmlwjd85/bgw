@@ -1770,3 +1770,9 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .replay .rp-death span, .replay .rp-grief span { color: #ffb0a0; }
 .replay .rp-saved span, .replay .rp-defense span { color: #9ff0b0; }
 @media (prefers-reduced-motion: reduce) { .trust-delta { animation: none; } .trust-bar b { transition: none; } }
+
+/* 화면을 열지 못했을 때 */
+.open-fail { max-width: 26rem; margin: 18vh auto 0; padding: 1.2rem 1.1rem; background: rgba(20, 12, 22, 0.94); box-shadow: 0 0 0 3px #4a3040; color: #e8d8c0; text-align: center; line-height: 1.55; }
+.open-fail-title { font-size: 1.2rem; color: #ffd98a; margin: 0 0 0.5rem; }
+.open-fail-why { font-size: 0.78rem; color: #b8a898; word-break: break-all; }
+.open-fail-buttons { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin-top: 0.8rem; }

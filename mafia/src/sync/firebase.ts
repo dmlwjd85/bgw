@@ -96,7 +96,15 @@ export class FirebaseHost implements HostHandle {
         return null;
       }
     })();
-    if (code) await this.restoreRoom(code);
+    if (code) {
+      // 예전 방을 되살리다 실패해도 화면은 열려야 한다(새 방을 만들면 된다).
+      try {
+        await this.restoreRoom(code);
+      } catch {
+        this.state = null;
+        clearHostRestore();
+      }
+    }
     this.timer = setInterval(() => this.tick(), 250);
     unref(this.timer);
   }
@@ -287,13 +295,20 @@ export class FirebaseHost implements HostHandle {
 
   private once<T>(path: string): Promise<T | null> {
     return new Promise((resolve) => {
+      // 응답이 오지 않으면 8초 뒤 없는 것으로 친다(화면이 멈추지 않게).
+      const timer = setTimeout(() => resolve(null), 8000);
+      unref(timer as unknown as ReturnType<typeof setInterval>);
       const stop = onValue(
         ref(this.db, path),
         (snap) => {
           stop();
+          clearTimeout(timer);
           resolve((snap.val() as T | null) ?? null);
         },
-        () => resolve(null),
+        () => {
+          clearTimeout(timer);
+          resolve(null);
+        },
         { onlyOnce: true },
       );
     });
