@@ -39,6 +39,8 @@ export const ART = {
   /** 토론 중 분위기: 어른거리는 유령, 흔들리는 샹들리에. 검은 바탕 그림을 밝게 겹쳐(screen) 쓴다. */
   ghostSprite: art('fx-ghost.webp'),
   chandelier: art('fx-chandelier.webp'),
+  /** 폰 화면 가운데 타원 탁자(위에서 내려다본 도트 그림, 바깥은 투명). */
+  tableTop: art('table-top.webp'),
   font: `${base}fonts/neodgm.woff2`,
   /** 자리 그림: Gemini로 그린 도트 인물 초상화 30장(홀수 남자·짝수 여자). */
   icons: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}.webp`)),

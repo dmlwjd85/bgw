@@ -679,6 +679,7 @@ img { max-width: 100%; }
   background: radial-gradient(ellipse at 50% 40%, #4a2c1c 0%, #2a170f 62%, #1a0e0a 100%);
   box-shadow: 0 0 0 4px #5e3c24, 0 0 0 8px #24150e, 0 10px 24px rgba(0, 0, 0, 0.6);
 }
+.table-top b, .table-top em, .table-top small { text-shadow: 0 0 4px #000, 0 0 2px #000; }
 .table-top b { font-size: clamp(0.85rem, 3.6vw, 1.15rem); color: var(--candle-hot); }
 .table-top em { font-style: normal; font-size: clamp(1.4rem, 7vw, 2.4rem); color: #ffd36b; line-height: 1; }
 .table-top em.is-low { color: #ff7b5c; animation: pulse 0.6s steps(2) infinite; }
@@ -1785,3 +1786,19 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
   .icon-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
   .icon-grid .icon-choice img { width: 44px; height: 44px; }
 }
+
+/* 도트 타원 탁자 그림(Gemini, 위에서 내려다본 모습). 시간대 빛깔은 그림에만 입히고 글씨는 그대로 둔다. */
+.table-top.has-art, .tod-day .table-top.has-art, .tod-morning .table-top.has-art, .tod-night .table-top.has-art, .tod-vote .table-top.has-art {
+  background: none; box-shadow: none; border-radius: 0; isolation: isolate; padding: 0 13%;
+}
+.table-top.has-art::before {
+  content: ''; position: absolute; inset: -6% -4%; z-index: -1; pointer-events: none;
+  background: var(--table-img) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.7));
+  transition: filter 0.6s;
+}
+.tod-day .table-top.has-art::before { filter: drop-shadow(0 0 16px rgba(255, 200, 100, 0.45)) brightness(1.12); }
+.tod-morning .table-top.has-art::before { filter: drop-shadow(0 0 14px rgba(255, 180, 120, 0.45)) brightness(1.06) sepia(0.12); }
+.tod-night .table-top.has-art::before { filter: drop-shadow(0 0 16px rgba(200, 30, 40, 0.5)) brightness(0.7) saturate(0.8); }
+.tod-vote .table-top.has-art::before { filter: drop-shadow(0 0 14px rgba(255, 90, 60, 0.55)) saturate(1.15); }
