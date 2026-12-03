@@ -1838,3 +1838,15 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
   .face .face-talk { animation: none; }
   .face.is-worried > img:first-child { animation: none; }
 }
+
+/* 앱으로 설치하기 */
+.install-app { font-size: 0.9rem; }
+.install-app.is-wide { display: block; width: 100%; margin-top: 0.6rem; }
+.install-veil { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 1rem; background: rgba(4, 2, 6, 0.78); }
+.install-card { max-width: 24rem; width: 100%; padding: 1.1rem 1.1rem 1rem; background: #1a1016; box-shadow: 0 0 0 3px #e7d2bc, 0 0 0 6px #120c10, 0 12px 30px rgba(0, 0, 0, 0.6); color: #f0e2d0; line-height: 1.55; }
+.install-title { margin: 0 0 0.6rem; font-size: 1.15rem; color: #ffd98a; }
+.install-card ol { margin: 0 0 0.7rem; padding-left: 1.3rem; display: grid; gap: 0.45rem; }
+.install-card b { color: #ffd98a; font-weight: 400; }
+.install-note { margin: 0 0 0.8rem; font-size: 0.85rem; color: #c8b8a8; }
+.install-card .primary { width: 100%; }
+.ios-share, .ios-add { display: inline-block; min-width: 1.4em; text-align: center; padding: 0 0.2em; background: #2e7cf6; color: #fff; border-radius: 4px; }
