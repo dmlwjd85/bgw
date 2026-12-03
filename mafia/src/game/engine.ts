@@ -661,9 +661,9 @@ export function startGame(state: GameState, rng: () => number, now: number, star
     pool = pool.filter((s) => s !== seat);
   }
   for (const seat of pool) next.secret.roles[seat] = 'citizen';
-  // 연인: 마피아가 아닌 사람 둘. 한 명이 떠나면 다른 한 명도 슬픔을 못 이기고 떠난다.
-  const town = joined.filter((seat) => next.secret.roles[seat] !== 'mafia');
-  next.secret.lovers = next.public.config.lovers && town.length >= 4 && joined.length >= 6 ? shuffle(town, rng).slice(0, 2) : null;
+  // 연인: 누구든 둘(마피아와 시민이 사랑에 빠질 수도 있다). 한 명이 떠나면 다른 한 명도 슬픔을 못 이기고 떠난다.
+  // 편은 그대로다. 마피아 연인은 자기 편을 위해 싸우지만, 연인을 잃으면 함께 떠난다.
+  next.secret.lovers = next.public.config.lovers && joined.length >= 6 ? shuffle(joined, rng).slice(0, 2) : null;
   next.secret.lawyerUsed = false;
   next.secret.quiet = [];
   // 판마다 다른 값. AI 말버릇을 판마다 새로 고르는 데 쓴다.
@@ -962,7 +962,7 @@ function resolveNight(state: GameState, rng: () => number) {
   if (chosen != null && !saved) {
     // 밤에 희생된 사람의 직업도 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
     markDead(state, chosen, true);
-    state.public.morningText = `시민 ${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
+    state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
     highlight(state, { day: state.public.day, kind: 'death', seat: chosen, text: `${seatName(state, chosen)} 님이 밤사이 마피아에게 희생되었습니다.` });
     const grief = griefOf(state, chosen);
     if (grief != null) state.public.morningText += ` 그리고 ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
@@ -1237,7 +1237,7 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
     // 투표로 추방된 사람의 직업은 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
     markDead(state, seat, true);
     state.secret.lastExiled = seat;
-    state.public.subcaption = `시민 ${seatName(state, seat)} 님이 추방당해 사망했습니다.`;
+    state.public.subcaption = `${seatName(state, seat)} 님이 추방당해 사망했습니다. 정체는 게임이 끝나면 밝혀집니다.`;
     highlight(state, { day: state.public.day, kind: 'exile', seat, text: `${seatName(state, seat)} 님이 투표로 추방되었습니다.` });
     const grief = griefOf(state, seat);
     if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
@@ -1444,6 +1444,10 @@ function enterEnded(state: GameState, win: PendingWin, _now: number): GameState 
   state.public.caption = win.winner === 'town' ? '시민의 승리' : '마피아의 승리';
   state.public.subcaption = win.reason;
   state.public.roulette = null;
+  // 숨겨 두었던 떠난 사람의 직업을 이제 모두 밝힌다.
+  state.public.seats.forEach((row, seat) => {
+    if (row.joined && !row.alive) row.deadRole = state.secret.roles[seat] ?? null;
+  });
   state.public.revealedRoles = livingSeatsJoined(state).map((seat) => ({
     seat,
     role: state.secret.roles[seat] as RoleId,

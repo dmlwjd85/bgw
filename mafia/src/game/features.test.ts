@@ -143,13 +143,14 @@ describe('변호사의 최후 변론', () => {
 });
 
 describe('연인', () => {
-  it('연인 한 명이 떠나면 다른 한 명도 같은 날 슬픔에 떠난다', () => {
+  it('연인 한 명이 떠나면 다른 한 명도 같은 날 슬픔에 떠나고, 마피아와도 연인이 된다', () => {
     let griefs = 0;
+    let mixed = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const g = room(seed, { lovers: true }, false, 8);
       const lovers = g.state.secret.lovers!;
       expect(lovers).toHaveLength(2);
-      for (const seat of lovers) expect(g.state.secret.roles[seat]).not.toBe('mafia');
+      if (lovers.some((seat) => g.state.secret.roles[seat] === 'mafia')) mixed += 1;
       expect(buildPrivate(g.state, lovers[0]).lover?.seat).toBe(lovers[1]);
       runUntil(g, (s) => s.public.phase === 'ended', 80_000);
       const alive = lovers.map((seat) => g.state.public.seats[seat].alive);
@@ -157,6 +158,24 @@ describe('연인', () => {
       griefs += g.state.public.replay?.filter((row) => row.kind === 'grief').length ?? 0;
     }
     expect(griefs).toBeGreaterThan(0);
+    expect(mixed).toBeGreaterThan(0);
+  });
+
+  it('마피아 AI는 다른 사람이 있으면 자기 연인을 노리지 않는다', () => {
+    let checked = 0;
+    let killed = 0;
+    for (let seed = 1; seed <= 120 && checked < 12; seed++) {
+      const g = room(seed, { lovers: true, mafia: 1 }, false, 8);
+      const lovers = g.state.secret.lovers!;
+      const mafiaLover = lovers.find((seat) => g.state.secret.roles[seat] === 'mafia');
+      if (mafiaLover == null) continue;
+      const partner = lovers[0] === mafiaLover ? lovers[1] : lovers[0];
+      checked += 1;
+      runUntil(g, (s) => s.public.phase === 'ended', 80_000);
+      if ((g.state.public.replay ?? []).some((row) => row.kind === 'death' && row.seat === partner)) killed += 1;
+    }
+    expect(checked).toBeGreaterThan(3);
+    expect(killed).toBe(0);
   });
 });
 
