@@ -1,7 +1,7 @@
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, packSay, sayText, unpackSay, type SayPick } from '../game/chat';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
+import { getAuth, inMemoryPersistence, initializeAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, set, update, type Database } from 'firebase/database';
 import {
   applyPlayerAction,
@@ -24,6 +24,7 @@ import {
   startGame,
   tick,
   hydrateGameState,
+  ABSTAIN_TARGET,
   SEAT_COUNT,
   type ConfigPatch,
 } from '../game/engine';
@@ -47,6 +48,38 @@ function unref(timer: ReturnType<typeof setInterval>) {
 async function signIn(auth: Auth): Promise<User> {
   const cred = await signInAnonymously(auth);
   return cred.user;
+}
+
+function timeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+/**
+ * 익명 로그인. 브라우저 저장소(IndexedDB)가 막히거나 멈추면 로그인이 끝나지 않아
+ * 화면이 '준비하는 중'에 머문다. 7초 안에 안 되면 저장소를 쓰지 않는 로그인으로 다시 한다.
+ */
+async function signInSafe(app: FirebaseApp, settings: FirebaseSettings, name: string): Promise<{ app: FirebaseApp; db: Database; user: User }> {
+  try {
+    const user = await timeout(signIn(getAuth(app)), 7000);
+    return { app, db: getDatabase(app), user };
+  } catch {
+    const spare = initializeApp(settings, `${name}-mem-${Date.now().toString(36)}`);
+    const auth = initializeAuth(spare, { persistence: inMemoryPersistence });
+    const user = await timeout(signIn(auth), 10000);
+    return { app: spare, db: getDatabase(spare), user };
+  }
 }
 
 function stripPublic(value: PublicState & { eliminated?: unknown }): PublicState {
@@ -81,13 +114,16 @@ export class FirebaseHost implements HostHandle {
   private seenActionAt = new Map<string, number>();
   private seenLeaveAt = new Map<string, number>();
 
-  constructor(settings: FirebaseSettings) {
+  constructor(private settings: FirebaseSettings) {
     this.app = initializeApp(settings, 'mafia-host');
     this.db = getDatabase(this.app);
   }
 
   async ready(): Promise<void> {
-    const user = await signIn(getAuth(this.app));
+    const signed = await signInSafe(this.app, this.settings, 'mafia-host');
+    this.app = signed.app;
+    this.db = signed.db;
+    const user = signed.user;
     this.uid = user.uid;
     const code = (() => {
       try {
@@ -499,7 +535,10 @@ export class FirebaseHost implements HostHandle {
         if (seat < 0) return;
         const type = raw.type === 'vote' ? 'vote' : raw.type === 'night' ? 'night' : null;
         if (!type) return;
-        const res = applyPlayerAction(this.state, { type, seat, target: Number(raw.target) }, at);
+        // 투표에서 내 자리를 고른 것은 기권이다(자기 자신에게는 투표할 수 없다).
+        const picked = Number(raw.target);
+        const target = type === 'vote' && picked === seat ? ABSTAIN_TARGET : picked;
+        const res = applyPlayerAction(this.state, { type, seat, target }, at);
         if (res.error) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
           return;
@@ -705,7 +744,7 @@ export class FirebasePlayer implements PlayerHandle {
   private watchingBoard = false;
 
   constructor(
-    settings: FirebaseSettings,
+    private settings: FirebaseSettings,
     private token: string,
   ) {
     this.app = initializeApp(settings, 'mafia-player');
@@ -713,8 +752,10 @@ export class FirebasePlayer implements PlayerHandle {
   }
 
   async ready(): Promise<void> {
-    const user = await signIn(getAuth(this.app));
-    this.uid = user.uid;
+    const signed = await signInSafe(this.app, this.settings, 'mafia-player');
+    this.app = signed.app;
+    this.db = signed.db;
+    this.uid = signed.user.uid;
   }
 
   watch(code: string): Promise<string | null> {
@@ -794,10 +835,14 @@ export class FirebasePlayer implements PlayerHandle {
 
   submit(action: PlayerAction): void {
     if (!this.code || !this.uid) return;
+    // 기권(-1)은 '내 자리'로 보낸다. 데이터베이스 규칙이 예전 것(0~14만 허용)이어도 기권이 막히지 않게.
+    const target = action.type === 'vote' && action.target === ABSTAIN_TARGET ? action.seat : action.target;
     void set(ref(this.db, `mafiaRooms/${this.code}/actions/${this.uid}`), {
       type: action.type,
-      target: action.target,
+      target,
       at: Date.now(),
+    }).catch(() => {
+      for (const cb of this.noticeCb) cb('선택을 보내지 못했습니다. 다시 눌러 주세요.');
     });
   }
 

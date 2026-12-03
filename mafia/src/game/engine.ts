@@ -137,6 +137,7 @@ export function hydrateGameState(state: GameState): GameState {
   if (secret.quiet) secret.quiet = padList(secret.quiet, SEAT_COUNT, 0);
   if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
   if (state.public.replay) state.public.replay = asHistory(state.public.replay, []);
+  if (state.public.exiledTown) state.public.exiledTown = asHistory<number>(state.public.exiledTown, []);
   if (secret.lastBallots) secret.lastBallots.targets = padList(asHistory<number>(secret.lastBallots.targets, []), SEAT_COUNT, -2);
   state.seatTokens = padList(state.seatTokens, SEAT_COUNT, null);
   const seats = padList(state.public.seats, SEAT_COUNT, fallbackSeat);
@@ -672,6 +673,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.secret.highlights = [];
   next.public.defense = null;
   next.public.replay = null;
+  next.public.exiledTown = [];
   next.public.trust = Array(SEAT_COUNT).fill(TRUST_START);
   for (const seat of joined) {
     const row = (history[tokenOf(seat)] ??= { mafia: 0, police: 0, doctor: 0, games: 0 });
@@ -1212,7 +1214,11 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   );
   const max = counts.reduce((best, row) => Math.max(best, row.count), 0);
   const leaders = counts.filter((row) => row.count === max && max > 0);
-  if (leaders.length === 1 && defenseOpen(state, leaders[0].seat)) {
+  // 살아 있는 사람의 절반 이상(50%)이 한 사람을 찍어야 끌려 나간다. 기권·무투표는 반대로 친다.
+  const voters = living(state).length;
+  const need = majorityNeed(voters);
+  const passed = leaders.length === 1 && max >= need;
+  if (passed && defenseOpen(state, leaders[0].seat)) {
     // 최후의 변론: 변호사가 고민하는 동안 잠깐 멈춘다. 누가 변호사인지는 밝히지 않는다.
     const seat = leaders[0].seat;
     state.secret.defense = { target: seat, saved: null };
@@ -1226,21 +1232,29 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   const defended = state.secret.defense;
   state.secret.defense = null;
   state.public.defense = null;
-  if (leaders.length === 1 && defended?.target === leaders[0].seat && defended.saved === true) {
+  if (passed && defended?.target === leaders[0].seat && defended.saved === true) {
     const seat = leaders[0].seat;
     state.secret.lawyerUsed = true;
     state.secret.lastExiled = -1;
     state.public.subcaption = `변호사의 최후 변론! ${seatName(state, seat)} 님이 추방을 면했습니다.`;
     highlight(state, { day: state.public.day, kind: 'defense', seat, text: state.public.subcaption });
-  } else if (leaders.length === 1) {
+  } else if (passed) {
     const seat = leaders[0].seat;
-    // 투표로 추방된 사람의 직업은 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
-    markDead(state, seat, true);
+    const wasMafia = state.secret.roles[seat] === 'mafia';
+    // 마피아를 잡으면 바로 알린다. 마피아가 아니면 직업은 숨긴다(게임이 끝나면 공개).
+    markDead(state, seat, !wasMafia);
     state.secret.lastExiled = seat;
-    state.public.subcaption = `${seatName(state, seat)} 님이 추방당해 사망했습니다. 정체는 게임이 끝나면 밝혀집니다.`;
+    if (!wasMafia) state.public.exiledTown = [...(state.public.exiledTown ?? []), seat];
     highlight(state, { day: state.public.day, kind: 'exile', seat, text: `${seatName(state, seat)} 님이 투표로 추방되었습니다.` });
     const grief = griefOf(state, seat);
+    const left = living(state).filter((s) => state.secret.roles[s] === 'mafia').length;
+    state.public.subcaption = wasMafia
+      ? `마피아 색출에 성공했습니다! ${seatName(state, seat)} 님은 마피아였습니다. 남은 마피아는 ${left}명입니다.`
+      : `${seatName(state, seat)} 님이 추방당해 사망했습니다. 마피아는 아니었습니다.`;
     if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
+  } else if (leaders.length === 1) {
+    state.secret.lastExiled = -1;
+    state.public.subcaption = `${seatName(state, leaders[0].seat)} 님이 가장 많이(${max}표) 지목됐지만, 과반(${need}표)에 못 미쳐 아무도 떠나지 않았습니다.`;
   } else {
     state.secret.lastExiled = -1;
     state.public.subcaption = '표가 갈려, 아무도 떠나지 않았습니다.';
@@ -1253,6 +1267,11 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   if (win) return enterEnded(state, win, now);
   if (shouldRoulette(state)) return beginRoulette(state, now, rng);
   return openNextNight(state, now, rng);
+}
+
+/** 끌려 나가는 데 필요한 표: 살아 있는 사람의 절반 이상(올림). */
+export function majorityNeed(voters: number): number {
+  return Math.max(1, Math.ceil(voters / 2));
 }
 
 /** 이 사람을 변호사가 살릴 수 있는지: 살아 있는 변호사가 있고, 아직 안 썼고, 추방될 사람이 변호사 본인이 아님. */

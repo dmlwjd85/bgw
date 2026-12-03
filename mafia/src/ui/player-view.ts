@@ -24,7 +24,7 @@ import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { esc, nightNumber, phaseLabel } from './text';
-import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT } from '../game/engine';
+import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT, majorityNeed } from '../game/engine';
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
@@ -1510,7 +1510,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (ratio > 0.25) return '의심 가는 사람 카드를 눌러 ?를 붙이세요. 다시 누르면 지워져요.';
       return '곧 투표예요! 떠나보낼 사람을 마음속으로 정하세요.';
     }
-    if (kind === 'vote') return myVote() == null ? '떠나보낼 사람 카드를 누르세요. 모르겠으면 기권도 돼요.' : '투표 완료! 마감 전까지 다른 카드를 누르면 바뀌어요.';
+    if (kind === 'vote') {
+      const need = majorityNeed(pub.seats.filter((row) => row.joined && row.alive).length);
+      return myVote() == null ? `떠나보낼 사람 카드를 누르세요. ${need}표(절반) 이상 모여야 끌려 나가요. 모르겠으면 기권도 돼요.` : '투표 완료! 마감 전까지 다른 카드를 누르면 바뀌어요.';
+    }
     if (pub.phase === 'vote') return '투표가 끝나기를 기다려요.';
     if (pub.phase === 'reveal' && pub.defense) return `${pub.seats[pub.defense.target]?.name ?? ''} 님이 추방되려 해요. 변호사가 최후의 변론을 고민하는 중…`;
     if (pub.phase === 'reveal') return '표가 하나씩 열려요. 누가 떠날까요…';

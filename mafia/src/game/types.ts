@@ -127,6 +127,8 @@ export interface PublicState {
   nightCast: number;
   /** 사람 참가자의 신뢰도(0~100). 대화 흐름에 맞는 말을 고를수록 오르고, AI가 그 사람 말을 더 믿는다. */
   trust?: number[];
+  /** 투표로 떠난 마피아 아닌 사람들(마피아가 아니라는 것만 공개). */
+  exiledTown?: number[];
   /** 최후의 변론: 추방될 사람과 마감 시각. 누가 변호사인지는 밝히지 않는다. */
   defense?: { target: number; endsAt: number } | null;
   /** 결과 화면 되감기: 판의 결정적 장면들. */

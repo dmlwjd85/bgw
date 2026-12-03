@@ -22,7 +22,7 @@ describe('죽은 사람의 정체 공개', () => {
     expect(identityLine(state, find('citizen'))).toBe('정체는 시민이었습니다.');
   });
 
-  it('투표로 떠난 마피아도 시민이라 하지 않고 정체를 숨기며, 게임이 끝나면 밝힌다', () => {
+  it('투표로 마피아를 잡으면 색출 성공과 남은 마피아 수를 알리고, 마피아가 아니면 직업은 숨긴다', () => {
     let state = skipPhase(room(), 1_000_000, zero);
     expect(state.public.phase).toBe('vote');
     const target = state.secret.roles.findIndex((r) => r === 'mafia');
@@ -31,14 +31,37 @@ describe('죽은 사람의 정체 공개', () => {
       state = applyPlayerAction(state, { type: 'vote', seat, target }, 1_000_500).state;
     }
     state = skipPhase(skipPhase(state, 1_001_000, zero), 1_002_000, zero);
-    expect(state.public.outcome).toContain(`${state.public.seats[target].name} 님이 추방당해 사망했습니다.`);
-    expect(state.public.outcome).not.toContain('시민');
-    expect(state.public.outcome).not.toContain('마피아');
-    expect(state.public.seats[target].deadRole).toBeUndefined();
+    const left = state.secret.roles.filter((r, i) => r === 'mafia' && state.public.seats[i].alive).length;
+    expect(state.public.outcome).toContain('마피아 색출에 성공했습니다');
+    expect(state.public.outcome).toContain(`남은 마피아는 ${left}명입니다`);
+    expect(state.public.seats[target].deadRole).toBe('mafia');
     expect(state.public.seats[target].alive).toBe(false);
-    // 게임이 끝나면 떠난 사람의 진짜 직업이 자리에 드러난다.
+  });
+
+  it('마피아가 아닌 사람이 추방되면 직업은 숨기고 마피아가 아니었다고만 알린다', () => {
+    let state = skipPhase(room(), 1_000_000, zero);
+    const target = state.secret.roles.findIndex((r) => r === 'police');
+    for (let seat = 0; seat < 8; seat++) {
+      if (seat === target) continue;
+      state = applyPlayerAction(state, { type: 'vote', seat, target }, 1_000_500).state;
+    }
+    state = skipPhase(skipPhase(state, 1_001_000, zero), 1_002_000, zero);
+    expect(state.public.outcome).toBe(`${state.public.seats[target].name} 님이 추방당해 사망했습니다. 마피아는 아니었습니다.`);
+    expect(state.public.outcome).not.toContain('경찰');
+    expect(state.public.seats[target].deadRole).toBeUndefined();
+    expect(state.public.exiledTown).toContain(target);
     for (let i = 0; i < 40 && state.public.phase !== 'ended'; i++) state = skipPhase(state, 1_003_000 + i * 1000, zero);
-    if (state.public.phase === 'ended') expect(state.public.seats[target].deadRole).toBe('mafia');
+    if (state.public.phase === 'ended') expect(state.public.seats[target].deadRole).toBe('police');
+  });
+
+  it('과반을 넘지 못하면 아무도 끌려 나가지 않는다', () => {
+    let state = skipPhase(room(), 1_000_000, zero);
+    const target = 1;
+    for (const seat of [2, 3, 4]) state = applyPlayerAction(state, { type: 'vote', seat, target }, 1_000_500).state;
+    for (const seat of [5, 6]) state = applyPlayerAction(state, { type: 'vote', seat, target: 2 }, 1_000_500).state;
+    state = skipPhase(skipPhase(state, 1_001_000, zero), 1_002_000, zero);
+    expect(state.public.seats[target].alive).toBe(true);
+    expect(state.public.outcome).toContain('과반(4표)');
   });
 });
 
