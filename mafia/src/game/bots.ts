@@ -1248,7 +1248,10 @@ function nightTarget(c: Ctx): number | undefined {
     return pickFrom(c.living.filter((i) => i !== lastSaved), c.rng) ?? pickFrom(c.living, c.rng);
   }
   if (c.role === 'mafia') {
-    let targets = c.others.filter((i) => !isMate(c, i));
+    // 연인을 노리면 나도 슬픔에 떠나므로, 다른 사람이 있으면 연인은 고르지 않는다.
+    const lover = loverOf(c);
+    let targets = c.others.filter((i) => !isMate(c, i) && i !== lover);
+    if (!targets.length) targets = c.others.filter((i) => !isMate(c, i));
     // 두목의 밤 지령을 따른다.
     const order = state.secret.directive;
     if (order?.kind === 'night_target_list') {
