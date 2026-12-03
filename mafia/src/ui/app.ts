@@ -6,6 +6,7 @@ import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
 import { reloadFresh } from './version-check';
 import { installButtonHtml } from './install';
+import { lockRooms, roomsLockHtml, roomsUnlocked, tryUnlockRooms } from './rooms-lock';
 import { loadFirebaseSettings } from '../sync/config';
 import { agoText, isStale, leftText, phaseText, STALE_MS, type RoomSummary } from '../sync/room-list';
 import { backdropHtml } from './scene';
@@ -113,7 +114,27 @@ export function boot(root: HTMLElement) {
   }
 
   /** 진행 중인 방: 실시간 목록과, 20분 넘게 반응이 없는 방 자동 정리. */
+  /** 선생님 비밀번호를 먼저 묻는다(한 번 맞히면 이 기기에서는 다시 묻지 않음). */
+  function openRoomsLock(wrong = false) {
+    root.className = 'screen screen-rooms';
+    root.innerHTML = roomsLockHtml(wrong);
+    root.querySelector<HTMLInputElement>('[data-rooms-pin]')?.focus();
+    root.onclick = (event) => {
+      const act = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (act?.dataset.act === 'rooms-home') location.hash = '';
+    };
+    root.querySelector<HTMLFormElement>('[data-rooms-lock]')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const pin = root.querySelector<HTMLInputElement>('[data-rooms-pin]')?.value ?? '';
+      void tryUnlockRooms(pin).then((ok) => (ok ? void openRooms() : openRoomsLock(true)));
+    });
+  }
+
   async function openRooms() {
+    if (!roomsUnlocked()) {
+      openRoomsLock();
+      return;
+    }
     root.className = 'screen screen-rooms';
     root.innerHTML = '<p class="loading">진행 중인 방을 불러오는 중</p>';
     const token = ++opening;
@@ -126,6 +147,10 @@ export function boot(root: HTMLElement) {
       const act = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (act?.dataset.act === 'rooms-home') location.hash = '';
       if (act?.dataset.act === 'rooms-join' && act.dataset.code) location.href = `${location.pathname}?room=${act.dataset.code}`;
+      if (act?.dataset.act === 'rooms-lock') {
+        lockRooms();
+        location.hash = '';
+      }
     };
     try {
       const settings = await loadFirebaseSettings();
@@ -244,6 +269,7 @@ function roomsHtml(view: { rows: RoomSummary[]; serverNow: number; denied: boole
     </header>
     <ul class="room-list">${list}</ul>
     <button type="button" class="primary" data-act="rooms-home">처음 화면으로</button>
+    <button type="button" class="rooms-relock" data-act="rooms-lock">이 기기에서 잠그기</button>
   </section>`;
 }
 

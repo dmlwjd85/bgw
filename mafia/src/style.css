@@ -1867,3 +1867,8 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .room-row button { grid-area: btn; padding: 0.35rem 0.8rem; }
 .room-empty { padding: 1rem; background: #1a1016; box-shadow: 0 0 0 3px #4a3040; color: #c8b8a8; line-height: 1.5; }
 .rooms-screen > .primary { width: 100%; }
+.rooms-lock-form { display: grid; gap: 0.6rem; margin: 1rem 0; }
+.rooms-lock-form input { font: inherit; font-size: 1.1rem; padding: 0.6rem 0.7rem; background: #120c10; color: #f0e2d0; border: 0; box-shadow: 0 0 0 3px #4a3040; }
+.rooms-lock-wrong { margin: 0; color: #ff8a70; }
+.rooms-lock > button[data-act='rooms-home'] { width: 100%; }
+.rooms-relock { width: 100%; margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.8; }
