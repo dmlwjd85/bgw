@@ -2019,3 +2019,52 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 }
 .exit-game:focus-visible { outline: 2px solid #f0d7a2; outline-offset: 3px; }
 .title-split:has(.exit-game) .title-head { padding-top: 2.4rem; }
+
+/* ── 직업 밝히기 · 거짓말 잡기 ── */
+.claim-toggle {
+  width: 100%; margin-top: 0.35rem; padding: 0.5rem; font: inherit; font-size: 0.92rem;
+  color: #f6e3c8; background: #2b1410; border: 0;
+  box-shadow: 2px 0 0 #7a3a2a, -2px 0 0 #7a3a2a, 0 2px 0 #7a3a2a, 0 -2px 0 #7a3a2a;
+}
+.claim-toggle.is-on { background: #4a1d14; }
+.claim-panel { margin-top: 0.45rem; padding: 0.55rem; background: rgba(20, 10, 8, 0.85); display: grid; gap: 0.4rem; }
+.claim-panel p { margin: 0; }
+.cp-title { font-size: 0.95rem; color: #ffd36b; }
+.cp-title small, .cp-sub { font-size: 0.75rem; color: #c9b597; }
+.cp-roles, .cp-catches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 0.35rem; }
+.cp-role, .cp-catch, .cp-back, .cp-results button {
+  font: inherit; font-size: 0.88rem; padding: 0.45rem 0.4rem; color: #f6e3c8; background: #241a14; border: 0;
+  box-shadow: 2px 0 0 #5a4030, -2px 0 0 #5a4030, 0 2px 0 #5a4030, 0 -2px 0 #5a4030;
+}
+.cp-catch { background: #3a1210; text-align: left; }
+.cp-catch small { display: block; font-size: 0.72rem; color: #e8a090; }
+.cp-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; max-height: 14rem; overflow: auto; }
+.cp-results li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.3rem; align-items: center; font-size: 0.9rem; }
+.cp-results button { font-size: 0.78rem; padding: 0.35rem 0.45rem; }
+.cp-empty { font-size: 0.8rem; color: #a89580; }
+.claim-panel button:disabled { opacity: 0.45; }
+
+/* ── 직업 소개 ── */
+.rg-veil { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 0.8rem; background: rgba(4, 2, 3, 0.82); }
+.rg-sheet {
+  width: min(96vw, 720px); max-height: 92vh; overflow: auto; padding: 0.9rem 1rem 1rem;
+  background: #19110e; color: #f0e2d0; font-family: inherit;
+  box-shadow: 3px 0 0 #6b5544, -3px 0 0 #6b5544, 0 3px 0 #6b5544, 0 -3px 0 #6b5544, 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.rg-head { display: flex; justify-content: space-between; align-items: center; }
+.rg-head h2 { margin: 0; font-size: 1.4rem; color: #ffd36b; font-weight: 400; }
+.rg-lead { margin: 0.4rem 0 0.7rem; font-size: 0.88rem; line-height: 1.5; color: #d8c6aa; }
+.rg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.55rem; margin-bottom: 0.8rem; }
+.rg-card { padding: 0.6rem 0.7rem; background: #231915; box-shadow: inset 4px 0 0 #6b5544; }
+.rg-card.is-mafia { box-shadow: inset 4px 0 0 #b0302a; }
+.rg-card.is-town { box-shadow: inset 4px 0 0 #3f7a4a; }
+.rg-card.is-other { box-shadow: inset 4px 0 0 #c05a8a; }
+.rg-card header { display: grid; grid-template-columns: auto 1fr auto; gap: 0.45rem; align-items: center; }
+.rg-card h3 { margin: 0; font-size: 1.1rem; font-weight: 400; }
+.rg-card em { font-style: normal; font-size: 0.72rem; color: #c9b597; }
+.rg-icon { font-size: 1.4rem; }
+.rg-card p { margin: 0.35rem 0; font-size: 0.88rem; line-height: 1.45; }
+.rg-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.5rem; font-size: 0.8rem; line-height: 1.4; }
+.rg-card dt { color: #ffd36b; }
+.rg-card dd { margin: 0; color: #d8c6aa; }
+.rg-sheet > .primary { width: 100%; }

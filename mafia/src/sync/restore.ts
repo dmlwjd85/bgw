@@ -129,6 +129,7 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   if (pub.trust) pub.trust = list<number>(pub.trust);
   if (pub.exiledTown) pub.exiledTown = list<number>(pub.exiledTown);
   if (pub.guns) pub.guns = list<number>(pub.guns);
+  if (pub.claims) pub.claims = list(pub.claims);
   if (pub.runoff) pub.runoff = { ...pub.runoff, cands: list<number>(pub.runoff.cands) };
   pub.botTalk = list<BotLine>(pub.botTalk).filter((line) => line && typeof line.text === 'string');
   return pub;

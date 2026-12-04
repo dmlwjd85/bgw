@@ -13,7 +13,7 @@ export function hubArt(file) {
 export const games = [
   {
     id: 'mafia',
-    name: '마피아',
+    name: '마피아 하우스',
     blurb: '최대 15명 · 1인 1기기 · TV 사회자',
     href: './mafia/',
     theme: 'mansion',

@@ -23,6 +23,9 @@ import {
   REVENGE_MS,
 } from './engine';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
+import { catchLie, caughtReply, CLAIM_NAME, CLAIM_ROLES, claimRole, type ClaimRole } from './bot-lines-claim';
+import { catchFor, claimConflicts, conflictOf, latestClaim, roleCount, rolesInGame } from './claims';
+import { roleName } from './roles';
 import { CASE, reasonShort } from './bot-lines-case';
 import { FLUSTER, STAMPS, STYLE, TRIAL } from './bot-lines-trial';
 import { NIGHT_CONFIRM_TARGET } from './night';
@@ -128,6 +131,8 @@ interface Out {
   obj?: string;
   /** 거짓말이면 실제로 찍은 자리(되감기에만 쓴다). */
   lie?: number;
+  /** 이 말로 밝힌 직업(참말이든 거짓말이든). */
+  claim?: ClaimRole;
 }
 
 /** 대화에서 찾아낸 단서 하나. w가 클수록 수상하고, 음수면 믿을 만하다는 단서다. */
@@ -596,6 +601,77 @@ function intentOut(c: Ctx): Out | null {
   return { text: say(c, why ? CASE.intentWhy(N(c, t), why) : CASE.intent(N(c, t))), to: t, tag: 'intent', suspect: t, why: clue ? clueKey(clue) : undefined };
 }
 
+/** "마피아였습니다" / "경찰이었습니다". */
+function wasRole(name: string): string {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  return name + (code >= 0 && code <= 11171 && code % 28 !== 0 ? '이었습니다' : '였습니다');
+}
+
+/** 마피아가 둘러댈 확률(쉬움일수록 자주). */
+function bluffRate(c: Ctx): number {
+  const level = c.state.public.config.difficulty ?? 'normal';
+  return level === 'easy' ? 0.4 : level === 'hard' ? 0.25 : 0.32;
+}
+
+/** 마피아가 댈 가짜 직업. 아직 아무도 밝히지 않은 직업을 고르고, 실수하면 이번 판에 없는 직업을 댄다. */
+function bluffRole(c: Ctx): ClaimRole | null {
+  const pub = c.state.public;
+  const level = pub.config.difficulty ?? 'normal';
+  const slip = level === 'easy' ? 0.3 : level === 'hard' ? 0.03 : 0.12;
+  const absent = CLAIM_ROLES.filter((role) => roleCount(pub, role) === 0);
+  if (absent.length && c.rng() < slip) return pickFrom(absent, c.rng) ?? null;
+  const taken = new Set((pub.claims ?? []).map((row) => row.role));
+  const open = rolesInGame(pub).filter((role) => role !== 'police' && role !== 'citizen' && !taken.has(role));
+  if (open.length && c.rng() < 0.75) return pickFrom(open, c.rng) ?? null;
+  return 'citizen';
+}
+
+/** 거짓말 잡기 후보들 [무게, 말 만들기]. */
+function catchMoves(c: Ctx): Array<[number, () => Out | null]> {
+  const pub = c.state.public;
+  const rows: Array<[number, () => Out | null]> = [];
+  const make = (t: number) => (): Out | null => {
+    const why = catchFor(pub, c.seat, t);
+    if (!why) return null;
+    const role = CLAIM_NAME[why.role];
+    const x = why.code === 'dup' && why.other != null ? N(c, why.other) : why.code === 'flip' && why.prev ? CLAIM_NAME[why.prev] : '';
+    const out: Out = { text: say(c, catchLie(why.code, N(c, t), role, x)), to: t, tag: 'catch', suspect: t };
+    // "진짜는 저예요"는 나도 그 직업이라고 밝히는 말이다.
+    if (why.code === 'real' && !latestClaim(pub, c.seat)) out.claim = why.role;
+    return out;
+  };
+  // 오늘 그 사람을 이미 잡은 사람이 있으면 약한 이유로는 또 잡지 않는다(뚜렷한 모순은 두 번까지).
+  const caught = (t: number) => c.today.filter((line) => line.tag === 'catch' && line.to === t).length;
+  for (const cf of claimConflicts(pub)) {
+    const t = cf.seat;
+    if (t === c.seat || !isAlive(c, t) || saidToday(c, 'catch', t) || isMate(c, t)) continue;
+    if (cf.code === 'dup' && cf.other === c.seat) continue;
+    const strong = cf.code !== 'late';
+    if (caught(t) >= (strong ? 2 : 1)) continue;
+    const w = cf.code === 'absent' ? 30 : cf.code === 'flip' ? 20 : cf.code === 'dup' ? 10 : 1.2;
+    rows.push([w * (anyoneToday(c, 'catch') >= 2 ? 0.4 : 1), make(t)]);
+  }
+  // 내 진짜 직업을 사칭한 사람(마피아가 아닌 진짜 직업만 안다).
+  const mine = c.role;
+  if (mine && mine !== 'mafia' && mine !== 'citizen') {
+    for (const t of c.others) {
+      const said = latestClaim(pub, t);
+      if (!said || said.role !== mine || roleCount(pub, said.role) !== 1 || saidToday(c, 'catch', t) || caught(t) >= 2) continue;
+      const role = said.role;
+      rows.push([28, () => ({ text: say(c, catchLie('real', N(c, t), CLAIM_NAME[role])), to: t, tag: 'catch', suspect: t, claim: latestClaim(pub, c.seat) ? undefined : role })]);
+    }
+  }
+  // 마피아: 진짜일지 모르는 경찰·탐정 주장을 '못 믿겠다·타이밍이 수상하다'며 흔든다.
+  if (c.role === 'mafia') {
+    for (const t of c.others) {
+      const said = latestClaim(pub, t);
+      if (!said || isMate(c, t) || caught(t) >= 1 || said.day !== c.day || (said.role !== 'police' && said.role !== 'detective')) continue;
+      rows.push([2.5, make(t)]);
+    }
+  }
+  return rows;
+}
+
 /** 탐정이 '다른 편' 결과를 밝히는 말. */
 function detectiveDiff(a: string, b: string): Pool {
   return {
@@ -652,6 +728,20 @@ function suspicion(c: Ctx, i: number): number {
   // 경찰이라고 밝힌 사람이 한 명뿐이면 시민은 그 사람을 믿는다.
   if (c.role !== 'police' && c.role !== 'mafia' && aliveClaimers.length === 1 && aliveClaimers[0] === i) w *= 0.15;
   if (c.role === 'mafia' && c.claimers.includes(i)) w += 2;
+  // 직업 밝히기: 공개된 모순은 누구나 본다. 내 직업을 사칭하면 진짜인 나는 거짓말인 줄 안다.
+  const said = latestClaim(pub, i);
+  if (said) {
+    const cf = conflictOf(pub, i);
+    if (cf?.code === 'absent') w += 20;
+    else if (cf?.code === 'flip') w += 10;
+    else if (cf?.code === 'dup') w += 4;
+    else if (cf?.code === 'late') w += 1.5;
+    if (c.role === said.role && said.role !== 'citizen' && roleCount(pub, said.role) === 1) w += 30;
+    else if (!cf && c.role !== 'mafia' && (said.role === 'doctor' || said.role === 'detective' || said.role === 'lawyer')) w *= 0.6;
+    else if (!cf && c.role !== 'mafia' && said.role === 'avenger') w *= 0.75;
+    // 마피아는 진짜일지 모르는 경찰·탐정 주장을 먼저 치우고 싶어 한다.
+    if (c.role === 'mafia' && (said.role === 'police' || said.role === 'detective')) w += 2.5;
+  }
   if (c.state.secret.suspects?.[c.seat] === i) w += 3;
   if (c.mine.some((line) => line.tag === 'accuse' && line.to === i)) w += 2;
   // 대화에서 뽑은 단서. 마피아를 잡는 데 한몫한 사람은 믿는다. 시민은 단서를 더 무겁게 본다.
@@ -762,7 +852,7 @@ function morningLine(c: Ctx): Out | null {
 function pendingAccusation(c: Ctx): BotLine | null {
   const hit = [...c.today]
     .reverse()
-    .find((line) => line.to === c.seat && line.seat !== c.seat && (line.tag === 'accuse' || line.tag === 'police-mafia' || line.tag === 'ask' || line.tag === 'ask-vote' || line.tag === 'ask-result'));
+    .find((line) => line.to === c.seat && line.seat !== c.seat && (line.tag === 'accuse' || line.tag === 'catch' || line.tag === 'police-mafia' || line.tag === 'ask' || line.tag === 'ask-vote' || line.tag === 'ask-result'));
   if (!hit) return null;
   const answered = c.mineToday.some((line) => line.at > hit.at);
   return answered ? null : hit;
@@ -771,18 +861,39 @@ function pendingAccusation(c: Ctx): BotLine | null {
 function defendLine(c: Ctx, accuser: BotLine | null, heavy: boolean): Out {
   const s = accuser ? N(c, accuser.seat) : '';
   const fakePolice = accuser?.tag === 'police-mafia';
+  // 거짓말쟁이로 몰렸을 때: 정말 그 직업이면 버티고, 거짓말이었으면 흔들린다(마피아는 당황하기 쉽다).
+  if (accuser?.tag === 'catch') {
+    const said = latestClaim(c.state.public, c.seat);
+    if (said) {
+      const honest = c.role === said.role;
+      if (!honest && c.role === 'mafia' && c.rng() < 0.35 * slipRate(c)) return { text: say(c, TRIAL.fluster(s)), to: accuser.seat, tag: 'fluster' };
+      const counter = honest && !isMate(c, accuser.seat) && c.rng() < 0.5;
+      return { text: say(c, caughtReply(s, CLAIM_NAME[said.role], honest)), to: accuser.seat, tag: 'defend', suspect: counter ? accuser.seat : undefined };
+    }
+  }
   // 경찰: 몰리면 정체와 조사 결과를 밝힌다.
   if (c.role === 'police') {
     if (!c.iClaimed && (heavy || c.rng() < 0.6)) {
       const found = myInvestigations(c).find((inv) => inv.mafia && isAlive(c, inv.target));
-      if (found) return { text: say(c, LINES.policeFoundMafia(N(c, found.target))), to: found.target, tag: 'police-mafia', suspect: found.target };
-      return { text: say(c, heavy ? LINES.policeUnderFire() : LINES.policeSelfClaim()), tag: 'police-claim' };
+      if (found) return { text: say(c, LINES.policeFoundMafia(N(c, found.target))), to: found.target, tag: 'police-mafia', suspect: found.target, claim: 'police' };
+      return { text: say(c, heavy ? LINES.policeUnderFire() : LINES.policeSelfClaim()), tag: 'police-claim', claim: 'police' };
     }
-    if (fakePolice && accuser) return { text: say(c, LINES.counterClaim(s)), to: accuser.seat, tag: 'police-mafia', suspect: accuser.seat };
+    if (fakePolice && accuser) return { text: say(c, LINES.counterClaim(s)), to: accuser.seat, tag: 'police-mafia', suspect: accuser.seat, claim: 'police' };
   }
   // 의사: 많이 몰리거나 사람이 얼마 안 남으면 정체를 밝힌다.
   if (c.role === 'doctor' && !saidToday(c, 'doctor-claim') && (heavy ? c.rng() < 0.45 : c.living.length <= 5 && c.rng() < 0.3)) {
-    return { text: say(c, heavy ? LINES.doctorUnderFire() : LINES.doctorClaim()), tag: 'doctor-claim' };
+    return { text: say(c, heavy ? LINES.doctorUnderFire() : LINES.doctorClaim()), tag: 'doctor-claim', claim: 'doctor' };
+  }
+  // 변호사·탐정·복수의 화신: 몰리면 정체를 밝힌다(복수의 화신은 "나를 찍으면 데려간다"는 경고).
+  const myClaim = latestClaim(c.state.public, c.seat);
+  if (heavy && !myClaim && (c.role === 'lawyer' || c.role === 'detective' || c.role === 'avenger')) {
+    const chance = c.role === 'avenger' ? 0.55 : c.role === 'detective' ? 0.45 : 0.4;
+    if (c.rng() < chance) return { text: say(c, claimRole(c.role)), tag: 'claim', claim: c.role };
+  }
+  // 마피아: 몰리면 그럴듯한 직업으로 둘러댄다. 서두르면 이번 판에 없는 직업을 대거나 남의 직업과 겹쳐 들킨다.
+  if (c.role === 'mafia' && heavy && !myClaim && !fakePolice && c.rng() < bluffRate(c)) {
+    const bluff = bluffRole(c);
+    if (bluff) return { text: say(c, claimRole(bluff)), tag: 'claim', claim: bluff };
   }
   // 가짜 경찰에게 지목당한 시민·의사는 그 사람이 거짓말쟁이임을 안다.
   if (fakePolice && accuser && c.role !== 'mafia') {
@@ -790,7 +901,7 @@ function defendLine(c: Ctx, accuser: BotLine | null, heavy: boolean): Out {
   }
   // 마피아: 진짜 경찰에게 걸리면 자기가 경찰이라고 맞선다.
   if (c.role === 'mafia' && fakePolice && accuser && !isMate(c, accuser.seat) && !saidToday(c, 'police-mafia', accuser.seat)) {
-    return { text: say(c, LINES.counterClaim(s)), to: accuser.seat, tag: 'police-mafia', suspect: accuser.seat };
+    return { text: say(c, LINES.counterClaim(s)), to: accuser.seat, tag: 'police-mafia', suspect: accuser.seat, claim: 'police' };
   }
   // 결정적 지적(obj)을 받으면: 마피아는 정곡을 찔려 당황하기 쉽고, 시민은 차분히 받아친다.
   if (accuser?.why) {
@@ -853,7 +964,7 @@ function dayLine(c: Ctx): Out | null {
         return { text: say(c, LINES.unsure()), tag: 'unsure' };
       }
       const t = pickSuspect(c);
-      return t == null ? null : { text: say(c, LINES.fakeClaim(N(c, t))), to: t, tag: 'police-mafia', suspect: t };
+      return t == null ? null : { text: say(c, LINES.fakeClaim(N(c, t))), to: t, tag: 'police-mafia', suspect: t, claim: 'police' };
     });
   } else if (pending?.tag === 'ask-vote') {
     return ansVoteOut(c, pending);
@@ -876,6 +987,10 @@ function dayLine(c: Ctx): Out | null {
   if (heavy && defended < 3) add(defended ? 5 : 22, () => defendLine(c, null, true));
   else if (c.marks === 1 && !saidToday(c, 'marks') && !pending) add(4, () => ({ text: say(c, LINES.defendOneMark()), tag: 'marks' }));
 
+  // 1-5) 거짓말 잡기: 공개된 모순(없는 직업·말 바꾸기·같은 직업 둘·몰리고 나서 밝히기),
+  //      그리고 내 진짜 직업을 사칭한 사람. 마피아는 동료의 거짓말은 덮고, 진짜일지 모르는 경찰·탐정을 친다.
+  for (const [w, make] of catchMoves(c)) add(w, make);
+
   // 2-0) 탐정: '다른 편' 결과를 밝힌다(둘 중 하나는 마피아).
   if (c.role === 'detective') {
     const row = [...(c.state.secret.pairChecks ?? [])].reverse().find((r) => r.seat === c.seat && !r.same && isAlive(c, r.a) && isAlive(c, r.b));
@@ -883,7 +998,7 @@ function dayLine(c: Ctx): Out | null {
       const sa = suspicion(c, row.a);
       const sb = suspicion(c, row.b);
       const t = sa >= sb ? row.a : row.b;
-      add(endgame || heavy ? 26 : 12, () => ({ text: say(c, detectiveDiff(N(c, row.a), N(c, row.b))), to: t, tag: 'detective-diff', suspect: t }));
+      add(endgame || heavy ? 26 : 12, () => ({ text: say(c, detectiveDiff(N(c, row.a), N(c, row.b))), to: t, tag: 'detective-diff', suspect: t, claim: 'detective' }));
     }
   }
 
@@ -925,7 +1040,7 @@ function dayLine(c: Ctx): Out | null {
     if (!c.iClaimed && c.claimers.length === 0 && c.day >= 2) {
       add(0.8, () => {
         const t = pickSuspect(c);
-        return t == null ? null : { text: say(c, LINES.fakeClaim(N(c, t))), to: t, tag: 'police-mafia', suspect: t };
+        return t == null ? null : { text: say(c, LINES.fakeClaim(N(c, t))), to: t, tag: 'police-mafia', suspect: t, claim: 'police' };
       });
     }
   }
@@ -1206,6 +1321,19 @@ export function appendLine(state: GameState, seat: number, now: number, out: Out
   const target = kind === 'acc' ? (out.suspect ?? out.to) : kind === 'ans' ? out.about : (out.about ?? (out.tag === 'doubt' ? undefined : out.to));
   if (kind && target != null && target !== seat) next = addMemo(next, { d: state.public.day, s: seat, k: kind, t: target });
   if (isPoliceTag(out.tag)) next = addMemo(next, { d: 0, s: seat, k: 'claim' });
+  if (out.claim) {
+    // 직업 밝히기는 모두가 들었으니 공개 기록에 남긴다. 몰리고 나서 밝혔는지도 같이.
+    const row = { seat, role: out.claim, day: state.public.day, at: now, marks: state.public.suspectCounts?.[seat] ?? 0 };
+    next = { ...next, public: { ...next.public, claims: [...(next.public.claims ?? []), row] } };
+    if (out.claim === 'police' && !isPoliceTag(out.tag)) next = addMemo(next, { d: 0, s: seat, k: 'claim' });
+    const real = next.secret.roles[seat];
+    const lied = real !== out.claim && (real === 'mafia' || out.claim !== 'citizen');
+    if (lied) {
+      next = { ...next, secret: { ...next.secret, highlights: [...(next.secret.highlights ?? [])] } };
+      const who = `${next.public.seats[seat]?.name || `${seat + 1}번`} 님`;
+      highlight(next, { day: state.public.day, kind: 'lie', seat, text: `${who}: “${out.text}”`, note: `실제로는 ${wasRole(roleName(real ?? 'citizen'))}.` });
+    }
+  }
   if (out.tag === 'intent' && out.to != null) next = addMemo(next, { d: state.public.day, s: seat, k: 'int', t: out.to });
   if (out.tag === 'fluster') next = addMemo(next, { d: state.public.day, s: seat, k: 'fl', t: out.to ?? -1 });
   // 되감기 장면: 결정적 지적 · 당황 · 무너짐 · 거짓말.

@@ -10,9 +10,12 @@ import { STAMPS, TRIAL } from './bot-lines-trial';
 import { LINES, type Pool } from './bot-lines';
 import { CASE } from './bot-lines-case';
 import { TRUST_START } from './engine';
+import { catchLie, CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, claimPoliceResult, claimRole, type ClaimRole } from './bot-lines-claim';
+import { catchFor, claimConflicts, latestClaim, roleCount } from './claims';
 import type { BotLine, GameState, PublicState } from './types';
 
-export const SAY_KINDS = ['accuse', 'agree', 'doubt', 'defend', 'counter', 'ask', 'ask-vote', 'self', 'unsure', 'police-mafia', 'police-clear', 'ask-result', 'trust', 'object'] as const;
+// 순서를 바꾸면 안 된다(번호로 실어 보낸다). 칸은 16개(4비트)까지.
+export const SAY_KINDS = ['accuse', 'agree', 'doubt', 'defend', 'counter', 'ask', 'ask-vote', 'self', 'unsure', 'police-mafia', 'police-clear', 'ask-result', 'trust', 'object', 'claim', 'catch'] as const;
 export type SayKind = (typeof SAY_KINDS)[number];
 
 export interface SayPick {
@@ -50,6 +53,8 @@ const LABEL: Record<SayKind, string> = {
   trust: '믿기',
   // 결정적 지적도 겉으로는 평범한 '의심'으로 보인다(어느 것이 정답인지 알려 주지 않는다).
   object: '의심',
+  claim: '직업 밝히기',
+  catch: '거짓말 잡기',
 };
 
 function nameOf(pub: PublicState, seat: number): string {
@@ -85,7 +90,37 @@ function objectPool(pub: PublicState, pick: SayPick, y?: number): Pool | null {
   }
 }
 
+/**
+ * 직업 밝히기: about = 밝히는 직업 번호(CLAIM_ROLES), to = (경찰) 조사 결과를 말할 자리, n의 4비트 = 결과가 마피아인지.
+ * 거짓말 잡기: to = 잡는 사람, about = 이유 번호(CATCH_CODES). 이유는 방장 기기가 공개 기록으로 다시 정한다.
+ */
+function claimPool(pub: PublicState, pick: SayPick): Pool | null {
+  const role = CLAIM_ROLES[pick.about];
+  if (!role) return null;
+  if (role === 'police' && pick.to >= 0) return claimPoliceResult(nameOf(pub, pick.to), (pick.n & 4) !== 0);
+  return claimRole(role);
+}
+
+function catchPool(pub: PublicState, pick: SayPick): Pool | null {
+  const code = CATCH_CODES[pick.about] ?? 'generic';
+  const claim = pick.to >= 0 ? latestClaim(pub, pick.to) : null;
+  if (!claim) return null;
+  const t = nameOf(pub, pick.to);
+  const r = CLAIM_NAME[claim.role];
+  if (code === 'dup') {
+    const other = claimConflicts(pub).find((row) => row.seat === pick.to && row.code === 'dup')?.other;
+    return catchLie(other != null ? 'dup' : 'generic', t, r, other != null ? nameOf(pub, other) : '');
+  }
+  if (code === 'flip') {
+    const prev = claimConflicts(pub).find((row) => row.seat === pick.to && row.code === 'flip')?.prev;
+    return catchLie(prev ? 'flip' : 'generic', t, r, prev ? CLAIM_NAME[prev] : '');
+  }
+  return catchLie(code, t, r);
+}
+
 function poolOf(pub: PublicState, pick: SayPick): Pool | null {
+  if (pick.kind === 'claim') return claimPool(pub, pick);
+  if (pick.kind === 'catch') return catchPool(pub, pick);
   const to = pick.to >= 0 ? nameOf(pub, pick.to) : '';
   const about = pick.about >= 0 ? nameOf(pub, pick.about) : '';
   switch (pick.kind) {
@@ -127,12 +162,13 @@ function poolOf(pub: PublicState, pick: SayPick): Pool | null {
 export function sayText(pub: PublicState, pick: SayPick, y?: number): string {
   const pool = pick.kind === 'object' ? objectPool(pub, pick, y) : poolOf(pub, pick);
   if (!pool?.all.length) return '';
-  // 결정적 지적은 n이 단서 종류라, 문장은 날짜로 고른다.
-  const index = pick.kind === 'object' ? pub.day + (pick.to + 1) * 3 : Math.abs(pick.n);
+  // 결정적 지적은 n이 단서 종류라, 문장은 날짜로 고른다. 경찰 결과는 n의 4비트가 마피아 여부라 아래 두 비트만.
+  const index =
+    pick.kind === 'object' ? pub.day + (pick.to + 1) * 3 : pick.kind === 'claim' && pick.to >= 0 ? pick.n & 3 : Math.abs(pick.n);
   return pool.all[index % pool.all.length];
 }
 
-const HIT_TAGS = ['accuse', 'police-mafia', 'agree', 'band', 'intent'];
+const HIT_TAGS = ['accuse', 'catch', 'police-mafia', 'agree', 'band', 'intent'];
 
 /**
  * 지금 고를 수 있는 대사 세 가지. 공개된 대화만 보고 정한다.
@@ -199,6 +235,12 @@ export function sayOptions(
     const object: SayPick = { kind: 'object', to: hint.to, about: hint.x >= 0 && hint.x !== hint.to ? hint.x : -1, n: code };
     picks.splice(Math.min(1, (salt + pub.day) % 2), 0, object);
   }
+  // 공개된 모순(없는 직업·말 바꾸기·같은 직업 둘)이 있으면 '거짓말 잡기'를 하나 넣는다.
+  const lie = claimConflicts(pub).find((row) => alive(row.seat) && row.code !== 'late' && !today.some((line) => line.seat === seat && line.tag === 'catch' && line.to === row.seat));
+  if (lie && !attacked) {
+    const why = catchFor(pub, seat, lie.seat);
+    if (why) picks.splice(0, 0, { kind: 'catch', to: lie.seat, about: CATCH_CODES.indexOf(why.code), n: salt % 8 });
+  }
   // 셋 중 하나는 지금 흐름과 어긋나는 말이다(고르면 신뢰도가 깎인다). 자리와 모양은 그때그때 바뀐다.
   picks.length = Math.min(picks.length, 2);
   const off = offPick(pub, seat, others, counts, attacked ? 'hit' : hit ? 'asked' : 'free', hit?.seat ?? -1, salt);
@@ -244,6 +286,7 @@ export function applyHumanSay(state: GameState, seat: number, pick: SayPick, now
   // 조금 일찍 도착한 것은 봐준다(기기 시계 차이).
   if (sayWaitMs(pub, seat, now) > 400) return { state, error: '조금 뒤에 다시 말할 수 있어요.' };
   const ok = (i: number) => Number.isInteger(i) && i >= 0 && i !== seat && pub.seats[i]?.joined === true && pub.seats[i]?.alive === true;
+  if (pick.kind === 'claim' || pick.kind === 'catch') return applyClaimSay(state, seat, pick, now, ok);
   const to = ok(pick.to) ? pick.to : -1;
   const about = ok(pick.about) ? pick.about : -1;
   const clean: SayPick = { kind: pick.kind, to, about, n: Number.isInteger(pick.n) ? pick.n : 0 };
@@ -304,6 +347,54 @@ export function applyHumanSay(state: GameState, seat: number, pick: SayPick, now
   return { state: withTrust(appendLine(state, seat, now, out), seat, scored) };
 }
 
+/** 직업 밝히기(참말이든 거짓말이든)와 거짓말 잡기. */
+function applyClaimSay(state: GameState, seat: number, pick: SayPick, now: number, ok: (i: number) => boolean): { state: GameState; error?: string } {
+  const pub = state.public;
+  const n = Number.isInteger(pick.n) ? pick.n & 7 : 0;
+  if (pick.kind === 'claim') {
+    const role = CLAIM_ROLES[pick.about];
+    if (!role) return { state, error: '고를 수 없는 직업입니다.' };
+    const to = role === 'police' && ok(pick.to) ? pick.to : -1;
+    const clean: SayPick = { kind: 'claim', to, about: pick.about, n };
+    const text = sayText(pub, clean);
+    if (!text) return { state, error: '고를 수 없는 대사입니다.' };
+    const mafiaResult = to >= 0 && (n & 4) !== 0;
+    const out: TalkOut =
+      to >= 0
+        ? mafiaResult
+          ? { text, to, tag: 'police-mafia', suspect: to, claim: role }
+          : { text, to, tag: 'police-clear', claim: role }
+        : { text, tag: 'claim', claim: role };
+    const score = scoreClaim(state, seat, role);
+    return { state: withTrust(appendLine(state, seat, now, out), seat, score) };
+  }
+  if (!ok(pick.to)) return { state, error: '그 사람에게는 말할 수 없어요.' };
+  const why = catchFor(pub, seat, pick.to);
+  if (!why) return { state, error: '그 사람은 아직 직업을 밝히지 않았어요.' };
+  const clean: SayPick = { kind: 'catch', to: pick.to, about: CATCH_CODES.indexOf(why.code), n };
+  const text = sayText(pub, clean);
+  if (!text) return { state, error: '고를 수 없는 대사입니다.' };
+  const out: TalkOut = { text, to: pick.to, tag: 'catch', suspect: pick.to };
+  // 공개된 모순을 짚으면 결정적, '진짜는 나'는 맞불, 몰리고 나서 밝혔다는 지적은 반쯤, 그냥 못 믿겠다는 보통.
+  const score = why.code === 'absent' || why.code === 'flip' || why.code === 'dup' ? 3 : why.code === 'real' ? 2 : why.code === 'late' ? 1.5 : 1;
+  return { state: withTrust(appendLine(state, seat, now, out), seat, score) };
+}
+
+/** 직업 밝히기의 흐름 점수: 몰렸을 때 밝히면 자연스럽고, 이번 판에 없는 직업이나 말 바꾸기는 바로 티가 난다. */
+function scoreClaim(state: GameState, seat: number, role: ClaimRole): number {
+  const pub = state.public;
+  if (roleCount(pub, role) === 0) return 0;
+  const before = latestClaim(pub, seat);
+  if (before && before.role !== role) return 0;
+  const taken = (pub.claims ?? []).some((row) => row.seat !== seat && row.role === role && latestClaim(pub, row.seat)?.role === role);
+  if (taken && roleCount(pub, role) === 1) return 0.5;
+  const today = (pub.botTalk ?? []).filter((line) => line.key === `day:${pub.day}`);
+  const mineLastAt = [...today].reverse().find((line) => line.seat === seat)?.at ?? 0;
+  const hit = today.some((line) => line.to === seat && line.seat !== seat && line.at > mineLastAt && ['accuse', 'catch', 'police-mafia', 'agree'].includes(line.tag ?? ''));
+  if (hit || (pub.suspectCounts?.[seat] ?? 0) >= 2) return 2;
+  return 1;
+}
+
 /**
  * 고른 말이 대화 흐름에 얼마나 맞았는지(0~3). 공개된 대화만 보고 매긴다(정답 직업은 보지 않는다).
  * 3: 기록으로 확인되는 결정적 지적 · 경찰의 조사 결과
@@ -314,7 +405,7 @@ export function scoreSay(state: GameState, seat: number, pick: SayPick, out: Tal
   const pub = state.public;
   const today = (pub.botTalk ?? []).filter((line) => line.key === `day:${pub.day}`);
   const mineLastAt = [...today].reverse().find((line) => line.seat === seat)?.at ?? 0;
-  const hit = [...today].reverse().find((line) => line.to === seat && line.seat !== seat && line.at > mineLastAt && ['accuse', 'police-mafia', 'agree', 'band', 'intent', 'gasp'].includes(line.tag ?? ''));
+  const hit = [...today].reverse().find((line) => line.to === seat && line.seat !== seat && line.at > mineLastAt && ['accuse', 'catch', 'police-mafia', 'agree', 'band', 'intent', 'gasp'].includes(line.tag ?? ''));
   const asked = [...today].reverse().find((line) => line.to === seat && line.seat !== seat && line.at > mineLastAt && (line.tag === 'ask' || line.tag === 'ask-vote'));
   const to = out.to ?? -1;
   if (out.obj) return 3;
@@ -327,7 +418,7 @@ export function scoreSay(state: GameState, seat: number, pick: SayPick, out: Tal
   const basis = (t: number) => {
     if (t < 0) return false;
     if ((pub.suspectCounts?.[t] ?? 0) >= 2) return true;
-    const pointed = today.filter((line) => line.to === t && ['accuse', 'police-mafia', 'agree', 'intent'].includes(line.tag ?? '') && line.seat !== seat).length;
+    const pointed = today.filter((line) => line.to === t && ['accuse', 'catch', 'police-mafia', 'agree', 'intent'].includes(line.tag ?? '') && line.seat !== seat).length;
     return pointed >= 2 || (state.secret.sayHints ?? []).some((h) => h.seat === seat && h.to === t);
   };
   if (pick.kind === 'accuse' || pick.kind === 'agree' || pick.kind === 'counter' || pick.kind === 'object') return basis(to) ? 2 : 1;

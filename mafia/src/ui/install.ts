@@ -67,7 +67,7 @@ function steps(): { title: string; items: string[]; note?: string } {
       items: [
         chrome ? '주소창 오른쪽의 <b>공유 버튼</b> <span class="ios-share">⬆︎</span>을 눌러요.' : '화면 아래(아이패드는 위)의 <b>공유 버튼</b> <span class="ios-share">⬆︎</span>을 눌러요.',
         '목록을 아래로 내려 <b>홈 화면에 추가</b> <span class="ios-add">＋</span>를 눌러요.',
-        '오른쪽 위 <b>추가</b>를 누르면 홈 화면에 <b>마피아</b> 아이콘이 생겨요.',
+        '오른쪽 위 <b>추가</b>를 누르면 홈 화면에 <b>마피아 하우스</b> 아이콘이 생겨요.',
       ],
       note: '아이콘으로 열면 주소창 없이 앱처럼 전체 화면으로 열려요.',
     };
@@ -86,7 +86,7 @@ function steps(): { title: string; items: string[]; note?: string } {
     if (/SamsungBrowser/i.test(ua())) {
       return {
         title: '삼성 인터넷에서 설치하기',
-        items: ['아래쪽 <b>≡</b> 메뉴를 눌러요.', '<b>현재 페이지 추가</b> → <b>홈 화면</b>을 골라요.', '홈 화면의 <b>마피아</b> 아이콘으로 열어요.'],
+        items: ['아래쪽 <b>≡</b> 메뉴를 눌러요.', '<b>현재 페이지 추가</b> → <b>홈 화면</b>을 골라요.', '홈 화면의 <b>마피아 하우스</b> 아이콘으로 열어요.'],
       };
     }
     return {
@@ -94,7 +94,7 @@ function steps(): { title: string; items: string[]; note?: string } {
       items: [
         '오른쪽 위 <b>⋮</b> 메뉴를 눌러요.',
         '<b>앱 설치</b>(또는 <b>홈 화면에 추가</b>)를 눌러요.',
-        '<b>설치</b>를 누르면 홈 화면에 <b>마피아</b> 아이콘이 생겨요.',
+        '<b>설치</b>를 누르면 홈 화면에 <b>마피아 하우스</b> 아이콘이 생겨요.',
       ],
       note: '메뉴에 안 보이면 이미 설치되어 있을 수 있어요. 홈 화면을 확인해 보세요.',
     };

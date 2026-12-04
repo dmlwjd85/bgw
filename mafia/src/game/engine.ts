@@ -144,6 +144,7 @@ export function hydrateGameState(state: GameState): GameState {
     secret.blackout.hides = padList(secret.blackout.hides ?? [], SEAT_COUNT, null);
   }
   if (state.public.guns !== undefined) state.public.guns = asHistory<number>(state.public.guns, []);
+  if (state.public.claims !== undefined) state.public.claims = asHistory(state.public.claims, []);
   if (secret.pairChecks !== undefined) secret.pairChecks = asHistory(secret.pairChecks, []);
   if (state.public.runoff) state.public.runoff.cands = asHistory<number>(state.public.runoff.cands, []);
   if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
@@ -702,6 +703,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.public.runoff = null;
   next.public.lastStand = false;
   next.public.event = null;
+  next.public.claims = [];
   // 연인: 누구든 둘(마피아와 시민이 사랑에 빠질 수도 있다). 한 명이 떠나면 다른 한 명도 슬픔을 못 이기고 떠난다.
   // 편은 그대로다. 마피아 연인은 자기 편을 위해 싸우지만, 연인을 잃으면 함께 떠난다.
   next.secret.lovers = next.public.config.lovers && joined.length >= 6 ? shuffle(joined, rng).slice(0, 2) : null;
