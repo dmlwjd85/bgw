@@ -139,6 +139,11 @@ export function hydrateGameState(state: GameState): GameState {
   if (secret.lovers) secret.lovers = asHistory<number>(secret.lovers, []);
   if (secret.quiet) secret.quiet = padList(secret.quiet, SEAT_COUNT, 0);
   if (secret.pick2 !== undefined) secret.pick2 = padList(secret.pick2 ?? [], SEAT_COUNT, null);
+  if (secret.blackout) {
+    secret.blackout.picks = padList(secret.blackout.picks ?? [], SEAT_COUNT, null);
+    secret.blackout.hides = padList(secret.blackout.hides ?? [], SEAT_COUNT, null);
+  }
+  if (state.public.guns !== undefined) state.public.guns = asHistory<number>(state.public.guns, []);
   if (secret.pairChecks !== undefined) secret.pairChecks = asHistory(secret.pairChecks, []);
   if (state.public.runoff) state.public.runoff.cands = asHistory<number>(state.public.runoff.cands, []);
   if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
@@ -782,6 +787,9 @@ function beginNight(state: GameState, now: number) {
   state.secret.pick2 = Array(SEAT_COUNT).fill(null);
   state.public.lastStand = false;
   state.public.event = null;
+  state.public.blackout = null;
+  state.public.guns = [];
+  state.secret.blackout = null;
   clearSuspects(state);
   clearNextReady(state);
 }
@@ -797,6 +805,7 @@ function upsertLog(state: GameState, entry: NightLogEntry) {
 export function applyPlayerAction(state: GameState, action: PlayerAction, now: number): ActionResult {
   hydrateGameState(state);
   if (state.secret.revenge && state.secret.revenge.seat === action.seat) return applyRevenge(state, action.seat, action.target, now);
+  if (state.public.blackout && state.public.phase === 'day' && action.type === 'night') return applyBlackout(state, action.seat, action.target, now);
   if (action.type === 'night') return applyNight(state, action.seat, action.target, now);
   return applyVote(state, action.seat, action.target, now);
 }
@@ -925,6 +934,8 @@ function shouldHushNight(state: GameState): boolean {
 }
 
 function due(state: GameState, now: number): boolean {
+  // 정전 중(그리고 정전 뒤 복수 3초)에는 낮 시간이 흘러도 투표로 넘어가지 않는다.
+  if (state.public.phase === 'day' && (state.public.blackout || state.secret.revenge?.from === 'blackout')) return false;
   if (canAgreeNext(state.public.phase)) {
     const tally = nextAgreeTally(state.public);
     if (tally.alive > 0 && tally.agree >= tally.need) return true;
@@ -954,6 +965,10 @@ export function tick(state: GameState, now: number, rng: () => number): GameStat
     const end = now + NIGHT_HUSH_MS;
     if (current.public.phaseEndsAt == null || current.public.phaseEndsAt > end) current.public.phaseEndsAt = end;
     current.public.subcaption = '발소리가 멈췄습니다…';
+  }
+  if (current.public.phase === 'day') {
+    current = stepBlackout(current, now);
+    if (current.public.phase !== 'day') return current;
   }
   for (let i = 0; i < 8; i++) {
     if (!due(current, now)) return current;
@@ -1132,6 +1147,8 @@ function enterDay(state: GameState, now: number): GameState {
   if (state.public.lastStand) state.public.subcaption = `마지막 밤이 다가옵니다! 이번 투표를 틀리면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.${event && event.kind !== 'calm' ? ` (${event.name})` : ''}`;
   const dayScale = event?.kind === 'storm' ? STORM_DAY_SCALE : event?.kind === 'feast' ? FEAST_DAY_SCALE : 1;
   state.public.phaseDurationMs = Math.round(state.public.config.daySeconds * 1000 * dayScale);
+  state.public.blackout = null;
+  state.secret.blackout = event?.kind === 'blackout' ? scheduleBlackout(state, now, state.public.phaseDurationMs) : null;
   state.public.phaseEndsAt = now + state.public.phaseDurationMs;
   state.public.voteCounts = null;
   state.public.revealShown = 0;
@@ -1151,7 +1168,7 @@ export const FEAST_SILENT_PENALTY = 10;
 
 export const MANSION_EVENTS: Record<MansionEvent['kind'], MansionEvent> = {
   calm: { kind: 'calm', name: '고요한 낮', text: '오늘은 별일 없이 조용합니다.' },
-  blackout: { kind: 'blackout', name: '정전', text: '저택의 불이 꺼집니다! 어둠 속에서 무슨 일이 일어날지 모릅니다.' },
+  blackout: { kind: 'blackout', name: '정전', text: '오늘 낮, 언제 저택의 불이 꺼질지 모릅니다… 어둠 속에서 몸을 지키세요.' },
   storm: { kind: 'storm', name: '폭풍', text: '폭풍이 몰아칩니다! 오늘은 토론 시간이 짧습니다.' },
   feast: { kind: 'feast', name: '만찬', text: '만찬이 열렸습니다! 모두 한 번은 말해야 합니다. 한마디도 안 하면 신뢰도가 깎입니다.' },
 };
@@ -1163,8 +1180,7 @@ function pickEvent(state: GameState): MansionEvent | null {
   const seed = ((state.secret.flavor ?? 0) + day * 2654435761) >>> 0;
   const roll = ((seed ^ (seed >>> 13)) * 1103515245 + 12345) >>> 0;
   const r = (roll % 1000) / 1000;
-  // 정전(암전·암살)은 새로 만드는 중이라 잠시 뽑지 않는다.
-  const kind: MansionEvent['kind'] = r < 0.6 ? 'calm' : r < 0.8 ? 'storm' : 'feast';
+  const kind: MansionEvent['kind'] = r < 0.4 ? 'calm' : r < 0.6 ? 'blackout' : r < 0.8 ? 'storm' : 'feast';
   return { ...MANSION_EVENTS[kind] };
 }
 
@@ -1189,7 +1205,174 @@ function feastCheck(state: GameState) {
   if (changed) state.public.trust = trust;
 }
 
+/** 정전: 암전 길이(3~10초), 불이 들어온 뒤 창이 남는 시간, 숨었을 때 빗나갈 확률. */
+export const BLACKOUT_MIN_MS = 3000;
+export const BLACKOUT_MAX_MS = 10000;
+export const BLACKOUT_TAIL_MS = 2000;
+export const HIDE_MISS_CHANCE = 0.25;
+/** 시민(과 혼자 남은 마피아)이 어둠 속에서 고르는 몸짓. */
+export const HIDE_OPTIONS = ['가만히 있기', '탁자 밑으로 숨기', '고개 숙이기', '의자 뒤로 숨기'] as const;
+
+/** 같은 판·같은 순간이면 같은 값이 나오는 0~1 난수(호스트가 바뀌어도 결과가 같게). */
+function mixRand(...parts: number[]): number {
+  let h = 2166136261 >>> 0;
+  for (const part of parts) {
+    h ^= Math.floor(part) >>> 0;
+    h = Math.imul(h, 16777619) >>> 0;
+    h ^= h >>> 13;
+  }
+  h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
+  return (h >>> 0) / 4294967296;
+}
+
+/** 정전 일정: 토론 시간의 20~60% 사이 어느 순간, 3~10초 동안. */
+function scheduleBlackout(state: GameState, now: number, dayMs: number) {
+  const salt = (state.secret.flavor ?? 0) + state.public.day * 7919;
+  const at = now + Math.round(dayMs * (0.2 + 0.4 * mixRand(salt, 1)));
+  const darkMs = Math.round(BLACKOUT_MIN_MS + (BLACKOUT_MAX_MS - BLACKOUT_MIN_MS) * mixRand(salt, 2));
+  return { at, darkMs };
+}
+
+/** 정전 진행: 때가 되면 불을 끄고, 암전이 끝나면 불을 켜고, 2초 뒤 창을 닫는다. 정전 뒤 복수 3초도 여기서 마친다. */
+function stepBlackout(state: GameState, now: number): GameState {
+  const revenge = state.secret.revenge;
+  if (revenge?.from === 'blackout') {
+    if (revenge.target == null && now < (revenge.wakeAt ?? 0)) return state;
+    const next = clone(state);
+    const line = closeRevenge(next);
+    next.public.subcaption = `${next.public.outcome} ${line}`.trim();
+    next.public.outcome = next.public.subcaption;
+    next.public.lastStand = isLastStand(next);
+    const win = evaluateWinner(next);
+    return win ? enterEnded(next, win, now) : next;
+  }
+  const b = state.secret.blackout;
+  if (!b) return state;
+  if (!b.started) {
+    if (now < b.at) return state;
+    const next = clone(state);
+    const nb = next.secret.blackout!;
+    nb.started = true;
+    nb.armed = livingMafia(next).length >= 2;
+    nb.picks = Array(SEAT_COUNT).fill(null);
+    nb.hides = Array(SEAT_COUNT).fill(null);
+    nb.shot = null;
+    const lightAt = now + nb.darkMs;
+    next.public.blackout = { state: 'dark', lightAt, closeAt: lightAt + BLACKOUT_TAIL_MS, shotAt: null };
+    next.public.caption = '정전!';
+    next.public.subcaption = '전구가 깨지며 저택이 어둠에 잠겼습니다…';
+    return next;
+  }
+  const pb = state.public.blackout;
+  if (!pb) return state;
+  if (pb.state === 'dark' && now >= pb.lightAt) {
+    const next = clone(state);
+    return lightsOn(next, now) ?? next;
+  }
+  if (pb.state === 'light' && now >= pb.closeAt) {
+    const next = clone(state);
+    next.public.blackout = null;
+    return next;
+  }
+  return state;
+}
+
+/** 불이 들어온다. 총에 맞았으면 쓰러진 채 발견된다. 게임이 끝나면 끝난 상태를 돌려준다. */
+function lightsOn(state: GameState, now: number): GameState | null {
+  const b = state.secret.blackout;
+  const pb = state.public.blackout;
+  if (!b || !pb || b.resolved) return null;
+  b.resolved = true;
+  pb.state = 'light';
+  pb.closeAt = now + BLACKOUT_TAIL_MS;
+  state.public.caption = '불이 다시 들어왔습니다.';
+  const shot = b.shot;
+  if (!shot) {
+    state.public.subcaption = '깜빡이던 불이 돌아왔습니다. 다행히 모두 무사합니다… 정말 그럴까요?';
+    state.public.outcome = state.public.subcaption;
+    return null;
+  }
+  const name = seatName(state, shot.target);
+  if (!shot.hit || !isLiving(state, shot.target)) {
+    state.public.subcaption = `어둠 속에서 총성이 울렸지만, ${name} 님은 간신히 몸을 피했습니다!`;
+    state.public.outcome = state.public.subcaption;
+    highlight(state, { day: state.public.day, kind: 'dodge', seat: shot.target, text: state.public.subcaption });
+    return null;
+  }
+  markDead(state, shot.target, state.secret.roles[shot.target] !== 'mafia');
+  highlight(state, { day: state.public.day, kind: 'blackout', seat: shot.target, text: `정전 속 총성. ${name} 님이 쓰러진 채 발견되었습니다.` });
+  const grief = griefOf(state, shot.target);
+  state.public.subcaption = `불이 들어오자 ${name} 님이 쓰러져 있습니다!`;
+  if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
+  state.public.outcome = state.public.subcaption;
+  refreshRoster(state);
+  if (openRevenge(state, now, 'blackout')) return null;
+  state.public.lastStand = isLastStand(state);
+  const win = evaluateWinner(state);
+  return win ? enterEnded(state, win, now) : null;
+}
+
+/** 정전 도중 낮이 끝나면: 아직 어두우면 불을 켜고, 복수는 그 자리에서 마친다. 게임이 끝나면 끝난 상태. */
+function finishBlackout(state: GameState, now: number): GameState | null {
+  if (state.public.blackout?.state === 'dark') {
+    const over = lightsOn(state, now);
+    if (over) return over;
+  }
+  if (state.secret.revenge?.from === 'blackout') {
+    const line = closeRevenge(state);
+    state.public.outcome = `${state.public.outcome} ${line}`.trim();
+    const win = evaluateWinner(state);
+    if (win) return enterEnded(state, win, now);
+  }
+  state.public.blackout = null;
+  if (state.secret.blackout) state.secret.blackout.resolved = true;
+  return null;
+}
+
+/**
+ * 정전 중 동작. 어둠 속: 마피아(2명 이상)는 조준, 나머지는 몸짓(0~3)을 고른다.
+ * 살아 있는 마피아가 모두 같은 사람을 겨누는 순간 총성이 울린다(한 발뿐).
+ * 불이 들어온 뒤 2초 안에 마피아가 사람을 누르면 그 마피아 초상화에 총이 뜬다.
+ */
+function applyBlackout(state: GameState, seat: number, target: number, now: number): ActionResult {
+  const b = state.secret.blackout;
+  const pb = state.public.blackout;
+  if (!b || !pb || !isLiving(state, seat) || !Number.isInteger(target)) return { state, error: '지금은 고를 수 없어요.' };
+  const aims = b.armed === true && state.secret.roles[seat] === 'mafia';
+  const next = clone(state);
+  const nb = next.secret.blackout!;
+  if (pb.state === 'light') {
+    if (aims && target !== seat && target >= 0 && target < SEAT_COUNT && next.public.seats[target]?.joined) {
+      const guns = next.public.guns ?? [];
+      if (!guns.includes(seat)) next.public.guns = [...guns, seat];
+    }
+    return { state: next };
+  }
+  if (!aims) {
+    if (target < 0 || target >= HIDE_OPTIONS.length) return { state, error: '몸짓을 고르세요.' };
+    (nb.hides ??= Array(SEAT_COUNT).fill(null))[seat] = target;
+    return { state: next };
+  }
+  if (nb.shot) return { state, error: '이미 총성이 울렸어요.' };
+  if (target === seat || !isLiving(state, target) || state.secret.roles[target] === 'mafia') return { state, error: '그 사람은 겨눌 수 없어요.' };
+  const picks = (nb.picks ??= Array(SEAT_COUNT).fill(null));
+  picks[seat] = target;
+  const mafia = livingMafia(next);
+  if (mafia.length >= 2 && mafia.every((m) => picks[m] === target)) {
+    const hid = (nb.hides ?? [])[target] != null;
+    const hit = !hid || mixRand(next.secret.flavor ?? 0, now, target, 77) >= HIDE_MISS_CHANCE;
+    nb.shot = { target, hit };
+    next.public.blackout = { ...pb, shotAt: now };
+  }
+  return { state: next };
+}
+
 function enterVote(state: GameState, now: number): GameState {
+  if (state.public.phase === 'day') {
+    // 정전 도중에 넘어가면 그 자리에서 불을 켜고(총 결과 반영) 정전을 마친다.
+    const over = finishBlackout(state, now);
+    if (over) return over;
+  }
   if (state.public.phase === 'day' && state.public.event?.kind === 'feast') feastCheck(state);
   state.public.phase = 'vote';
   // 아침 결과 문구가 표 공개 화면까지 남지 않게 한다.
@@ -1466,7 +1649,7 @@ function beginRunoff(state: GameState, now: number, cands: number[], max: number
 }
 
 /** 복수의 화신이 방금 쓰러졌으면 3초를 연다. 열었으면 true. */
-function openRevenge(state: GameState, now: number, from: 'night' | 'day'): boolean {
+function openRevenge(state: GameState, now: number, from: 'night' | 'day' | 'blackout'): boolean {
   if (state.secret.revengeUsed || state.secret.revenge) return false;
   const seat = state.secret.roles.findIndex((role, i) => role === 'avenger' && state.public.seats[i]?.joined && !state.public.seats[i]?.alive);
   if (seat < 0) return false;
@@ -1484,6 +1667,8 @@ function openRevenge(state: GameState, now: number, from: 'night' | 'day'): bool
   if (from === 'night') {
     state.public.nightHush = true;
     state.public.phaseEndsAt = wake;
+  } else if (from === 'blackout') {
+    state.secret.revenge.wakeAt = wake;
   } else {
     state.secret.beatAt = wake;
   }
@@ -1498,6 +1683,7 @@ function applyRevenge(state: GameState, seat: number, target: number, now: numbe
   const next = clone(state);
   next.secret.revenge = { ...revenge, target };
   if (revenge.from === 'night') next.public.phaseEndsAt = now;
+  else if (revenge.from === 'blackout') next.secret.revenge.wakeAt = now;
   else next.secret.beatAt = now;
   return { state: next };
 }
@@ -1856,6 +2042,20 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
   const pairCheck = state.public.phase !== 'night' ? pairChecks.at(-1) ?? null : null;
   const revenge = state.secret.revenge;
   const revengeAsk = !!revenge && revenge.seat === seat && revenge.target == null && !!state.public.revenge;
+  const sb = state.secret.blackout;
+  const blackout =
+    state.public.blackout && state.public.phase === 'day' && alive && sb
+      ? sb.armed && role === 'mafia'
+        ? {
+            mode: 'aim' as const,
+            pick: sb.picks?.[seat] ?? null,
+            hide: null,
+            mates: livingMafia(state)
+              .filter((m) => m !== seat)
+              .map((m) => ({ seat: m, name: seatName(state, m), pick: sb.picks?.[m] ?? null })),
+          }
+        : { mode: 'hide' as const, pick: null, hide: sb.hides?.[seat] ?? null, mates: [] }
+      : null;
   const vote = state.secret.votes[seat];
   const canSeeSuspect = alive && canMarkSuspect(state.public.phase);
   const hintRow = state.public.phase === 'day' && alive ? asHistory<NonNullable<SecretState['sayHints']>[number]>(state.secret.sayHints, []).find((row) => row?.seat === seat) : undefined;
@@ -1886,6 +2086,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     pairChecks,
     godfather: role === 'mafia' && state.secret.godfather === seat && state.public.phase !== 'lobby',
     revengeAsk,
+    blackout,
     seat,
     joined: state.public.seats[seat]?.joined === true,
     role: state.public.phase === 'lobby' ? null : role,

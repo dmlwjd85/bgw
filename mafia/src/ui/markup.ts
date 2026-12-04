@@ -10,10 +10,12 @@ import { ART } from '../assets';
 import { esc, nightNumber, phaseLabel } from './text';
 
 export function suspectMarksHtml(pub: PublicState, seat: number): string {
-  if (!canMarkSuspect(pub.phase)) return '';
+  // 정전 뒤 허둥대다 들킨 마피아: 초상화에 총.
+  const gun = pub.guns?.includes(seat) && pub.seats[seat]?.alive ? '<i class="gun-mark" title="정전 뒤에 움직이다 들켰어요" aria-label="총이 보여요">🔫</i>' : '';
+  if (!canMarkSuspect(pub.phase)) return gun;
   const count = pub.suspectCounts?.[seat] ?? 0;
   const label = suspectMarkLabel(count);
-  return `<span class="suspect-marks" data-suspect-count="${count}">${label ? esc(label) : '&nbsp;'}</span>`;
+  return `${gun}<span class="suspect-marks" data-suspect-count="${count}">${label ? esc(label) : '&nbsp;'}</span>`;
 }
 
 function chipState(seat: SeatPublic, inGame: boolean): string {
@@ -220,7 +222,7 @@ export function stageFrame(inner: string, pub: PublicState, now: number, dark: b
   const key = sceneKey(pub);
   const daylight = pub.phase === 'day' || pub.phase === 'vote';
   const last = pub.lastStand && daylight;
-  return `<div class="stage scene-${key} ${dark ? 'is-dark' : ''} ${pub.roulette?.step === 'shot' ? 'is-shot' : ''} ${last ? 'is-laststand' : ''}" data-scene="${key}" data-event="${daylight ? pub.event?.kind ?? '' : ''}" style="--gloom:${gloom.toFixed(3)}">
+  return `<div class="stage scene-${key} ${dark ? 'is-dark' : ''} ${pub.roulette?.step === 'shot' ? 'is-shot' : ''} ${last ? 'is-laststand' : ''}" data-scene="${key}" data-event="${daylight ? pub.event?.kind ?? '' : ''}" data-blackout="${pub.phase === 'day' ? pub.blackout?.state ?? '' : ''}" style="--gloom:${gloom.toFixed(3)}">
     ${backdropHtml(key)}
     <canvas class="rain" data-rain aria-hidden="true"></canvas>
     <div class="flash" data-flash></div>
@@ -229,6 +231,7 @@ export function stageFrame(inner: string, pub: PublicState, now: number, dark: b
     <div class="scene-grid">${inner}</div>
     ${daylight ? eventBadgeHtml(pub) : ''}
     ${revengeStageHtml(pub, now)}
+    ${pub.phase === 'day' && pub.blackout ? '<div class="blackout-veil" aria-hidden="true"></div>' : ''}
     ${botChatHtml(pub)}
     ${rosterHtml(pub)}
   </div>`;

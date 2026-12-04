@@ -128,6 +128,7 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   if (pub.replay) pub.replay = list(pub.replay);
   if (pub.trust) pub.trust = list<number>(pub.trust);
   if (pub.exiledTown) pub.exiledTown = list<number>(pub.exiledTown);
+  if (pub.guns) pub.guns = list<number>(pub.guns);
   if (pub.runoff) pub.runoff = { ...pub.runoff, cands: list<number>(pub.runoff.cands) };
   pub.botTalk = list<BotLine>(pub.botTalk).filter((line) => line && typeof line.text === 'string');
   return pub;
@@ -182,6 +183,17 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
         : null,
     godfather: src.godfather === true,
     revengeAsk: src.revengeAsk === true,
+    blackout:
+      src.blackout && (src.blackout.mode === 'aim' || src.blackout.mode === 'hide')
+        ? {
+            mode: src.blackout.mode,
+            pick: Number.isInteger(src.blackout.pick) ? (src.blackout.pick as number) : null,
+            hide: Number.isInteger(src.blackout.hide) ? (src.blackout.hide as number) : null,
+            mates: Object.values((src.blackout.mates ?? {}) as unknown as Record<string, { seat: number; name: string; pick: number | null }>)
+              .filter((m) => m && Number.isInteger(m.seat))
+              .map((m) => ({ seat: m.seat, name: String(m.name ?? ''), pick: Number.isInteger(m.pick) ? (m.pick as number) : null })),
+          }
+        : null,
     votedBy:
       src.votedBy && Number.isInteger(src.votedBy.day)
         ? { day: src.votedBy.day, names: (Array.isArray(src.votedBy.names) ? src.votedBy.names : Object.values(src.votedBy.names ?? {})).filter((n): n is string => typeof n === 'string') }

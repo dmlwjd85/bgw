@@ -1954,3 +1954,53 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .nb-row.is-same { box-shadow: inset 4px 0 0 #2f6b3a; }
 .nb-empty, .nb-hint { font-size: 0.82rem; opacity: 0.8; }
 .nb-hint { margin-top: 0.2rem; }
+
+/* ── 정전: 아주 조금만 보이는 어둠 → 깜빡이며 불이 들어옴 ── */
+@keyframes bo-flicker {
+  0% { opacity: 0.93; } 12% { opacity: 0.2; } 20% { opacity: 0.9; } 32% { opacity: 0.1; }
+  40% { opacity: 0.75; } 52% { opacity: 0.05; } 62% { opacity: 0.45; } 75%, 100% { opacity: 0; }
+}
+@keyframes bo-drop { from { opacity: 0; } to { opacity: 0.93; } }
+.blackout-veil {
+  position: absolute; inset: 0; z-index: 8; pointer-events: none;
+  background: #000; opacity: 0.93; animation: bo-drop 0.18s steps(2, end);
+}
+.screen-player .blackout-veil { position: fixed; z-index: 80; pointer-events: auto; }
+[data-blackout="light"] .blackout-veil { animation: bo-flicker 1.4s steps(1, end) forwards; pointer-events: none; }
+.blackout-card {
+  position: fixed; z-index: 81; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(92vw, 420px); max-height: 88vh; overflow: auto; padding: 0.9rem 0.8rem;
+  background: #120d0a; color: #d9c7a8; text-align: center;
+  box-shadow: 3px 0 0 #3a2a1c, -3px 0 0 #3a2a1c, 0 3px 0 #3a2a1c, 0 -3px 0 #3a2a1c;
+  /* 어둠 속이라 창도 겨우 보일 만큼만. */
+  filter: brightness(0.32) contrast(0.9);
+}
+.blackout-card.is-light { animation: bo-card-light 1.4s steps(1, end) forwards; }
+@keyframes bo-card-light { 0% { filter: brightness(0.32); } 12% { filter: brightness(1); } 20% { filter: brightness(0.4); } 32%, 100% { filter: brightness(1); } }
+.blackout-card p { margin: 0; }
+.bo-title { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.1em; }
+.bo-line { margin: 0.2rem 0 0.6rem !important; font-size: 0.9rem; opacity: 0.85; }
+.bo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.45rem; }
+.bo-tile {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.5rem;
+  min-height: 3.6rem; padding: 0.35rem 0.6rem; text-align: left;
+  background: #22180f; color: inherit; border: 0; font: inherit; font-size: 0.98rem;
+  box-shadow: 2px 0 0 #3a2a1c, -2px 0 0 #3a2a1c, 0 2px 0 #3a2a1c, 0 -2px 0 #3a2a1c;
+}
+.bo-tile img { width: 2.4rem; height: 2.4rem; object-fit: cover; image-rendering: pixelated; }
+.bo-tile b { font-size: 1.7rem; width: 2.4rem; text-align: center; font-weight: 400; }
+.bo-tile small { grid-column: 2; font-size: 0.72rem; opacity: 0.8; }
+.bo-tile.is-on { background: #4a2a12; box-shadow: 2px 0 0 #c89a4a, -2px 0 0 #c89a4a, 0 2px 0 #c89a4a, 0 -2px 0 #c89a4a; }
+@media (prefers-reduced-motion: reduce) {
+  .blackout-veil, [data-blackout="light"] .blackout-veil, .blackout-card.is-light { animation: none; }
+  [data-blackout="light"] .blackout-veil { opacity: 0; }
+}
+
+/* ── 정전 뒤 들킨 마피아: 초상화에 총 ── */
+@keyframes gun-pulse { 50% { transform: scale(1.18); } }
+.gun-mark {
+  font-style: normal; font-size: 1.25rem; line-height: 1; z-index: 3;
+  filter: drop-shadow(0 0 4px #ff2a2a); animation: gun-pulse 0.9s steps(2, end) infinite;
+}
+.seat-card .gun-mark { position: absolute; top: -8px; left: -6px; }
+@media (prefers-reduced-motion: reduce) { .gun-mark { animation: none; } }

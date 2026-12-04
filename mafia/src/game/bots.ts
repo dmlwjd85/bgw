@@ -1507,6 +1507,41 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       continue;
     }
 
+    // 정전 AI: 어둠 속에서 마피아는 같은 사람을 맞춰 겨누고, 나머지는 몸을 숨긴다. 정전 중엔 말하지 않는다.
+    const pb = next.public.blackout;
+    const sb = next.secret.blackout;
+    if (phase === 'day' && pb && sb) {
+      const aims = sb.armed === true && next.secret.roles[seat] === 'mafia';
+      if (pb.state === 'dark') {
+        if (aims && sb.picks?.[seat] == null && !sb.shot && rng() < 0.2 * speed) {
+          const c = ctxOf(next, seat, now, rng);
+          const mate = c.others.find((i) => isMate(c, i) && sb.picks?.[i] != null);
+          const matePick = mate != null ? sb.picks?.[mate] ?? null : null;
+          const target = matePick ?? nightTarget(c);
+          if (target != null) {
+            const res = applyPlayerAction(next, { type: 'night', seat, target }, now);
+            if (!res.error) next = res.state;
+          }
+        } else if (!aims && sb.hides?.[seat] == null && rng() < 0.15 * speed) {
+          const res = applyPlayerAction(next, { type: 'night', seat, target: Math.floor(rng() * 4) }, now);
+          if (!res.error) next = res.state;
+        }
+      } else if (aims && !(next.public.guns ?? []).includes(seat)) {
+        // 불이 들어온 뒤에도 허둥대다 폰을 누르면 들킨다(쉬움일수록 자주).
+        const level = next.public.config.difficulty ?? 'normal';
+        const late = level === 'easy' ? 0.3 : level === 'hard' ? 0.05 : 0.15;
+        if (rng() < late / 7) {
+          const others = next.public.seats.flatMap((row, i) => (row.joined && row.alive && i !== seat ? [i] : []));
+          const target = others[Math.floor(rng() * others.length)];
+          if (target != null) {
+            const res = applyPlayerAction(next, { type: 'night', seat, target }, now);
+            if (!res.error) next = res.state;
+          }
+        }
+      }
+      continue;
+    }
+
     // 변호사 AI: 추방될 사람이 별로 수상하지 않으면 최후의 변론으로 살린다.
     const defense = next.secret.defense;
     if (phase === 'reveal' && defense && defense.saved === null && next.secret.roles[seat] === 'lawyer') {
