@@ -280,8 +280,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         ? pub.seats
             .map((seat, i) => {
               if (!seat.joined || !seat.alive || i === self!.seat || myFellows().some((f) => f.seat === i)) return '';
-              const mates = mine.mates.filter((m) => m.pick === i).map((m) => esc(m.name)).join(', ');
-              return `<button type="button" class="bo-tile ${mine.pick === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><img src="${seatIcon(seat, i)}" alt=""><span>${esc(seat.name)}</span>${mates ? `<small>${mates}</small>` : ''}</button>`;
+              return `<button type="button" class="bo-tile ${mine.pick === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><img src="${seatIcon(seat, i)}" alt=""><span>${esc(seat.name)}</span></button>`;
             })
             .join('')
         : HIDE_OPTIONS.map((label, i) => `<button type="button" class="bo-tile ${mine.hide === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><b aria-hidden="true">${HIDE_ICON[i]}</b><span>${label}</span></button>`).join('');
@@ -289,7 +288,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       mine.mode === 'aim'
         ? light
           ? '불이 들어왔어요. 지금 누르면 들켜요!'
-          : '같은 편과 같은 사람을 고르면 총이 발사돼요.'
+          : '어둠 속이라 같은 편이 누굴 골랐는지 몰라요. 모두 같은 사람을 고르면 총이 발사돼요.'
         : light
           ? '불이 들어왔어요.'
           : '어둠 속에서 몸을 지키세요.';

@@ -266,7 +266,8 @@ describe('정전(암전·암살)', () => {
     expect(tick(dark, dark.public.phaseEndsAt! + 1, zero).public.phase).toBe('day');
     let s = act(dark, mafia[0], town[1], 'night', at + 100);
     expect(s.public.blackout?.shotAt ?? null).toBeNull();
-    expect(buildPrivate(s, mafia[1]).blackout?.mates[0]?.pick).toBe(town[1]);
+    // 같은 편 마피아도 서로 누구를 겨눴는지 모른다.
+    expect(buildPrivate(s, mafia[1]).blackout?.mates).toEqual([]);
     s = act(s, mafia[1], town[1], 'night', at + 200);
     expect(s.public.blackout?.shotAt).toBe(at + 200);
     s = tick(s, s.public.blackout!.lightAt, zero);
