@@ -280,6 +280,7 @@ function homeHtml(): string {
     <div class="flash" data-flash></div>
     <div class="scan"></div>
     <div class="vignette"></div>
+    <a class="exit-game" href="../" data-act="exit-game" aria-label="마피아 나가기, 보드게임 월드로">✕ 마피아 나가기</a>
     <header class="title-head">
       <p class="eyebrow">최대 15명 · 한 사람 한 기기</p>
       <h1>우리 반<br>마피아</h1>
