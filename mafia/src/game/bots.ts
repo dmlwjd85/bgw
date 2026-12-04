@@ -1514,10 +1514,14 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       const aims = sb.armed === true && next.secret.roles[seat] === 'mafia';
       if (pb.state === 'dark') {
         if (aims && sb.picks?.[seat] == null && !sb.shot && rng() < 0.2 * speed) {
+          // 어둠 속에선 같은 편이 누굴 골랐는지 모른다. 모두가 보는 단서(신뢰도가 가장 높은 시민)를 노려 마음을 맞춘다.
           const c = ctxOf(next, seat, now, rng);
-          const mate = c.others.find((i) => isMate(c, i) && sb.picks?.[i] != null);
-          const matePick = mate != null ? sb.picks?.[mate] ?? null : null;
-          const target = matePick ?? nightTarget(c);
+          const trust = next.public.trust ?? [];
+          const rows = c.others
+            .filter((i) => !isMate(c, i))
+            .map((i) => [(trust[i] ?? 50) + (next.public.suspectCounts?.[i] ?? 0) * -2, i] as [number, number])
+            .sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+          const target = rng() < 0.8 ? rows[0]?.[1] : nightTarget(c);
           if (target != null) {
             const res = applyPlayerAction(next, { type: 'night', seat, target }, now);
             if (!res.error) next = res.state;

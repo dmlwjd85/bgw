@@ -2050,9 +2050,8 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
             mode: 'aim' as const,
             pick: sb.picks?.[seat] ?? null,
             hide: null,
-            mates: livingMafia(state)
-              .filter((m) => m !== seat)
-              .map((m) => ({ seat: m, name: seatName(state, m), pick: sb.picks?.[m] ?? null })),
+            // 어둠 속이라 같은 편 마피아도 서로 누구를 겨눴는지 모른다.
+            mates: [],
           }
         : { mode: 'hide' as const, pick: null, hide: sb.hides?.[seat] ?? null, mates: [] }
       : null;
