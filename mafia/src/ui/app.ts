@@ -82,6 +82,8 @@ export function boot(root: HTMLElement) {
       void openRooms();
       return;
     }
+    // 방 목록을 나오면 다시 잠근다(들어갈 때마다 비밀번호).
+    lockRooms();
     root.className = 'screen screen-home';
     root.innerHTML = homeHtml();
     mountRain(root.querySelector('canvas[data-rain]'), 'lobby');
@@ -115,7 +117,7 @@ export function boot(root: HTMLElement) {
   }
 
   /** 진행 중인 방: 실시간 목록과, 20분 넘게 반응이 없는 방 자동 정리. */
-  /** 선생님 비밀번호를 먼저 묻는다(한 번 맞히면 이 기기에서는 다시 묻지 않음). */
+  /** 선생님 비밀번호를 먼저 묻는다(들어갈 때마다 묻고, 기기에 기억하지 않음). */
   function openRoomsLock(wrong = false) {
     root.className = 'screen screen-rooms';
     root.innerHTML = roomsLockHtml(wrong);

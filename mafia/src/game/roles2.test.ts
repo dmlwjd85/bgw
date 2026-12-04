@@ -313,3 +313,24 @@ describe('정전(암전·암살)', () => {
     expect(s.public.revealShown ?? 0).toBeLessThan(2);
   });
 });
+
+describe('마피아 뒷조사', () => {
+  it('낮에 한 판에 한 번, 떠난 사람까지 진짜 직업을 알아내고 마피아끼리 함께 본다', () => {
+    let state = begin(8, { mafia: 2, police: 1, doctor: 1 }, 'day');
+    const mafia = seatsOf(state, 'mafia');
+    const police = seatsOf(state, 'police')[0];
+    const doctor = seatsOf(state, 'doctor')[0];
+    expect(buildPrivate(state, mafia[0]).dig?.ready).toBe(true);
+    expect(buildPrivate(state, police).dig ?? null).toBeNull();
+    // 시민은 쓸 수 없고, 같은 편은 조사할 수 없다.
+    expect(applyPlayerAction(state, { type: 'night', seat: police, target: mafia[0] }, NOW).error).toBeTruthy();
+    expect(applyPlayerAction(state, { type: 'night', seat: mafia[0], target: mafia[1] }, NOW).error).toMatch(/같은 편/);
+    // 떠난 사람도 된다.
+    state.public.seats[doctor].alive = false;
+    state = act(state, mafia[0], doctor);
+    const mine = buildPrivate(state, mafia[1]).dig;
+    expect(mine?.result).toMatchObject({ target: doctor, role: 'doctor' });
+    expect(mine?.ready).toBe(false);
+    expect(applyPlayerAction(state, { type: 'night', seat: mafia[1], target: police }, NOW).error).toMatch(/이미/);
+  });
+});

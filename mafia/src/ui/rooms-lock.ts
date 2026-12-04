@@ -1,7 +1,8 @@
 /**
  * '진행 중인 방' 화면의 선생님 비밀번호.
  * 화면에서만 막는 간단한 잠금이다(데이터베이스 규칙으로 막는 것은 아님).
- * 비밀번호 원문은 코드에 두지 않고 SHA-256 값만 둔다. 한 번 맞히면 그 기기에 기억한다.
+ * 비밀번호 원문은 코드에 두지 않고 SHA-256 값만 둔다.
+ * 기기에 기억하지 않는다: 방 목록 화면을 나갔다가 다시 들어오면 또 묻는다.
  */
 const PIN_SHA256 = 'cc8fcb824ab5150c2d90d67324892a911bea2c697fab8835e3752d721d99453d';
 const KEY = 'mafia-rooms-unlocked';
@@ -12,24 +13,22 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+let unlocked = false;
+// 예전 판(기기에 기억하던 판)이 남긴 기록은 지운다.
+try {
+  localStorage.removeItem(KEY);
+} catch {
+  /* 무시 */
+}
+
 export function roomsUnlocked(): boolean {
-  try {
-    return localStorage.getItem(KEY) === PIN_SHA256;
-  } catch {
-    return false;
-  }
+  return unlocked;
 }
 
 export async function tryUnlockRooms(pin: string): Promise<boolean> {
   try {
     const ok = (await sha256(pin)) === PIN_SHA256;
-    if (ok) {
-      try {
-        localStorage.setItem(KEY, PIN_SHA256);
-      } catch {
-        /* 기억은 못 해도 이번에는 연다 */
-      }
-    }
+    if (ok) unlocked = true;
     return ok;
   } catch {
     return false;
@@ -37,11 +36,7 @@ export async function tryUnlockRooms(pin: string): Promise<boolean> {
 }
 
 export function lockRooms() {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    /* 무시 */
-  }
+  unlocked = false;
 }
 
 export function roomsLockHtml(wrong = false): string {

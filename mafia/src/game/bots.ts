@@ -1437,6 +1437,9 @@ function nightTarget(c: Ctx): number | undefined {
         let w = 1;
         if (c.claimers.includes(i)) w += 5;
         if (c.log.some((line) => line.seat === i && (line.tag === 'accuse' || line.tag === 'police-mafia') && line.to != null && state.secret.roles[line.to] === 'mafia')) w += 3;
+        // 뒷조사로 알아낸 경찰·의사·탐정은 먼저 노린다.
+        const dug = state.secret.dig;
+        if (dug?.target === i && (dug.role === 'police' || dug.role === 'doctor' || dug.role === 'detective')) w += 12;
         return [w, i] as [number, number];
       }),
       c.rng,
@@ -1672,6 +1675,22 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
         }
       }
       continue;
+    }
+
+    // 마피아 AI 뒷조사(한 판에 한 번): 낮에 가끔, 직업을 밝힌 사람이나 신뢰도 높은 시민을 몰래 캔다.
+    if (phase === 'day' && !next.secret.dig && !next.public.blackout && next.secret.roles[seat] === 'mafia' && next.public.day >= 2 && rng() < 0.012 * speed) {
+      const c = ctxOf(next, seat, now, rng);
+      const trust = next.public.trust ?? [];
+      const rows = next.public.seats
+        .map((row, i) => [i, row] as const)
+        .filter(([i, row]) => row.joined && i !== seat && !isMate(c, i))
+        .map(([i]) => [(latestClaim(next.public, i) && latestClaim(next.public, i)!.role !== 'citizen' ? 30 : 0) + (trust[i] ?? 50) + rng() * 20, i] as [number, number])
+        .sort((x, y) => y[0] - x[0]);
+      const target = rows[0]?.[1];
+      if (target != null) {
+        const res = applyPlayerAction(next, { type: 'night', seat, target }, now);
+        if (!res.error) next = res.state;
+      }
     }
 
     // 변호사 AI: 추방될 사람이 별로 수상하지 않으면 최후의 변론으로 살린다.

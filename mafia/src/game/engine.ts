@@ -704,6 +704,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.public.lastStand = false;
   next.public.event = null;
   next.public.claims = [];
+  next.secret.dig = null;
   // 연인: 누구든 둘(마피아와 시민이 사랑에 빠질 수도 있다). 한 명이 떠나면 다른 한 명도 슬픔을 못 이기고 떠난다.
   // 편은 그대로다. 마피아 연인은 자기 편을 위해 싸우지만, 연인을 잃으면 함께 떠난다.
   next.secret.lovers = next.public.config.lovers && joined.length >= 6 ? shuffle(joined, rng).slice(0, 2) : null;
@@ -808,8 +809,25 @@ export function applyPlayerAction(state: GameState, action: PlayerAction, now: n
   hydrateGameState(state);
   if (state.secret.revenge && state.secret.revenge.seat === action.seat) return applyRevenge(state, action.seat, action.target, now);
   if (state.public.blackout && state.public.phase === 'day' && action.type === 'night') return applyBlackout(state, action.seat, action.target, now);
+  if (state.public.phase === 'day' && action.type === 'night') return applyDig(state, action.seat, action.target);
   if (action.type === 'night') return applyNight(state, action.seat, action.target, now);
   return applyVote(state, action.seat, action.target, now);
+}
+
+/**
+ * 마피아 뒷조사: 낮에, 마피아 팀이 한 판에 한 번 한 사람(떠난 사람도 됨)의 진짜 직업을 알아낸다.
+ * 결과는 살아 있는 마피아 모두가 본다. 시민에게는 아무것도 알리지 않는다.
+ */
+function applyDig(state: GameState, seat: number, target: number): ActionResult {
+  if (state.secret.roles[seat] !== 'mafia' || !isLiving(state, seat)) return { state, error: '지금은 할 수 없어요.' };
+  if (state.secret.dig) return { state, error: '뒷조사는 이미 썼어요(한 판에 한 번).' };
+  if (!Number.isInteger(target) || target === seat || !state.public.seats[target]?.joined) return { state, error: '그 사람은 조사할 수 없어요.' };
+  const role = state.secret.roles[target];
+  if (!role || role === 'mafia') return { state, error: '같은 편 마피아는 조사할 필요가 없어요.' };
+  const next = clone(state);
+  next.secret.dig = { by: seat, target, role, day: state.public.day };
+  upsertLog(next, { day: state.public.day, actor: seat, role: 'mafia', action: '조사', target, note: `뒷조사: ${roleName(role)}` });
+  return { state: next };
 }
 
 function applyNight(state: GameState, seat: number, target: number, now: number): ActionResult {
@@ -1150,6 +1168,7 @@ function enterDay(state: GameState, now: number): GameState {
   const dayScale = event?.kind === 'storm' ? STORM_DAY_SCALE : event?.kind === 'feast' ? FEAST_DAY_SCALE : 1;
   state.public.phaseDurationMs = Math.round(state.public.config.daySeconds * 1000 * dayScale);
   state.public.blackout = null;
+  state.public.blackoutOver = false;
   state.secret.blackout = event?.kind === 'blackout' ? scheduleBlackout(state, now, state.public.phaseDurationMs) : null;
   state.public.phaseEndsAt = now + state.public.phaseDurationMs;
   state.public.voteCounts = null;
@@ -1182,7 +1201,8 @@ function pickEvent(state: GameState): MansionEvent | null {
   const seed = ((state.secret.flavor ?? 0) + day * 2654435761) >>> 0;
   const roll = ((seed ^ (seed >>> 13)) * 1103515245 + 12345) >>> 0;
   const r = (roll % 1000) / 1000;
-  const kind: MansionEvent['kind'] = r < 0.4 ? 'calm' : r < 0.6 ? 'blackout' : r < 0.8 ? 'storm' : 'feast';
+  // 정전이 가장 자주(55%) 온다. 나머지는 고요 20%·폭풍 13%·만찬 12%.
+  const kind: MansionEvent['kind'] = r < 0.55 ? 'blackout' : r < 0.75 ? 'calm' : r < 0.88 ? 'storm' : 'feast';
   return { ...MANSION_EVENTS[kind] };
 }
 
@@ -1274,6 +1294,7 @@ function stepBlackout(state: GameState, now: number): GameState {
   if (pb.state === 'light' && now >= pb.closeAt) {
     const next = clone(state);
     next.public.blackout = null;
+    next.public.blackoutOver = true;
     return next;
   }
   return state;
@@ -1327,7 +1348,10 @@ function finishBlackout(state: GameState, now: number): GameState | null {
     if (win) return enterEnded(state, win, now);
   }
   state.public.blackout = null;
-  if (state.secret.blackout) state.secret.blackout.resolved = true;
+  if (state.secret.blackout) {
+    state.secret.blackout.resolved = true;
+    state.public.blackoutOver = true;
+  }
   return null;
 }
 
@@ -2088,6 +2112,21 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     godfather: role === 'mafia' && state.secret.godfather === seat && state.public.phase !== 'lobby',
     revengeAsk,
     blackout,
+    dig:
+      role === 'mafia' && state.public.phase !== 'lobby'
+        ? {
+            ready: !state.secret.dig && alive && state.public.phase === 'day' && !state.public.blackout,
+            result: state.secret.dig
+              ? {
+                  target: state.secret.dig.target,
+                  name: seatName(state, state.secret.dig.target),
+                  role: state.secret.dig.role,
+                  day: state.secret.dig.day,
+                  by: seatName(state, state.secret.dig.by),
+                }
+              : null,
+          }
+        : null,
     seat,
     joined: state.public.seats[seat]?.joined === true,
     role: state.public.phase === 'lobby' ? null : role,
