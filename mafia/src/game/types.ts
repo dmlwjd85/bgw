@@ -156,6 +156,8 @@ export interface PublicState {
   event?: MansionEvent | null;
   /** 정전 진행: dark(암전) → light(불 들어옴, 2초 뒤 창 닫힘). shotAt: 어둠 속 총성 시각. */
   blackout?: { state: 'dark' | 'light'; lightAt: number; closeAt: number; shotAt?: number | null } | null;
+  /** 직업 밝히기 기록(참말인지는 모른다). 판이 끝날 때까지 남는다. */
+  claims?: RoleClaim[];
   /** 불이 들어온 뒤 허둥대다 들킨 마피아(초상화에 총). 그날 밤까지 남는다. */
   guns?: number[];
   /** 밤: 마피아가 고르기를 마쳤다. 발소리가 멎고, 3초 뒤 밤이 끝난다. */
@@ -195,6 +197,15 @@ export interface ReplayRow {
   note?: string;
   /** 그 사람의 진짜 직업 이름(게임이 끝난 뒤에만 채운다). */
   role?: string;
+}
+
+/** 누가 무슨 직업이라고 밝혔는지. marks: 밝힐 때 받고 있던 물음표 수(몰리고 나서 밝혔는지). */
+export interface RoleClaim {
+  seat: number;
+  role: 'police' | 'doctor' | 'lawyer' | 'detective' | 'avenger' | 'citizen';
+  day: number;
+  at: number;
+  marks?: number;
 }
 
 export interface BotLine {

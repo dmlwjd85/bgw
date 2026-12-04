@@ -6,6 +6,7 @@ import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
 import { reloadFresh } from './version-check';
 import { installButtonHtml } from './install';
+import { rolesGuideButtonHtml } from './roles-guide';
 import { lockRooms, roomsLockHtml, roomsUnlocked, tryUnlockRooms } from './rooms-lock';
 import { loadFirebaseSettings } from '../sync/config';
 import { agoText, isStale, leftText, phaseText, STALE_MS, type RoomSummary } from '../sync/room-list';
@@ -282,14 +283,15 @@ function homeHtml(): string {
     <div class="vignette"></div>
     <a class="exit-game" href="../" data-act="exit-game" aria-label="마피아 나가기, 보드게임 월드로">✕ 마피아 나가기</a>
     <header class="title-head">
-      <p class="eyebrow">최대 15명 · 한 사람 한 기기</p>
-      <h1>우리 반<br>마피아</h1>
-      <p>비 오는 밤, 언덕 위 저택. 직업은 내 기기에서만 봅니다.</p>
+      <p class="eyebrow">4~15명 · 각자 휴대폰으로</p>
+      <h1>마피아<br>하우스</h1>
+      <p>폭풍우 치는 저택. 오늘 밤, 누군가 사라진다.</p>
     </header>
     <div class="title-dock home-actions">
       <button class="primary" data-act="go-host">방 만들기</button>
       <button data-act="go-play">입장하기</button>
       <button data-act="go-rooms">진행 중인 방</button>
+      ${rolesGuideButtonHtml()}
       ${installButtonHtml()}
     </div>
   </section>`;

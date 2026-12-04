@@ -439,7 +439,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       <div class="vignette"></div>
       <header class="title-head">
         <p class="eyebrow">방 만들기</p>
-        <h1>우리 반<br>마피아</h1>
+        <h1>마피아<br>하우스</h1>
         <p>방장이 어떻게 함께할지 고르세요.</p>
       </header>
       <div class="title-dock">

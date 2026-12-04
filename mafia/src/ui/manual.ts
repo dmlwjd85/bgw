@@ -1,3 +1,4 @@
+import { rolesGuideButtonHtml } from './roles-guide';
 import { recommendRoles } from '../game/roles';
 import { MIN_PLAYERS, SEAT_COUNT } from '../game/engine';
 import { esc } from './text';
@@ -35,14 +36,14 @@ export class ManualSession {
 }
 
 export function manualButtonHtml(): string {
-  return `<button type="button" class="manual-open" data-act="manual" aria-label="사용 설명서">설명서</button>`;
+  return `<button type="button" class="manual-open" data-act="manual" aria-label="사용 설명서">설명서</button>${rolesGuideButtonHtml()}`;
 }
 
 export function manualDialogHtml(): string {
   return `<dialog class="manual-dialog" data-manual closedby="none">
     <div class="manual-sheet">
       <header class="manual-head">
-        <h2>우리 반 마피아 사용 설명서</h2>
+        <h2>마피아 하우스 사용 설명서</h2>
         <button type="button" class="tiny" data-act="manual-close" aria-label="설명서 닫기">×</button>
       </header>
       <div class="manual-body">
@@ -82,6 +83,12 @@ function sections(): string[] {
       <li><strong>시민</strong> — 밤에 “의심가는 사람”을 고릅니다. 맞았는지는 게임이 끝난 뒤에만 봅니다. 시민이 이기면 가장 많이 맞힌 시민이 <strong>추리왕</strong>입니다.</li>
     </ul>
     <p>게임이 시작되면 폰에 <strong>뒤집힌 직업 카드</strong>가 팝업으로 뜹니다(“아무도 모르게 확인하세요…”). 카드를 눌러 뒤집고, <strong>확인했어요</strong>를 누르면 카드가 덮입니다. 첫 낮은 이 시간을 위해 20초 더 깁니다. 그 뒤에도 아래쪽 <strong>내 직업·지령 보기</strong>로 언제든 다시 볼 수 있습니다. 옆 사람에게 보이지 않게 가리세요. <strong>화면 가리기</strong>는 아래 내 화면만 덮고, 위 원탁은 그대로 보입니다.</p>`),
+    block('직업 밝히기 · 거짓말 잡기', `<ul>
+      <li>낮 토론의 <strong>🎭 직업 밝히기 · 거짓말 잡기</strong>를 누르면 이번 판에 있는 직업 가운데 하나를 골라 "저 ○○예요"라고 말할 수 있습니다. <strong>거짓말이어도 됩니다.</strong> 경찰이라고 밝힐 때는 조사 결과(마피아였다·시민이었다)도 지어내 말할 수 있어요.</li>
+      <li>직업을 밝힌 사람은 <strong>거짓말 잡기</strong>로 몰아붙일 수 있습니다. 이번 판에 없는 직업을 댔거나, 한 명뿐인 직업을 두 사람이 주장하거나, 말을 바꿨으면 결정적인 지적이 되어 신뢰도가 크게 오릅니다.</li>
+      <li>AI도 몰리면 직업을 밝히고, 마피아 AI는 그럴듯한 직업으로 둘러대다 들키기도 합니다. 거짓말은 게임이 끝난 뒤 되감기에 "실제로는 ○○였습니다"로 나옵니다.</li>
+      <li>직업별 설명은 어느 화면에서든 <strong>직업 소개</strong>로 볼 수 있어요.</li>
+    </ul>`),
     block('결선 투표·마지막 밤·저택 이벤트', `<ul>
       <li><strong>결선 투표</strong> — 1등이 3표 이상으로 동률이면, 그 사람들만 두고 다시 투표합니다. 결선에서는 가장 많이 받은 한 명이 떠나고, 또 동률이면 아무도 안 떠납니다.</li>
       <li><strong>마지막 밤 카운트다운</strong> — 시민이 한 명만 더 줄면 마피아가 이길 수 있는 낮이 되면 화면 가장자리가 붉게 뛰고 심장 소리가 빨라집니다. 투표 시간은 절반입니다.</li>

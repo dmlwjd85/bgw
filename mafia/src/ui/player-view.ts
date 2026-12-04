@@ -31,7 +31,9 @@ const HIDE_ICON = ['🧍', '🍽️', '🙇', '🪑'];
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
-import { SAY_COOLDOWN_MS, sayOptions, type SayOption } from '../game/chat';
+import { SAY_COOLDOWN_MS, sayOptions, type SayOption, type SayPick } from '../game/chat';
+import { CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, ira } from '../game/bot-lines-claim';
+import { catchFor, latestClaim, rolesInGame } from '../game/claims';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 
 /** 이 단계가 되면 폰을 깨운다. */
@@ -188,7 +190,45 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${trustHtml()}
       <h3>💬 말하기 <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요` : '대사를 하나 골라요. AI가 대답해요.'}</small></h3>
       ${sayOpts.map((opt, i) => `<button type="button" class="say-opt" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
+      <button type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">🎭 직업 밝히기 · 거짓말 잡기</button>
+      ${claimOpen ? claimPanel(wait > 0) : ''}
     </section>`;
+  }
+
+  /** 직업 밝히기(참말이든 거짓말이든)와 거짓말 잡기. 고르면 바로 말한다. */
+  let claimOpen: false | 'menu' | 'police' = false;
+  function claimPanel(waiting: boolean): string {
+    if (!pub || !self) return '';
+    const dis = waiting ? 'disabled' : '';
+    const others = pub.seats.map((seat, i) => ({ seat, i })).filter(({ seat, i }) => seat.joined && seat.alive && i !== self!.seat);
+    if (claimOpen === 'police') {
+      const rows = others
+        .map(({ seat, i }) => `<li><span>${esc(seat.name)}</span><button type="button" data-act="claim-police" data-v="${i}" data-m="1" ${dis}>마피아였다</button><button type="button" data-act="claim-police" data-v="${i}" data-m="0" ${dis}>시민이었다</button></li>`)
+        .join('');
+      return `<div class="claim-panel">
+        <p class="cp-title">경찰이라고 밝히기</p>
+        <button type="button" class="cp-role" data-act="claim-role" data-v="0" ${dis}>🔍 경찰이라고만 말하기</button>
+        <p class="cp-sub">조사 결과도 말하기 (지어내도 돼요)</p>
+        <ul class="cp-results">${rows}</ul>
+        <button type="button" class="cp-back" data-act="claim-open" data-v="menu">← 뒤로</button>
+      </div>`;
+    }
+    const icon: Record<string, string> = { police: '🔍', doctor: '💉', lawyer: '⚖️', detective: '🕵️', avenger: '🔥', citizen: '🙂' };
+    const roles = rolesInGame(pub)
+      .map((role) => `<button type="button" class="cp-role" data-act="claim-role" data-v="${CLAIM_ROLES.indexOf(role)}" ${dis}>${icon[role]} ${CLAIM_NAME[role]}${role === 'police' ? ' …' : ''}</button>`)
+      .join('');
+    const liars = others
+      .map(({ seat, i }) => ({ seat, i, said: latestClaim(pub!, i) }))
+      .filter((row) => row.said)
+      .map(({ seat, i, said }) => `<button type="button" class="cp-catch" data-act="claim-catch" data-v="${i}" ${dis}>${esc(seat.name)} <small>${ira(CLAIM_NAME[said!.role])} 함</small></button>`)
+      .join('');
+    const mine = latestClaim(pub, self.seat);
+    return `<div class="claim-panel">
+      <p class="cp-title">내 직업 밝히기 <small>거짓말도 돼요${mine ? ` · 지금까지: ${CLAIM_NAME[mine.role]}` : ''}</small></p>
+      <div class="cp-roles">${roles}</div>
+      <p class="cp-title">거짓말 잡기 <small>직업을 밝힌 사람</small></p>
+      ${liars ? `<div class="cp-catches">${liars}</div>` : '<p class="cp-empty">아직 직업을 밝힌 사람이 없어요.</p>'}
+    </div>`;
   }
   /** 신뢰도 게이지: 대화 흐름에 맞는 말을 고를수록 오르고, 오를수록 AI가 내 말을 믿는다. */
   let trustSeen: { v: number; delta: number; at: number } | null = null;
@@ -551,6 +591,38 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const pass = ask.target === 0 ? 1 : 0;
       player.submit({ type: 'vote', seat: self.seat, target: target.dataset.act === 'defense-save' ? ask.target : pass });
       if (self.lawyer) self.lawyer = { ...self.lawyer, ask: null };
+      tapFeedback();
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'claim-open') {
+      claimOpen = target.dataset.v === 'menu' ? 'menu' : claimOpen ? false : 'menu';
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'claim-role' || target.dataset.act === 'claim-police' || target.dataset.act === 'claim-catch') {
+      if (!self || !pub || sayWait() > 0) return;
+      const v = Number(target.dataset.v);
+      const variant = Math.floor(Math.random() * 8);
+      let pick: SayPick;
+      if (target.dataset.act === 'claim-role') {
+        if (CLAIM_ROLES[v] === 'police' && claimOpen !== 'police') {
+          claimOpen = 'police';
+          draw();
+          return;
+        }
+        pick = { kind: 'claim', to: -1, about: v, n: variant };
+      } else if (target.dataset.act === 'claim-police') {
+        pick = { kind: 'claim', to: v, about: 0, n: (target.dataset.m === '1' ? 4 : 0) | (variant & 3) };
+      } else {
+        const why = catchFor(pub, self.seat, v);
+        if (!why) return;
+        pick = { kind: 'catch', to: v, about: CATCH_CODES.indexOf(why.code), n: variant };
+      }
+      saidAt = Date.now();
+      sayKey = '';
+      claimOpen = false;
+      player.say(pick);
       tapFeedback();
       draw();
       return;
