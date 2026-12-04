@@ -24,7 +24,7 @@ import { EVENT_ICON, boardPocket, guessBoardHtml, replayHtml, rouletteSceneHtml,
 import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
-import { esc, nightNumber, phaseLabel } from './text';
+import { dayLabel, esc, nightNumber, phaseLabel } from './text';
 import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT, majorityNeed } from '../game/engine';
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
@@ -1751,9 +1751,31 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!self) return '';
     const rows: string[] = [];
     if (self.godfather) rows.push('<p class="godfather-line">🎩 당신은 대부입니다. 경찰이 조사해도 시민으로 나와요. 탐정은 속일 수 없어요.</p>');
-    const pc = self.pairCheck;
-    if (pc && pub?.phase !== 'night') rows.push(`<p class="finding">🔎 ${esc(pc.aName)} 님과 ${esc(pc.bName)} 님은 <b>${pc.same ? '같은 편' : '다른 편'}</b>이에요.${pc.same ? '' : ' 둘 중 한 명은 마피아!'}</p>`);
+    if (self.role === 'detective') rows.push(detectiveNotebook());
     return rows.join('');
+  }
+
+  /** 탐정 수첩: 밤마다 대조한 두 사람과 결과. 떠난 사람은 흐리게, 밝혀진 직업은 옆에 적는다. */
+  function detectiveNotebook(): string {
+    const list = self?.pairChecks ?? [];
+    const who = (seat: number, name: string) => {
+      const row = pub?.seats[seat];
+      const gone = row && !row.alive;
+      const known = gone && row.deadRole ? ` · ${roleDef(row.deadRole).name}` : '';
+      return `<span class="nb-who ${gone ? 'is-gone' : ''}">${esc(name)}${gone ? ` <small>(떠남${esc(known)})</small>` : ''}</span>`;
+    };
+    const rows = list
+      .map((row) => `<li class="nb-row ${row.same ? 'is-same' : 'is-diff'}">
+        <span class="nb-night">${dayLabel(nightNumber(row.day))} 밤</span>
+        <span class="nb-pair">${who(row.a, row.aName)}<i aria-hidden="true">${row.same ? '＝' : '≠'}</i>${who(row.b, row.bName)}</span>
+        <b class="nb-verdict">${row.same ? '같은 편' : '다른 편'}</b>
+      </li>`)
+      .join('');
+    return `<div class="detective-notebook" data-notebook>
+      <p class="nb-title">🔎 탐정 수첩 <small>${list.length ? `${list.length}번 조사` : ''}</small></p>
+      ${rows ? `<ol class="nb-list">${rows}</ol>` : '<p class="nb-empty">아직 조사 기록이 없어요. 밤에 두 사람을 골라 대조하세요.</p>'}
+      <p class="nb-hint"><b>다른 편</b>: 둘 중 한 명은 마피아 · <b>같은 편</b>: 둘 다 시민이거나 둘 다 마피아</p>
+    </div>`;
   }
 
   function phaseCard(card: { title: string; kicker: string; detail: string }, kind: 'morning' | 'night'): string {

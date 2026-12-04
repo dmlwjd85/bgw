@@ -61,7 +61,7 @@ describe('죽은 사람의 정체 공개', () => {
     for (const seat of [5, 6]) state = applyPlayerAction(state, { type: 'vote', seat, target: 2 }, 1_000_500).state;
     state = skipPhase(skipPhase(state, 1_001_000, zero), 1_002_000, zero);
     expect(state.public.seats[target].alive).toBe(true);
-    expect(state.public.outcome).toContain('과반(4표)');
+    expect(state.public.outcome).toContain('절반(4표)');
   });
 });
 

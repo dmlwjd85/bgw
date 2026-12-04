@@ -253,6 +253,15 @@ export interface VoteBallot {
   at: number;
 }
 
+export interface PairCheckView {
+  a: number;
+  b: number;
+  aName: string;
+  bName: string;
+  same: boolean;
+  day: number;
+}
+
 export interface PairCheck {
   seat: number;
   a: number;
@@ -422,7 +431,9 @@ export interface PrivateState {
   /** 탐정이 두 번째로 고른 자리. */
   pick2?: number | null;
   /** 탐정의 가장 최근 조사 결과(밤에는 숨긴다). */
-  pairCheck?: { a: number; b: number; aName: string; bName: string; same: boolean; day: number } | null;
+  pairCheck?: PairCheckView | null;
+  /** 탐정 수첩: 지금까지의 모든 조사 기록(오래된 순). */
+  pairChecks?: PairCheckView[];
   /** 내가 대부인지. */
   godfather?: boolean;
   /** 복수의 화신: 지금 데려갈 사람을 골라야 하는지. */

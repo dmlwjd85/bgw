@@ -869,7 +869,7 @@ describe('RTDB가 버린 자리 배열', () => {
     expect(closed.public.phase).not.toBe('vote');
     // 살아 있는 4명 중 1표뿐이라 과반(2표)에 못 미쳐 아무도 끌려 나가지 않는다.
     expect(closed.public.seats[mafia].alive).toBe(true);
-    expect(closed.public.outcome).toMatch(/과반/);
+    expect(closed.public.outcome).toMatch(/절반/);
   });
 });
 
