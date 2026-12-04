@@ -1,6 +1,8 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Hub from './Hub.jsx';
+// 설치 창 이벤트는 첫 화면이 그려지기 전에 올 수 있어 먼저 불러 둔다.
+import './appInstall.js';
 import './index.css';
 
 const Classic = lazy(() => import('./App.jsx'));
