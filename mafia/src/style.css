@@ -2096,3 +2096,11 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .dig-seat { display: grid; justify-items: center; gap: 0.2rem; padding: 0.35rem 0.2rem; font: inherit; font-size: 0.8rem; color: inherit; background: #2a1512; border: 0; }
 .dig-seat img { width: 2.6rem; height: 2.6rem; object-fit: cover; image-rendering: pixelated; }
 .dig-seat.is-gone { opacity: 0.65; filter: grayscale(0.7); }
+
+/* 대사창 아래 AI 대사 속도 */
+.log-speed { display: flex; align-items: center; gap: 0.2rem; padding: 0.25rem 0.35rem; background: rgba(20, 12, 14, 0.95); border-top: 2px solid var(--edge); }
+.log-speed span { font-size: 0.7rem; color: var(--candle-hot); margin-right: 0.15rem; white-space: nowrap; }
+.log-speed button { flex: 1; min-height: 28px; padding: 0; font-size: 0.72rem; }
+.log-speed button.is-on { background: #7a3148; color: #fff; box-shadow: 0 0 0 2px #ffd98a; }
+.me-log:has(.log-speed) { grid-template-rows: auto minmax(0, 1fr) auto; }
+.icon-picker h2 small { display: block; margin-top: 0.15rem; font-size: 0.72rem; font-weight: 400; color: #c9b597; }

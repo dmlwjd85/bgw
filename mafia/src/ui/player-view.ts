@@ -26,7 +26,7 @@ import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { dayLabel, esc, nightNumber, phaseLabel } from './text';
-import { canAgreeNext, clockOf, HIDE_OPTIONS, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT, majorityNeed } from '../game/engine';
+import { canAgreeNext, clockOf, HIDE_OPTIONS, RETIRED_ICONS, TALK_SPEEDS, talkSpeedOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT, majorityNeed } from '../game/engine';
 
 const HIDE_ICON = ['🧍', '🍽️', '🙇', '🪑'];
 import { BOSS_WARNING } from '../game/directives';
@@ -61,6 +61,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let cardOpen = false;
   /** 마피아 뒷조사 고르기 창이 열려 있는지. */
   let digOpen = false;
+  /** 자리를 저절로 잡으려고 마지막으로 시도한 시각. */
+  let autoSitAt = 0;
   let covered = false;
   let nameUi = emptyNameUi();
   let holdTimer = 0;
@@ -157,7 +159,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<aside class="me-log" aria-label="기록">
       <header><b>기록 · 채팅</b><button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
       <ol class="log-feed" data-log-feed>${rows.map((row) => row.html).join('') || '<li class="log-sys">아직 기록이 없어요.</li>'}</ol>
+      ${logSpeedHtml()}
     </aside>`;
+  }
+  /** 대사창 아래 AI 대사 속도(방장이 참가하는 폰에서만. 교실 화면 방장은 TV 쪽에서 바꾼다). */
+  function logSpeedHtml(): string {
+    if (!inHostSlot || !pub || pub.phase === 'lobby') return '';
+    const now = talkSpeedOf(pub.config);
+    return `<div class="log-speed" role="group" aria-label="AI 대사 속도"><span>속도</span>${TALK_SPEEDS.map((v) => `<button type="button" data-act="log-speed" data-speed="${v}" aria-pressed="${v === now}" class="${v === now ? 'is-on' : ''}">${v}</button>`).join('')}</div>`;
   }
   /** 화면 전체를 덮는 연출(밤의 경고·유령 선고)과 작은 경고창. 시간이 지나거나 누르면 사라진다. */
   let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
@@ -616,6 +625,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       digOpen = false;
       tapFeedback();
       draw();
+      return;
+    }
+    if (target.dataset.act === 'log-speed') {
+      // 방장 화면(바깥)에 알려 방 설정을 바꾸게 한다.
+      el.dispatchEvent(new CustomEvent('mafia-talk-speed', { bubbles: true, detail: Number(target.dataset.speed) }));
+      tapFeedback();
       return;
     }
     if (target.dataset.act === 'claim-close') {
@@ -1823,18 +1838,28 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${note()}`;
   }
 
+  /** 자리는 들어온 순서대로 앞에서부터 저절로 잡는다. 자리를 잡으면 바로 초상화를 고른다. */
   function seatPicker(): string {
     if (!pub) return '';
-    const seats = (Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []))
-      .map((seat, index) => `<button class="seat-pick" data-seat-pick="${index}" ${seat?.joined ? 'disabled' : ''}>
-          <img src="${seatIcon(seat, index)}" alt="">
-          <span>${index + 1}번</span>
-          <small>${seat.joined ? esc(seat.name) : '빈 자리'}</small>
-        </button>`)
-      .join('');
-    return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>자리 고르기</h1></header>
-      <div class="seat-grid">${seats}</div>
-      ${note()}
+    const seats = Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []);
+    const free = seats.findIndex((seat) => !seat?.joined);
+    if (free < 0) {
+      return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>자리가 꽉 찼어요</h1></header>
+        <p class="note">이 방은 ${seats.length}자리가 모두 찼어요. 누가 나가면 다시 들어올 수 있어요.</p>
+        ${leaveButton()}`;
+    }
+    if (pub.phase !== 'lobby') {
+      return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>게임이 진행 중이에요</h1></header>
+        <p class="note">이번 판이 끝나고 대기실이 열리면 들어올 수 있어요.</p>
+        ${leaveButton()}`;
+    }
+    if (!busy && Date.now() - autoSitAt > 2500) {
+      autoSitAt = Date.now();
+      window.setTimeout(() => void sit(free), 0);
+    }
+    return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>자리를 잡는 중…</h1></header>
+      <p class="note">들어온 순서대로 ${free + 1}번 자리에 앉아요. 자리를 잡으면 초상화를 고를 수 있어요.</p>
+      ${notice ? `<p class="note" role="alert">${esc(notice)}</p>` : ''}
       ${leaveButton()}`;
   }
 
@@ -2117,12 +2142,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const mine = pub.seats[self.seat]?.icon ?? self.seat + 1;
     const buttons = ICON_NAMES.map((name, index) => {
       const id = index + 1;
+      if (RETIRED_ICONS.has(id)) return '';
       const taken = (Array.isArray(pub!.seats) ? pub!.seats : []).some((seat, seatIndex) => seatIndex !== self!.seat && seat?.joined && seat?.icon === id);
       return `<button type="button" class="icon-choice${id === mine ? ' is-mine' : ''}" data-icon="${id}" ${taken ? 'disabled' : ''} aria-label="${name}">
         <img src="${iconImage(id)}" alt=""><small>${name}</small>
       </button>`;
     }).join('');
-    return `<section class="icon-picker"><h2>아이콘</h2><div class="icon-grid">${buttons}</div></section>`;
+    return `<section class="icon-picker"><h2>초상화 고르기 <small>다른 사람이 고른 건 흐리게 보여요</small></h2><div class="icon-grid">${buttons}</div></section>`;
   }
 
   function statusLine(): string {
