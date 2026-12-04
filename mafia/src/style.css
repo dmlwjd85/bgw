@@ -1903,8 +1903,6 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .event-badge.is-blackout { background: #050505; }
 .event-badge.is-storm { background: #0f1724; }
 .event-badge.is-feast { background: #2a1607; }
-/* 정전: 교실 화면이 어둑해진다. */
-.stage[data-event="blackout"] .backdrop { filter: brightness(0.45) saturate(0.6); }
 
 /* ── 결선 투표 후보 ── */
 @keyframes runoff-glow { 50% { box-shadow: 3px 0 0 #7fd3ff, -3px 0 0 #7fd3ff, 0 3px 0 #7fd3ff, 0 -3px 0 #7fd3ff; } }

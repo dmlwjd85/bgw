@@ -59,7 +59,6 @@ export const LIMITS = {
 
 const REVEAL_MS = 800;
 const REVEAL_HOLD_MS = 1500;
-const BLACKOUT_REVEAL_MS = 2200;
 const ROULETTE_SPIN_MS = 5200;
 const ROULETTE_SHOT_MS = 700;
 const ROULETTE_DARK_MS = 1300;
@@ -1152,7 +1151,7 @@ export const FEAST_SILENT_PENALTY = 10;
 
 export const MANSION_EVENTS: Record<MansionEvent['kind'], MansionEvent> = {
   calm: { kind: 'calm', name: '고요한 낮', text: '오늘은 별일 없이 조용합니다.' },
-  blackout: { kind: 'blackout', name: '정전', text: '저택의 불이 꺼졌습니다! 오늘 투표는 하나씩 열리지 않고 결과만 한꺼번에 보입니다.' },
+  blackout: { kind: 'blackout', name: '정전', text: '저택의 불이 꺼집니다! 어둠 속에서 무슨 일이 일어날지 모릅니다.' },
   storm: { kind: 'storm', name: '폭풍', text: '폭풍이 몰아칩니다! 오늘은 토론 시간이 짧습니다.' },
   feast: { kind: 'feast', name: '만찬', text: '만찬이 열렸습니다! 모두 한 번은 말해야 합니다. 한마디도 안 하면 신뢰도가 깎입니다.' },
 };
@@ -1164,7 +1163,8 @@ function pickEvent(state: GameState): MansionEvent | null {
   const seed = ((state.secret.flavor ?? 0) + day * 2654435761) >>> 0;
   const roll = ((seed ^ (seed >>> 13)) * 1103515245 + 12345) >>> 0;
   const r = (roll % 1000) / 1000;
-  const kind: MansionEvent['kind'] = r < 0.4 ? 'calm' : r < 0.6 ? 'blackout' : r < 0.8 ? 'storm' : 'feast';
+  // 정전(암전·암살)은 새로 만드는 중이라 잠시 뽑지 않는다.
+  const kind: MansionEvent['kind'] = r < 0.6 ? 'calm' : r < 0.8 ? 'storm' : 'feast';
   return { ...MANSION_EVENTS[kind] };
 }
 
@@ -1227,16 +1227,6 @@ function lockVotes(state: GameState, now: number, rng: () => number): GameState 
   state.public.caption = state.secret.ballots.length ? '표가 하나씩 드러납니다…' : '던져진 표가 없습니다.';
   state.public.subcaption = '숫자만 보입니다.';
   if (state.secret.ballots.length === 0) return finishDay(state, now, rng);
-  if (state.public.event?.kind === 'blackout') {
-    // 정전: 표를 하나씩 열지 않고, 불이 들어오면 결과가 한꺼번에 보인다.
-    state.secret.revealShown = state.secret.ballots.length;
-    state.public.revealShown = state.secret.ballots.length;
-    state.public.voteCounts = countsFrom(state.secret.ballots);
-    state.secret.revealDone = true;
-    state.secret.beatAt = now + BLACKOUT_REVEAL_MS;
-    state.public.caption = '정전! 불이 들어오자 표가 한꺼번에 드러났습니다.';
-    return state;
-  }
   state.secret.beatAt = now + REVEAL_MS;
   return state;
 }
