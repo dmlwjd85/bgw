@@ -27,7 +27,7 @@ function mergeSeat(row: unknown, fallback: SeatPublic): SeatPublic {
     icon: Number.isInteger(src.icon) ? (src.icon as number) : fallback.icon,
     ready: src.ready === true,
     // 떠난 사람의 드러난 정체도 그대로 옮긴다(빠뜨리면 학생 화면에서 직업 표시가 사라진다).
-    ...(src.deadRole === 'mafia' || src.deadRole === 'police' || src.deadRole === 'doctor' || src.deadRole === 'citizen' || src.deadRole === 'lawyer' ? { deadRole: src.deadRole } : {}),
+    ...(src.deadRole === 'mafia' || src.deadRole === 'police' || src.deadRole === 'doctor' || src.deadRole === 'citizen' || src.deadRole === 'lawyer' || src.deadRole === 'detective' || src.deadRole === 'avenger' ? { deadRole: src.deadRole } : {}),
   };
 }
 
@@ -128,6 +128,7 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   if (pub.replay) pub.replay = list(pub.replay);
   if (pub.trust) pub.trust = list<number>(pub.trust);
   if (pub.exiledTown) pub.exiledTown = list<number>(pub.exiledTown);
+  if (pub.runoff) pub.runoff = { ...pub.runoff, cands: list<number>(pub.runoff.cands) };
   pub.botTalk = list<BotLine>(pub.botTalk).filter((line) => line && typeof line.text === 'string');
   return pub;
 }
@@ -169,6 +170,13 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
       src.sayHint && typeof src.sayHint.code === 'string' && Number.isInteger(src.sayHint.to)
         ? { code: src.sayHint.code, to: src.sayHint.to, x: Number.isInteger(src.sayHint.x) ? src.sayHint.x : -1, ...(Number.isInteger(src.sayHint.y) ? { y: src.sayHint.y } : {}) }
         : null,
+    pick2: Number.isInteger(src.pick2) ? (src.pick2 as number) : null,
+    pairCheck:
+      src.pairCheck && Number.isInteger(src.pairCheck.a) && Number.isInteger(src.pairCheck.b)
+        ? { a: src.pairCheck.a, b: src.pairCheck.b, aName: String(src.pairCheck.aName ?? ''), bName: String(src.pairCheck.bName ?? ''), same: src.pairCheck.same === true, day: Number(src.pairCheck.day) || 0 }
+        : null,
+    godfather: src.godfather === true,
+    revengeAsk: src.revengeAsk === true,
     votedBy:
       src.votedBy && Number.isInteger(src.votedBy.day)
         ? { day: src.votedBy.day, names: (Array.isArray(src.votedBy.names) ? src.votedBy.names : Object.values(src.votedBy.names ?? {})).filter((n): n is string => typeof n === 'string') }

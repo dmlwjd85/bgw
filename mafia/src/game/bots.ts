@@ -20,6 +20,7 @@ import {
   talkPaceOf,
   TRUST_START,
   FIRST_DAY_EXTRA_MS,
+  REVENGE_MS,
 } from './engine';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
 import { CASE, reasonShort } from './bot-lines-case';
@@ -595,6 +596,23 @@ function intentOut(c: Ctx): Out | null {
   return { text: say(c, why ? CASE.intentWhy(N(c, t), why) : CASE.intent(N(c, t))), to: t, tag: 'intent', suspect: t, why: clue ? clueKey(clue) : undefined };
 }
 
+/** 탐정이 '다른 편' 결과를 밝히는 말. */
+function detectiveDiff(a: string, b: string): Pool {
+  return {
+    all: [
+      `밤에 살펴봤는데요, ${a}과 ${b}은 같은 편이 아니에요. 둘 중 한 명은 마피아예요.`,
+      `저 탐정이에요. ${a}과 ${b}, 서로 다른 편이었어요. 둘 중 누구일까요?`,
+      `${a}과 ${b}을 나란히 놓고 봤어요. 편이 갈려요. 둘 중 하나는 확실히 수상해요.`,
+      `제 수첩에 적혀 있어요. ${a}과 ${b}은 다른 편. 둘 중 한 명이 마피아예요.`,
+      `탐정으로서 말할게요. ${a}, ${b} — 이 둘은 같은 편일 수 없어요.`,
+      `어젯밤 조사 결과예요. ${a}과 ${b}은 편이 달라요. 둘을 잘 지켜봐요.`,
+    ],
+    sleuth: [`논리적으로 정리하죠. ${a}과 ${b}은 다른 편, 그러니 둘 중 하나가 범인이에요.`],
+    timid: [`저, 저기… 제가 탐정인데요… ${a}과 ${b}은 같은 편이 아니었어요…`],
+    hothead: [`잘 들어요! ${a}과 ${b}은 다른 편이에요! 둘 중 하나가 마피아라고요!`],
+  };
+}
+
 /** 이 자리가 얼마나 수상해 보이는지. 직업마다 아는 것이 달라 값이 다르다. */
 function suspicion(c: Ctx, i: number): number {
   if (i === c.seat || !isAlive(c, i)) return 0;
@@ -608,6 +626,15 @@ function suspicion(c: Ctx, i: number): number {
     if (c.claimers.includes(i)) return 30; // 나 말고 경찰이라는 사람은 가짜다.
   }
   let w = 1 + (pub.suspectCounts?.[i] ?? 0) * 0.8;
+  // 탐정: '다른 편'으로 나온 두 사람 중 하나는 마피아다. 같은 편이면 둘 다 조금 덜 의심한다.
+  if (c.role === 'detective') {
+    for (const row of c.state.secret.pairChecks ?? []) {
+      if (row.seat !== c.seat || (row.a !== i && row.b !== i)) continue;
+      const other = row.a === i ? row.b : row.a;
+      if (!row.same) w += isAlive(c, other) ? 4 : 9;
+      else w *= 0.7;
+    }
+  }
   const aliveClaimers = c.claimers.filter((seat) => isAlive(c, seat));
   for (const line of c.log) {
     if (line.seat === c.seat) continue;
@@ -848,6 +875,17 @@ function dayLine(c: Ctx): Out | null {
   if (heavy && !defended && c.rng() < 0.7) return defendLine(c, null, true);
   if (heavy && defended < 3) add(defended ? 5 : 22, () => defendLine(c, null, true));
   else if (c.marks === 1 && !saidToday(c, 'marks') && !pending) add(4, () => ({ text: say(c, LINES.defendOneMark()), tag: 'marks' }));
+
+  // 2-0) 탐정: '다른 편' 결과를 밝힌다(둘 중 하나는 마피아).
+  if (c.role === 'detective') {
+    const row = [...(c.state.secret.pairChecks ?? [])].reverse().find((r) => r.seat === c.seat && !r.same && isAlive(c, r.a) && isAlive(c, r.b));
+    if (row && !saidToday(c, 'detective-diff')) {
+      const sa = suspicion(c, row.a);
+      const sb = suspicion(c, row.b);
+      const t = sa >= sb ? row.a : row.b;
+      add(endgame || heavy ? 26 : 12, () => ({ text: say(c, detectiveDiff(N(c, row.a), N(c, row.b))), to: t, tag: 'detective-diff', suspect: t }));
+    }
+  }
 
   // 2) 경찰: 조사 결과.
   if (c.role === 'police') {
@@ -1451,6 +1489,19 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       if (rng() < (TALK_BASE.ended ?? 0) * rate) next = talk(next, seat, now, rng);
       continue;
     }
+    // 복수의 화신 AI: 잠깐 망설이다가 가장 수상한 사람을 데려간다.
+    const revenge = next.secret.revenge;
+    if (revenge && revenge.seat === seat && revenge.target == null && next.public.revenge) {
+      if (now < next.public.revenge.endsAt - REVENGE_MS + 900 + think * 0.2) continue;
+      const c = ctxOf(next, seat, now, rng);
+      const rows = c.others.map((i) => [suspicion(c, i), i] as [number, number]).sort((a, b) => b[0] - a[0]);
+      const target = rows[0]?.[1];
+      if (target != null) {
+        const res = applyPlayerAction(next, { type: 'vote', seat, target }, now);
+        if (!res.error) next = res.state;
+      }
+      continue;
+    }
     if (!me.alive) {
       next = lastWords(next, seat, now, rng);
       continue;
@@ -1510,6 +1561,19 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     // ── 고르기 ──
     if (phase === 'night') {
       if (next.secret.acks[seat] != null || elapsed < think) continue;
+      if (next.secret.roles[seat] === 'detective' && next.secret.picks[seat] != null && next.secret.pick2?.[seat] == null) {
+        // 탐정의 둘째 고르기: 아직 함께 본 적 없는 사람.
+        if (rng() > 0.2 * speed) continue;
+        const c = ctxOf(next, seat, now, rng);
+        const first = next.secret.picks[seat];
+        const seen = new Set((next.secret.pairChecks ?? []).filter((row) => row.seat === seat).flatMap((row) => [row.a, row.b]));
+        const pool = c.others.filter((i) => i !== first);
+        const target = pickFrom(pool.filter((i) => !seen.has(i)), rng) ?? pickFrom(pool, rng);
+        if (target == null) continue;
+        const res = applyPlayerAction(next, { type: 'night', seat, target }, now);
+        if (!res.error) next = res.state;
+        continue;
+      }
       if (next.secret.picks[seat] == null) {
         if (rng() > 0.12 * speed) continue;
         const target = nightTarget(ctxOf(next, seat, now, rng));
@@ -1568,6 +1632,15 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       let target = plan?.target ?? voteTarget(c);
       if (plan?.avoid?.includes(target)) target = c.others.find((i) => !plan.avoid!.includes(i) && !isMate(c, i)) ?? ABSTAIN_TARGET;
       if (plan?.noAbstain && target === ABSTAIN_TARGET) target = c.others.find((i) => !isMate(c, i) && !(plan.avoid ?? []).includes(i)) ?? target;
+      // 결선 투표: 후보 가운데서만 고른다(마피아는 동료를 피한다).
+      const cands = next.public.runoff?.cands;
+      if (cands && !cands.includes(target)) {
+        const rows = cands
+          .filter((i) => i !== seat && !isMate(c, i))
+          .map((i) => [suspicion(c, i), i] as [number, number])
+          .sort((a, b) => b[0] - a[0]);
+        target = rows[0]?.[1] ?? ABSTAIN_TARGET;
+      }
       const res = applyPlayerAction(next, { type: 'vote', seat, target }, now);
       if (res.error) continue;
       next = res.state;

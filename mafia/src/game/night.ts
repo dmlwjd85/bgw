@@ -16,6 +16,8 @@ export const NIGHT_PROMPT: Record<RoleId, string> = {
   doctor: '지킬 사람',
   police: '조사할 사람',
   lawyer: '의심가는 사람',
+  detective: '대조할 두 명',
+  avenger: '의심가는 사람',
   citizen: '의심가는 사람',
 };
 
@@ -27,7 +29,7 @@ export function nightPromptOf(role: RoleId | null | undefined): string {
 export function nightActKind(role: RoleId | null | undefined): PrivateState['actKind'] {
   if (role === 'mafia') return 'kill';
   if (role === 'doctor') return 'protect';
-  if (role === 'police') return 'investigate';
+  if (role === 'police' || role === 'detective') return 'investigate';
   if (role === 'citizen') return 'ack';
   return 'ack';
 }
@@ -95,6 +97,8 @@ export function policeInvestigations(
   roles: Array<RoleId | null | undefined>,
   living: ReadonlySet<number>,
   day: number,
+  /** 대부 자리. 경찰 조사에는 시민으로 나온다. */
+  godfather: number | null = null,
 ): Investigation[] {
   const rows: Investigation[] = [];
   for (const seat of policeSeats) {
@@ -104,7 +108,7 @@ export function policeInvestigations(
     rows.push({
       seat,
       target,
-      mafia: roles[target] === 'mafia',
+      mafia: roles[target] === 'mafia' && target !== godfather,
       day,
     });
   }
@@ -118,14 +122,26 @@ const MORNING_NEUTRAL = '특이 사항 없음';
 const NIGHT_CARD_TITLE = '밤 보고';
 const NIGHT_CARD_KICKER = '선택이 기록되었습니다.';
 
+/** 탐정 조사: 두 사람이 같은 편인지(대부도 진짜 편으로 나온다). */
+export function sameTeam(roles: Array<RoleId | null | undefined>, a: number, b: number): boolean {
+  return (roles[a] === 'mafia') === (roles[b] === 'mafia');
+}
+
 export function nightCardDetailOf(args: {
   role: RoleId | null | undefined;
   targetSeat: number | null;
   mafia: boolean;
+  /** 탐정: 두 번째로 고른 자리와 같은 편 여부. */
+  second?: number | null;
+  same?: boolean;
 }): string {
   if (args.role === 'mafia') return '지목 완료';
+  if (args.role === 'detective') {
+    if (args.targetSeat == null || args.second == null) return '조사 결과 없음';
+    return `${args.targetSeat + 1}번·${args.second + 1}번 · ${args.same ? '같은 편' : '다른 편'}`;
+  }
   if (args.role === 'doctor') return '보호 완료';
-  if (args.role === 'citizen' || args.role === 'lawyer') return '의심 기록 완료';
+  if (args.role === 'citizen' || args.role === 'lawyer' || args.role === 'avenger') return '의심 기록 완료';
   if (args.role === 'police') {
     if (args.targetSeat == null) return '조사 결과 없음';
     return `${args.targetSeat + 1}번 · ${args.mafia ? '마피아' : '시민'}`;
@@ -141,6 +157,8 @@ export function nightCardOf(args: {
   role: RoleId | null | undefined;
   targetSeat: number | null;
   mafia: boolean;
+  second?: number | null;
+  same?: boolean;
 }): MorningCard {
   return {
     title: NIGHT_CARD_TITLE,

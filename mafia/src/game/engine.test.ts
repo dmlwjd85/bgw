@@ -117,6 +117,11 @@ function openVote(state: GameState, now: number): GameState {
 function closeVote(state: GameState, now: number, rng = zero): GameState {
   let next = skipPhase(state, now, rng);
   if (next.public.phase === 'reveal') next = skipPhase(next, now, rng);
+  // 3표 이상 동률이면 결선 투표가 열린다. 여기서는 아무도 다시 찍지 않은 채 닫는다(아무도 안 떠남).
+  if (next.public.phase === 'vote' && next.public.runoff) {
+    next = skipPhase(next, now, rng);
+    if (next.public.phase === 'reveal') next = skipPhase(next, now, rng);
+  }
   return next;
 }
 
@@ -417,7 +422,8 @@ describe('지령 판정', () => {
     nightMiss = closeVote(nightMiss, now);
     expect(nightMiss.secret.history.at(-1)?.success).toBe(false);
 
-    const deadline = (openVote(sample, now).secret.voteDeadline ?? now) as number;
+    // played()와 같은 상황(밤에 아무도 안 죽음)에서 마감을 잰다. 마지막 밤이면 투표 시간이 절반이 되기 때문.
+    const deadline = (openVote(resolveNight(begin(6, { mafia: 2, police: 0, doctor: 0 }, now), {}, now), now).secret.voteDeadline ?? now) as number;
     const late = deadline - 1_000;
     const early = deadline - 30_000;
     const voters = [mafia[0], mafia[1], town[1], town[2], town[3]];
@@ -552,6 +558,8 @@ describe('룰렛과 승리', () => {
       state = vote(state, town[3], town[0], now);
       const locked = skipPhase(state, now, high);
       state = skipPhase(locked, now, zero);
+      // 3:3 동률은 결선 투표로 간다. 아무도 다시 찍지 않으면 아무도 떠나지 않는다.
+      if (state.public.runoff) state = closeVote(state, now, zero);
     };
     split();
     expect(state.secret.failCount).toBe(1);
