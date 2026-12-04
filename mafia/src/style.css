@@ -914,7 +914,8 @@ img { max-width: 100%; }
   position: absolute;
   z-index: 6;
   left: 1.2%;
-  bottom: 15%;
+  /* 아래 자리 줄(초상화)을 가리지 않게 그 위에서 끝난다. */
+  bottom: 23%;
   width: 17.6%;
   display: grid;
   gap: 0.3rem;
@@ -2004,3 +2005,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 }
 .seat-card .gun-mark { position: absolute; top: -8px; left: -6px; }
 @media (prefers-reduced-motion: reduce) { .gun-mark { animation: none; } }
+/* 총은 초상화 위에 크게(자리 줄·사람 목록). */
+.chip, .survivors li { position: relative; }
+.chip .gun-mark { position: absolute; top: 14%; right: 6%; font-size: clamp(22px, 2.8cqw, 42px); }
+.survivors li .gun-mark { position: absolute; right: 3.4rem; top: 50%; transform: translateY(-50%); font-size: 1.2rem; animation: none; }
