@@ -1195,7 +1195,8 @@ function enterVote(state: GameState, now: number): GameState {
   // 아침 결과 문구가 표 공개 화면까지 남지 않게 한다.
   state.public.outcome = '';
   state.public.caption = state.public.lastStand ? '마지막 투표! 시간이 절반뿐입니다.' : '지목할 사람을 모두 함께 고르세요.';
-  state.public.subcaption = '누가 누구에게 표를 줬는지는 공개되지 않습니다.';
+  const alive = living(state).length;
+  state.public.subcaption = `살아 있는 ${alive}명 중 ${majorityNeed(alive)}표(50%) 이상 받은 사람이 끌려 나갑니다. 누가 누구에게 표를 줬는지는 비밀입니다.`;
   state.public.phaseDurationMs = Math.round(state.public.config.voteSeconds * 1000 * (state.public.lastStand ? 0.5 : 1));
   state.public.phaseEndsAt = now + state.public.phaseDurationMs;
   state.secret.voteDeadline = state.public.phaseEndsAt;
@@ -1435,7 +1436,7 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
     state.public.subcaption = '결선에서도 표가 갈려, 아무도 떠나지 않았습니다.';
   } else if (leaders.length === 1) {
     state.secret.lastExiled = -1;
-    state.public.subcaption = `${seatName(state, leaders[0].seat)} 님이 가장 많이(${max}표) 지목됐지만, 과반(${need}표)에 못 미쳐 아무도 떠나지 않았습니다.`;
+    state.public.subcaption = `${seatName(state, leaders[0].seat)} 님이 가장 많이(${max}표) 지목됐지만, 살아 있는 ${voters}명의 절반(${need}표)에 못 미쳐 아무도 떠나지 않았습니다.`;
   } else {
     state.secret.lastExiled = -1;
     state.public.subcaption = '표가 갈려, 아무도 떠나지 않았습니다.';
@@ -1855,13 +1856,14 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
           same: nightPick != null && nightPick2 != null ? sameTeam(state.secret.roles, nightPick, nightPick2) : false,
         })
       : null;
-  const pairRow =
-    role === 'detective' && state.public.phase !== 'night' && state.public.phase !== 'lobby'
-      ? [...(state.secret.pairChecks ?? [])].reverse().find((row) => row.seat === seat) ?? null
-      : null;
-  const pairCheck = pairRow
-    ? { a: pairRow.a, b: pairRow.b, aName: seatName(state, pairRow.a), bName: seatName(state, pairRow.b), same: pairRow.same, day: pairRow.day }
-    : null;
+  // 탐정 수첩: 지난 밤들의 조사 기록을 모두 본다(이번 밤 결과는 밤 카드에서).
+  const pairChecks =
+    role === 'detective' && state.public.phase !== 'lobby'
+      ? (state.secret.pairChecks ?? [])
+          .filter((row) => row.seat === seat)
+          .map((row) => ({ a: row.a, b: row.b, aName: seatName(state, row.a), bName: seatName(state, row.b), same: row.same, day: row.day }))
+      : [];
+  const pairCheck = state.public.phase !== 'night' ? pairChecks.at(-1) ?? null : null;
   const revenge = state.secret.revenge;
   const revengeAsk = !!revenge && revenge.seat === seat && revenge.target == null && !!state.public.revenge;
   const vote = state.secret.votes[seat];
@@ -1891,6 +1893,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     votedBy,
     pick2: alive ? nightPick2 : null,
     pairCheck,
+    pairChecks,
     godfather: role === 'mafia' && state.secret.godfather === seat && state.public.phase !== 'lobby',
     revengeAsk,
     seat,

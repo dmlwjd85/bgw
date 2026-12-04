@@ -1931,3 +1931,28 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 @media (prefers-reduced-motion: reduce) {
   .rv-title, .seat-card.is-runoff:not(.is-pick) { animation: none; }
 }
+
+/* ── 탐정 수첩(직업 카드) ── */
+.detective-notebook {
+  margin: 0.7rem 0 0.2rem; padding: 0.7rem 0.8rem 0.6rem; text-align: left;
+  background: #f3e6c4; color: #2b1d10;
+  box-shadow: 3px 0 0 #5a3a1c, -3px 0 0 #5a3a1c, 0 3px 0 #5a3a1c, 0 -3px 0 #5a3a1c, 0 7px 0 rgba(0, 0, 0, 0.35);
+  background-image: repeating-linear-gradient(transparent 0 1.9rem, rgba(90, 58, 28, 0.18) 1.9rem 2rem);
+}
+.detective-notebook p { margin: 0; }
+.nb-title { font-size: 1.15rem; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
+.nb-title small { font-size: 0.8rem; opacity: 0.7; }
+.nb-list { list-style: none; margin: 0.45rem 0; padding: 0; display: grid; gap: 0.4rem; }
+.nb-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; padding: 0.4rem 0.5rem; background: rgba(255, 255, 255, 0.55); }
+.nb-night { font-size: 0.78rem; opacity: 0.75; white-space: nowrap; }
+.nb-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: 1.02rem; font-weight: 700; }
+.nb-pair i { font-style: normal; font-size: 1.15rem; color: #7a5a2a; }
+.nb-who.is-gone { opacity: 0.55; text-decoration: line-through; }
+.nb-who small { font-weight: 400; font-size: 0.72rem; }
+.nb-verdict { padding: 0.15rem 0.45rem; font-size: 0.92rem; color: #fff; white-space: nowrap; }
+.nb-row.is-same .nb-verdict { background: #2f6b3a; }
+.nb-row.is-diff .nb-verdict { background: #a3261c; }
+.nb-row.is-diff { box-shadow: inset 4px 0 0 #a3261c; }
+.nb-row.is-same { box-shadow: inset 4px 0 0 #2f6b3a; }
+.nb-empty, .nb-hint { font-size: 0.82rem; opacity: 0.8; }
+.nb-hint { margin-top: 0.2rem; }

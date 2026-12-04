@@ -4,7 +4,7 @@ import {
   refreshRoster,
   SEAT_COUNT,
 } from '../game/engine';
-import type { BotLine, Dossier, GameState, GuessScorePublic, MorningCard, PrivateState, PublicState, SeatPublic, SecretState } from '../game/types';
+import type { BotLine, Dossier, GameState, GuessScorePublic, MorningCard, PairCheckView, PrivateState, PublicState, SeatPublic, SecretState } from '../game/types';
 import { padList } from './fb-clean';
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -171,6 +171,11 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
         ? { code: src.sayHint.code, to: src.sayHint.to, x: Number.isInteger(src.sayHint.x) ? src.sayHint.x : -1, ...(Number.isInteger(src.sayHint.y) ? { y: src.sayHint.y } : {}) }
         : null,
     pick2: Number.isInteger(src.pick2) ? (src.pick2 as number) : null,
+    pairChecks: Array.isArray(src.pairChecks) || (src.pairChecks && typeof src.pairChecks === 'object')
+      ? Object.values(src.pairChecks as unknown as Record<string, PairCheckView>)
+          .filter((row) => row && Number.isInteger(row.a) && Number.isInteger(row.b))
+          .map((row) => ({ a: row.a, b: row.b, aName: String(row.aName ?? ''), bName: String(row.bName ?? ''), same: row.same === true, day: Number(row.day) || 0 }))
+      : [],
     pairCheck:
       src.pairCheck && Number.isInteger(src.pairCheck.a) && Number.isInteger(src.pairCheck.b)
         ? { a: src.pairCheck.a, b: src.pairCheck.b, aName: String(src.pairCheck.aName ?? ''), bName: String(src.pairCheck.bName ?? ''), same: src.pairCheck.same === true, day: Number(src.pairCheck.day) || 0 }

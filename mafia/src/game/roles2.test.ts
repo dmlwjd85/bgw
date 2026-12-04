@@ -76,6 +76,24 @@ describe('탐정', () => {
     expect([check?.a, check?.b].sort()).toEqual([god, town[0]].sort());
   });
 
+  it('탐정 수첩에 밤마다 조사한 기록이 모두 남는다', () => {
+    let state = begin(9, { mafia: 2, police: 0, doctor: 0, detective: 1 });
+    const det = seatsOf(state, 'detective')[0];
+    const others = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => i !== det && state.secret.roles[i] !== 'mafia');
+    state = act(state, det, others[0]);
+    state = act(state, det, others[1]);
+    state = skipPhase(state, NOW, zero); // 아침/낮
+    while (state.public.phase !== 'night') state = skipPhase(state, NOW, zero);
+    expect(buildPrivate(state, det).pairChecks).toHaveLength(1);
+    state = act(state, det, others[2]);
+    state = act(state, det, others[3]);
+    state = skipPhase(state, NOW, zero);
+    const list = buildPrivate(state, det).pairChecks ?? [];
+    expect(list).toHaveLength(2);
+    expect(list[0].same).toBe(true);
+    expect(list[1].day).toBeGreaterThan(list[0].day);
+  });
+
   it('고른 사람을 다시 누르면 빠지고, 셋째를 누르면 가장 먼저 고른 사람이 빠진다', () => {
     let state = begin(7, { mafia: 2, police: 0, doctor: 0, detective: 1 });
     const det = seatsOf(state, 'detective')[0];
