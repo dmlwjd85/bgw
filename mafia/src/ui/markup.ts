@@ -125,7 +125,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     <p class="phase">${esc(phaseLabel(pub))}</p>
     <h2 class="caption">${esc(pub.caption)}</h2>
     ${pub.subcaption ? `<p class="sub">${esc(pub.subcaption)}</p>` : ''}
-    ${pub.outcome && pub.phase !== 'lobby' ? `<p class="outcome">${esc(pub.outcome)}</p>` : ''}
+    ${pub.outcome && pub.phase !== 'lobby' && pub.outcome !== pub.subcaption ? `<p class="outcome">${esc(pub.outcome)}</p>` : ''}
     ${clockHtml(pub, now)}
     ${nightCastHtml(pub)}
     ${voteCastHtml(pub)}
