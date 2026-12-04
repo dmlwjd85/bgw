@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LINES, PERSONAS, drawPool } from './bot-lines';
-import { addBot, botSeats, clearBots, personaOf, runBots } from './bots';
+import { addBot, BOT_NAMES, botSeats, clearBots, personaOf, runBots } from './bots';
 import { createRoom, joinSeat, setSeatReady, startGame, tick } from './engine';
 import type { BotLine, GameState } from './types';
 
@@ -58,7 +58,9 @@ describe('시험용 AI', () => {
     for (let i = 0; i < 3; i++) state = addBot(state).state;
     expect(botSeats(state)).toEqual([0, 1, 2]);
     expect(state.public.seats.slice(0, 3).every((s) => s.ready)).toBe(true);
-    expect(state.public.seats[0].name).toBe('AI 1');
+    expect(BOT_NAMES).toContain(state.public.seats[0].name);
+    expect(new Set(BOT_NAMES).size).toBe(50);
+    expect(new Set(state.public.seats.slice(0, 3).map((s) => s.name)).size).toBe(3);
     state = clearBots(state);
     expect(botSeats(state)).toEqual([]);
   });

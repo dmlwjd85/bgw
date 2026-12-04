@@ -45,15 +45,30 @@ export function botSeats(state: GameState): number[] {
 }
 
 /** 빈 자리 하나에 AI를 앉히고 바로 준비시킨다. 빈 자리가 없거나 게임 중이면 그대로. */
+/** AI 참가자 이름 50개. */
+export const BOT_NAMES = [
+  '잭', '마이크', '제니', '톰', '앨리스', '루시', '해리', '올리버', '에밀리', '소피아',
+  '노아', '리암', '엠마', '올리비아', '클로이', '맥스', '레오', '루카스', '미아', '엘라',
+  '그레이스', '헨리', '조지', '찰리', '데이지', '몰리', '폴', '샘', '벤', '케이트',
+  '애나', '릴리', '조이', '에이미', '닉', '토니', '빌리', '로즈', '헤일리', '이든',
+  '피터', '웬디', '테드', '줄리', '레이', '니나', '밥', '루비', '오스카', '펠릭스',
+] as const;
+
 export function addBot(state: GameState, rng: () => number = Math.random): { state: GameState; error?: string } {
   if (state.public.phase !== 'lobby') return { state, error: '대기실에서만 AI를 넣을 수 있습니다.' };
   const seat = state.public.seats.findIndex((item) => !item.joined);
   if (seat < 0 || seat >= SEAT_COUNT) return { state, error: '빈 자리가 없습니다.' };
-  const taken = new Set(botSeats(state).map((s) => state.public.seats[s].name));
-  let n = 1;
-  while (taken.has(`AI ${n}`)) n++;
+  // 이름은 잭·마이크·제니 같은 이름 50개 가운데 아직 아무도 안 쓰는 것을 무작위로.
+  const taken = new Set(state.public.seats.filter((row) => row.joined).map((row) => row.name));
+  const free = BOT_NAMES.filter((name) => !taken.has(name));
+  let name = free.length ? free[Math.floor(rng() * free.length)] : '';
+  if (!name) {
+    let n = 1;
+    while (taken.has(`AI ${n}`)) n++;
+    name = `AI ${n}`;
+  }
   const token = `${BOT_PREFIX}${seat}:${Math.floor(rng() * 1e9).toString(36)}`;
-  const joined = joinSeat(state, seat, token, `AI ${n}`);
+  const joined = joinSeat(state, seat, token, name);
   if (joined.error) return { state, error: joined.error };
   return { state: setSeatReady(joined.state, joined.seat, true).state };
 }
@@ -67,7 +82,7 @@ export function handOverToBot(state: GameState, seat: number): GameState {
   const next = structuredClone(state);
   next.seatTokens[seat] = `${BOT_PREFIX}${seat}:left`;
   const name = next.public.seats[seat].name;
-  next.public.seats[seat].name = name.startsWith('AI') ? name : `${name}(AI)`.slice(0, 8);
+  next.public.seats[seat].name = name.startsWith('AI') || (BOT_NAMES as readonly string[]).includes(name) ? name : `${name}(AI)`.slice(0, 8);
   return next;
 }
 

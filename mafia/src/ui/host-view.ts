@@ -92,6 +92,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 180);
   };
 
+  // 방장이 참가하는 폰의 대사창 아래 속도 버튼.
+  const onTalkSpeed = (event: Event) => host.setConfig({ talkSpeed: Number((event as CustomEvent<number>).detail) });
+  el.addEventListener('mafia-talk-speed', onTalkSpeed);
   const onClick = (event: Event) => {
     if (playerSlot?.contains(event.target as Node)) return;
     if (mode !== 'player') audio.unlock();
@@ -246,6 +249,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     window.clearInterval(clock);
     offVersion();
     el.removeEventListener('click', onClick);
+    el.removeEventListener('mafia-talk-speed', onTalkSpeed);
     el.removeEventListener('input', onInput);
     el.removeEventListener('keydown', onKey);
     el.removeEventListener('submit', preventSubmit);

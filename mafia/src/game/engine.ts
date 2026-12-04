@@ -45,6 +45,13 @@ import type {
 export const SEAT_COUNT = 15;
 /** 자리 그림: 도트 인물 초상화 30장(남녀 15장씩, 번갈아 번호를 매김). */
 export const ICON_COUNT = 30;
+/** 쓰지 않는 그림(요리사 7번과 거의 같은 제빵사 8번). 파일은 두되 고를 수 없다. */
+export const RETIRED_ICONS: ReadonlySet<number> = new Set([8]);
+/** 고를 수 있는 그림 번호들(29개). */
+export const USABLE_ICONS: readonly number[] = Array.from({ length: ICON_COUNT }, (_, i) => i + 1).filter((id) => !RETIRED_ICONS.has(id));
+export function iconUsable(icon: unknown): icon is number {
+  return Number.isInteger(icon) && (icon as number) >= 1 && (icon as number) <= ICON_COUNT && !RETIRED_ICONS.has(icon as number);
+}
 export const NAME_MAX = 8;
 export const MIN_PLAYERS = 4;
 /** 투표 기권. 비밀 표의 target으로만 쓰고, 공개 숫자에는 넣지 않는다. */
@@ -90,7 +97,7 @@ function fallbackSeat(index: number): PublicState['seats'][number] {
     name: defaultSeatName(index),
     joined: false,
     alive: false,
-    icon: index + 1,
+    icon: USABLE_ICONS[index % USABLE_ICONS.length],
     ready: false,
   };
 }
@@ -100,7 +107,7 @@ function normalizeSeat(row: Partial<SeatPublic> | null | undefined, index: numbe
     name: typeof row?.name === 'string' && row.name ? row.name : defaultSeatName(index),
     joined: row?.joined === true,
     alive: row?.alive === true,
-    icon: typeof row?.icon === 'number' && Number.isInteger(row.icon) ? row.icon : index + 1,
+    icon: typeof row?.icon === 'number' && Number.isInteger(row.icon) ? row.icon : USABLE_ICONS[index % USABLE_ICONS.length],
     ready: row?.ready === true,
     // 떠난 사람의 드러난 정체. 빠뜨리면 다음 틱에 지워져 화면과 AI 추리에서 사라진다.
     ...(row?.deadRole === 'mafia' || row?.deadRole === 'police' || row?.deadRole === 'doctor' || row?.deadRole === 'citizen' || row?.deadRole === 'lawyer' || row?.deadRole === 'detective' || row?.deadRole === 'avenger' ? { deadRole: row.deadRole } : {}),
@@ -285,8 +292,8 @@ export function validateSeatName(raw: string, seat: number): { name: string } | 
 
 export function effectiveIcon(seat: { icon?: number }, index: number): number {
   const icon = seat.icon;
-  if (Number.isInteger(icon) && (icon as number) >= 1 && (icon as number) <= ICON_COUNT) return icon as number;
-  return (index % ICON_COUNT) + 1;
+  if (iconUsable(icon)) return icon;
+  return USABLE_ICONS[index % USABLE_ICONS.length];
 }
 
 export function refreshRoster(state: GameState) {
@@ -446,7 +453,7 @@ function ensureIcons(state: GameState): GameState {
   let ok = true;
   for (let i = 0; i < SEAT_COUNT; i++) {
     const icon = state.public.seats[i].icon;
-    if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT || seen.has(icon)) {
+    if (!iconUsable(icon) || seen.has(icon)) {
       ok = false;
       break;
     }
@@ -457,9 +464,9 @@ function ensureIcons(state: GameState): GameState {
   const used = new Set<number>();
   for (let i = 0; i < SEAT_COUNT; i++) {
     let icon = next.public.seats[i].icon;
-    if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT || used.has(icon)) icon = (i % ICON_COUNT) + 1;
+    if (!iconUsable(icon) || used.has(icon)) icon = USABLE_ICONS[i % USABLE_ICONS.length];
     if (used.has(icon)) {
-      for (let n = 1; n <= ICON_COUNT; n++) {
+      for (const n of USABLE_ICONS) {
         if (!used.has(n)) {
           icon = n;
           break;
@@ -476,7 +483,7 @@ export function chooseSeatIcon(state: GameState, seat: number, icon: number): Ac
   const ready = ensureIcons(state);
   if (ready.public.phase !== 'lobby') return { state: ready, error: '대기실에서만 아이콘을 고를 수 있습니다.' };
   if (!Number.isInteger(seat) || seat < 0 || seat >= SEAT_COUNT) return { state: ready, error: '자리를 다시 고르세요.' };
-  if (!Number.isInteger(icon) || icon < 1 || icon > ICON_COUNT) return { state: ready, error: '아이콘을 다시 고르세요.' };
+  if (!iconUsable(icon)) return { state: ready, error: '아이콘을 다시 고르세요.' };
   const owner = ready.public.seats.findIndex((item, index) => index !== seat && item.icon === icon);
   if (owner >= 0 && ready.public.seats[owner].joined) return { state: ready, error: '다른 친구가 먼저 고른 아이콘입니다.' };
   if (ready.public.seats[seat].icon === icon) return { state: ready };
@@ -1861,6 +1868,9 @@ function advanceRoulette(state: GameState, now: number, rng: () => number): Game
     state.public.roulette = { step: 'shot', victim, count: state.public.roulette?.count ?? 1 };
     state.public.caption = '탕!';
     state.public.subcaption = victim != null ? `${seatName(state, victim)} 님이 쓰러졌습니다. 마피아였습니다.` : '';
+    // 연인이 있으면 슬픔에 함께 떠난다.
+    const grief = victim != null ? griefOf(state, victim) : null;
+    if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
     state.secret.beatAt = now + ROULETTE_SHOT_MS;
     refreshRoster(state);
     return state;
