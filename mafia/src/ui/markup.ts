@@ -201,8 +201,11 @@ export function settingsHtml(pub: PublicState): string {
     <label>투표(초) <input id="cfg-vote" data-cfg="vote" type="number" min="15" max="180" value="${config.voteSeconds}"></label>
     <div class="cfg-row" role="group" aria-label="특별 직업">
       <button type="button" data-act="cfg-lawyer" aria-pressed="${(config.lawyer ?? 0) > 0}" class="${(config.lawyer ?? 0) > 0 ? 'is-on' : ''}">변호사 ${(config.lawyer ?? 0) > 0 ? '있음' : '없음'}</button>
+      <button type="button" data-act="cfg-detective" aria-pressed="${(config.detective ?? 0) > 0}" class="${(config.detective ?? 0) > 0 ? 'is-on' : ''}">탐정 ${(config.detective ?? 0) > 0 ? '있음' : '없음'}</button>
+      <button type="button" data-act="cfg-avenger" aria-pressed="${(config.avenger ?? 0) > 0}" class="${(config.avenger ?? 0) > 0 ? 'is-on' : ''}">복수의 화신 ${(config.avenger ?? 0) > 0 ? '있음' : '없음'}</button>
       <button type="button" data-act="cfg-lovers" aria-pressed="${config.lovers === true}" class="${config.lovers ? 'is-on' : ''}">연인 ${config.lovers ? '있음' : '없음'}</button>
     </div>
+    <p class="quiet">대부는 마피아가 3명 이상이면 저절로 한 명 생깁니다(경찰 조사에 시민으로 나옴).</p>
     <div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
       <span>마피아 AI</span>
       ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}
@@ -215,19 +218,45 @@ export function settingsHtml(pub: PublicState): string {
 export function stageFrame(inner: string, pub: PublicState, now: number, dark: boolean): string {
   const gloom = tensionOf(pub, now);
   const key = sceneKey(pub);
-  return `<div class="stage scene-${key} ${dark ? 'is-dark' : ''} ${pub.roulette?.step === 'shot' ? 'is-shot' : ''}" data-scene="${key}" style="--gloom:${gloom.toFixed(3)}">
+  const daylight = pub.phase === 'day' || pub.phase === 'vote';
+  const last = pub.lastStand && daylight;
+  return `<div class="stage scene-${key} ${dark ? 'is-dark' : ''} ${pub.roulette?.step === 'shot' ? 'is-shot' : ''} ${last ? 'is-laststand' : ''}" data-scene="${key}" data-event="${daylight ? pub.event?.kind ?? '' : ''}" style="--gloom:${gloom.toFixed(3)}">
     ${backdropHtml(key)}
     <canvas class="rain" data-rain aria-hidden="true"></canvas>
     <div class="flash" data-flash></div>
     <div class="scan"></div>
     <div class="vignette"></div>
     <div class="scene-grid">${inner}</div>
+    ${daylight ? eventBadgeHtml(pub) : ''}
+    ${revengeStageHtml(pub, now)}
     ${botChatHtml(pub)}
     ${rosterHtml(pub)}
   </div>`;
 }
 
-const REPLAY_ICON: Record<string, string> = { death: '🔫', saved: '💉', exile: '⚖️', defense: '🛡️', grief: '💔', lie: '🎭', obj: '❗', fluster: '😰', breakdown: '🫥' };
+const REPLAY_ICON: Record<string, string> = { death: '🔫', saved: '💉', exile: '⚖️', defense: '🛡️', grief: '💔', lie: '🎭', obj: '❗', fluster: '😰', breakdown: '🫥', avenger: '🔥', revenge: '🗡️', runoff: '🔁' };
+
+export const EVENT_ICON: Record<string, string> = { calm: '🕯️', blackout: '🔌', storm: '⛈️', feast: '🍷' };
+
+/** 오늘의 저택 이벤트와 마지막 밤 카운트다운 표시. */
+export function eventBadgeHtml(pub: PublicState): string {
+  const rows: string[] = [];
+  if (pub.event && pub.event.kind !== 'calm') rows.push(`<p class="event-badge is-${pub.event.kind}"><i aria-hidden="true">${EVENT_ICON[pub.event.kind]}</i><b>${esc(pub.event.name)}</b><span>${esc(pub.event.text)}</span></p>`);
+  if (pub.lastStand) rows.push('<p class="event-badge is-laststand"><i aria-hidden="true">💓</i><b>마지막 밤 카운트다운</b><span>시민이 한 명만 더 줄면 마피아가 이길 수 있습니다. 투표 시간 절반!</span></p>');
+  return rows.length ? `<div class="event-badges" data-event-badges>${rows.join('')}</div>` : '';
+}
+
+/** 복수의 화신이 고르는 3초(교실 화면). */
+export function revengeStageHtml(pub: PublicState, now: number): string {
+  const r = pub.revenge;
+  if (!r || r.endsAt <= 0) return '';
+  const left = Math.max(0, Math.ceil((r.endsAt - now) / 1000));
+  return `<div class="revenge-stage" data-revenge role="alert">
+    <p class="rv-title">🔥 복수의 화신</p>
+    <p class="rv-name">${esc(pub.seats[r.seat]?.name ?? '')} 님이 쓰러지며 길동무를 고릅니다…</p>
+    <p class="rv-clock"><b data-clock-revenge>${left}</b></p>
+  </div>`;
+}
 
 /** 결과 화면 되감기: 날짜별 결정적 장면. 진짜 직업과 거짓말의 진실을 함께 보여 준다. */
 export function replayHtml(pub: PublicState): string {

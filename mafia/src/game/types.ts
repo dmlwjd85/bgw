@@ -57,6 +57,19 @@ export interface RoomConfig {
   lawyer?: number;
   /** 연인 두 명을 넣을지. */
   lovers?: boolean;
+  /** 탐정 수(0 또는 1). */
+  detective?: number;
+  /** 복수의 화신 수(0 또는 1). */
+  avenger?: number;
+}
+
+/** 저택 이벤트(둘째 날부터 낮마다 하나). */
+export type MansionEventKind = 'calm' | 'blackout' | 'storm' | 'feast';
+
+export interface MansionEvent {
+  kind: MansionEventKind;
+  name: string;
+  text: string;
 }
 
 export interface VoteCount {
@@ -133,6 +146,14 @@ export interface PublicState {
   defense?: { target: number; endsAt: number } | null;
   /** 결과 화면 되감기: 판의 결정적 장면들. */
   replay?: ReplayRow[] | null;
+  /** 복수의 화신이 고르는 3초. 끝나면 victim에 결과가 남는다(-1: 아무도 못 데려감). */
+  revenge?: { seat: number; endsAt: number; victim?: number | null } | null;
+  /** 결선 투표 후보(3표 이상 동률일 때). */
+  runoff?: { cands: number[]; votes: number } | null;
+  /** 마지막 밤 카운트다운: 마피아가 승리 한 발짝 앞. */
+  lastStand?: boolean;
+  /** 오늘의 저택 이벤트. */
+  event?: MansionEvent | null;
   /** 밤: 마피아가 고르기를 마쳤다. 발소리가 멎고, 3초 뒤 밤이 끝난다. */
   nightHush?: boolean;
   revealShown: number;
@@ -222,7 +243,7 @@ export interface NightLogEntry {
   day: number;
   actor: number;
   role: RoleId;
-  action: '지목' | '보호' | '조사' | '의심';
+  action: '지목' | '보호' | '조사' | '의심' | '대조';
   target: number;
   note: string;
 }
@@ -230,6 +251,14 @@ export interface NightLogEntry {
 export interface VoteBallot {
   target: number;
   at: number;
+}
+
+export interface PairCheck {
+  seat: number;
+  a: number;
+  b: number;
+  same: boolean;
+  day: number;
 }
 
 export interface Investigation {
@@ -284,6 +313,16 @@ export interface SecretState {
   defense?: { target: number; saved: boolean | null } | null;
   /** 되감기용 장면 기록. */
   highlights?: ReplayRow[];
+  /** 탐정이 두 번째로 고른 자리(첫 번째는 picks). */
+  pick2?: (number | null)[];
+  /** 탐정 조사 기록. */
+  pairChecks?: PairCheck[];
+  /** 대부 자리(마피아가 3명 이상일 때 한 명). 경찰 조사에 시민으로 나온다. */
+  godfather?: number | null;
+  /** 진행 중인 복수. from: 밤에 죽었는지, 낮 투표로 떠났는지. target: 고른 자리(아직이면 null). */
+  revenge?: { seat: number; from: 'night' | 'day'; target: number | null } | null;
+  /** 복수를 이미 썼는지. */
+  revengeUsed?: boolean;
   /** 가장 최근 투표의 표. targets[자리] = 찍은 자리(-1 기권, -2 안 냄). 본인을 찍은 사람만 본인에게 알린다. */
   lastBallots?: { day: number; targets: number[] } | null;
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
@@ -309,6 +348,8 @@ export interface FellowView {
   name: string;
   icon: number;
   pick: number | null;
+  /** 대부인지(같은 편 마피아에게만 보인다). */
+  godfather?: boolean;
 }
 
 export interface InvestigationView {
@@ -378,6 +419,14 @@ export interface PrivateState {
   lawyer?: { used: boolean; ask: { target: number; name: string } | null } | null;
   /** 지난 투표에서 나를 찍은 사람들(나만 본다). */
   votedBy?: { day: number; names: string[] } | null;
+  /** 탐정이 두 번째로 고른 자리. */
+  pick2?: number | null;
+  /** 탐정의 가장 최근 조사 결과(밤에는 숨긴다). */
+  pairCheck?: { a: number; b: number; aName: string; bName: string; same: boolean; day: number } | null;
+  /** 내가 대부인지. */
+  godfather?: boolean;
+  /** 복수의 화신: 지금 데려갈 사람을 골라야 하는지. */
+  revengeAsk?: boolean;
 }
 
 export interface MafiaBoard {

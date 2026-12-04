@@ -10,6 +10,7 @@ import {
   NIGHT_CONFIRM_TARGET,
   policeInvestigations,
   resolveMafiaTarget,
+  sameTeam,
 } from './night';
 import { recommendRoles, roleName, type RoleId } from './roles';
 import {
@@ -38,6 +39,7 @@ import type {
   VoteBallot,
   VoteCount,
   ReplayRow,
+  MansionEvent,
 } from './types';
 
 export const SEAT_COUNT = 15;
@@ -57,6 +59,7 @@ export const LIMITS = {
 
 const REVEAL_MS = 800;
 const REVEAL_HOLD_MS = 1500;
+const BLACKOUT_REVEAL_MS = 2200;
 const ROULETTE_SPIN_MS = 5200;
 const ROULETTE_SHOT_MS = 700;
 const ROULETTE_DARK_MS = 1300;
@@ -101,7 +104,7 @@ function normalizeSeat(row: Partial<SeatPublic> | null | undefined, index: numbe
     icon: typeof row?.icon === 'number' && Number.isInteger(row.icon) ? row.icon : index + 1,
     ready: row?.ready === true,
     // 떠난 사람의 드러난 정체. 빠뜨리면 다음 틱에 지워져 화면과 AI 추리에서 사라진다.
-    ...(row?.deadRole === 'mafia' || row?.deadRole === 'police' || row?.deadRole === 'doctor' || row?.deadRole === 'citizen' || row?.deadRole === 'lawyer' ? { deadRole: row.deadRole } : {}),
+    ...(row?.deadRole === 'mafia' || row?.deadRole === 'police' || row?.deadRole === 'doctor' || row?.deadRole === 'citizen' || row?.deadRole === 'lawyer' || row?.deadRole === 'detective' || row?.deadRole === 'avenger' ? { deadRole: row.deadRole } : {}),
   };
 }
 
@@ -136,6 +139,9 @@ export function hydrateGameState(state: GameState): GameState {
   if (secret.highlights !== undefined) secret.highlights = asHistory(secret.highlights, []);
   if (secret.lovers) secret.lovers = asHistory<number>(secret.lovers, []);
   if (secret.quiet) secret.quiet = padList(secret.quiet, SEAT_COUNT, 0);
+  if (secret.pick2 !== undefined) secret.pick2 = padList(secret.pick2 ?? [], SEAT_COUNT, null);
+  if (secret.pairChecks !== undefined) secret.pairChecks = asHistory(secret.pairChecks, []);
+  if (state.public.runoff) state.public.runoff.cands = asHistory<number>(state.public.runoff.cands, []);
   if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
   if (state.public.replay) state.public.replay = asHistory(state.public.replay, []);
   if (state.public.exiledTown) state.public.exiledTown = asHistory<number>(state.public.exiledTown, []);
@@ -356,7 +362,13 @@ export interface ConfigPatch {
   difficulty?: 'easy' | 'normal' | 'hard';
   lawyer?: number;
   lovers?: boolean;
+  detective?: number;
+  avenger?: number;
 }
+
+/** 복수의 화신이 고르는 시간(ms). 화면에는 3초로 보이고, 전송이 늦을 것을 생각해 조금 더 기다린다. */
+export const REVENGE_MS = 3000;
+export const REVENGE_GRACE_MS = 900;
 
 /** 최후의 변론을 고민하는 시간(ms). */
 export const DEFENSE_MS = 10000;
@@ -395,6 +407,8 @@ export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   if (patch.difficulty != null) config.difficulty = patch.difficulty === 'easy' || patch.difficulty === 'hard' ? patch.difficulty : 'normal';
   if (patch.lawyer != null) config.lawyer = patch.lawyer ? 1 : 0;
   if (patch.lovers != null) config.lovers = patch.lovers === true;
+  if (patch.detective != null) config.detective = patch.detective ? 1 : 0;
+  if (patch.avenger != null) config.avenger = patch.avenger ? 1 : 0;
   if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
   if (patch.nightStepSeconds != null) {
     config.nightStepSeconds = clampInt(patch.nightStepSeconds, LIMITS.night.min, LIMITS.night.max, config.nightStepSeconds);
@@ -664,7 +678,26 @@ export function startGame(state: GameState, rng: () => number, now: number, star
     next.secret.roles[seat] = 'lawyer';
     pool = pool.filter((s) => s !== seat);
   }
+  // 탐정·복수의 화신도 시민 자리에서 한 명씩.
+  for (const special of ['detective', 'avenger'] as const) {
+    if ((next.public.config[special] ?? 0) > 0 && pool.length >= 2) {
+      const seat = shuffle(pool, rng)[0];
+      next.secret.roles[seat] = special;
+      pool = pool.filter((s) => s !== seat);
+    }
+  }
   for (const seat of pool) next.secret.roles[seat] = 'citizen';
+  // 대부: 마피아가 3명 이상이면 그중 한 명. 경찰 조사에 시민으로 나온다(탐정은 속이지 못한다).
+  const mafiaSeats = joined.filter((seat) => next.secret.roles[seat] === 'mafia');
+  next.secret.godfather = mafiaSeats.length >= 3 ? shuffle(mafiaSeats, rng)[0] : null;
+  next.secret.pick2 = Array(SEAT_COUNT).fill(null);
+  next.secret.pairChecks = [];
+  next.secret.revenge = null;
+  next.secret.revengeUsed = false;
+  next.public.revenge = null;
+  next.public.runoff = null;
+  next.public.lastStand = false;
+  next.public.event = null;
   // 연인: 누구든 둘(마피아와 시민이 사랑에 빠질 수도 있다). 한 명이 떠나면 다른 한 명도 슬픔을 못 이기고 떠난다.
   // 편은 그대로다. 마피아 연인은 자기 편을 위해 싸우지만, 연인을 잃으면 함께 떠난다.
   next.secret.lovers = next.public.config.lovers && joined.length >= 6 ? shuffle(joined, rng).slice(0, 2) : null;
@@ -747,6 +780,9 @@ function beginNight(state: GameState, now: number) {
   state.secret.beatAt = null;
   state.secret.acks = Array(SEAT_COUNT).fill(null);
   state.secret.picks = Array(SEAT_COUNT).fill(null);
+  state.secret.pick2 = Array(SEAT_COUNT).fill(null);
+  state.public.lastStand = false;
+  state.public.event = null;
   clearSuspects(state);
   clearNextReady(state);
 }
@@ -761,6 +797,7 @@ function upsertLog(state: GameState, entry: NightLogEntry) {
 
 export function applyPlayerAction(state: GameState, action: PlayerAction, now: number): ActionResult {
   hydrateGameState(state);
+  if (state.secret.revenge && state.secret.revenge.seat === action.seat) return applyRevenge(state, action.seat, action.target, now);
   if (action.type === 'night') return applyNight(state, action.seat, action.target, now);
   return applyVote(state, action.seat, action.target, now);
 }
@@ -772,6 +809,7 @@ function applyNight(state: GameState, seat: number, target: number, now: number)
   if (state.secret.acks[seat] != null) return { state, error: '이미 확인했습니다.' };
   if (target === NIGHT_CONFIRM_TARGET) {
     if (state.secret.picks[seat] == null) return { state, error: '먼저 고르세요.' };
+    if (role === 'detective' && state.secret.pick2?.[seat] == null) return { state, error: '두 사람을 고르세요.' };
     const next = clone(state);
     next.secret.acks[seat] = now;
     refreshNightCast(next);
@@ -781,6 +819,24 @@ function applyNight(state: GameState, seat: number, target: number, now: number)
   // 의사는 어젯밤 지킨 사람을 이틀 연속 지킬 수 없다. 조용히 무효로 두지 않고 바로 알린다.
   if (role === 'doctor' && state.secret.doctorLast[seat] === target) {
     return { state, error: '어젯밤 지킨 사람은 이번 밤에 지킬 수 없어요. 다른 사람을 고르세요.' };
+  }
+  if (role === 'detective') {
+    if (target === seat) return { state, error: '탐정은 자기 자신을 고를 수 없어요.' };
+    // 두 사람을 차례로 고른다. 고른 사람을 다시 누르면 빠지고, 셋째를 누르면 가장 먼저 고른 사람이 빠진다.
+    const next = clone(state);
+    const second = (next.secret.pick2 ??= Array(SEAT_COUNT).fill(null));
+    const first = next.secret.picks[seat];
+    if (target === first) {
+      next.secret.picks[seat] = second[seat];
+      second[seat] = null;
+    } else if (target === second[seat]) second[seat] = null;
+    else if (first == null) next.secret.picks[seat] = target;
+    else if (second[seat] == null) second[seat] = target;
+    else {
+      next.secret.picks[seat] = second[seat];
+      second[seat] = target;
+    }
+    return { state: next };
   }
   // 자리 격자를 직업마다 다르게 막지 않는다. 자기 자신·어제 지킨 사람은 밤이 끝날 때 무시한다.
   const next = clone(state);
@@ -800,6 +856,8 @@ function applyVote(state: GameState, seat: number, target: number, now: number):
     return { state: next };
   }
   if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구에게는 투표할 수 없습니다.' };
+  const runoff = state.public.runoff;
+  if (runoff && !runoff.cands.includes(target)) return { state, error: '결선 투표에서는 후보에게만 투표할 수 있어요.' };
   const next = clone(state);
   next.secret.votes[seat] = { target, at: now };
   refreshVoteCast(next);
@@ -846,7 +904,7 @@ export const NIGHT_HUSH_MS = 3000;
 function rolesConfirmed(state: GameState): boolean {
   const seats = living(state).filter((seat) => {
     const role = state.secret.roles[seat];
-    return role === 'mafia' || role === 'police' || role === 'doctor';
+    return role === 'mafia' || role === 'police' || role === 'doctor' || role === 'detective';
   });
   return seats.length > 0 && seats.every((seat) => state.secret.acks[seat] != null);
 }
@@ -855,6 +913,12 @@ function rolesConfirmed(state: GameState): boolean {
  * 밤을 닫을 때가 되었는지: 살아 있는 마피아·경찰·의사가 모두 확인했을 때(시민은 기다리지 않는다).
  * 닫기로 하면 발소리가 멎고(nightHush) 3초 뒤에 밤이 끝난다.
  */
+/** 아직 복수를 쓰지 않은 복수의 화신이 살아 있는지. */
+function avengerAlive(state: GameState): boolean {
+  if (state.secret.revengeUsed) return false;
+  return living(state).some((seat) => state.secret.roles[seat] === 'avenger');
+}
+
 function shouldHushNight(state: GameState): boolean {
   const pub = state.public;
   if (pub.phase !== 'night' || pub.nightHush) return false;
@@ -880,6 +944,11 @@ function due(state: GameState, now: number): boolean {
 export function tick(state: GameState, now: number, rng: () => number): GameState {
   hydrateGameState(state);
   let current = state;
+  if (shouldHushNight(current) && avengerAlive(current)) {
+    // 마피아가 고르기를 마친 순간 판가름을 낸다. 복수의 화신이 당했으면 3초 정적을 기다리지 않고 바로 복수 3초를 연다.
+    const trial = advanceNight(clone(current), now, rng);
+    if (trial.secret.revenge) return trial;
+  }
   if (shouldHushNight(current)) {
     current = clone(current);
     current.public.nightHush = true;
@@ -926,7 +995,17 @@ function advance(state: GameState, now: number, rng: () => number): GameState {
  * 밤사이 일어난 일은 폰마다 팝업으로 띄운다(morningText·개인 아침 카드).
  */
 function advanceNight(state: GameState, now: number, rng: () => number): GameState {
-  resolveNight(state, rng);
+  if (state.secret.revenge) {
+    // 밤에 쓰러진 복수의 화신이 고르기를 마쳤다(또는 3초가 지났다).
+    const line = closeRevenge(state);
+    state.public.morningText = `${state.public.morningText} ${line}`.trim();
+    state.public.outcome = state.public.morningText;
+    state.secret.pendingWin = evaluateWinner(state);
+    refreshRoster(state);
+  } else {
+    resolveNight(state, rng);
+    if (openRevenge(state, now, 'night')) return state;
+  }
   if (state.secret.pendingWin) return enterEnded(state, state.secret.pendingWin, now);
   settleNightOrder(state, rng);
   enterDay(state, now);
@@ -946,7 +1025,20 @@ function resolveNight(state: GameState, rng: () => number) {
   const chosen = resolveMafiaTarget(state.secret.picks, mafiaSeats, alive, rng);
   state.secret.resolvedTarget = chosen;
   const saved = doctorSavedTarget(state.secret.picks, doctorSeats, state.secret.doctorLast, chosen, alive);
-  const found = policeInvestigations(state.secret.picks, policeSeats, state.secret.roles, alive, state.public.day);
+  const found = policeInvestigations(state.secret.picks, policeSeats, state.secret.roles, alive, state.public.day, state.secret.godfather ?? null);
+  // 탐정: 두 사람이 같은 편인지. 대부도 진짜 편으로 나온다.
+  for (const seat of living(state)) {
+    if (state.secret.roles[seat] !== 'detective') continue;
+    const a = state.secret.picks[seat];
+    const b = state.secret.pick2?.[seat];
+    if (a == null || b == null || a === b || !alive.has(a) || !alive.has(b) || a === seat || b === seat) continue;
+    const checks = (state.secret.pairChecks ??= []);
+    const row = { seat, a, b, same: sameTeam(state.secret.roles, a, b), day: state.public.day };
+    const index = checks.findIndex((item) => item.seat === seat && item.day === row.day);
+    if (index >= 0) checks[index] = row;
+    else checks.push(row);
+    upsertLog(state, { day: state.public.day, actor: seat, role: 'detective', action: '대조', target: a, note: `${seatName(state, b)} 님과 ${row.same ? '같은 편' : '다른 편'}` });
+  }
   for (const row of found) {
     const index = state.secret.investigations.findIndex((item) => item.seat === row.seat && item.day === row.day);
     if (index >= 0) state.secret.investigations[index] = row;
@@ -1004,14 +1096,17 @@ function writeNightLogs(state: GameState, alive: ReadonlySet<number>) {
     } else if (role === 'police') {
       if (target === seat) continue;
       const mafia = state.secret.roles[target] === 'mafia';
+      const fooled = mafia && state.secret.godfather === target;
       upsertLog(state, {
         day: state.public.day,
         actor: seat,
         role,
         action: '조사',
         target,
-        note: mafia ? '마피아' : '마피아 아님',
+        note: fooled ? '마피아 아님(대부에게 속음)' : mafia ? '마피아' : '마피아 아님',
       });
+    } else if (role === 'detective') {
+      continue;
     } else {
       upsertLog(state, { day: state.public.day, actor: seat, role, action: '의심', target, note: '' });
     }
@@ -1029,7 +1124,15 @@ function enterDay(state: GameState, now: number): GameState {
   state.public.nightStep = null;
   state.public.caption = '낮이 되었습니다. 서로 이야기하세요.';
   state.public.subcaption = DAY_SUBCAPTION;
-  state.public.phaseDurationMs = state.public.config.daySeconds * 1000;
+  state.public.revenge = null;
+  state.public.runoff = null;
+  state.public.event = pickEvent(state);
+  state.public.lastStand = isLastStand(state);
+  const event = state.public.event;
+  if (event && event.kind !== 'calm') state.public.subcaption = `${event.name} — ${event.text}`;
+  if (state.public.lastStand) state.public.subcaption = `마지막 밤이 다가옵니다! 이번 투표를 틀리면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.${event && event.kind !== 'calm' ? ` (${event.name})` : ''}`;
+  const dayScale = event?.kind === 'storm' ? STORM_DAY_SCALE : event?.kind === 'feast' ? FEAST_DAY_SCALE : 1;
+  state.public.phaseDurationMs = Math.round(state.public.config.daySeconds * 1000 * dayScale);
   state.public.phaseEndsAt = now + state.public.phaseDurationMs;
   state.public.voteCounts = null;
   state.public.revealShown = 0;
@@ -1041,13 +1144,59 @@ function enterDay(state: GameState, now: number): GameState {
   return state;
 }
 
+/** 폭풍: 토론 시간이 줄어든다. 만찬: 조금 길어지는 대신 모두 한 번은 말해야 한다. */
+export const STORM_DAY_SCALE = 0.6;
+export const FEAST_DAY_SCALE = 1.3;
+/** 만찬에서 한마디도 안 한 사람의 신뢰도 감점. */
+export const FEAST_SILENT_PENALTY = 10;
+
+export const MANSION_EVENTS: Record<MansionEvent['kind'], MansionEvent> = {
+  calm: { kind: 'calm', name: '고요한 낮', text: '오늘은 별일 없이 조용합니다.' },
+  blackout: { kind: 'blackout', name: '정전', text: '저택의 불이 꺼졌습니다! 오늘 투표는 하나씩 열리지 않고 결과만 한꺼번에 보입니다.' },
+  storm: { kind: 'storm', name: '폭풍', text: '폭풍이 몰아칩니다! 오늘은 토론 시간이 짧습니다.' },
+  feast: { kind: 'feast', name: '만찬', text: '만찬이 열렸습니다! 모두 한 번은 말해야 합니다. 한마디도 안 하면 신뢰도가 깎입니다.' },
+};
+
+/** 둘째 날부터 낮마다 저택 이벤트 하나. 판마다 다른 값(flavor)과 날짜로 고른다. */
+function pickEvent(state: GameState): MansionEvent | null {
+  const day = state.public.day;
+  if (day < 2) return null;
+  const seed = ((state.secret.flavor ?? 0) + day * 2654435761) >>> 0;
+  const roll = ((seed ^ (seed >>> 13)) * 1103515245 + 12345) >>> 0;
+  const r = (roll % 1000) / 1000;
+  const kind: MansionEvent['kind'] = r < 0.4 ? 'calm' : r < 0.6 ? 'blackout' : r < 0.8 ? 'storm' : 'feast';
+  return { ...MANSION_EVENTS[kind] };
+}
+
+/** 마지막 밤 카운트다운: 시민이 한 명만 더 줄면 마피아가 수에서 따라잡는다. */
+export function isLastStand(state: GameState): boolean {
+  const mafia = livingMafia(state).length;
+  const others = living(state).length - mafia;
+  return mafia > 0 && mafia < others && mafia >= others - 1;
+}
+
+/** 만찬: 낮 동안 한마디도 안 한 사람(사람 참가자)은 신뢰도가 깎인다. */
+function feastCheck(state: GameState) {
+  const key = `day:${state.public.day}`;
+  const spoke = new Set((state.public.botTalk ?? []).filter((line) => line.key === key).map((line) => line.seat));
+  const trust = [...(state.public.trust ?? Array(SEAT_COUNT).fill(TRUST_START))];
+  let changed = false;
+  for (const seat of living(state)) {
+    if (spoke.has(seat) || (state.seatTokens[seat] ?? '').startsWith('ai:')) continue;
+    trust[seat] = Math.max(0, (trust[seat] ?? TRUST_START) - FEAST_SILENT_PENALTY);
+    changed = true;
+  }
+  if (changed) state.public.trust = trust;
+}
+
 function enterVote(state: GameState, now: number): GameState {
+  if (state.public.phase === 'day' && state.public.event?.kind === 'feast') feastCheck(state);
   state.public.phase = 'vote';
   // 아침 결과 문구가 표 공개 화면까지 남지 않게 한다.
   state.public.outcome = '';
-  state.public.caption = '지목할 사람을 모두 함께 고르세요.';
+  state.public.caption = state.public.lastStand ? '마지막 투표! 시간이 절반뿐입니다.' : '지목할 사람을 모두 함께 고르세요.';
   state.public.subcaption = '누가 누구에게 표를 줬는지는 공개되지 않습니다.';
-  state.public.phaseDurationMs = state.public.config.voteSeconds * 1000;
+  state.public.phaseDurationMs = Math.round(state.public.config.voteSeconds * 1000 * (state.public.lastStand ? 0.5 : 1));
   state.public.phaseEndsAt = now + state.public.phaseDurationMs;
   state.secret.voteDeadline = state.public.phaseEndsAt;
   state.secret.votes = Array(SEAT_COUNT).fill(null);
@@ -1077,11 +1226,27 @@ function lockVotes(state: GameState, now: number, rng: () => number): GameState 
   state.public.caption = state.secret.ballots.length ? '표가 하나씩 드러납니다…' : '던져진 표가 없습니다.';
   state.public.subcaption = '숫자만 보입니다.';
   if (state.secret.ballots.length === 0) return finishDay(state, now, rng);
+  if (state.public.event?.kind === 'blackout') {
+    // 정전: 표를 하나씩 열지 않고, 불이 들어오면 결과가 한꺼번에 보인다.
+    state.secret.revealShown = state.secret.ballots.length;
+    state.public.revealShown = state.secret.ballots.length;
+    state.public.voteCounts = countsFrom(state.secret.ballots);
+    state.secret.revealDone = true;
+    state.secret.beatAt = now + BLACKOUT_REVEAL_MS;
+    state.public.caption = '정전! 불이 들어오자 표가 한꺼번에 드러났습니다.';
+    return state;
+  }
   state.secret.beatAt = now + REVEAL_MS;
   return state;
 }
 
 function advanceReveal(state: GameState, now: number, rng: () => number): GameState {
+  if (state.secret.revenge) {
+    const line = closeRevenge(state);
+    state.public.subcaption = `${state.public.outcome} ${line}`.trim();
+    state.public.outcome = state.public.subcaption;
+    return afterDay(state, now, rng);
+  }
   if (state.secret.defense && state.secret.defense.saved === null) state.secret.defense.saved = false;
   if (state.secret.revealDone) return finishDay(state, now, rng);
   const total = state.secret.ballots.length;
@@ -1122,6 +1287,7 @@ function countsFrom(targets: number[]): VoteCount[] {
 }
 
 function fastReveal(state: GameState, now: number, rng: () => number): GameState {
+  if (state.secret.revenge) return advanceReveal(clone(state), now, rng);
   const next = clone(state);
   next.public.voteCounts = countsFrom(next.secret.ballots);
   next.public.revealShown = next.secret.ballots.length;
@@ -1217,10 +1383,15 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   );
   const max = counts.reduce((best, row) => Math.max(best, row.count), 0);
   const leaders = counts.filter((row) => row.count === max && max > 0);
+  const runoff = state.public.runoff ?? null;
   // 살아 있는 사람의 절반 이상(50%)이 한 사람을 찍어야 끌려 나간다. 기권·무투표는 반대로 친다.
+  // 결선 투표에서는 가장 많이 받은 한 사람이 떠난다(다시 동률이면 아무도 안 떠난다).
   const voters = living(state).length;
   const need = majorityNeed(voters);
-  const passed = leaders.length === 1 && max >= need;
+  const passed = runoff ? leaders.length === 1 : leaders.length === 1 && max >= need;
+  if (!runoff && !passed && leaders.length >= 2 && max >= RUNOFF_MIN_VOTES) {
+    return beginRunoff(state, now, leaders.map((row) => row.seat), max, counts);
+  }
   if (passed && defenseOpen(state, leaders[0].seat)) {
     // 최후의 변론: 변호사가 고민하는 동안 잠깐 멈춘다. 누가 변호사인지는 밝히지 않는다.
     const seat = leaders[0].seat;
@@ -1232,6 +1403,7 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
     state.secret.beatAt = now + DEFENSE_MS;
     return state;
   }
+  state.public.runoff = null;
   const defended = state.secret.defense;
   state.secret.defense = null;
   state.public.defense = null;
@@ -1251,13 +1423,16 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
     markDead(state, seat, !wasMafia);
     state.secret.lastExiled = seat;
     if (!wasMafia) state.public.exiledTown = [...(state.public.exiledTown ?? []), seat];
-    highlight(state, { day: state.public.day, kind: 'exile', seat, text: `${seatName(state, seat)} 님이 투표로 추방되었습니다.` });
+    highlight(state, { day: state.public.day, kind: 'exile', seat, text: `${seatName(state, seat)} 님이 ${runoff ? '결선 투표로' : '투표로'} 추방되었습니다.` });
     const grief = griefOf(state, seat);
     const left = living(state).filter((s) => state.secret.roles[s] === 'mafia').length;
     state.public.subcaption = wasMafia
       ? `마피아 색출에 성공했습니다! ${seatName(state, seat)} 님은 마피아였습니다. 남은 마피아는 ${left}명입니다.`
       : `${seatName(state, seat)} 님이 추방당해 사망했습니다. 마피아는 아니었습니다.`;
     if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
+  } else if (runoff) {
+    state.secret.lastExiled = -1;
+    state.public.subcaption = '결선에서도 표가 갈려, 아무도 떠나지 않았습니다.';
   } else if (leaders.length === 1) {
     state.secret.lastExiled = -1;
     state.public.subcaption = `${seatName(state, leaders[0].seat)} 님이 가장 많이(${max}표) 지목됐지만, 과반(${need}표)에 못 미쳐 아무도 떠나지 않았습니다.`;
@@ -1269,10 +1444,97 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   state.public.voteCounts = counts;
   state.public.caption = '낮이 저물었습니다.';
   refreshRoster(state);
+  if (openRevenge(state, now, 'day')) return state;
+  return afterDay(state, now, rng);
+}
+
+/** 낮 투표의 뒷정리: 승패를 보고, 룰렛이나 다음 밤으로 간다. */
+function afterDay(state: GameState, now: number, rng: () => number): GameState {
   const win = evaluateWinner(state);
   if (win) return enterEnded(state, win, now);
   if (shouldRoulette(state)) return beginRoulette(state, now, rng);
   return openNextNight(state, now, rng);
+}
+
+/** 1등이 이만큼 이상의 표로 동률이면 결선 투표를 한다. */
+export const RUNOFF_MIN_VOTES = 3;
+
+function beginRunoff(state: GameState, now: number, cands: number[], max: number, _counts: VoteCount[]): GameState {
+  const names = cands.map((seat) => `${seatName(state, seat)} 님`).join(', ');
+  enterVote(state, now);
+  state.public.runoff = { cands, votes: max };
+  const ms = Math.max(15000, Math.round(state.public.phaseDurationMs * 0.6));
+  state.public.phaseDurationMs = ms;
+  state.public.phaseEndsAt = now + ms;
+  state.secret.voteDeadline = state.public.phaseEndsAt;
+  state.public.caption = '결선 투표!';
+  state.public.subcaption = `${names}이 ${max}표씩 동률입니다. 이 중에서 한 명을 다시 고르세요. 가장 많이 받은 사람이 떠납니다.`;
+  state.public.outcome = state.public.subcaption;
+  highlight(state, { day: state.public.day, kind: 'runoff', seat: cands[0], text: `${names}이 ${max}표씩 동률이 되어 결선 투표가 열렸습니다.` });
+  return state;
+}
+
+/** 복수의 화신이 방금 쓰러졌으면 3초를 연다. 열었으면 true. */
+function openRevenge(state: GameState, now: number, from: 'night' | 'day'): boolean {
+  if (state.secret.revengeUsed || state.secret.revenge) return false;
+  const seat = state.secret.roles.findIndex((role, i) => role === 'avenger' && state.public.seats[i]?.joined && !state.public.seats[i]?.alive);
+  if (seat < 0) return false;
+  state.secret.revengeUsed = true;
+  // 마피아가 이미 모두 사라졌으면 복수할 이유가 없다.
+  if (livingMafia(state).length === 0 || living(state).length === 0) return false;
+  state.secret.revenge = { seat, from, target: null };
+  state.public.revenge = { seat, endsAt: now + REVENGE_MS };
+  // 복수의 화신은 정체를 드러내며 쓰러진다.
+  state.public.seats[seat].deadRole = 'avenger';
+  state.public.caption = '복수의 화신!';
+  state.public.subcaption = `${seatName(state, seat)} 님은 복수의 화신이었습니다! 3초 안에 함께 데려갈 사람을 고릅니다…`;
+  highlight(state, { day: state.public.day, kind: 'avenger', seat, text: `${seatName(state, seat)} 님이 쓰러지며 복수의 화신으로 깨어났습니다.` });
+  const wake = now + REVENGE_MS + REVENGE_GRACE_MS;
+  if (from === 'night') {
+    state.public.nightHush = true;
+    state.public.phaseEndsAt = wake;
+  } else {
+    state.secret.beatAt = wake;
+  }
+  return true;
+}
+
+/** 복수의 화신의 선택. 투표·밤 동작 칸을 그대로 쓴다. */
+function applyRevenge(state: GameState, seat: number, target: number, now: number): ActionResult {
+  const revenge = state.secret.revenge;
+  if (!revenge || revenge.seat !== seat || revenge.target != null) return { state, error: '지금은 고를 수 없습니다.' };
+  if (!Number.isInteger(target) || target === seat || !isLiving(state, target)) return { state, error: '그 사람은 데려갈 수 없어요.' };
+  const next = clone(state);
+  next.secret.revenge = { ...revenge, target };
+  if (revenge.from === 'night') next.public.phaseEndsAt = now;
+  else next.secret.beatAt = now;
+  return { state: next };
+}
+
+/** 복수를 마무리하고 안내 문장을 돌려준다. */
+function closeRevenge(state: GameState): string {
+  const revenge = state.secret.revenge;
+  state.secret.revenge = null;
+  if (!revenge) return '';
+  const avenger = seatName(state, revenge.seat);
+  const target = revenge.target;
+  if (target == null || !isLiving(state, target)) {
+    state.public.revenge = { seat: revenge.seat, endsAt: 0, victim: -1 };
+    return `복수의 화신 ${avenger} 님은 아무도 데려가지 못했습니다.`;
+  }
+  const wasMafia = state.secret.roles[target] === 'mafia';
+  markDead(state, target, !wasMafia);
+  if (!wasMafia) state.public.exiledTown = [...(state.public.exiledTown ?? []), target];
+  state.public.revenge = { seat: revenge.seat, endsAt: 0, victim: target };
+  highlight(state, { day: state.public.day, kind: 'revenge', seat: target, text: `복수의 화신 ${avenger} 님이 ${seatName(state, target)} 님을 데려갔습니다.` });
+  const grief = griefOf(state, target);
+  const left = livingMafia(state).length;
+  let line = wasMafia
+    ? `복수 성공! 복수의 화신 ${avenger} 님이 마피아 ${seatName(state, target)} 님을 데려갔습니다. 남은 마피아는 ${left}명입니다.`
+    : `복수의 화신 ${avenger} 님이 ${seatName(state, target)} 님을 데려갔습니다. 마피아는 아니었습니다.`;
+  if (grief != null) line += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
+  refreshRoster(state);
+  return line;
 }
 
 /** 끌려 나가는 데 필요한 표: 살아 있는 사람의 절반 이상(올림). */
@@ -1581,14 +1843,27 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
         })
       : null;
   const nightPick = state.secret.picks[seat];
+  const nightPick2 = role === 'detective' ? state.secret.pick2?.[seat] ?? null : null;
   const nightCard =
     state.public.phase === 'night' && alive && state.secret.acks[seat] != null
       ? nightCardOf({
           role,
           targetSeat: nightPick,
-          mafia: nightPick != null ? state.secret.roles[nightPick] === 'mafia' : false,
+          // 대부는 경찰 조사에 시민으로 나온다.
+          mafia: nightPick != null ? state.secret.roles[nightPick] === 'mafia' && state.secret.godfather !== nightPick : false,
+          second: nightPick2,
+          same: nightPick != null && nightPick2 != null ? sameTeam(state.secret.roles, nightPick, nightPick2) : false,
         })
       : null;
+  const pairRow =
+    role === 'detective' && state.public.phase !== 'night' && state.public.phase !== 'lobby'
+      ? [...(state.secret.pairChecks ?? [])].reverse().find((row) => row.seat === seat) ?? null
+      : null;
+  const pairCheck = pairRow
+    ? { a: pairRow.a, b: pairRow.b, aName: seatName(state, pairRow.a), bName: seatName(state, pairRow.b), same: pairRow.same, day: pairRow.day }
+    : null;
+  const revenge = state.secret.revenge;
+  const revengeAsk = !!revenge && revenge.seat === seat && revenge.target == null && !!state.public.revenge;
   const vote = state.secret.votes[seat];
   const canSeeSuspect = alive && canMarkSuspect(state.public.phase);
   const hintRow = state.public.phase === 'day' && alive ? asHistory<NonNullable<SecretState['sayHints']>[number]>(state.secret.sayHints, []).find((row) => row?.seat === seat) : undefined;
@@ -1614,6 +1889,10 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     lawyer,
     sayHint,
     votedBy,
+    pick2: alive ? nightPick2 : null,
+    pairCheck,
+    godfather: role === 'mafia' && state.secret.godfather === seat && state.public.phase !== 'lobby',
+    revengeAsk,
     seat,
     joined: state.public.seats[seat]?.joined === true,
     role: state.public.phase === 'lobby' ? null : role,
@@ -1649,6 +1928,7 @@ function fellowViews(state: GameState) {
     name: seatName(state, seat),
     icon: state.public.seats[seat].icon,
     pick: state.secret.picks[seat],
+    godfather: state.secret.godfather === seat,
   }));
 }
 

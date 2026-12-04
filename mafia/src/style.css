@@ -1872,3 +1872,62 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .rooms-lock-wrong { margin: 0; color: #ff8a70; }
 .rooms-lock > button[data-act='rooms-home'] { width: 100%; }
 .rooms-relock { width: 100%; margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.8; }
+
+/* ── 마지막 밤 카운트다운: 화면 가장자리가 붉게 뛴다 ── */
+@keyframes last-pulse { 0%, 100% { opacity: 0.35; } 12% { opacity: 0.95; } 24% { opacity: 0.5; } 34% { opacity: 0.85; } }
+.stage.is-laststand .vignette::after,
+.screen-player[data-laststand="true"] .vignette::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 38%, rgba(170, 0, 12, 0.62) 100%);
+  animation: last-pulse 0.9s steps(6, end) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage.is-laststand .vignette::after, .screen-player[data-laststand="true"] .vignette::after { animation: none; opacity: 0.7; }
+}
+
+/* ── 저택 이벤트 표 ── */
+.event-badges {
+  position: absolute; z-index: 6; top: 1.4%; left: 50%; transform: translateX(-50%);
+  display: grid; gap: 0.35rem; width: min(46%, 640px); pointer-events: none;
+}
+.event-badge {
+  margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: center;
+  padding: 0.45rem 0.8rem; background: #1b0d10; color: #f6e3c8; text-align: left;
+  box-shadow: 3px 0 0 #6a3b2a, -3px 0 0 #6a3b2a, 0 3px 0 #6a3b2a, 0 -3px 0 #6a3b2a;
+}
+.event-badge i { grid-row: span 2; font-style: normal; font-size: 1.8rem; }
+.event-badge b { font-size: 1.15rem; color: #ffd36b; }
+.event-badge span { font-size: 0.92rem; line-height: 1.35; }
+.event-badge.is-laststand { background: #3a0408; box-shadow: 3px 0 0 #ff3b3b, -3px 0 0 #ff3b3b, 0 3px 0 #ff3b3b, 0 -3px 0 #ff3b3b; }
+.event-badge.is-laststand b { color: #ff8b8b; }
+.event-badge.is-blackout { background: #050505; }
+.event-badge.is-storm { background: #0f1724; }
+.event-badge.is-feast { background: #2a1607; }
+/* 정전: 교실 화면이 어둑해진다. */
+.stage[data-event="blackout"] .backdrop { filter: brightness(0.45) saturate(0.6); }
+
+/* ── 결선 투표 후보 ── */
+@keyframes runoff-glow { 50% { box-shadow: 3px 0 0 #7fd3ff, -3px 0 0 #7fd3ff, 0 3px 0 #7fd3ff, 0 -3px 0 #7fd3ff; } }
+.seat-card.is-runoff:not(.is-pick) { animation: runoff-glow 1s steps(2, end) infinite; }
+.screen-player[data-runoff="true"] .seat-card:not(.is-runoff):not(.is-me):not(.is-gone) { opacity: 0.45; }
+
+/* ── 복수의 화신 ── */
+@keyframes rv-flare { 0%, 100% { filter: none; } 50% { filter: brightness(1.4); } }
+.revenge-stage {
+  position: absolute; z-index: 9; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0.6rem;
+  background: radial-gradient(ellipse at center, rgba(90, 8, 4, 0.82), rgba(5, 0, 0, 0.94) 72%);
+  color: #ffe2c4; text-align: center; pointer-events: none;
+}
+.revenge-stage p { margin: 0; }
+.rv-title { font-size: clamp(2rem, 6vmin, 4.6rem); color: #ff8a3d; animation: rv-flare 0.6s steps(2, end) infinite; }
+.rv-name { font-size: clamp(1.1rem, 3vmin, 2rem); }
+.rv-clock b { font-size: clamp(4rem, 16vmin, 11rem); color: #fff3d6; text-shadow: 0 0 18px #ff3b00; }
+.revenge-veil { background: radial-gradient(ellipse at center, rgba(90, 8, 4, 0.86), rgba(5, 0, 0, 0.95) 72%); }
+.revenge-veil .nt-title { color: #ff8a3d; font-size: clamp(1.4rem, 6vmin, 2rem); }
+.revenge-veil .nt-big b { font-size: clamp(3rem, 18vmin, 5rem); color: #fff3d6; }
+.revenge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.5rem; width: min(92vw, 520px); }
+.revenge-grid .nv-seat { background: #3d0d08; }
+.godfather-line { color: #ffd36b; }
+@media (prefers-reduced-motion: reduce) {
+  .rv-title, .seat-card.is-runoff:not(.is-pick) { animation: none; }
+}

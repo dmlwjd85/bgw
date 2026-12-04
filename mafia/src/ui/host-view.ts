@@ -136,6 +136,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'talk-speed') host.setConfig({ talkSpeed: Number(target.dataset.speed) });
     if (act === 'cfg-diff') host.setConfig({ difficulty: target.dataset.v as 'easy' | 'normal' | 'hard' });
     if (act === 'cfg-lawyer') host.setConfig({ lawyer: (host.getState()?.public.config.lawyer ?? 0) > 0 ? 0 : 1 });
+    if (act === 'cfg-detective') host.setConfig({ detective: (host.getState()?.public.config.detective ?? 0) > 0 ? 0 : 1 });
+    if (act === 'cfg-avenger') host.setConfig({ avenger: (host.getState()?.public.config.avenger ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-lovers') host.setConfig({ lovers: host.getState()?.public.config.lovers !== true });
     if (act === 'start') host.start();
     if (act === 'skip') host.skip();
@@ -653,10 +655,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       if (roulette === 'dark' || roulette === '') audio.stopCylinder();
       lastRoulette = roulette;
     }
-    if (phase === 'day' || phase === 'vote') {
-      const tension = tensionOf(state.public, Date.now());
-      audio.setHeart(56 + tension * 96);
-    } else audio.setHeart(0);
+    if (phase === 'day' || phase === 'vote') audio.setHeart(heartBpm(state, Date.now()));
+    else if (state.public.revenge && state.public.revenge.endsAt > 0) audio.setHeart(150);
+    else audio.setHeart(0);
   }
 
   function paintClock() {
@@ -669,10 +670,16 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (bar && timer) bar.style.width = `${timer.ratio * 100}%`;
     const stage = el.querySelector<HTMLElement>('.stage');
     if (stage) stage.style.setProperty('--gloom', tensionOf(state.public, Date.now()).toFixed(3));
-    if (state.public.phase === 'day' || state.public.phase === 'vote') {
-      audio.setHeart(56 + tensionOf(state.public, Date.now()) * 96);
-    }
+    if (state.public.phase === 'day' || state.public.phase === 'vote') audio.setHeart(heartBpm(state, Date.now()));
+    const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');
+    if (rc && state.public.revenge) rc.textContent = String(Math.max(0, Math.ceil((state.public.revenge.endsAt - Date.now()) / 1000)));
   }
+}
+
+/** 심장 소리 빠르기. 마지막 밤 카운트다운이면 처음부터 빠르게 뛴다. */
+function heartBpm(state: GameState, now: number): number {
+  const tension = tensionOf(state.public, now);
+  return state.public.lastStand ? 112 + tension * 60 : 56 + tension * 96;
 }
 
 function preventSubmit(event: Event) {

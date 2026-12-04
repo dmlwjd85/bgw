@@ -20,7 +20,7 @@ import {
   onNameTyped,
   shownSeatName,
 } from './name-commit';
-import { boardPocket, guessBoardHtml, replayHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
+import { EVENT_ICON, boardPocket, guessBoardHtml, replayHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
 import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
@@ -108,6 +108,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       lastFeedKey = key;
       if (state.phase !== 'lobby') pushFeed('sys', `${phaseLabel(state)} · ${state.caption}`);
       if (state.phase === 'day' && state.morningText) pushFeed('sys', `🌙 밤사이: ${state.morningText}`);
+      if (state.phase === 'day' && state.event && state.event.kind !== 'calm') pushFeed('sys', `${EVENT_ICON[state.event.kind]} 저택 이벤트 · ${state.event.name}: ${state.event.text}`);
+      if (state.phase === 'day' && state.lastStand) pushFeed('sys', '💓 마지막 밤 카운트다운! 시민이 한 명만 더 줄면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.');
       const hint: Partial<Record<string, string>> = {
         night: '📢 밤에는 말하지 마세요. 각자 폰에서 한 명을 고르고 확인을 누르세요.',
         day: '📢 토론 시간! 어젯밤 일을 이야기하고, 의심 가는 사람 카드를 눌러 ?를 붙이세요.',
@@ -115,7 +117,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         reveal: '📢 표를 하나씩 공개합니다.',
         roulette: '📢 마피아가 지령을 두 번 어겼어요. 러시안 룰렛!',
       };
-      if (hint[state.phase]) pushFeed('sys', hint[state.phase]!);
+      if (state.phase === 'vote' && state.runoff) pushFeed('sys', `🔁 결선 투표! ${state.runoff.cands.map((i) => state.seats[i]?.name ?? '').join(', ')} 님 가운데 한 명을 고르세요.`);
+      else if (hint[state.phase]) pushFeed('sys', hint[state.phase]!);
       if (state.phase === 'ended' && state.winReason) pushFeed('sys', state.winReason);
     }
     if (state.outcome && state.outcome !== state.morningText) pushFeed('sys', state.outcome);
@@ -231,6 +234,32 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           <button type="button" class="primary" data-act="defense-save">${ask.target === self.seat ? '자기 변론하기' : '변론해서 살리기'}</button>
           <button type="button" data-act="defense-pass">그냥 두기</button>
         </div></div></div>`;
+  }
+
+  /** 복수의 화신: 쓰러진 본인은 3초 안에 데려갈 사람을 고르고, 나머지는 숨죽여 지켜본다. */
+  let revengeSent = '';
+  function revengeHtml(): string {
+    const r = pub?.revenge;
+    if (!pub || !self || !r || r.endsAt <= 0) return '';
+    const key = `${pub.day}:${r.seat}`;
+    const left = Math.max(0, Math.ceil((r.endsAt - Date.now()) / 1000));
+    const name = esc(pub.seats[r.seat]?.name ?? '');
+    if (self.revengeAsk && revengeSent !== key) {
+      const cards = pub.seats
+        .map((seat, i) => (seat.joined && seat.alive && i !== self!.seat ? `<button type="button" class="nv-seat" data-act="revenge" data-v="${i}"><img src="${seatIcon(seat, i)}" alt=""><span>${esc(seat.name)}</span></button>` : ''))
+        .join('');
+      return `<div id="pop-revenge-${key}" class="notice-veil revenge-veil is-mine" role="alertdialog" aria-modal="true">
+        <div class="notice-card"><p class="nt-title">🔥 복수할 시간!</p>
+          <p class="nt-big"><b data-clock-revenge>${left}</b>초</p>
+          <p class="nt-line">당신은 복수의 화신. 쓰러지기 전에 함께 데려갈 한 명을 누르세요.</p>
+          <div class="nv-grid revenge-grid">${cards}</div>
+        </div></div>`;
+    }
+    return `<div id="pop-revenge-${key}" class="notice-veil revenge-veil" role="alert" aria-live="assertive">
+      <div class="notice-card"><p class="nt-title">🔥 복수의 화신</p>
+        <p class="nt-big">${name} 님이 길동무를 고릅니다…</p>
+        <p class="nt-line"><b data-clock-revenge>${left}</b>초</p>
+      </div></div>`;
   }
 
   let lastObjAt = 0;
@@ -460,6 +489,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       } catch {
         /* 사생활 보호 모드 */
       }
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'revenge') {
+      const r = pub?.revenge;
+      if (!self || !r || !self.revengeAsk) return;
+      player.submit({ type: 'vote', seat: self.seat, target: Number(target.dataset.v) });
+      revengeSent = `${pub!.day}:${r.seat}`;
+      tapFeedback();
       draw();
       return;
     }
@@ -844,6 +882,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub || !self || busy || covered || needsRoleCheck() || !Number.isInteger(seat)) return;
     const kind = effectiveActKind(pub, self);
     if (kind === 'vote') {
+      if (pub.runoff && !pub.runoff.cands.includes(seat) && seat !== self.seat) return;
       optimistic = { key: phaseKey(), field: 'vote', target: seat, at: Date.now() };
       player.submit({ type: 'vote', seat: self.seat, target: seat });
       tapFeedback();
@@ -852,7 +891,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') {
       if (self.ack != null) return;
-      optimistic = { key: phaseKey(), field: 'pick', target: seat, at: Date.now() };
+      // 탐정은 두 사람을 고르므로 미리 보여 주기를 쓰지 않는다(방장 기기의 답을 그대로 그린다).
+      if (self.role !== 'detective') optimistic = { key: phaseKey(), field: 'pick', target: seat, at: Date.now() };
       player.submit({ type: 'night', seat: self.seat, target: seat });
       tapFeedback();
       draw();
@@ -984,7 +1024,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1040,6 +1080,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     el.dataset.alive = self?.alive ? 'true' : 'false';
     el.dataset.card = cardOpen ? 'open' : 'closed';
     el.dataset.ready = self && pub?.seats[self.seat]?.ready ? 'true' : 'false';
+    el.dataset.laststand = pub?.lastStand && (pub.phase === 'day' || pub.phase === 'vote') ? 'true' : 'false';
+    // 마지막 밤 카운트다운·복수의 3초: 폰에서도 심장이 뛴다.
+    const racing = el.dataset.laststand === 'true' || (!!pub?.revenge && pub.revenge.endsAt > Date.now());
+    if (self?.joined && racing && !phoneMuted) audio.setHeart(pub?.revenge && pub.revenge.endsAt > 0 ? 150 : 118);
+    else audio.setHeart(0);
+    el.dataset.event = pub && (pub.phase === 'day' || pub.phase === 'vote') ? pub.event?.kind ?? '' : '';
+    el.dataset.runoff = pub?.runoff && pub.phase === 'vote' ? 'true' : 'false';
   }
 
   function body(): string {
@@ -1078,14 +1125,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub.phase === 'night') {
       if (ghost) return { title: '밤', line: '유령은 조용히' };
       if (self.ack != null) return { title: '밤 · 확인 완료', line: '다른 사람을 기다려요' };
-      const what = { mafia: '없앨 사람 고르기', police: '조사할 사람 고르기', doctor: '지킬 사람 고르기', lawyer: '의심 가는 사람 고르기', citizen: '의심 가는 사람 고르기' } as const;
+      const what = { mafia: '없앨 사람 고르기', police: '조사할 사람 고르기', doctor: '지킬 사람 고르기', lawyer: '의심 가는 사람 고르기', detective: '두 사람 고르기', avenger: '의심 가는 사람 고르기', citizen: '의심 가는 사람 고르기' } as const;
       return { title: '밤 · 몰래 고르기', line: self.role ? what[self.role] : '한 명 고르기' };
     }
     if (pub.phase === 'day') return { title: '낮 · 토론 시간', line: ghost ? '유령은 조용히' : '이야기하고\n? 붙이기' };
     if (pub.phase === 'vote') {
-      if (ghost) return { title: '투표 시간', line: '유령은 조용히' };
+      if (ghost) return { title: pub.runoff ? '결선 투표' : '투표 시간', line: '유령은 조용히' };
+      if (pub.runoff) return { title: '결선 투표', line: myVote() == null ? '후보 중에 누르기' : '투표 완료 · 바꿀 수 있어요' };
       return { title: '투표 시간', line: myVote() == null ? '떠나보낼 사람 누르기' : '투표 완료 · 바꿀 수 있어요' };
     }
+    if (pub.revenge && pub.revenge.endsAt > 0) return { title: '복수의 화신', line: self?.revengeAsk ? '데려갈 사람 누르기' : '숨죽이고 지켜봐요' };
     if (pub.phase === 'reveal' && pub.defense) return { title: '최후의 변론', line: '변호사가 고민 중…' };
     if (pub.phase === 'reveal') return { title: '개표 중', line: '표가 하나씩 열려요' };
     if (pub.phase === 'roulette') return { title: '러시안 룰렛', line: '숨죽이고 지켜봐요' };
@@ -1200,7 +1249,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       tag = '내 표';
     } else if (pub.phase === 'night' && kind === 'protect' && self.blockedTarget === index) {
       tag = '어제 지킴';
-    } else if (pub.phase === 'night' && myPick() === index) {
+    } else if (pub.phase === 'night' && (myPick() === index || (self.role === 'detective' && self.pick2 === index))) {
       pick = true;
       tag = self.ack != null ? '확정' : '고름';
     } else if ((pub.phase === 'day' || pub.phase === 'vote') && mySuspect() === index && kind !== 'vote') {
@@ -1210,7 +1259,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const fellow = myFellows().some((f) => f.seat === index) && index !== self.seat;
     const tappable = !gone && !needsRoleCheck() && cardTappable(index);
     const marks = suspectMarksHtml(pub, index);
-    return `<button type="button" class="seat-card ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
+    const cand = !!pub.runoff && pub.phase === 'vote' && pub.runoff.cands.includes(index);
+    return `<button type="button" class="seat-card ${cand ? 'is-runoff' : ''} ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
       ${marks}
       ${bubbleFor(index, bubble)}
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
@@ -1243,7 +1293,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function cardTappable(index: number): boolean {
     if (!pub || !self || !self.alive || self.spectate || busy || covered) return false;
     const kind = effectiveActKind(pub, self);
-    if (kind === 'vote') return true;
+    // 결선 투표: 후보만 누를 수 있다(내 자리는 기권).
+    if (kind === 'vote') return !pub.runoff || pub.runoff.cands.includes(index) || index === self.seat;
     // 의사는 어젯밤 지킨 사람을 이틀 연속 지킬 수 없다.
     if (kind === 'protect' && self.blockedTarget === index) return false;
     if (kind === 'kill' || kind === 'protect' || kind === 'investigate' || kind === 'ack') return self.ack == null;
@@ -1305,7 +1356,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           <span class="flip-front role-${self.role}">
             <span class="role-name">${esc(role.name)}</span>
             <span class="role-blurb">${esc(role.blurb)}</span>
-            ${fellows.length ? `<span class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</span>` : ''}
+            ${fellows.length ? `<span class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name) + (f.godfather ? '(대부)' : '')).join(', ')}</span>` : ''}
+            ${self.godfather ? `<span class="godfather-line">🎩 당신은 대부입니다. 경찰이 조사해도 시민으로 나와요. 탐정은 속일 수 없어요.</span>` : ''}
             ${self.lover ? `<span class="lover-line">💕 연인: ${esc(self.lover.name)} — 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.</span>` : ''}
           </span>
         </span>
@@ -1335,7 +1387,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const role = self.role;
     const done = self.ack != null;
-    const pick = myPick();
+    const detective = role === 'detective';
+    const pick = detective ? self.pick : myPick();
+    const pick2 = detective ? self.pick2 ?? null : null;
     const fellows = myFellows().filter((f) => f.seat !== self!.seat);
     const fellowSeats = new Set(fellows.map((f) => f.seat));
     const seats = joinedSeats().filter((i) => pub!.seats[i]?.alive && (i !== self!.seat || role === 'doctor'));
@@ -1345,7 +1399,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         const blocked = role === 'doctor' && self!.blockedTarget === i;
         const mate = role === 'mafia' && fellowSeats.has(i);
         const mateHere = fellows.filter((f) => f.pick === i).length;
-        const on = pick === i;
+        const on = pick === i || pick2 === i;
         const tag = blocked ? '어제 지킴' : mate ? '같은 편' : on ? (done ? '확정' : '고름') : mateHere ? `동료 ${mateHere}` : '';
         return `<button type="button" class="nv-seat ${on ? 'is-pick' : ''} ${mateHere ? 'is-mate-pick' : ''}" data-seat-card="${i}" ${done || blocked || mate ? 'disabled' : ''}>
           ${tag ? `<i>${esc(tag)}</i>` : ''}
@@ -1361,12 +1415,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           ? '고르고 확인을 누르면 마피아인지 바로 알려 줘요.'
           : role === 'doctor'
             ? '마피아가 노릴 것 같은 사람을 지키세요. 어젯밤 지킨 사람은 또 못 지켜요.'
-            : '맞히면 추리왕 점수! 끝까지 고개를 들지 마세요.';
+            : role === 'detective'
+              ? '두 사람을 차례로 누르세요. 확인을 누르면 둘이 같은 편인지만 알려 줘요.'
+              : '맞히면 추리왕 점수! 끝까지 고개를 들지 마세요.';
     const order = role === 'mafia' ? bossLetter(false) : '';
     const bottom = done
       ? `${self.nightCard ? phaseCard(self.nightCard, 'night') : ''}
          <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>고개를 들지 마세요. 누군가와 눈이 마주치면 의심 받을 수 있습니다….</p>`
-      : `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '한 명을 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · 확인`}</button>`;
+      : detective
+        ? `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || pick2 == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '두 사람을 고르세요' : pick2 == null ? '한 사람 더 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · ${esc(pub.seats[pick2]?.name ?? '')} 대조`}</button>`
+        : `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '한 명을 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · 확인`}</button>`;
     return `<div id="pop-night-${pub.day}" class="night-veil ${pub.nightHush ? 'is-hush' : ''}" ${art} data-night-modal role="dialog" aria-modal="true">
       ${nightReelHtml()}
       <button type="button" class="pop-x" data-act="night-hide" aria-label="닫기">✕</button>
@@ -1518,6 +1576,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (ratio > 0.25) return '의심 가는 사람 카드를 눌러 ?를 붙이세요. 다시 누르면 지워져요.';
       return '곧 투표예요! 떠나보낼 사람을 마음속으로 정하세요.';
     }
+    if (kind === 'vote' && pub.runoff) {
+      return myVote() == null ? '결선 투표! 반짝이는 후보 카드 가운데 한 명을 누르세요. 가장 많이 받은 사람이 떠나요.' : '투표 완료! 마감 전까지 다른 후보를 누르면 바뀌어요.';
+    }
     if (kind === 'vote') {
       const need = majorityNeed(pub.seats.filter((row) => row.joined && row.alive).length);
       return myVote() == null ? `떠나보낼 사람 카드를 누르세요. ${need}표(절반) 이상 모여야 끌려 나가요. 모르겠으면 기권도 돼요.` : '투표 완료! 마감 전까지 다른 카드를 누르면 바뀌어요.';
@@ -1586,7 +1647,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<section class="role-face role-${self.role}" data-role-card>
       <p class="role-name">${esc(role.name)}</p>
       <p>${esc(role.blurb)}</p>
-      ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name)).join(', ')}</p>` : ''}
+      ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name) + (f.godfather ? '(대부)' : '')).join(', ')}</p>` : ''}
+      ${extraLines()}
       ${self.lover ? `<p class="lover-line">💕 연인: ${esc(self.lover.name)} — 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.</p>` : ''}
       ${self.lawyer ? `<p class="lawyer-line">⚖️ 최후의 변론: ${self.lawyer.used ? '이미 썼어요' : '한 번 남았어요'}</p>` : ''}
       ${directiveCard(directive)}
@@ -1671,16 +1733,27 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const role = self.role ? roleDef(self.role) : null;
     const directive = board?.directiveText ?? self.directive?.text ?? '';
     const fellows = myFellows()
-      .map((fellow) => `<li><img src="${iconImage(fellow.icon)}" alt=""><span>${esc(fellow.name)}</span><em>${fellow.pick == null ? '생각 중' : esc(pub?.seats[fellow.pick]?.name ?? '')}</em></li>`)
+      .map((fellow) => `<li><img src="${iconImage(fellow.icon)}" alt=""><span>${esc(fellow.name)}${fellow.godfather ? ' 🎩' : ''}</span><em>${fellow.pick == null ? '생각 중' : esc(pub?.seats[fellow.pick]?.name ?? '')}</em></li>`)
       .join('');
     return `<section class="role-plate is-open" data-hold>
       <p class="role-name">${role ? esc(role.name) : '아직 밤이 아닙니다'}</p>
       <p>${role ? esc(role.blurb) : ''}</p>
       ${directive ? `<p class="directive" data-directive>${esc(directive)}</p>` : ''}
       ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
+      ${extraLines()}
       ${fellows ? `<h3>같은 편</h3><ul class="fellows">${fellows}</ul>` : ''}
       <button type="button" data-act="close-card">카드 닫기</button>
     </section>`;
+  }
+
+  /** 대부·탐정에게만 보이는 줄. */
+  function extraLines(): string {
+    if (!self) return '';
+    const rows: string[] = [];
+    if (self.godfather) rows.push('<p class="godfather-line">🎩 당신은 대부입니다. 경찰이 조사해도 시민으로 나와요. 탐정은 속일 수 없어요.</p>');
+    const pc = self.pairCheck;
+    if (pc && pub?.phase !== 'night') rows.push(`<p class="finding">🔎 ${esc(pc.aName)} 님과 ${esc(pc.bName)} 님은 <b>${pc.same ? '같은 편' : '다른 편'}</b>이에요.${pc.same ? '' : ' 둘 중 한 명은 마피아!'}</p>`);
+    return rows.join('');
   }
 
   function phaseCard(card: { title: string; kicker: string; detail: string }, kind: 'morning' | 'night'): string {
@@ -1781,7 +1854,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const buttons = seats
       .map((seat, index) => {
         if (!seat?.joined || !seat.alive) return '';
-        const selected = kind === 'vote' ? mine.vote === index : mine.pick === index;
+        if (kind === 'vote' && pub!.runoff && !pub!.runoff.cands.includes(index)) return '';
+        const selected = kind === 'vote' ? mine.vote === index : mine.pick === index || (mine.role === 'detective' && mine.pick2 === index);
         const locked = kind !== 'vote' && mine.ack != null;
         const suspect = kind === 'vote' && index !== mine.seat
           ? `<span class="suspect-toggle ${mine.suspect === index ? 'is-on' : ''}" data-suspect="${index}" role="button" aria-label="의심 표시">?</span>`
@@ -1881,6 +1955,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function paintClock() {
     if (!pub) return;
+    const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');
+    if (rc && pub.revenge) rc.textContent = String(Math.max(0, Math.ceil((pub.revenge.endsAt - Date.now()) / 1000)));
     const dc = el.querySelector<HTMLElement>('[data-clock-defense]');
     if (dc && pub.defense) dc.textContent = String(Math.max(0, Math.ceil((pub.defense.endsAt - Date.now()) / 1000)));
     const nodes = [...el.querySelectorAll<HTMLElement>('[data-clock]')];
