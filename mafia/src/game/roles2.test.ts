@@ -205,7 +205,7 @@ describe('마지막 밤 카운트다운 · 저택 이벤트', () => {
     expect(state.public.phaseDurationMs).toBe(state.public.config.voteSeconds * 500);
   });
 
-  it('정전·폭풍·만찬', () => {
+  it('폭풍·만찬, 정전은 개표를 한꺼번에 보여 주지 않음', () => {
     let state = begin(8, { mafia: 2, police: 0, doctor: 0 }, 'day');
     expect(state.public.event).toBeNull();
     // 둘째 날 이벤트를 차례로 시험한다.
@@ -227,13 +227,7 @@ describe('마지막 밤 카운트다운 · 저택 이벤트', () => {
     const human = feast.public.seats.findIndex((s) => s.alive);
     const voting = skipPhase(feast, NOW, zero);
     expect(voting.public.trust?.[human]).toBe(TRUST_START - FEAST_SILENT_PENALTY);
-    let dark = skipPhase(atDay2('blackout'), NOW, zero);
-    const alive = dark.public.seats.flatMap((s, i) => (s.alive ? [i] : []));
-    dark = act(dark, alive[0], alive[1], 'vote');
-    dark = act(dark, alive[2], alive[1], 'vote');
-    dark = skipPhase(dark, NOW, zero);
-    expect(dark.public.phase).toBe('reveal');
-    expect(dark.public.revealShown).toBe(2);
-    expect(dark.public.voteCounts?.[0]?.count).toBe(2);
+    // 정전은 개표를 한꺼번에 보여 주지 않는다(암전·암살로 새로 만드는 중이라 지금은 뽑히지도 않는다).
+    expect(() => atDay2('blackout')).toThrow();
   });
 });
