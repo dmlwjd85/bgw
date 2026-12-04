@@ -1581,7 +1581,7 @@ html.has-popup, html.has-popup body { overflow: hidden; }
   display: grid; align-content: end; justify-items: center; gap: 0.6rem;
   padding: 1.5rem 1.2rem calc(2.2rem + env(safe-area-inset-bottom));
   background: #050002; color: #fbe7d6; text-align: center;
-  animation: omen-in 0.35s steps(4, end);
+  /* 서서히 나타나면 그 사이로 아래 결과 팝업(의사가 살렸다·마피아 승리)이 비친다. 처음부터 화면을 덮는다. */
 }
 .cut-frame {
   position: absolute; inset: 0; z-index: 0;
@@ -2022,12 +2022,19 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 
 /* ── 직업 밝히기 · 거짓말 잡기 ── */
 .claim-toggle {
-  width: 100%; margin-top: 0.35rem; padding: 0.5rem; font: inherit; font-size: 0.92rem;
-  color: #f6e3c8; background: #2b1410; border: 0;
-  box-shadow: 2px 0 0 #7a3a2a, -2px 0 0 #7a3a2a, 0 2px 0 #7a3a2a, 0 -2px 0 #7a3a2a;
+  min-height: 30px; padding: 0.1rem 0.45rem; font: inherit; font-size: 0.74rem;
+  color: #f6e3c8; background: #4a1d14; border: 0;
+  box-shadow: 2px 0 0 #9a4a32, -2px 0 0 #9a4a32, 0 2px 0 #9a4a32, 0 -2px 0 #9a4a32;
 }
-.claim-toggle.is-on { background: #4a1d14; }
-.claim-panel { margin-top: 0.45rem; padding: 0.55rem; background: rgba(20, 10, 8, 0.85); display: grid; gap: 0.4rem; }
+.claim-toggle.is-on { background: #7a2a1a; }
+.claim-veil { position: fixed; inset: 0; z-index: 78; display: grid; align-items: end; justify-items: center; background: rgba(4, 2, 4, 0.6); }
+.claim-sheet {
+  position: relative; width: min(100%, 520px); max-height: 78svh; overflow: auto; box-sizing: border-box;
+  padding: 0.8rem 0.8rem max(0.9rem, env(safe-area-inset-bottom, 0px)); background: #170c0a;
+  box-shadow: 0 -3px 0 #7a3a2a;
+}
+.claim-sheet .pop-x { position: absolute; top: 0.4rem; right: 0.4rem; }
+.claim-panel { padding: 0.2rem; display: grid; gap: 0.45rem; }
 .claim-panel p { margin: 0; }
 .cp-title { font-size: 0.95rem; color: #ffd36b; }
 .cp-title small, .cp-sub { font-size: 0.75rem; color: #c9b597; }
@@ -2068,3 +2075,24 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .rg-card dt { color: #ffd36b; }
 .rg-card dd { margin: 0; color: #d8c6aa; }
 .rg-sheet > .primary { width: 100%; }
+
+/* ── 정전 예고: 불빛이 짧게 깜빡인다 ── */
+@keyframes omen-flick { 0% { filter: none; } 15% { filter: brightness(0.25); } 25% { filter: none; } 45% { filter: brightness(0.5); } 55%, 100% { filter: none; } }
+@keyframes omen-flick-long { 0% { filter: none; } 10% { filter: brightness(0.2); } 22% { filter: brightness(0.9); } 34% { filter: brightness(0.15); } 60% { filter: brightness(0.3); } 72% { filter: brightness(1.1); } 100% { filter: none; } }
+.is-flicker { animation: omen-flick 0.5s steps(1, end); }
+.is-flicker-long { animation: omen-flick-long 0.9s steps(1, end); }
+@media (prefers-reduced-motion: reduce) { .is-flicker, .is-flicker-long { animation: none; } }
+
+/* ── 마피아 뒷조사(직업 카드) ── */
+.dig-box { margin: 0.6rem 0 0.2rem; padding: 0.6rem 0.7rem; text-align: left; background: #1d0c0c; color: #f3dfcf; box-shadow: 3px 0 0 #7a2a22, -3px 0 0 #7a2a22, 0 3px 0 #7a2a22, 0 -3px 0 #7a2a22; }
+.dig-box p { margin: 0; }
+.dig-title { font-size: 1.05rem; color: #ff9b7a; }
+.dig-title small { font-size: 0.75rem; color: #c9a08c; margin-left: 0.3rem; }
+.dig-sub { margin-top: 0.25rem !important; font-size: 0.8rem; color: #c9b0a0; line-height: 1.4; }
+.dig-result { margin-top: 0.3rem !important; font-size: 1.05rem; }
+.dig-result b { color: #ffd36b; }
+.dig-open { margin-top: 0.5rem; width: 100%; font: inherit; padding: 0.45rem; color: #f6e3c8; background: #4a1810; border: 0; box-shadow: 2px 0 0 #8a3a2a, -2px 0 0 #8a3a2a, 0 2px 0 #8a3a2a, 0 -2px 0 #8a3a2a; }
+.dig-grid { margin-top: 0.45rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 0.35rem; }
+.dig-seat { display: grid; justify-items: center; gap: 0.2rem; padding: 0.35rem 0.2rem; font: inherit; font-size: 0.8rem; color: inherit; background: #2a1512; border: 0; }
+.dig-seat img { width: 2.6rem; height: 2.6rem; object-fit: cover; image-rendering: pixelated; }
+.dig-seat.is-gone { opacity: 0.65; filter: grayscale(0.7); }

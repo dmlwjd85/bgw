@@ -184,6 +184,15 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
         : null,
     godfather: src.godfather === true,
     revengeAsk: src.revengeAsk === true,
+    dig: src.dig
+      ? {
+          ready: src.dig.ready === true,
+          result:
+            src.dig.result && Number.isInteger(src.dig.result.target)
+              ? { target: src.dig.result.target, name: String(src.dig.result.name ?? ''), role: src.dig.result.role, day: Number(src.dig.result.day) || 0, by: String(src.dig.result.by ?? '') }
+              : null,
+        }
+      : null,
     blackout:
       src.blackout && (src.blackout.mode === 'aim' || src.blackout.mode === 'hide')
         ? {

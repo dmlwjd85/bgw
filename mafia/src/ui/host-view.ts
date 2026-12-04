@@ -1,3 +1,4 @@
+import { makeOmenFlicker } from './omen-flicker';
 import { botSeats } from '../game/bots';
 import QRCode from 'qrcode';
 import { backdropHtml } from './scene';
@@ -229,6 +230,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     notice = message;
     draw();
   });
+  const omenFlicker = makeOmenFlicker(el);
   const clock = window.setInterval(() => paintClock(), 200);
   const offVersion = watchNewVersion(() => {
     if (newVersion) return;
@@ -670,6 +672,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
 
   function paintClock() {
     const state = host.getState();
+    omenFlicker(state?.public);
     if (!state) return;
     const clock = el.querySelector<HTMLElement>('[data-clock]');
     const bar = el.querySelector<HTMLElement>('[data-clock-bar]');

@@ -158,6 +158,8 @@ export interface PublicState {
   blackout?: { state: 'dark' | 'light'; lightAt: number; closeAt: number; shotAt?: number | null } | null;
   /** 직업 밝히기 기록(참말인지는 모른다). 판이 끝날 때까지 남는다. */
   claims?: RoleClaim[];
+  /** 오늘 정전이 이미 지나갔는지(예고 깜빡임을 멈춘다). */
+  blackoutOver?: boolean;
   /** 불이 들어온 뒤 허둥대다 들킨 마피아(초상화에 총). 그날 밤까지 남는다. */
   guns?: number[];
   /** 밤: 마피아가 고르기를 마쳤다. 발소리가 멎고, 3초 뒤 밤이 끝난다. */
@@ -362,6 +364,8 @@ export interface SecretState {
   blackout?: SecretBlackout | null;
   /** 복수를 이미 썼는지. */
   revengeUsed?: boolean;
+  /** 마피아 뒷조사(한 판에 한 번, 마피아 팀 공용): 누가 누구를 캐서 무슨 직업이었는지. */
+  dig?: { by: number; target: number; role: RoleId; day: number } | null;
   /** 가장 최근 투표의 표. targets[자리] = 찍은 자리(-1 기권, -2 안 냄). 본인을 찍은 사람만 본인에게 알린다. */
   lastBallots?: { day: number; targets: number[] } | null;
   /** 그 밤 마피아가 합의한 지목. 의사가 살려도 지목 자체는 남는다. */
@@ -468,6 +472,8 @@ export interface PrivateState {
   godfather?: boolean;
   /** 복수의 화신: 지금 데려갈 사람을 골라야 하는지. */
   revengeAsk?: boolean;
+  /** 마피아 뒷조사: 쓸 수 있는지, 쓴 결과(마피아끼리 함께 본다). */
+  dig?: { ready: boolean; result: { target: number; name: string; role: RoleId; day: number; by: string } | null } | null;
   /** 정전 창: 마피아(2명 이상)는 조준, 나머지는 몸 숨기기. 겉모양은 같다. */
   blackout?: { mode: 'aim' | 'hide'; pick: number | null; hide: number | null; mates: { seat: number; name: string; pick: number | null }[] } | null;
 }

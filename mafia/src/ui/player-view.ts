@@ -1,3 +1,4 @@
+import { makeOmenFlicker } from './omen-flicker';
 import { ART } from '../assets';
 import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
@@ -58,6 +59,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let busy = false;
   let face: 'self' | 'board' = 'self';
   let cardOpen = false;
+  /** 마피아 뒷조사 고르기 창이 열려 있는지. */
+  let digOpen = false;
   let covered = false;
   let nameUi = emptyNameUi();
   let holdTimer = 0;
@@ -188,15 +191,20 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const wait = sayWait();
     return `<section class="say-bar ${wait > 0 ? 'is-wait' : ''}" data-say-bar aria-label="말하기">
       ${trustHtml()}
-      <h3>💬 말하기 <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요` : '대사를 하나 골라요. AI가 대답해요.'}</small></h3>
+      <h3>💬 말하기 <button type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">🎭 직업 밝히기·거짓말 잡기</button> <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요` : '대사를 하나 골라요. AI가 대답해요.'}</small></h3>
       ${sayOpts.map((opt, i) => `<button type="button" class="say-opt" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
-      <button type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">🎭 직업 밝히기 · 거짓말 잡기</button>
-      ${claimOpen ? claimPanel(wait > 0) : ''}
     </section>`;
   }
 
-  /** 직업 밝히기(참말이든 거짓말이든)와 거짓말 잡기. 고르면 바로 말한다. */
+  /** 직업 밝히기(참말이든 거짓말이든)와 거짓말 잡기. 고르면 바로 말한다. 아래에서 올라오는 창으로 띄운다. */
   let claimOpen: false | 'menu' | 'police' = false;
+  function claimSheet(): string {
+    if (!claimOpen || !pub || !self || pub.phase !== 'day' || !self.alive || self.spectate) return '';
+    return `<div class="claim-veil" data-act="claim-close"><div class="claim-sheet" role="dialog" aria-label="직업 밝히기 · 거짓말 잡기">
+      <button type="button" class="pop-x" data-act="claim-close" aria-label="닫기">✕</button>
+      ${claimPanel(sayWait() > 0)}
+    </div></div>`;
+  }
   function claimPanel(waiting: boolean): string {
     if (!pub || !self) return '';
     const dis = waiting ? 'disabled' : '';
@@ -356,6 +364,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       : '<p class="nt-mine">🔒 나를 찍은 사람은 없어요.</p>';
   }
 
+  /** 정전 예고 깜빡임. */
+  const omenFlicker = makeOmenFlicker(el);
   /** 죽음 컷신(밤 총성·투표로 떠남). 몇 초 뒤 저절로 닫히고, 누르면 바로 닫힌다. */
   let cut: { kind: CutKind; pick: number; line: string; until: number } | null = null;
   let cutTimer = 0;
@@ -592,6 +602,25 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       player.submit({ type: 'vote', seat: self.seat, target: target.dataset.act === 'defense-save' ? ask.target : pass });
       if (self.lawyer) self.lawyer = { ...self.lawyer, ask: null };
       tapFeedback();
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'dig-open') {
+      digOpen = !digOpen;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'dig-pick') {
+      if (!self?.dig?.ready) return;
+      player.submit({ type: 'night', seat: self.seat, target: Number(target.dataset.v) });
+      digOpen = false;
+      tapFeedback();
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'claim-close') {
+      if ((event.target as HTMLElement).closest('.claim-sheet') && !(event.target as HTMLElement).closest('[data-act="claim-close"].pop-x')) return;
+      claimOpen = false;
       draw();
       return;
     }
@@ -1142,7 +1171,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}${claimSheet()}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1871,7 +1900,32 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const rows: string[] = [];
     if (self.godfather) rows.push('<p class="godfather-line">🎩 당신은 대부입니다. 경찰이 조사해도 시민으로 나와요. 탐정은 속일 수 없어요.</p>');
     if (self.role === 'detective') rows.push(detectiveNotebook());
+    if (self.dig) rows.push(digHtml());
     return rows.join('');
+  }
+
+  /** 마피아 뒷조사: 한 판에 한 번, 낮에 한 사람(떠난 사람도)의 진짜 직업을 알아낸다. 마피아끼리 결과를 함께 본다. */
+  function digHtml(): string {
+    const d = self?.dig;
+    if (!d || !pub) return '';
+    if (d.result) {
+      return `<div class="dig-box is-done"><p class="dig-title">🕵️ 뒷조사 결과</p>
+        <p class="dig-result"><b>${esc(d.result.name)}</b> 님은 <b>${esc(roleDef(d.result.role).name)}</b>입니다.</p>
+        <p class="dig-sub">${esc(d.result.by)} 님이 ${dayLabel(d.result.day)} 낮에 알아냄 · 마피아끼리만 보여요</p></div>`;
+    }
+    if (!d.ready) return `<div class="dig-box"><p class="dig-title">🕵️ 뒷조사 <small>한 판에 한 번 · 낮에만</small></p><p class="dig-sub">낮이 되면 한 사람(떠난 사람도)의 진짜 직업을 몰래 알아낼 수 있어요.</p></div>`;
+    if (!digOpen) {
+      return `<div class="dig-box"><p class="dig-title">🕵️ 뒷조사 <small>한 판에 한 번</small></p>
+        <p class="dig-sub">한 사람의 진짜 직업을 몰래 알아내요. 떠난 사람도 돼요. 결과는 마피아끼리만 봐요.</p>
+        <button type="button" class="dig-open" data-act="dig-open">뒷조사할 사람 고르기</button></div>`;
+    }
+    const mates = new Set(myFellows().map((f) => f.seat));
+    const cards = pub.seats
+      .map((seat, i) => (seat.joined && i !== self!.seat && !mates.has(i) ? `<button type="button" class="dig-seat ${seat.alive ? '' : 'is-gone'}" data-act="dig-pick" data-v="${i}"><img src="${seatIcon(seat, i)}" alt=""><span>${esc(seat.name)}${seat.alive ? '' : ' (떠남)'}</span></button>` : ''))
+      .join('');
+    return `<div class="dig-box"><p class="dig-title">🕵️ 누구를 뒷조사할까요? <small>한 번뿐이에요</small></p>
+      <div class="dig-grid">${cards}</div>
+      <button type="button" class="dig-open" data-act="dig-open">취소</button></div>`;
   }
 
   /** 탐정 수첩: 밤마다 대조한 두 사람과 결과. 떠난 사람은 흐리게, 밝혀진 직업은 옆에 적는다. */
@@ -2095,6 +2149,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function paintClock() {
+    omenFlicker(pub);
     if (!pub) return;
     const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');
     if (rc && pub.revenge) rc.textContent = String(Math.max(0, Math.ceil((pub.revenge.endsAt - Date.now()) / 1000)));
