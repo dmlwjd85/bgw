@@ -3,6 +3,8 @@ import {
   applyPlayerAction,
   buildPrivate,
   createRoom,
+  BLACKOUT_MAX_MS,
+  BLACKOUT_MIN_MS,
   FEAST_SILENT_PENALTY,
   joinSeat,
   REVENGE_GRACE_MS,
@@ -205,7 +207,7 @@ describe('마지막 밤 카운트다운 · 저택 이벤트', () => {
     expect(state.public.phaseDurationMs).toBe(state.public.config.voteSeconds * 500);
   });
 
-  it('폭풍·만찬, 정전은 개표를 한꺼번에 보여 주지 않음', () => {
+  it('폭풍·만찬', () => {
     let state = begin(8, { mafia: 2, police: 0, doctor: 0 }, 'day');
     expect(state.public.event).toBeNull();
     // 둘째 날 이벤트를 차례로 시험한다.
@@ -227,7 +229,86 @@ describe('마지막 밤 카운트다운 · 저택 이벤트', () => {
     const human = feast.public.seats.findIndex((s) => s.alive);
     const voting = skipPhase(feast, NOW, zero);
     expect(voting.public.trust?.[human]).toBe(TRUST_START - FEAST_SILENT_PENALTY);
-    // 정전은 개표를 한꺼번에 보여 주지 않는다(암전·암살로 새로 만드는 중이라 지금은 뽑히지도 않는다).
-    expect(() => atDay2('blackout')).toThrow();
+  });
+});
+
+describe('정전(암전·암살)', () => {
+  /** 둘째 날 낮을 정전으로 연다. */
+  function blackoutDay(): GameState {
+    let base = begin(8, { mafia: 2, police: 0, doctor: 0 }, 'day');
+    base = skipPhase(base, NOW, zero);
+    base = skipPhase(base, NOW, zero);
+    for (let f = 0; f < 400; f++) {
+      base.secret.flavor = f;
+      const next = skipPhase(structuredClone(base), NOW, zero);
+      if (next.public.event?.kind === 'blackout') return next;
+    }
+    throw new Error('no blackout');
+  }
+  function darkOf(state: GameState): { state: GameState; at: number } {
+    const at = state.secret.blackout!.at;
+    expect(at).toBeGreaterThan(NOW);
+    const next = tick(state, at, zero);
+    expect(next.public.blackout?.state).toBe('dark');
+    const len = next.public.blackout!.lightAt - at;
+    expect(len).toBeGreaterThanOrEqual(BLACKOUT_MIN_MS);
+    expect(len).toBeLessThanOrEqual(BLACKOUT_MAX_MS);
+    return { state: next, at };
+  }
+
+  it('어둠 속에서 마피아 전원이 같은 사람을 겨누면 총성, 불이 들어오면 쓰러져 있다', () => {
+    const { state: dark, at } = darkOf(blackoutDay());
+    const mafia = seatsOf(dark, 'mafia');
+    const town = dark.public.seats.flatMap((s, i) => (s.alive && dark.secret.roles[i] !== 'mafia' ? [i] : []));
+    expect(buildPrivate(dark, mafia[0]).blackout?.mode).toBe('aim');
+    expect(buildPrivate(dark, town[0]).blackout?.mode).toBe('hide');
+    // 정전 중에는 낮 시간이 끝나도 투표로 넘어가지 않는다.
+    expect(tick(dark, dark.public.phaseEndsAt! + 1, zero).public.phase).toBe('day');
+    let s = act(dark, mafia[0], town[1], 'night', at + 100);
+    expect(s.public.blackout?.shotAt ?? null).toBeNull();
+    expect(buildPrivate(s, mafia[1]).blackout?.mates[0]?.pick).toBe(town[1]);
+    s = act(s, mafia[1], town[1], 'night', at + 200);
+    expect(s.public.blackout?.shotAt).toBe(at + 200);
+    s = tick(s, s.public.blackout!.lightAt, zero);
+    expect(s.public.blackout?.state).toBe('light');
+    expect(s.public.seats[town[1]].alive).toBe(false);
+    expect(s.public.subcaption).toMatch(/쓰러져 있습니다/);
+    // 불이 들어온 뒤 2초 안에 마피아가 누르면 초상화에 총.
+    s = act(s, mafia[0], town[2], 'night', s.public.blackout!.lightAt + 500);
+    expect(s.public.guns).toEqual([mafia[0]]);
+    s = tick(s, s.public.blackout!.closeAt, zero);
+    expect(s.public.blackout).toBeNull();
+    expect(s.public.guns).toEqual([mafia[0]]);
+  });
+
+  it('숨은 사람은 25% 확률로 빗나가고, 아무것도 안 누르면 그대로 맞는다', () => {
+    const { state: dark, at } = darkOf(blackoutDay());
+    const mafia = seatsOf(dark, 'mafia');
+    const target = dark.public.seats.findIndex((s, i) => s.alive && dark.secret.roles[i] !== 'mafia');
+    const hidden = act(dark, target, 2, 'night', at + 50);
+    let miss = 0;
+    for (let k = 0; k < 200; k++) {
+      let s = act(hidden, mafia[0], target, 'night', at + 100 + k);
+      s = act(s, mafia[1], target, 'night', at + 100 + k);
+      if (!s.secret.blackout!.shot!.hit) miss++;
+    }
+    expect(miss).toBeGreaterThan(25);
+    expect(miss).toBeLessThan(80);
+    let s = act(dark, mafia[0], target, 'night', at + 100);
+    s = act(s, mafia[1], target, 'night', at + 100);
+    expect(s.secret.blackout!.shot!.hit).toBe(true);
+  });
+
+  it('선생님이 정전 중에 넘기면 불을 켜고 투표로 간다. 개표는 평소처럼 하나씩', () => {
+    const { state: dark } = darkOf(blackoutDay());
+    const vote = skipPhase(dark, NOW + 1, zero);
+    expect(vote.public.phase).toBe('vote');
+    expect(vote.public.blackout).toBeNull();
+    const alive = vote.public.seats.flatMap((s, i) => (s.alive ? [i] : []));
+    let s = act(vote, alive[0], alive[1], 'vote');
+    s = act(s, alive[2], alive[1], 'vote');
+    s = skipPhase(s, NOW, zero);
+    expect(s.public.phase).toBe('reveal');
+    expect(s.public.revealShown ?? 0).toBeLessThan(2);
   });
 });

@@ -68,6 +68,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let notice = '';
   let lastScene = '';
   let lastRoulette = '';
+  let lastBlackout = false;
+  let lastShotAt = 0;
   let lastTvPhase = '';
   /** TV에 크게 띄우는 결과 팝업(투표 결과·밤사이 일). 8초 뒤 또는 누르면 닫힌다. */
   let tvNotice: { kind: 'vote' | 'dawn'; title: string; big: string; counts: Array<{ seat: number; count: number }>; until: number } | null = null;
@@ -645,6 +647,12 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const shown = phase === 'reveal' ? state.public.revealShown ?? 0 : 0;
     if (shown > lastShown) audio.playSfx('paper', { gain: 0.9, rate: 0.92 + Math.random() * 0.16 });
     lastShown = shown;
+    // 정전: 전구가 깨지며 불이 나가고, 어둠 속에서 총성.
+    const bo = phase === 'day' ? state.public.blackout ?? null : null;
+    if (bo && !lastBlackout) audio.playSfx('plate', { gain: 1, rate: 1.45 });
+    if (bo?.shotAt && bo.shotAt !== lastShotAt) audio.gunshot();
+    lastBlackout = !!bo;
+    lastShotAt = bo?.shotAt ?? lastShotAt;
     const roulette = state.public.roulette?.step ?? '';
     if (roulette !== lastRoulette) {
       if (roulette === 'spin') audio.startCylinder();

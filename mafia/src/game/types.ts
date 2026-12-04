@@ -154,6 +154,10 @@ export interface PublicState {
   lastStand?: boolean;
   /** 오늘의 저택 이벤트. */
   event?: MansionEvent | null;
+  /** 정전 진행: dark(암전) → light(불 들어옴, 2초 뒤 창 닫힘). shotAt: 어둠 속 총성 시각. */
+  blackout?: { state: 'dark' | 'light'; lightAt: number; closeAt: number; shotAt?: number | null } | null;
+  /** 불이 들어온 뒤 허둥대다 들킨 마피아(초상화에 총). 그날 밤까지 남는다. */
+  guns?: number[];
   /** 밤: 마피아가 고르기를 마쳤다. 발소리가 멎고, 3초 뒤 밤이 끝난다. */
   nightHush?: boolean;
   revealShown: number;
@@ -253,6 +257,19 @@ export interface VoteBallot {
   at: number;
 }
 
+export interface SecretBlackout {
+  /** 불이 나가는 시각과 암전 길이(3~10초). */
+  at: number;
+  darkMs: number;
+  started?: boolean;
+  resolved?: boolean;
+  /** 마피아가 2명 이상 살아 있어 암살할 수 있는지(불이 나가는 순간 정한다). */
+  armed?: boolean;
+  picks?: (number | null)[];
+  hides?: (number | null)[];
+  shot?: { target: number; hit: boolean } | null;
+}
+
 export interface PairCheckView {
   a: number;
   b: number;
@@ -329,7 +346,9 @@ export interface SecretState {
   /** 대부 자리(마피아가 3명 이상일 때 한 명). 경찰 조사에 시민으로 나온다. */
   godfather?: number | null;
   /** 진행 중인 복수. from: 밤에 죽었는지, 낮 투표로 떠났는지. target: 고른 자리(아직이면 null). */
-  revenge?: { seat: number; from: 'night' | 'day'; target: number | null } | null;
+  revenge?: { seat: number; from: 'night' | 'day' | 'blackout'; target: number | null; wakeAt?: number } | null;
+  /** 정전: 언제 불이 나가는지, 어둠 속 마피아 조준·시민 몸 숨기기, 총 한 발. */
+  blackout?: SecretBlackout | null;
   /** 복수를 이미 썼는지. */
   revengeUsed?: boolean;
   /** 가장 최근 투표의 표. targets[자리] = 찍은 자리(-1 기권, -2 안 냄). 본인을 찍은 사람만 본인에게 알린다. */
@@ -438,6 +457,8 @@ export interface PrivateState {
   godfather?: boolean;
   /** 복수의 화신: 지금 데려갈 사람을 골라야 하는지. */
   revengeAsk?: boolean;
+  /** 정전 창: 마피아(2명 이상)는 조준, 나머지는 몸 숨기기. 겉모양은 같다. */
+  blackout?: { mode: 'aim' | 'hide'; pick: number | null; hide: number | null; mates: { seat: number; name: string; pick: number | null }[] } | null;
 }
 
 export interface MafiaBoard {

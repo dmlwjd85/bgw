@@ -25,7 +25,9 @@ import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { dayLabel, esc, nightNumber, phaseLabel } from './text';
-import { canAgreeNext, clockOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT, majorityNeed } from '../game/engine';
+import { canAgreeNext, clockOf, HIDE_OPTIONS, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT, majorityNeed } from '../game/engine';
+
+const HIDE_ICON = ['🧍', '🍽️', '🙇', '🪑'];
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
@@ -262,6 +264,42 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       </div></div>`;
   }
 
+  /**
+   * 정전 창. 마피아(2명 이상)는 겨눌 사람, 나머지는 몸짓 넷 중 하나. 제목·테두리·칸 모양은 같아서
+   * 어둠 속에서 옆 사람 화면을 봐도 구분하기 어렵다. 불이 들어오면 2초 동안 깜빡이다 사라진다.
+   */
+  function blackoutHtml(): string {
+    const b = pub?.blackout;
+    if (!pub || !b || pub.phase !== 'day') return '';
+    const veil = `<div class="blackout-veil" aria-hidden="true"></div>`;
+    const mine = self?.blackout;
+    if (!self || !mine || !pub.seats[self.seat]?.alive) return veil;
+    const light = b.state === 'light';
+    const tiles =
+      mine.mode === 'aim'
+        ? pub.seats
+            .map((seat, i) => {
+              if (!seat.joined || !seat.alive || i === self!.seat || myFellows().some((f) => f.seat === i)) return '';
+              const mates = mine.mates.filter((m) => m.pick === i).map((m) => esc(m.name)).join(', ');
+              return `<button type="button" class="bo-tile ${mine.pick === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><img src="${seatIcon(seat, i)}" alt=""><span>${esc(seat.name)}</span>${mates ? `<small>${mates}</small>` : ''}</button>`;
+            })
+            .join('')
+        : HIDE_OPTIONS.map((label, i) => `<button type="button" class="bo-tile ${mine.hide === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><b aria-hidden="true">${HIDE_ICON[i]}</b><span>${label}</span></button>`).join('');
+    const line =
+      mine.mode === 'aim'
+        ? light
+          ? '불이 들어왔어요. 지금 누르면 들켜요!'
+          : '같은 편과 같은 사람을 고르면 총이 발사돼요.'
+        : light
+          ? '불이 들어왔어요.'
+          : '어둠 속에서 몸을 지키세요.';
+    return `${veil}<div class="blackout-card ${light ? 'is-light' : ''}" role="dialog" aria-label="정전">
+      <p class="bo-title">정전</p>
+      <p class="bo-line">${line}</p>
+      <div class="bo-grid">${tiles}</div>
+    </div>`;
+  }
+
   let lastObjAt = 0;
   let objStamp: { text: string; name: string; until: number } | null = null;
   function stampHtml(): string {
@@ -492,6 +530,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
+    if (target.dataset.act === 'blackout') {
+      if (!self || !pub?.blackout) return;
+      player.submit({ type: 'night', seat: self.seat, target: Number(target.dataset.v) });
+      tapFeedback();
+      return;
+    }
     if (target.dataset.act === 'revenge') {
       const r = pub?.revenge;
       if (!self || !r || !self.revengeAsk) return;
@@ -714,6 +758,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         audio.playSfx('paper', { gain: 0.9, rate: 0.92 + Math.random() * 0.16 });
       }
       if (rouletteShot && !phoneMuted) audio.gunshot();
+      // 정전: 전구가 깨지며 불이 나가고, 어둠 속 총성.
+      if (state.blackout && !prev.blackout && !phoneMuted) audio.playSfx('plate', { gain: 1, rate: 1.45 });
+      if (state.blackout?.shotAt && state.blackout.shotAt !== prev.blackout?.shotAt && !phoneMuted) audio.gunshot();
       // 밤 내내 돌던 문·구둣발 소리는 마피아가 고르기를 마치면(또는 밤이 끝나면) 멎는다.
       if (state.phase !== 'night' || state.nightHush) audio.stopProwl();
       // 아침: 문이 쾅 열리고 → 철컥 → 탕! → 쓰러진 자리(의사가 살렸으면 빈 복도).
@@ -1024,7 +1071,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1087,6 +1134,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     else audio.setHeart(0);
     el.dataset.event = pub && (pub.phase === 'day' || pub.phase === 'vote') ? pub.event?.kind ?? '' : '';
     el.dataset.runoff = pub?.runoff && pub.phase === 'vote' ? 'true' : 'false';
+    el.dataset.blackout = pub?.phase === 'day' ? pub.blackout?.state ?? '' : '';
   }
 
   function body(): string {
