@@ -2120,4 +2120,17 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .log-speed button { flex: 1; min-height: 28px; padding: 0; font-size: 0.72rem; }
 .log-speed button.is-on { background: #7a3148; color: #fff; box-shadow: 0 0 0 2px #ffd98a; }
 .me-log:has(.log-speed) { grid-template-rows: auto minmax(0, 1fr) auto; }
+/* 초상화 고르기: 칸 안에서 위아래로 밀어 모두 본다(바깥 화면이 안 밀리는 폰·선생님 참여 화면에서도). */
+.icon-scroll {
+  max-height: min(56dvh, 460px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  touch-action: pan-y; padding: 4px 4px 1.6rem; margin: 0 -4px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 1.6rem), transparent);
+}
+.icon-scroll .icon-choice { touch-action: pan-y; }
 .icon-picker h2 small { display: block; margin-top: 0.15rem; font-size: 0.72rem; font-weight: 400; color: #c9b597; }
+
+/* 글 속 총 아이콘: 🔫 이모지 대신 도트 리볼버 그림. 글자 크기를 따라간다. */
+.gun-inline { display: inline-block; height: 1em; width: auto; vertical-align: -0.12em; image-rendering: pixelated; border: 0; background: none; filter: drop-shadow(0 0 1px rgba(255, 226, 200, 0.7)); }
+.rg-icon .gun-inline, .replay i .gun-inline { height: 0.95em; }
+.nt-title .gun-inline { height: 1.25em; vertical-align: -0.25em; filter: drop-shadow(0 0 1px #ffe2c8) drop-shadow(0 0 3px #ff2a2a); }
