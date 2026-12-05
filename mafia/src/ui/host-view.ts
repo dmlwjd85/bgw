@@ -20,6 +20,7 @@ import { esc } from './text';
 import { patchHtml } from './patch';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, type CutKind } from './cinema';
+import { withGun } from './gun-icon';
 
 const VOLUME_KEY = 'mafia-volume';
 const MODE_KEY = 'mafia-host-mode';
@@ -590,7 +591,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       .join('');
     const tone = tvNotice.kind === 'vote' ? 'vote' : /사라졌/.test(tvNotice.big) ? 'kill' : tvNotice.big === SAVED_MORNING_TEXT ? 'saved' : 'calm';
     return `<div class="notice-veil tv-notice tone-${tone}" data-act="tv-notice-close" data-tv-notice="${tvNotice.kind}" role="alertdialog">
-      <div class="notice-card"><p class="nt-title">${esc(tvNotice.title)}</p><p class="nt-big">${esc(tvNotice.big)}</p>
+      <div class="notice-card"><p class="nt-title">${withGun(esc(tvNotice.title))}</p><p class="nt-big">${esc(tvNotice.big)}</p>
       ${rows ? `<ol class="nt-votes">${rows}</ol>` : ''}
       <p class="nt-line">${tvNotice.kind === 'vote' ? '누가 누구를 찍었는지는 비밀입니다.' : '이제 낮 토론 시간입니다.'}</p></div></div>`;
   }

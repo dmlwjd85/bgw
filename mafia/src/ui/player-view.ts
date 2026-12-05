@@ -36,6 +36,7 @@ import { SAY_COOLDOWN_MS, sayOptions, type SayOption, type SayPick } from '../ga
 import { CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, ira } from '../game/bot-lines-claim';
 import { catchFor, latestClaim, rolesInGame } from '../game/claims';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
+import { withGun } from './gun-icon';
 
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
@@ -1667,7 +1668,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       : self.morningCard?.detail || '특이 사항 없음';
     const next = pub.phase === 'ended' ? '게임이 끝났습니다. 결과를 확인하세요.' : self.alive ? '이제 낮 토론! 이야기하고 의심 가는 사람에게 ?를 붙이세요.' : '유령은 조용히 지켜봐요.';
     return `<div id="${popId(item.key)}" class="notice-veil tone-${tone}" role="alertdialog" aria-modal="true" data-notice="dawn">
-      <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button><p class="nt-title">${title}</p>
+      <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button><p class="nt-title">${withGun(title)}</p>
       <p class="nt-big">${esc(text)}</p>
       <p class="nt-me"><small>내 메모</small>${esc(memo)}</p>
       <p class="nt-line">${esc(next)}</p>${ok()}</div></div>`;
@@ -2156,7 +2157,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <img src="${iconImage(id)}" alt=""><small>${name}</small>
       </button>`;
     }).join('');
-    return `<section class="icon-picker"><h2>초상화 고르기 <small>다른 사람이 고른 건 흐리게 보여요</small></h2><div class="icon-grid">${buttons}</div></section>`;
+    const count = ICON_NAMES.filter((_, index) => !RETIRED_ICONS.has(index + 1)).length;
+    return `<section class="icon-picker"><h2>초상화 고르기 <small>${count}장 · 위아래로 밀어서 모두 볼 수 있어요 · 다른 사람이 고른 건 흐리게</small></h2><div class="icon-scroll" data-icon-scroll><div class="icon-grid">${buttons}</div></div></section>`;
   }
 
   function statusLine(): string {

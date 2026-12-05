@@ -8,6 +8,7 @@ import { faceHtml, seatIcon } from './icons';
 import { backdropHtml, sceneKey } from './scene';
 import { ART } from '../assets';
 import { esc, nightNumber, phaseLabel } from './text';
+import { withGun } from './gun-icon';
 
 export function suspectMarksHtml(pub: PublicState, seat: number): string {
   // 정전 뒤 허둥대다 들킨 마피아: 초상화에 총.
@@ -273,7 +274,7 @@ export function replayHtml(pub: PublicState): string {
         (day) => `<div class="replay-day"><b>${day}일째</b><ol>${rows
           .filter((row) => row.day === day)
           .map(
-            (row) => `<li class="rp-${esc(row.kind)}"><i aria-hidden="true">${REPLAY_ICON[row.kind] ?? '·'}</i><span>${esc(row.text)}${row.role ? ` <em class="rp-role">${esc(row.role)}</em>` : ''}${row.note ? `<small>${row.kind === 'lie' ? '진실: ' : ''}${esc(row.note)}</small>` : ''}</span></li>`,
+            (row) => `<li class="rp-${esc(row.kind)}"><i aria-hidden="true">${withGun(REPLAY_ICON[row.kind] ?? '·')}</i><span>${esc(row.text)}${row.role ? ` <em class="rp-role">${esc(row.role)}</em>` : ''}${row.note ? `<small>${row.kind === 'lie' ? '진실: ' : ''}${esc(row.note)}</small>` : ''}</span></li>`,
           )
           .join('')}</ol></div>`,
       )

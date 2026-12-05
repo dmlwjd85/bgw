@@ -3,6 +3,7 @@
  * 화면을 다시 그려도 사라지지 않게 body에 따로 붙인다.
  */
 import { esc } from './text';
+import { withGun } from './gun-icon';
 
 interface Card {
   icon: string;
@@ -32,7 +33,7 @@ export function rolesGuideButtonHtml(): string {
 function guideHtml(): string {
   const cards = CARDS.map(
     (c) => `<article class="rg-card is-${c.team === '마피아 편' ? 'mafia' : c.team === '시민 편' ? 'town' : 'other'}">
-      <header><span class="rg-icon" aria-hidden="true">${c.icon}</span><h3>${esc(c.name)}</h3><em>${esc(c.team)}</em></header>
+      <header><span class="rg-icon" aria-hidden="true">${withGun(c.icon)}</span><h3>${esc(c.name)}</h3><em>${esc(c.team)}</em></header>
       <p>${esc(c.what)}</p>
       <dl><dt>밤에</dt><dd>${esc(c.night)}</dd><dt>요령</dt><dd>${esc(c.tip)}</dd></dl>
     </article>`,
