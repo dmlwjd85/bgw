@@ -66,7 +66,8 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let volume = Number(localStorage.getItem(VOLUME_KEY) ?? '70');
   if (!Number.isFinite(volume)) volume = 70;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
-  let voiceOn = localStorage.getItem(VOICE_KEY) === '1';
+  // 안내 음성은 TV·폰 모두 기본으로 켠다(끈 사람만 꺼진 채로 기억).
+  let voiceOn = localStorage.getItem(VOICE_KEY) !== '0';
   audio.setVolume(volume / 100);
   audio.setMuted(muted);
   const voice = new VoicePlayer((on) => audio.setDuck(on), audio);
