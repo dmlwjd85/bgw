@@ -319,6 +319,9 @@ describe('정전(암전·암살)', () => {
     s = act(s, mafia[0], town[2], 'night', s.public.blackout!.lightAt + 100);
     expect(s.public.guns ?? []).toEqual([]);
     // 불이 들어온 뒤 늦게(2초 안) 마피아가 누르면 그 마피아 초상화에 총.
+    // 폰 화면이 어두울 때 누른 손은 통신이 늦어 한참 뒤에 닿아도 총을 숨겨 준다.
+    const darkLate = applyPlayerAction(s, { type: 'night', seat: mafia[0], target: town[2], dark: true }, s.public.blackout!.lightAt + 1500);
+    expect(darkLate.state.public.guns ?? []).toEqual([]);
     s = act(s, mafia[0], town[2], 'night', s.public.blackout!.lightAt + BLACKOUT_LATE_GRACE_MS + 100);
     expect(s.public.guns).toEqual([mafia[0]]);
     s = tick(s, s.public.blackout!.closeAt, zero);

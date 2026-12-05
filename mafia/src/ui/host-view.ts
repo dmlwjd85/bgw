@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
-import { readyTally, startBlockReason, talkSpeedOf, TALK_SPEEDS, tensionOf, validateSeatName, type ConfigPatch, SAVED_MORNING_TEXT } from '../game/engine';
+import { readyTally, startBlockReason, talkSpeedOf, TALK_SPEEDS, tensionOf, validateSeatName, type ConfigPatch, SAVED_MORNING_TEXT, nightHadShot } from '../game/engine';
 import { roleName } from '../game/roles';
 import { connectPlayer } from '../sync';
 import { mountPlayer } from './player-view';
@@ -82,6 +82,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let lastRoulette = '';
   let lastBlackout = false;
   let lastShotAt = 0;
+  let lastTvDay = 0;
+  let lastRevengeOpen = false;
+  let tvShotFor = '';
   let lastTvPhase = '';
   /** TV에 크게 띄우는 결과 팝업(투표 결과·밤사이 일). 8초 뒤 또는 누르면 닫힌다. */
   let tvNotice: { kind: 'vote' | 'dawn'; title: string; big: string; counts: Array<{ seat: number; count: number }>; until: number } | null = null;
@@ -596,9 +599,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       line = pub.outcome;
       tvNotice = { kind: 'vote', title: '🗳 투표 결과', big: pub.outcome, counts: [...(pub.voteCounts ?? [])], until: 0 };
     } else if (prev === 'night' && pub.phase !== 'night' && pub.phase !== 'lobby' && pub.morningText) {
-      const saved = pub.morningText === SAVED_MORNING_TEXT;
+      const saved = (pub.morningText ?? '').startsWith(SAVED_MORNING_TEXT);
       const kill = /사라졌/.test(pub.morningText);
-      if (saved || pub.alive < lastAlive) cutKind = saved ? 'night-saved' : 'night-kill';
+      if (saved || nightHadShot(pub.morningText)) cutKind = saved ? 'night-saved' : 'night-kill';
       line = pub.morningText;
       tvNotice = { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until: 0 };
     } else return;
@@ -670,15 +673,20 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       lastScene = scene;
       audio.unlock();
       audio.setScene(scene);
-      if (phase === 'night') audio.startProwl();
     }
-    if (phase !== 'night' || state.public.nightHush) audio.stopProwl();
+    // 밤 내내 문·구둣발 소리. 마피아가 고르기를 마치면(정적) 멎는다. 밤 시작을 놓쳤어도 다시 돌린다.
+    if (phase !== 'night' || state.public.nightHush || state.public.revenge) audio.stopProwl();
+    else audio.startProwl();
     // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 문 쾅 → 철컥 → 탕, 그리고 섬광.
     const aliveNow = state.public.alive;
-    if (lastTvPhase === 'night' && phase !== 'night' && (aliveNow < lastAlive || state.public.morningText === SAVED_MORNING_TEXT)) {
-      // 장전 → 총성. 섬광은 총이 울리는 순간에.
-      audio.slam();
-      const wait = audio.execute(CUT_RELOAD_AT_MS);
+    const nightOver = lastTvPhase === 'night' && phase !== 'night';
+    const nightRevenge = phase === 'night' && (state.public.revenge?.endsAt ?? 0) > 0 && !lastRevengeOpen;
+    lastRevengeOpen = (state.public.revenge?.endsAt ?? 0) > 0;
+    const shotKey = `${state.public.roomCode}:${nightOver ? lastTvDay : state.public.day}`;
+    if (((nightOver && nightHadShot(state.public.morningText)) || nightRevenge) && tvShotFor !== shotKey) {
+      tvShotFor = shotKey;
+      // 문 끼익 → 철컥(장전) → 탕. 섬광은 총이 울리는 순간에.
+      const wait = audio.nightShot(CUT_RELOAD_AT_MS);
       window.setTimeout(() => {
         el.querySelector('[data-flash]')?.classList.add('is-on');
         window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 200);
@@ -688,6 +696,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if ((lastTvPhase === 'vote' || lastTvPhase === 'reveal') && phase !== 'vote' && phase !== 'reveal' && phase !== 'lobby' && aliveNow < lastAlive) audio.scream();
     tvAmbience.sync(phase === 'day', `${state.public.roomCode}:${state.public.day}`, state.public.phaseEndsAt);
     lastTvPhase = phase;
+    lastTvDay = state.public.day;
     lastAlive = aliveNow;
     // 개표: 표가 하나 열릴 때마다 종이 펴는 소리.
     const shown = phase === 'reveal' ? state.public.revealShown ?? 0 : 0;

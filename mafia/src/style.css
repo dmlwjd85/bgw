@@ -2288,3 +2288,14 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .me-info .me-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
 .me-info .me-head .step-track { flex: 1 1 100%; }
 .me-info .me-name { max-width: 100%; }
+
+/* ── 정전 창: 어둠 속에서도 경고 문구는 또렷하게 ── */
+.blackout-card { filter: none; background: rgba(14, 8, 8, 0.96); width: min(94vw, 460px); box-shadow: 3px 0 0 #5a1a14, -3px 0 0 #5a1a14, 0 3px 0 #5a1a14, 0 -3px 0 #5a1a14, 0 0 40px rgba(255, 40, 20, 0.25); }
+.blackout-card .bo-title { color: #ffd9a8; font-size: 1.35rem; }
+.blackout-card .bo-alarm { margin: 0.25rem 0 0.7rem; font-size: 1.12rem; line-height: 1.4; color: #ff5a48; text-shadow: 0 0 6px #000, 0 0 14px rgba(255, 40, 20, 0.55); animation: omen-flicker 2.4s steps(1) infinite; }
+.blackout-card.is-light .bo-alarm { color: #ffe9c8; animation: none; text-shadow: none; }
+.blackout-card .bo-tile { filter: brightness(0.75); }
+.blackout-card .bo-tile.is-on { filter: none; }
+.blackout-card .bo-line { margin: 0.55rem 0 0 !important; font-size: 0.78rem; opacity: 0.7; }
+@keyframes bo-card-light { 0% { opacity: 1; } 12% { opacity: 0.6; } 20% { opacity: 1; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .blackout-card .bo-alarm { animation: none; } }

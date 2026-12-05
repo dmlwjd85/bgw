@@ -493,7 +493,7 @@ export interface GameState {
 }
 
 export type PlayerAction =
-  | { type: 'night'; seat: number; target: number }
+  | { type: 'night'; seat: number; target: number; /** 정전: 폰 화면이 아직 어두울 때 누른 손(늦게 닿아도 총을 띄우지 않는다). */ dark?: boolean }
   | { type: 'vote'; seat: number; target: number };
 
 export interface ActionResult {

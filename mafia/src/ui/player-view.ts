@@ -26,7 +26,8 @@ import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { dayLabel, esc, nightNumber, phaseLabel } from './text';
-import { canAgreeNext, clockOf, HIDE_OPTIONS, RETIRED_ICONS, TALK_SPEEDS, talkSpeedOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT, majorityNeed } from '../game/engine';
+import { canAgreeNext, clockOf, HIDE_OPTIONS, RETIRED_ICONS, TALK_SPEEDS, talkSpeedOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT,
+  nightHadShot, majorityNeed } from '../game/engine';
 
 const HIDE_ICON = ['🧍', '🍽️', '🙇', '🪑'];
 import { BOSS_WARNING } from '../game/directives';
@@ -61,6 +62,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let notice = '';
   let busy = false;
   let face: 'self' | 'board' = 'self';
+  let shotPlayedFor = '';
   let cardOpen = false;
   /** 마피아 뒷조사 고르기 창이 열려 있는지. */
   let digOpen = false;
@@ -346,18 +348,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             })
             .join('')
         : HIDE_OPTIONS.map((label, i) => `<button type="button" class="bo-tile ${mine.hide === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><b aria-hidden="true">${HIDE_ICON[i]}</b><span>${label}</span></button>`).join('');
-    const line =
+    // 마피아와 시민이 같은 창으로 보이게: 큰 경고 문구는 모두 같고, 마피아 요령은 작은 글씨로만.
+    const alarm = light ? '불이 다시 들어왔어요.' : '마피아가 암살을 시도합니다. 빨리 몸을 피하세요!';
+    const hint =
       mine.mode === 'aim'
         ? light
-          ? '불이 들어왔어요. 지금 누르면 들켜요!'
-          : '어둠 속이라 같은 편이 누굴 골랐는지 몰라요. 모두 같은 사람을 고르면 총이 발사돼요.'
+          ? '지금 누르면 총이 보여 들켜요.'
+          : '같은 편 모두 같은 사람을 고르면 총이 나가요.'
         : light
-          ? '불이 들어왔어요.'
-          : '어둠 속에서 몸을 지키세요.';
-    return `${veil}<div class="blackout-card ${light ? 'is-light' : ''}" role="dialog" aria-label="정전">
-      <p class="bo-title">정전</p>
-      <p class="bo-line">${line}</p>
+          ? ''
+          : '숨을 곳을 고르세요.';
+    return `${veil}<div class="blackout-card ${light ? 'is-light' : ''}" role="alertdialog" aria-label="정전">
+      <p class="bo-title">💡 정전!</p>
+      <p class="bo-alarm">${alarm}</p>
       <div class="bo-grid">${tiles}</div>
+      ${hint ? `<p class="bo-line">${hint}</p>` : ''}
     </div>`;
   }
 
@@ -614,7 +619,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'blackout') {
       if (!self || !pub?.blackout) return;
-      player.submit({ type: 'night', seat: self.seat, target: Number(target.dataset.v) });
+      // 내 폰이 아직 어두울 때 누른 손인지 함께 보낸다(늦게 닿아도 총이 뜨지 않게).
+      player.submit({ type: 'night', seat: self.seat, target: Number(target.dataset.v), dark: pub.blackout.state !== 'light' });
       tapFeedback();
       return;
     }
@@ -891,7 +897,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const iDied = prev.seats[seat]?.alive === true && state.seats[seat]?.alive === false && state.phase !== 'lobby';
       // 밤이 끝나는 순간 누군가 사라졌으면 총소리.
       const nightOver = prev.phase === 'night' && state.phase !== 'night' && state.phase !== 'lobby';
-      const nightKill = nightOver && (state.alive < prev.alive || state.morningText === SAVED_MORNING_TEXT);
+      const nightKill = nightOver && nightHadShot(state.morningText);
+      // 복수의 화신이 밤에 쓰러지면 밤이 끝나기 전에 복수 3초가 열린다. 총성은 그 순간에 울린다.
+      const nightRevenge = state.phase === 'night' && (state.revenge?.endsAt ?? 0) > 0 && !((prev.revenge?.endsAt ?? 0) > 0);
+      const shotKey = `${state.roomCode}:${prev.phase === 'night' ? prev.day : state.day}`;
       const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
       // 개표: 표가 하나 열릴 때마다 접힌 종이를 펴는 소리.
       if (state.phase === 'reveal' && (state.revealShown ?? 0) > (prev.phase === 'reveal' ? prev.revealShown ?? 0 : 0) && !phoneMuted) {
@@ -902,14 +911,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (state.blackout && !prev.blackout && !phoneMuted) audio.playSfx('plate', { gain: 1, rate: 1.45 });
       if (state.blackout?.shotAt && state.blackout.shotAt !== prev.blackout?.shotAt && !phoneMuted) audio.gunshot();
       // 밤 내내 돌던 문·구둣발 소리는 마피아가 고르기를 마치면(또는 밤이 끝나면) 멎는다.
-      if (state.phase !== 'night' || state.nightHush) audio.stopProwl();
-      // 아침: 문이 쾅 열리고 → 철컥 → 탕! → 쓰러진 자리(의사가 살렸으면 빈 복도).
+      if (state.phase !== 'night' || state.nightHush || state.revenge) audio.stopProwl();
+      // 밤인데 발소리가 돌지 않으면(밤 시작을 놓쳤거나 화면이 잠들었다 깨어남) 다시 돌린다.
+      else if (state.phase === 'night' && !phoneMuted) audio.startProwl();
+      // 마피아가 고르기를 마친 밤의 끝: 문 끼익 → 철컥 → 탕! → 쓰러진 자리(의사가 살렸으면 빈 복도).
+      if ((nightKill || nightRevenge) && shotPlayedFor !== shotKey) {
+        shotPlayedFor = shotKey;
+        if (!phoneMuted) audio.nightShot(CUT_RELOAD_AT_MS);
+      }
       if (nightKill) {
-        if (!phoneMuted) {
-          audio.slam();
-          audio.execute(CUT_RELOAD_AT_MS);
-        }
-        showCut(state.morningText === SAVED_MORNING_TEXT ? 'night-saved' : 'night-kill', state.day, state.morningText ?? '');
+        showCut((state.morningText ?? '').startsWith(SAVED_MORNING_TEXT) ? 'night-saved' : 'night-kill', state.day, state.morningText ?? '');
       }
       if (iDied) {
         try {
@@ -924,7 +935,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         covered = false;
         cardOpen = false;
         // 문이 하나씩 끼익 열리고 구둣발 소리가 복도를 돈다.
-        audio.startProwl();
+        if (!phoneMuted) audio.startProwl();
       }
       // 투표가 끝난 순간: 결과 팝업.
       const voteOver = (prev.phase === 'vote' || prev.phase === 'reveal') && state.phase !== 'vote' && state.phase !== 'reveal' && state.phase !== 'lobby';
