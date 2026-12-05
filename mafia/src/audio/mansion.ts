@@ -59,6 +59,72 @@ export class MansionAudio {
     this.startBeds();
   }
 
+  /** 안내 음성 파일(받아 둔 것). */
+  private voiceBank = new Map<string, Promise<AudioBuffer | null>>();
+  private voiceSrc: AudioBufferSourceNode | null = null;
+
+  /** 효과음과 같은 오디오 엔진이 깨어 있으면(첫 탭 뒤) 안내 음성도 이쪽으로 튼다. iOS에서도 막히지 않는다. */
+  voiceReady(): boolean {
+    return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  private loadVoice(url: string): Promise<AudioBuffer | null> {
+    let job = this.voiceBank.get(url);
+    if (!job) {
+      const ctx = this.ensure();
+      job = fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
+        .then((data) => ctx.decodeAudioData(data))
+        .catch(() => {
+          this.voiceBank.delete(url);
+          return null;
+        });
+      this.voiceBank.set(url, job);
+    }
+    return job;
+  }
+
+  /** 미리 받아 둔다(첫 대사가 늦지 않게). */
+  preloadVoice(urls: readonly string[]) {
+    if (!this.ctx) return;
+    for (const url of urls) void this.loadVoice(url);
+  }
+
+  /**
+   * 안내 음성을 끝까지 튼다. 효과음 묶음(줄어드는 소리)과 따로 바로 스피커로 보낸다.
+   * 끝나면 true, 틀 수 없으면 false.
+   */
+  playVoice(url: string, volume: number): Promise<boolean> {
+    if (!this.voiceReady()) return Promise.resolve(false);
+    return this.loadVoice(url).then(
+      (buffer) =>
+        new Promise<boolean>((resolve) => {
+          const ctx = this.ctx;
+          if (!buffer || !ctx) return resolve(false);
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          const gain = ctx.createGain();
+          gain.gain.value = Math.min(1.2, Math.max(0, volume));
+          src.connect(gain).connect(ctx.destination);
+          src.onended = () => {
+            if (this.voiceSrc === src) this.voiceSrc = null;
+            resolve(true);
+          };
+          this.voiceSrc = src;
+          src.start();
+        }),
+    );
+  }
+
+  stopVoice() {
+    try {
+      this.voiceSrc?.stop();
+    } catch {
+      /* 이미 끝남 */
+    }
+    this.voiceSrc = null;
+  }
+
   /** 폰: 빗소리 같은 배경음 없이 소리만 쓸 수 있게 깨운다(첫 탭에서 부른다). */
   wake() {
     const ctx = this.ensure();

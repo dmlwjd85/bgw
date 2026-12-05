@@ -498,7 +498,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let phoneVoice = localStorage.getItem(PHONE_VOICE_KEY) !== '0';
   audio.setVolume(0.85);
   audio.setMuted(phoneMuted);
-  const voice = new VoicePlayer((on) => audio.setDuck(on));
+  const voice = new VoicePlayer((on) => audio.setDuck(on), audio);
   voice.setEnabled(phoneVoice);
   let voicePrev: VoiceSnap | null = null;
   let voiceClock: number | null = null;
