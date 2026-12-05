@@ -10,7 +10,7 @@ export function shouldAnnounce(prev: string, pub: PublicState): boolean {
   return next !== prev && pub.caption.trim().length > 0;
 }
 
-/** 교실 TV가 자막을 한 번만 읽게 한다. 다시 그려져도 키가 같으면 말하지 않는다. */
+/** 교실 TV가 자막을 소리로 읽게 한다. muted면 읽지 않는다. */
 export function speakNarration(text: string, muted: boolean) {
   if (muted || !text.trim()) return;
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
@@ -36,11 +36,15 @@ export function bindLiveRegion(): HTMLElement {
   return node;
 }
 
-export function announceOnce(prevKey: string, pub: PublicState, muted: boolean): string {
+/**
+ * 자막을 한 번만 알린다. 다시 그려져도 키가 같으면 말하지 않는다.
+ * voiceCovers가 참이면 그 자막은 mp3로 읽으므로 브라우저 TTS는 끈다.
+ */
+export function announceOnce(prevKey: string, pub: PublicState, muted: boolean, voiceCovers = false): string {
   const key = narrationKey(pub);
   if (key === prevKey) return prevKey;
   const live = bindLiveRegion();
   live.textContent = pub.caption;
-  speakNarration(pub.caption, muted);
+  speakNarration(pub.caption, muted || voiceCovers);
   return key;
 }

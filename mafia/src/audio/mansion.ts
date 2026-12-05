@@ -22,6 +22,8 @@ export class MansionAudio {
   private droneGain: GainNode | null = null;
   private volume = 0.7;
   private muted = false;
+  /** 안내 음성이 나오는 동안 효과음·배경음만 낮춘다. 1이면 원래 크기. */
+  private duck = 1;
   private heartTimer = 0;
   private thunderTimer = 0;
   private cylinderTimer = 0;
@@ -36,6 +38,12 @@ export class MansionAudio {
 
   setMuted(muted: boolean) {
     this.muted = muted;
+    this.applyGain();
+  }
+
+  /** 안내 음성이 재생되는 동안 효과음 볼륨을 잠시 낮춘다. */
+  setDuck(on: boolean) {
+    this.duck = on ? 0.28 : 1;
     this.applyGain();
   }
 
@@ -520,7 +528,8 @@ export class MansionAudio {
 
   private applyGain() {
     if (!this.master || !this.ctx) return;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
+    const level = this.muted ? 0 : this.volume * this.duck;
+    this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.08);
   }
 
   private startBeds() {
