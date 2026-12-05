@@ -10,7 +10,7 @@ import {
 } from '../game/engine';
 import { NIGHT_CAPTION } from '../game/night';
 import type { GameState, RoleId } from '../game/types';
-import { captionHasVoice, clockLine, linesFromText, lobbyBlockLine, planVoice, voiceSnap, PLAY_DIRECTIVE_ARRIVED } from './cues';
+import { FOCUS_LINES, captionHasVoice, clockLine, isFocusLine, linesFromText, lobbyBlockLine, planVoice, voiceSnap, PLAY_DIRECTIVE_ARRIVED } from './cues';
 
 const zero = () => 0;
 
@@ -33,16 +33,11 @@ function seatsOf(state: GameState, role: RoleId): number[] {
 }
 
 describe('안내 음성 시점', () => {
-  it('대기실에서 환영, 입장, 모두 준비를 순서대로 고른다', () => {
+  it('대기실 안내는 소리로 틀지 않는다', () => {
     const empty = createRoom('2468');
-    const welcome = planVoice(null, empty);
-    expect(welcome).toEqual(['lobby_welcome']);
-    let room = sit(1);
-    const joined = planVoice(voiceSnap(empty), room);
-    expect(joined).toEqual(['lobby_join_guide']);
-    room = ready(sit(4));
-    const all = planVoice(voiceSnap(sit(3)), room);
-    expect(all).toContain('lobby_all_ready');
+    expect(planVoice(null, empty)).toEqual([]);
+    expect(planVoice(voiceSnap(empty), sit(1))).toEqual([]);
+    expect(planVoice(voiceSnap(sit(3)), ready(sit(4)))).toEqual([]);
   });
 
   it('시작이 막히면 인원·준비 안내를 고른다', () => {
@@ -51,33 +46,25 @@ describe('안내 음성 시점', () => {
     expect(lobbyBlockLine('마피아는 1명 이상이어야 합니다.')).toBeNull();
   });
 
-  it('첫 낮에는 켜진 직업만 소개하고 지령은 말하지 않는다', () => {
+  it('게임 시작은 공통 한 줄만 내고 직업 소개는 소리로 틀지 않는다', () => {
     let state = ready(sit(8));
     state = setConfig(state, { mafia: 3, police: 1, doctor: 1, lawyer: 1, detective: 1, avenger: 1, lovers: true, rolesCustom: true }).state;
     const lobby = voiceSnap(state);
     const started = startGame(state, zero, 1_000_000).state;
     const lines = planVoice(lobby, started);
-    expect(lines[0]).toBe('game_start');
-    expect(lines).toContain('roles_intro');
-    expect(lines).toEqual(expect.arrayContaining(['role_mafia', 'role_police', 'role_doctor', 'role_lawyer', 'role_detective', 'role_avenger', 'role_citizen', 'role_godfather', 'role_lovers']));
-    expect(lines.indexOf('role_mafia')).toBeLessThan(lines.indexOf('role_citizen'));
-    expect(lines.at(-1)).toBe('day_first');
-    expect(lines.some((id) => id.startsWith('directive_'))).toBe(false);
+    expect(lines).toEqual(['game_start']);
+    expect(lines.some((id) => id.startsWith('role_') || id.startsWith('directive_'))).toBe(false);
     expect(PLAY_DIRECTIVE_ARRIVED).toBe(false);
+    const again = planVoice(lobby, started.public);
+    expect(again).toEqual(lines);
   });
 
-  it('경찰·의사가 없는 판의 밤 안내에는 그 직업이 없다', () => {
+  it('밤 시작은 모두에게 같은 한 줄이고 직업 차례는 틀지 않는다', () => {
     let state = ready(sit(4));
     state = setConfig(state, { mafia: 1, police: 0, doctor: 0, rolesCustom: true }).state;
     const started = startGame(state, zero, 1_000_000, 'night').state;
     const lines = planVoice(voiceSnap(state), started);
-    expect(lines).toContain('night_start');
-    expect(lines).toContain('night_mafia');
-    expect(lines).toContain('night_citizen');
-    expect(lines).toContain('night_confirm');
-    expect(lines).not.toContain('night_police');
-    expect(lines).not.toContain('night_doctor');
-    expect(lines).not.toContain('night_detective');
+    expect(lines).toEqual(['game_start', 'night_start']);
     expect(lines).not.toContain('directive_arrived');
   });
 
@@ -91,15 +78,13 @@ describe('안내 음성 시점', () => {
     const acted = applyPlayerAction(state, { type: 'night', seat: mafia, target: victim }, 1_000_000).state;
     const morning = skipPhase(acted, 2_000_000, zero);
     const morningLines = planVoice(night, morning);
-    expect(morningLines).toContain('morning_killed');
-    expect(morningLines).toContain('day_start');
+    expect(morningLines).toEqual(['morning_killed']);
     expect(morningLines.some((id) => id.startsWith('directive_'))).toBe(false);
 
     const vote = skipPhase(morning, 3_000_000, zero);
     expect(vote.public.phase).toBe('vote');
     const voteLines = planVoice(voiceSnap(morning), vote);
-    expect(voteLines[0]).toBe('vote_start');
-    expect(voteLines).toContain('vote_rule');
+    expect(voteLines).toEqual(['vote_start']);
     const target = vote.secret.roles.findIndex((role, index) => role !== 'mafia' && vote.public.seats[index]?.alive);
     expect(target).toBeGreaterThanOrEqual(0);
     let cast = vote;
@@ -109,7 +94,7 @@ describe('안내 음성 시점', () => {
       cast = res.state;
     }
     expect(cast.public.subcaption).toContain('모두 투표했습니다');
-    expect(planVoice(voiceSnap(vote), cast)).toContain('vote_all_cast');
+    expect(planVoice(voiceSnap(vote), cast)).toEqual([]);
     let closed = skipPhase(cast, 4_000_000, zero);
     if (closed.public.phase === 'reveal') closed = skipPhase(closed, 4_000_000, zero);
     const exile = planVoice(voiceSnap(cast), closed);
@@ -129,16 +114,8 @@ describe('안내 음성 시점', () => {
       { day: 3, kind: 'night_spare', text: '건드리지 마라', success: false, unjudged: true },
     ];
     const lines = planVoice(voiceSnap({ ...state, public: { ...state.public, phase: 'day' } }), state);
-    expect(lines[0]).toBe('end_town');
-    expect(lines).toContain('end_reveal_roles');
-    expect(lines).toContain('end_detective_king');
-    expect(lines).toContain('end_directive_intro');
-    expect(lines.filter((id) => id === 'directive_vote_unanimous')).toHaveLength(2);
-    expect(lines).toContain('directive_result_success');
-    expect(lines).toContain('directive_result_fail');
-    expect(lines).toContain('directive_result_unjudged');
-    expect(lines).not.toContain('directive_arrived');
-    expect(lines.at(-1)).toBe('end_again');
+    expect(lines).toEqual(['end_town']);
+    expect(lines.some((id) => id.startsWith('directive_') || id.startsWith('end_directive') || id === 'end_again')).toBe(false);
   });
 
   it('무효 승과 룰렛 승을 가른다', () => {
@@ -164,6 +141,11 @@ describe('안내 음성 시점', () => {
     expect(clockLine('night', 9, 11, 40_000)).toBe('night_time_10');
     expect(clockLine('day', 20, null, 20_000)).toBeNull();
     expect(clockLine('day', 20, 25, 20_000)).toBeNull();
+    expect(isFocusLine('vote_time_10')).toBe(true);
+    expect(isFocusLine('day_time_30')).toBe(false);
+    expect(isFocusLine('day_time_10')).toBe(false);
+    expect(isFocusLine('night_time_10')).toBe(false);
+    expect(FOCUS_LINES.every((id) => isFocusLine(id))).toBe(true);
   });
 
   it('mp3가 있는 자막만 브라우저 TTS를 끈다', () => {

@@ -37,6 +37,8 @@ import { CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, ira } from '../game/bot-lines-cla
 import { catchFor, latestClaim, rolesInGame } from '../game/claims';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 import { withGun } from './gun-icon';
+import { clockLine, isFocusLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
+import { VoicePlayer } from '../voice/player';
 
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
@@ -481,15 +483,22 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   };
   const manual = new ManualSession();
   const PHONE_MUTE = 'mafia-phone-muted';
+  const PHONE_VOICE_KEY = 'mafia-phone-voice';
   const audio = new MansionAudio();
   // 낮 토론 중 바람·창문·접시 소리와 흔들림. 흔들림 표시는 <html>에 붙인다(다시 그려도 안 지워지게).
   const ambience = new DayAmbience(audio, () => document.documentElement, () => phoneMuted);
   let phoneMuted = localStorage.getItem(PHONE_MUTE) === '1';
+  let phoneVoice = localStorage.getItem(PHONE_VOICE_KEY) !== '0';
   audio.setVolume(0.85);
   audio.setMuted(phoneMuted);
+  const voice = new VoicePlayer((on) => audio.setDuck(on));
+  voice.setEnabled(phoneVoice);
+  let voicePrev: VoiceSnap | null = null;
+  let voiceClock: number | null = null;
 
   const onClick = (event: Event) => {
     audio.wake();
+    voice.unlock();
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect], [data-seat-card]');
     if (!target) return;
     if (target.dataset.act === 'flip-role') {
@@ -547,6 +556,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       audio.setMuted(phoneMuted);
       localStorage.setItem(PHONE_MUTE, phoneMuted ? '1' : '0');
       if (!phoneMuted) audio.thunder();
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'phone-voice') {
+      phoneVoice = !phoneVoice;
+      voice.setEnabled(phoneVoice);
+      try {
+        localStorage.setItem(PHONE_VOICE_KEY, phoneVoice ? '1' : '0');
+      } catch {
+        /* 사생활 보호 모드 */
+      }
       draw();
       return;
     }
@@ -851,6 +871,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const prev = pub;
     const talkBefore = prev?.botTalk?.length ?? 0;
     pub = state;
+    syncVoice(state);
     noteProgress(state);
     // 결정적 지적이 새로 나오면 화면 가득 "잠깐!"을 찍는다.
     const objLine = [...(state.botTalk ?? [])].reverse().find((line) => line.obj && line.at > lastObjAt);
@@ -1016,6 +1037,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     offNotice();
     window.clearTimeout(cutTimer);
     ambience.stop();
+    voice.stop();
     audio.stop();
     player.destroy();
   };
@@ -1192,7 +1214,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
     const { main, top } = frames();
-    patch(main, `${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
+    patch(main, `${voiceToggleHtml()}${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
     if (layer !== lastLayer) {
       lastLayer = layer;
       patch(top, layer);
@@ -2184,9 +2206,26 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return notice ? `<p class="warning">${esc(notice)}</p>` : '';
   }
 
+  function voiceToggleHtml(): string {
+    return `<button type="button" class="phone-voice" data-act="phone-voice" aria-pressed="${phoneVoice}">${phoneVoice ? '안내 음성 끄기' : '안내 음성 켜기'}</button>`;
+  }
+
+  /** 호스트가 올린 공개 상태만 보고, 모든 폰이 같은 mp3를 로컬에서 튼다. */
+  function syncVoice(state: PublicState) {
+    const lines = planVoice(voicePrev, state);
+    voicePrev = voiceSnap(state);
+    voice.sync(state.phase, state.day, lines);
+  }
+
   function paintClock() {
     omenFlicker(pub);
     if (!pub) return;
+    if (pub.phaseEndsAt != null && pub.phaseDurationMs > 0) {
+      const left = Math.max(0, pub.phaseEndsAt - Date.now()) / 1000;
+      const line = clockLine(pub.phase, left, voiceClock, pub.phaseDurationMs);
+      voiceClock = left;
+      if (line && isFocusLine(line)) voice.say(line);
+    } else voiceClock = null;
     const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');
     if (rc && pub.revenge) rc.textContent = String(Math.max(0, Math.ceil((pub.revenge.endsAt - Date.now()) / 1000)));
     const dc = el.querySelector<HTMLElement>('[data-clock-defense]');

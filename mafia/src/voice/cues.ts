@@ -1,7 +1,57 @@
-import { readyTally } from '../game/engine';
 import { NIGHT_CAPTION } from '../game/night';
-import type { GameState } from '../game/types';
+import type { GameState, PublicState } from '../game/types';
 import { voiceFile } from './catalog';
+
+/**
+ * 폰에서 실제로 재생하는 키. 중요한 순간·집중이 필요한 순간만.
+ * 개인 직업 안내, 직업별 차례, 초 세기 대부분, 대기실·전환 안내는 넣지 않는다.
+ * 이 목록만 새 목소리로 다시 녹음한다.
+ */
+export const FOCUS_LINES = [
+  'game_start',
+  'night_start',
+  'morning_killed',
+  'morning_saved',
+  'morning_quiet',
+  'grief_follow',
+  'vote_start',
+  'vote_last_stand',
+  'vote_runoff',
+  'vote_time_10',
+  'defense_start',
+  'exile_mafia',
+  'exile_town',
+  'exile_none_split',
+  'exile_none_short',
+  'exile_none_runoff',
+  'lawyer_saved',
+  'revenge_start',
+  'revenge_success',
+  'revenge_miss',
+  'revenge_none',
+  'blackout_start',
+  'blackout_lights_safe',
+  'blackout_lights_dodge',
+  'blackout_lights_down',
+  'roulette_start',
+  'roulette_tension',
+  'roulette_result',
+  'end_town',
+  'end_town_void',
+  'end_town_roulette',
+  'end_mafia',
+] as const;
+
+const FOCUS = new Set<string>(FOCUS_LINES);
+
+/** 공통으로 틀 줄인지. player_left@시각 처럼 접미사가 붙어도 앞 키로 본다. */
+export function isFocusLine(id: string): boolean {
+  return FOCUS.has(id.split('@')[0] ?? id);
+}
+
+function pubOf(state: GameState | PublicState): PublicState {
+  return 'seatTokens' in state ? state.public : state;
+}
 
 /**
  * 지령이 도착했다는 사실도 마피아 정보다.
@@ -63,9 +113,10 @@ export interface VoiceSnap {
   voteAll: boolean;
 }
 
-export function voiceSnap(state: GameState): VoiceSnap {
-  const pub = state.public;
-  const tally = readyTally(state);
+export function voiceSnap(state: GameState | PublicState): VoiceSnap {
+  const pub = pubOf(state);
+  const seated = pub.seats.filter((seat) => seat?.joined);
+  const ready = seated.filter((seat) => seat.ready).length;
   return {
     phase: pub.phase,
     day: pub.day,
@@ -78,7 +129,7 @@ export function voiceSnap(state: GameState): VoiceSnap {
     defense: pub.defense != null,
     revenge: (pub.revenge?.endsAt ?? 0) > 0,
     joined: pub.joined,
-    readyAll: tally.joined >= 4 && tally.ready === tally.joined,
+    readyAll: seated.length >= 4 && ready === seated.length,
     leftAt: pub.leftNote?.at ?? 0,
     voteAll: pub.subcaption.includes('모두 투표했습니다'),
   };
@@ -88,9 +139,9 @@ export function voiceSnap(state: GameState): VoiceSnap {
  * 이전 스냅과 지금 상태를 비교해, 이번에 새로 읽을 줄만 돌려준다.
  * 지령 본문(directive_*)은 phase가 ended이고 revealedDirectives가 있을 때만 넣는다.
  */
-export function planVoice(prev: VoiceSnap | null, state: GameState): string[] {
+export function planVoice(prev: VoiceSnap | null, state: GameState | PublicState): string[] {
   const before = prev ?? emptySnap();
-  const pub = state.public;
+  const pub = pubOf(state);
   const lines: string[] = [];
 
   if (before.phase === 'vote' && pub.phase !== 'vote' && pub.phase !== 'reveal' && pub.revealTotal === 0) {
@@ -100,11 +151,11 @@ export function planVoice(prev: VoiceSnap | null, state: GameState): string[] {
   if (before.phase === 'roulette' && pub.phase !== 'roulette' && before.roulette !== 'dark' && before.roulette !== 'done') {
     lines.push('roulette_result');
   }
-  if (pub.phase !== before.phase) lines.push(...enterPhase(before.phase, state));
+  if (pub.phase !== before.phase) lines.push(...enterPhase(before.phase, pub));
 
   if (pub.phase === 'lobby' && before.phase === 'lobby') {
     if (before.joined === 0 && pub.joined >= 1) lines.push('lobby_join_guide');
-    if (voiceSnap(state).readyAll && !before.readyAll) lines.push('lobby_all_ready');
+    if (voiceSnap(pub).readyAll && !before.readyAll) lines.push('lobby_all_ready');
   }
   if (pub.leftNote && pub.leftNote.at !== before.leftAt) lines.push(`player_left@${pub.leftNote.at}`);
   if (pub.phase === 'night' && pub.nightHush && !before.nightHush) lines.push('night_hush');
@@ -118,7 +169,7 @@ export function planVoice(prev: VoiceSnap | null, state: GameState): string[] {
     if (pub.subcaption.includes('슬픔을 견디지')) lines.push('grief_follow');
   }
 
-  return squeeze(lines.filter((id) => voiceFile(id)));
+  return squeeze(lines.filter((id) => isFocusLine(id) && voiceFile(id)));
 }
 
 /** 남은 시간이 30초·10초 선을 넘는 순간만. 더 짧은 단계에서는 울리지 않는다. */
@@ -151,34 +202,33 @@ function emptySnap(): VoiceSnap {
   };
 }
 
-function enterPhase(from: string, state: GameState): string[] {
-  const pub = state.public;
+function enterPhase(from: string, pub: PublicState): string[] {
   if (pub.phase === 'lobby') {
     const lines = ['lobby_welcome'];
     if (pub.joined >= 1) lines.push('lobby_join_guide');
-    if (voiceSnap(state).readyAll) lines.push('lobby_all_ready');
+    if (voiceSnap(pub).readyAll) lines.push('lobby_all_ready');
     return lines;
   }
   const lines: string[] = [];
-  if (from === 'lobby') lines.push('game_start', 'roles_intro', ...roleLines(state));
-  if (pub.phase === 'day') lines.push(...dayFlavor(state, pub.day <= 1 && from === 'lobby'));
+  if (from === 'lobby') lines.push('game_start', 'roles_intro', ...roleLines(pub));
+  if (pub.phase === 'day') lines.push(...dayFlavor(pub, pub.day <= 1 && from === 'lobby'));
   else if (pub.phase === 'night') {
     if (from === 'roulette') lines.push('roulette_next');
-    lines.push(...nightGuide(state));
+    lines.push(...nightGuide(pub));
   } else if (pub.phase === 'vote') {
     if (pub.runoff) lines.push('vote_runoff');
     else if (pub.lastStand) lines.push('vote_last_stand', 'vote_rule');
     else lines.push('vote_start', 'vote_rule');
   } else if (pub.phase === 'reveal') lines.push(pub.revealTotal ? 'reveal_start' : 'reveal_no_votes');
-  else if (pub.phase === 'roulette') lines.push(...rouletteEnter(state));
-  else if (pub.phase === 'ended') lines.push(...endLines(state));
+  else if (pub.phase === 'roulette') lines.push(...rouletteEnter(pub));
+  else if (pub.phase === 'ended') lines.push(...endLines(pub));
   else if (pub.phase === 'morning') lines.push(...linesFromText(pub.morningText || pub.outcome));
   return lines;
 }
 
 /** 설정에 켜진 직업만. 누가 그 직업인지는 말하지 않는다. */
-function roleLines(state: GameState): string[] {
-  const config = state.public.config;
+function roleLines(pub: PublicState): string[] {
+  const config = pub.config;
   const lines: string[] = [];
   if (config.mafia >= 1) lines.push('role_mafia');
   if (config.police >= 1) lines.push('role_police');
@@ -188,13 +238,13 @@ function roleLines(state: GameState): string[] {
   if ((config.avenger ?? 0) >= 1) lines.push('role_avenger');
   lines.push('role_citizen');
   if (config.mafia >= 3) lines.push('role_godfather');
-  if (config.lovers === true && state.public.joined >= 6) lines.push('role_lovers');
+  if (config.lovers === true && pub.joined >= 6) lines.push('role_lovers');
   return lines;
 }
 
 /** 밤 안내는 살아 있는 사람이 아니라 켜진 직업만 본다. */
-function nightGuide(state: GameState): string[] {
-  const config = state.public.config;
+function nightGuide(pub: PublicState): string[] {
+  const config = pub.config;
   const lines = ['night_start'];
   if (config.mafia >= 1) lines.push('night_mafia');
   if (config.police >= 1) lines.push('night_police');
@@ -205,17 +255,17 @@ function nightGuide(state: GameState): string[] {
   return lines;
 }
 
-function dayFlavor(state: GameState, first: boolean): string[] {
+function dayFlavor(pub: PublicState, first: boolean): string[] {
   if (first) return ['day_first'];
   const lines = ['day_start', 'day_howto'];
-  const kind = state.public.event?.kind;
+  const kind = pub.event?.kind;
   if (kind === 'calm' || kind === 'blackout' || kind === 'storm' || kind === 'feast') lines.push(`event_${kind}`);
-  if (state.public.lastStand) lines.push('last_stand');
+  if (pub.lastStand) lines.push('last_stand');
   return lines;
 }
 
-function rouletteEnter(state: GameState): string[] {
-  const count = state.public.roulette?.count ?? 0;
+function rouletteEnter(pub: PublicState): string[] {
+  const count = pub.roulette?.count ?? 0;
   const lines = ['roulette_start'];
   if (count >= 1 && count <= 7) lines.push(`roulette_shadows_${count}`);
   lines.push('roulette_tension');
@@ -223,8 +273,7 @@ function rouletteEnter(state: GameState): string[] {
 }
 
 /** 결과 화면에서만 지령을 읽는다. */
-function endLines(state: GameState): string[] {
-  const pub = state.public;
+function endLines(pub: PublicState): string[] {
   if (pub.phase !== 'ended') return [];
   const reason = pub.winReason || '';
   const lines: string[] = [];
