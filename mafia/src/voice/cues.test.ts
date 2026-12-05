@@ -151,11 +151,12 @@ describe('안내 음성 시점', () => {
 
   it('짧은 대사는 재생 키와 같고, 밤 시작은 메아리 길이까지 적혀 있다', () => {
     expect(Object.keys(SHORT_LINES).sort()).toEqual([...FOCUS_LINES].sort());
-    expect(SHORT_LINES.night_start).toMatchObject({ text: '밤이 되었습니다… 모두 눈을 감으세요.', seconds: 5.71, ghost: true, provisional: false });
+    expect(SHORT_LINES.night_start).toMatchObject({ text: '밤이 되었습니다… 모두 눈을 감으세요.', seconds: 8.47, ghost: true });
     expect(SHORT_LINES.game_start.text).toBe('카드를 몰래 확인하세요.');
-    expect(SHORT_LINES.vote_runoff.provisional).toBe(true);
-    expect(SHORT_LINES.end_town_void.provisional).toBe(true);
-    expect(SHORT_LINES.vote_start.provisional).toBe(false);
+    expect(SHORT_LINES.vote_runoff).toMatchObject({ text: '결선 투표입니다.', seconds: 2.33 });
+    expect(SHORT_LINES.end_town_void).toMatchObject({ text: '지령 실패로 시민의 승리입니다.', seconds: 3.84 });
+    expect('provisional' in SHORT_LINES.vote_runoff).toBe(false);
+    expect('provisional' in SHORT_LINES.end_town_void).toBe(false);
   });
 
   it('mp3가 있는 자막만 브라우저 TTS를 끈다', () => {
