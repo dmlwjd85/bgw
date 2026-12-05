@@ -3,11 +3,15 @@ import { voiceFile } from './catalog';
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
 /**
- * TV 안내 음성 대기열.
- * 같은 단계의 같은 줄은 한 번만, 겹치면 순서대로, 단계가 바뀌면 아직 안 튼 줄은 버린다.
+ * 안내 음성 대기열.
+ * 같은 줄은 한 번만, 겹치면 순서대로 튼다.
+ * 단계가 바뀌면 아직 안 튼 대기열만 버린다. 지금 나오는 대사는 파일 끝(메아리·끝음절)까지 끊지 않는다.
+ * 길이는 파일 자체에 있고, 초 단위로 미리 끊지 않는다.
  */
 export class VoicePlayer {
   private audio: HTMLAudioElement | null = null;
+  /** 잠금 해제용. 재생 중인 대사 파일을 갈아끼우지 않는다. */
+  private primer: HTMLAudioElement | null = null;
   private queue: string[] = [];
   private played = new Set<string>();
   private epoch = '';
@@ -45,26 +49,22 @@ export class VoicePlayer {
     if (this.audio) this.audio.volume = Math.min(1, this.volume * 1.1);
   }
 
-  /** 시작 버튼처럼 사용자가 누른 순간에 재생 잠금을 푼다. mp3는 요청하지 않는다. */
+  /** 첫 터치에서 재생 잠금을 푼다. 이미 나오는 대사의 주소는 바꾸지 않는다. */
   unlock() {
     this.blocked = false;
-    const audio = this.element();
-    if (this.current) {
-      void audio.play().catch(() => {});
-      return;
-    }
-    audio.src = SILENT;
-    void audio
+    if (!this.primer) this.primer = new Audio();
+    this.primer.src = SILENT;
+    void this.primer
       .play()
       .then(() => {
-        if (this.current) return;
-        audio.pause();
+        this.primer?.pause();
         this.pump();
       })
       .catch(() => {});
+    if (this.current) void this.element().play().catch(() => {});
   }
 
-  /** 단계·날짜가 바뀌면 대기 줄을 비우고, 넘어온 줄만 이어 튼다. */
+  /** 단계·날짜가 바뀌면 대기 줄만 비운다. 재생 중인 요소는 멈추거나 페이드하지 않는다. */
   sync(phase: string, day: number, lines: string[]) {
     if (this.phase && this.phase !== 'lobby' && phase === 'lobby') this.round += 1;
     const epoch = `${this.round}:${phase}:${day}`;
@@ -123,6 +123,7 @@ export class VoicePlayer {
     this.current = id;
     audio.src = `${import.meta.env.BASE_URL}voice/${file}`;
     audio.volume = Math.min(1, this.volume * 1.1);
+    // 파일 끝 신호로만 다음 줄로 넘긴다. 길이 초로 끊으면 메아리와 끝의 '요'가 잘린다.
     audio.onended = () => this.finish();
     this.onDuck(true);
     void audio.play().catch((err: unknown) => {
