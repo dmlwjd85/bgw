@@ -1552,7 +1552,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       </div>
       <div class="rm-side">
       ${flipped && self.role === 'mafia' ? bossLetter(true) : ''}
-      ${flipped && self.role === 'mafia' ? `<div class="rm-skills role-mafia">${skillsHtml(role)}</div>` : ''}
+      ${flipped ? `<div class="rm-skills${self.role === 'mafia' ? ' role-mafia is-mafia' : ''}">${skillsHtml(role)}</div>` : ''}
       <button type="button" class="primary big" data-act="role-seen" ${flipped ? '' : 'disabled'}>${flipped ? '확인했어요 · 카드 덮기' : '카드를 먼저 뒤집으세요'}</button>
       </div>
     </div>`;
@@ -1899,16 +1899,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const mine = pub.seats[self.seat];
     const lobby = pub.phase === 'lobby';
     const displayName = shownSeatName(nameUi, mine?.name ?? '');
-    return `<header class="player-top">
+    const head = `<header class="player-top">
         <img class="chip" src="${seatIcon(mine, self.seat)}" alt="">
         <div><p>${esc(displayName)}</p><h1>${esc(statusLine())}</h1></div>
-      </header>
-      ${lobby ? seatNameField(mine?.name ?? '') : ''}
-      ${lobby ? readyToggle(mine?.ready === true) : ''}
-      ${lobby ? iconPicker() : ''}
-      ${lobby ? leaveButton() : ''}
-      ${lobby ? installButtonHtml('is-wide') : ''}
-      ${lobby ? '' : rolePlate()}
+      </header>`;
+    if (lobby) {
+      // 대기실: 세로는 위아래로, 가로는 왼쪽(이름·준비)과 오른쪽(초상화 전부)으로 나눈다.
+      return `<div class="lobby-cols">
+        <div class="lobby-main">${head}${seatNameField(mine?.name ?? '')}${readyToggle(mine?.ready === true)}<div class="lobby-tail">${leaveButton()}${installButtonHtml('is-wide')}</div></div>
+        <div class="lobby-side">${iconPicker()}</div>
+      </div>${note()}`;
+    }
+    return `${head}
+      ${rolePlate()}
       ${endedBanner()}
       ${morningCard()}
       ${nightCard()}
@@ -2180,7 +2183,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       </button>`;
     }).join('');
     const count = ICON_NAMES.filter((_, index) => !RETIRED_ICONS.has(index + 1)).length;
-    return `<section class="icon-picker"><h2>초상화 고르기 <small>${count}장 · 위아래로 밀어서 모두 볼 수 있어요 · 다른 사람이 고른 건 흐리게</small></h2><div class="icon-scroll" data-icon-scroll><div class="icon-grid">${buttons}</div></div></section>`;
+    return `<section class="icon-picker"><h2>초상화 고르기 <small>${count}장 모두 · 다른 사람이 고른 건 흐리게 보여요</small></h2><div class="icon-grid">${buttons}</div></section>`;
   }
 
   function statusLine(): string {
@@ -2207,7 +2210,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function voiceToggleHtml(): string {
-    return `<button type="button" class="phone-voice" data-act="phone-voice" aria-pressed="${phoneVoice}">${phoneVoice ? '안내 음성 끄기' : '안내 음성 켜기'}</button>`;
+    // 작은 단추 하나(🔊/🔇)로 둬서 세로·가로 어느 화면에서도 내용을 가리지 않게 한다.
+    const label = phoneVoice ? '안내 음성 끄기' : '안내 음성 켜기';
+    return `<button type="button" class="phone-voice" data-act="phone-voice" aria-pressed="${phoneVoice}" aria-label="${label}" title="${label}">${phoneVoice ? '🔊' : '🔇'}</button>`;
   }
 
   /** 호스트가 올린 공개 상태만 보고, 모든 폰이 같은 mp3를 로컬에서 튼다. */
