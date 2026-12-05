@@ -18,6 +18,8 @@ export const ART = {
     roulette: art('roulette-room.webp'),
   },
   revolver: art('revolver.webp'),
+  /** 정전 뒤 들킨 마피아 초상화에 뜨는 작은 도트 리볼버(Gemini 그림, 80×49, 투명 바탕). */
+  gunMark: art('gun-mark.png'),
   omenNight: art('omen-night.webp'),
   omenGhost: art('omen-ghost.webp'),
   /** 컷신(Gemini로 그린 도트 장면). 그림이 넘어가는 방식으로 쓴다. */
