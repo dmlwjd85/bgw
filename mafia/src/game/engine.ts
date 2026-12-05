@@ -52,7 +52,8 @@ export const USABLE_ICONS: readonly number[] = Array.from({ length: ICON_COUNT }
 export function iconUsable(icon: unknown): icon is number {
   return Number.isInteger(icon) && (icon as number) >= 1 && (icon as number) <= ICON_COUNT && !RETIRED_ICONS.has(icon as number);
 }
-export const NAME_MAX = 8;
+/** 이름은 3글자까지(자리 카드·채팅에서 줄임표 없이 다 보이게). */
+export const NAME_MAX = 3;
 export const MIN_PLAYERS = 4;
 /** 투표 기권. 비밀 표의 target으로만 쓰고, 공개 숫자에는 넣지 않는다. */
 export const ABSTAIN_TARGET = -1;
@@ -286,7 +287,7 @@ export function validateSeatName(raw: string, seat: number): { name: string } | 
   if (typeof raw !== 'string' || NAME_CONTROL.test(raw)) return { error: '이름에 쓸 수 없는 문자가 있습니다.' };
   const trimmed = raw.normalize('NFC').replace(/[ \t\f\v\u3000]+/g, ' ').trim();
   if (!trimmed) return { name: defaultSeatName(seat) };
-  if (trimmed.length > NAME_MAX || [...trimmed].length > NAME_MAX) return { error: '이름은 8글자까지입니다.' };
+  if (trimmed.length > NAME_MAX || [...trimmed].length > NAME_MAX) return { error: `이름은 ${NAME_MAX}글자까지입니다.` };
   return { name: trimmed };
 }
 
