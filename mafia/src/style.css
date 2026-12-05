@@ -736,7 +736,7 @@ img { max-width: 100%; }
 .echo.is-empty { background: #1e1519; color: #b9a596; box-shadow: none; }
 .role-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .role-mini button { font-size: 0.85rem; }
-.role-face { display: grid; gap: 0.45rem; padding: 0.8rem; background: #22161a; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }
+.role-face { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; gap: 0.45rem; padding: 0.8rem; background: #22161a; box-shadow: 3px 0 0 #000, -3px 0 0 #000, 0 3px 0 #000, 0 -3px 0 #000; }
 .role-face p { margin: 0; font-size: 0.9rem; line-height: 1.4; }
 .role-face .role-name { font-size: 1.6rem; color: #ffd36b; }
 .role-face.role-mafia { background: #3a1010; }
@@ -1219,8 +1219,8 @@ img { max-width: 100%; }
 .split-me.is-log-hidden { grid-template-columns: 2.6rem minmax(0, 1fr); }
 .split.is-gate .split-me { grid-template-columns: minmax(0, 1fr); }
 .me-info {
-  min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  display: grid; align-content: start; gap: 0.45rem;
+  min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.45rem;
   padding: 0.5rem max(0.5rem, env(safe-area-inset-right, 0px)) max(0.8rem, env(safe-area-inset-bottom, 0px)) 0.5rem;
 }
 .me-info > * { width: 100%; box-sizing: border-box; }
@@ -1379,9 +1379,15 @@ img { max-width: 100%; }
 .flip-back em { font-style: normal; font-size: 1.15rem; color: #fff1d6; }
 .flip-back small { font-size: 0.8rem; color: #e9c9a8; }
 @keyframes card-breathe { from { filter: brightness(0.9); } to { filter: brightness(1.18); } }
-.flip-front { transform: rotateY(180deg); background: #22161a; color: var(--ink); text-align: center; }
+.flip-front { transform: rotateY(180deg); background: #22161a; color: var(--ink); text-align: center; align-content: safe center; overflow-y: auto; gap: 0.4rem; }
 .flip-front .role-name { font-size: clamp(2.2rem, 12vmin, 3.4rem); color: #ffd36b; text-shadow: 0 0 5px #000; }
 .flip-front .role-blurb { font-size: 0.92rem; line-height: 1.45; }
+/* 직업 기술: 한 줄에 하나. 첫 글자(이모지)가 머리표 역할을 한다. */
+.role-skills { display: grid; gap: 0.3rem; margin: 0.45rem 0 0.2rem; text-align: left; }
+.rs-line { display: block; font-size: 0.88rem; line-height: 1.4; padding: 0.3rem 0.5rem; background: rgba(0, 0, 0, 0.28); word-break: keep-all; }
+.rm-skills { width: min(92vw, 460px); }
+.rm-skills .role-skills { margin: 0; }
+.role-mafia .rs-line { background: rgba(60, 0, 0, 0.35); }
 .flip-front .fellow-line { color: #ffb0a0; font-size: 1rem; }
 .flip-front.role-mafia { background: #3a0c10; }
 .flip-front.role-mafia .role-name { color: #ff6a50; }
@@ -1485,7 +1491,7 @@ img { max-width: 100%; }
 .role-modal > * { flex: none; }
 .flip-card { height: min(108vw, 62dvh, 448px); width: auto; aspect-ratio: 5 / 7; white-space: normal; }
 .role-modal.is-flipped.is-mafia .flip-card { height: min(52vw, 30dvh, 230px); aspect-ratio: 4 / 3; }
-.role-modal.is-mafia.is-flipped .flip-front .role-blurb { display: none; }
+.role-modal.is-mafia.is-flipped .flip-front .role-blurb, .role-modal.is-mafia.is-flipped .flip-front .role-skills { display: none; }
 .flip-front span, .flip-back span, .flip-back em, .flip-back small { display: block; white-space: normal; }
 .boss-letter p { opacity: 1; animation: none; }
 .boss-letter.is-typing p { opacity: 0; animation: bl-in 0.45s steps(4, end) forwards; }
@@ -1516,6 +1522,7 @@ img { max-width: 100%; }
   .rm-side { width: min(48vw, 460px); max-height: 100%; overflow-y: auto; }
   .role-modal.is-flipped.is-mafia .flip-card { height: min(62dvh, 300px); aspect-ratio: 5 / 7; }
   .role-modal.is-mafia.is-flipped .flip-front .role-blurb { display: block; }
+  .role-modal.is-mafia.is-flipped .flip-front .role-skills { display: grid; }
   .nv-side { width: min(40vw, 380px); justify-content: center; overflow-y: auto; }
   .nv-main { flex: 1; max-width: 620px; justify-content: center; overflow-y: auto; }
   .nv-side .boss-letter { width: 100%; }
@@ -1913,18 +1920,21 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 /* ── 복수의 화신 ── */
 @keyframes rv-flare { 0%, 100% { filter: none; } 50% { filter: brightness(1.4); } }
 .revenge-stage {
-  position: absolute; z-index: 9; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0.6rem;
-  background: radial-gradient(ellipse at center, rgba(90, 8, 4, 0.82), rgba(5, 0, 0, 0.94) 72%);
+  /* 컷신(90)·도장(95)·정전(80)보다 위. 3초를 절대 놓치지 않게 화면 전체를 덮는다. */
+  position: fixed; z-index: 96; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0.6rem;
+  background: radial-gradient(ellipse at center, rgba(90, 8, 4, 0.96), rgba(5, 0, 0, 0.98) 72%);
   color: #ffe2c4; text-align: center; pointer-events: none;
 }
 .revenge-stage p { margin: 0; }
 .rv-title { font-size: clamp(2rem, 6vmin, 4.6rem); color: #ff8a3d; animation: rv-flare 0.6s steps(2, end) infinite; }
 .rv-name { font-size: clamp(1.1rem, 3vmin, 2rem); }
 .rv-clock b { font-size: clamp(4rem, 16vmin, 11rem); color: #fff3d6; text-shadow: 0 0 18px #ff3b00; }
+.notice-veil.revenge-veil { z-index: 96; }
 .revenge-veil { background: radial-gradient(ellipse at center, rgba(90, 8, 4, 0.86), rgba(5, 0, 0, 0.95) 72%); }
 .revenge-veil .nt-title { color: #ff8a3d; font-size: clamp(1.4rem, 6vmin, 2rem); }
 .revenge-veil .nt-big b { font-size: clamp(3rem, 18vmin, 5rem); color: #fff3d6; }
-.revenge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.5rem; width: min(92vw, 520px); }
+.revenge-veil .notice-card { width: min(94vw, 560px); box-sizing: border-box; }
+.revenge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.5rem; width: 100%; }
 .revenge-grid .nv-seat { background: #3d0d08; }
 .godfather-line { color: #ffd36b; }
 @media (prefers-reduced-motion: reduce) {
