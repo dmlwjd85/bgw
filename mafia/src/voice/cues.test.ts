@@ -11,6 +11,7 @@ import {
 import { NIGHT_CAPTION } from '../game/night';
 import type { GameState, RoleId } from '../game/types';
 import { FOCUS_LINES, captionHasVoice, clockLine, isFocusLine, linesFromText, lobbyBlockLine, planVoice, voiceSnap, PLAY_DIRECTIVE_ARRIVED } from './cues';
+import { SHORT_LINES } from './lines-short';
 
 const zero = () => 0;
 
@@ -146,6 +147,15 @@ describe('안내 음성 시점', () => {
     expect(isFocusLine('day_time_10')).toBe(false);
     expect(isFocusLine('night_time_10')).toBe(false);
     expect(FOCUS_LINES.every((id) => isFocusLine(id))).toBe(true);
+  });
+
+  it('짧은 대사는 재생 키와 같고, 밤 시작은 메아리 길이까지 적혀 있다', () => {
+    expect(Object.keys(SHORT_LINES).sort()).toEqual([...FOCUS_LINES].sort());
+    expect(SHORT_LINES.night_start).toMatchObject({ text: '밤이 되었습니다… 모두 눈을 감으세요.', seconds: 5.71, ghost: true, provisional: false });
+    expect(SHORT_LINES.game_start.text).toBe('카드를 몰래 확인하세요.');
+    expect(SHORT_LINES.vote_runoff.provisional).toBe(true);
+    expect(SHORT_LINES.end_town_void.provisional).toBe(true);
+    expect(SHORT_LINES.vote_start.provisional).toBe(false);
   });
 
   it('mp3가 있는 자막만 브라우저 TTS를 끈다', () => {
