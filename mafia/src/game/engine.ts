@@ -770,6 +770,12 @@ function livingSeatsJoined(state: GameState): number[] {
 export const DAY_SUBCAPTION = '테이블 위에서 의심 가는 사람을 찍으세요.';
 /** 마피아가 쐈지만 의사가 살린 아침. 누가 노려졌는지는 말하지 않는다. */
 export const SAVED_MORNING_TEXT = '어젯밤 총성이 울렸지만, 의사의 손길로 아무도 사라지지 않았습니다!';
+
+/** 밤 결과 문구로 본 '마피아가 총을 쐈는지'(누가 쓰러졌거나 의사가 살렸으면 쐈다). */
+export function nightHadShot(text: string | undefined | null): boolean {
+  const t = text ?? '';
+  return t.includes('님이 밤사이 사라졌습니다') || t.startsWith(SAVED_MORNING_TEXT);
+}
 export const FIRST_NIGHT_EXTRA_MS = 20000;
 /** 게임은 낮 토론부터 시작한다. 첫 낮에는 직업 카드를 볼 시간을 더한다. */
 export const FIRST_DAY_EXTRA_MS = 20000;
@@ -815,7 +821,7 @@ function upsertLog(state: GameState, entry: NightLogEntry) {
 export function applyPlayerAction(state: GameState, action: PlayerAction, now: number): ActionResult {
   hydrateGameState(state);
   if (state.secret.revenge && state.secret.revenge.seat === action.seat) return applyRevenge(state, action.seat, action.target, now);
-  if (state.public.blackout && state.public.phase === 'day' && action.type === 'night') return applyBlackout(state, action.seat, action.target, now);
+  if (state.public.blackout && state.public.phase === 'day' && action.type === 'night') return applyBlackout(state, action.seat, action.target, now, action.dark === true);
   // 뒷조사는 낮의 'vote' 칸으로 받는다. 정전 창·밤 고르기가 늦게 닿은 'night'가 뒷조사로 새지 않게.
   if (state.public.phase === 'day' && action.type === 'vote') return applyDig(state, action.seat, action.target);
   if (action.type === 'night') return applyNight(state, action.seat, action.target, now);
@@ -1370,7 +1376,7 @@ function finishBlackout(state: GameState, now: number): GameState | null {
  * 살아 있는 마피아가 모두 같은 사람을 겨누는 순간 총성이 울린다(한 발뿐).
  * 불이 들어온 뒤 2초 안에 마피아가 사람을 누르면 그 마피아 초상화에 총이 뜬다.
  */
-function applyBlackout(state: GameState, seat: number, target: number, now: number): ActionResult {
+function applyBlackout(state: GameState, seat: number, target: number, now: number, dark = false): ActionResult {
   const b = state.secret.blackout;
   const pb = state.public.blackout;
   if (!b || !pb || !isLiving(state, seat) || !Number.isInteger(target)) return { state, error: '지금은 고를 수 없어요.' };
@@ -1380,6 +1386,8 @@ function applyBlackout(state: GameState, seat: number, target: number, now: numb
   if (pb.state === 'light') {
     // 불이 들어온 '뒤에' 눌러야 들킨다. 어둠 속에서 누른 손이 막 닿은 것은 봐준다.
     if (now < pb.lightAt + BLACKOUT_LATE_GRACE_MS) return { state };
+    // 폰 화면이 아직 어두울 때 누른 손이면(통신이 늦어 불이 켜진 뒤 닿았어도) 총을 숨겨 준다.
+    if (dark) return { state };
     if (aims && target !== seat && target >= 0 && target < SEAT_COUNT && next.public.seats[target]?.joined) {
       const guns = next.public.guns ?? [];
       if (!guns.includes(seat)) next.public.guns = [...guns, seat];

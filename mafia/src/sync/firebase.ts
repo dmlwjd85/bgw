@@ -652,12 +652,13 @@ export class FirebaseHost implements HostHandle {
   private queueAction(code: string, uid: string, raw: { type?: string; target?: number; at?: number } | null) {
     this.touch();
     if (!uid || !raw || !Number.isFinite(raw.at)) return;
-    const at = Number(raw.at);
+    const stamp = Number(raw.at);
+    const { at, dark } = unpackActionAt(stamp);
     this.queue = this.queue
       .then(async () => {
         if (!this.state || this.state.public.roomCode !== code) return;
-        if (this.seenActionAt.get(uid) === at) return;
-        this.seenActionAt.set(uid, at);
+        if (this.seenActionAt.get(uid) === stamp) return;
+        this.seenActionAt.set(uid, stamp);
         void remove(ref(this.db, `mafiaRooms/${code}/actions/${uid}`));
         this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
         const seat = seatIndexOfUid(this.seatUids, uid);
@@ -668,7 +669,7 @@ export class FirebaseHost implements HostHandle {
         const picked = Number(raw.target);
         // 단, 개표 뒤 변호사의 최후 변론 때는 내 자리를 고른 것이 '자기 변론'이다.
         const target = type === 'vote' && picked === seat && this.state.public.phase === 'vote' ? ABSTAIN_TARGET : picked;
-        const res = applyPlayerAction(this.state, { type, seat, target }, at);
+        const res = applyPlayerAction(this.state, type === 'night' ? { type, seat, target, dark } : { type, seat, target }, at);
         if (res.error) {
           await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
           return;
@@ -972,10 +973,12 @@ export class FirebasePlayer implements PlayerHandle {
     if (!this.code || !this.uid) return;
     // 기권(-1)은 '내 자리'로 보낸다. 데이터베이스 규칙이 예전 것(0~14만 허용)이어도 기권이 막히지 않게.
     const target = action.type === 'vote' && action.target === ABSTAIN_TARGET ? action.seat : action.target;
+    // 정전 중 어둠 속에서 누른 손은 시각 끝자리에 표시를 실어 보낸다(데이터베이스 규칙을 바꾸지 않으려고).
+    const dark = action.type === 'night' && action.dark === true;
     void set(ref(this.db, `mafiaRooms/${this.code}/actions/${this.uid}`), {
       type: action.type,
       target,
-      at: Date.now(),
+      at: packActionAt(Date.now(), dark),
     }).catch(() => {
       for (const cb of this.noticeCb) cb('선택을 보내지 못했습니다. 다시 눌러 주세요.');
     });
@@ -1131,4 +1134,13 @@ export class FirebasePlayer implements PlayerHandle {
     }
   }
 
+}
+
+/** 행동 시각에 '어둠 속에서 누름' 표시를 싣는다: 시각×10 + 7. 예전 폰이 보낸 시각(10조보다 작음)은 그대로 읽는다. */
+export function packActionAt(now: number, dark: boolean): number {
+  return dark ? now * 10 + 7 : now;
+}
+export function unpackActionAt(stamp: number): { at: number; dark: boolean } {
+  if (stamp > 1e13) return { at: Math.floor(stamp / 10), dark: stamp % 10 === 7 };
+  return { at: stamp, dark: false };
 }

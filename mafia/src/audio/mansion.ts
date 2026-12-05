@@ -341,6 +341,8 @@ export class MansionAudio {
    */
   startProwl() {
     if (this.prowling) return;
+    // 소리 파일을 아직 못 받았으면 지금 받는다(첫 바퀴는 합성음 대신 조용히 기다렸다 이어진다).
+    if (this.ctx && (!this.bank.has('door') || !this.bank.has('steps'))) this.loadSfx(['door', 'steps', 'reload', 'slam']);
     this.prowling = true;
     let room = 0;
     const round = () => {
@@ -391,6 +393,16 @@ export class MansionAudio {
     return wait;
   }
 
+  /**
+   * 마피아가 고르기를 마친 밤의 끝: 문이 끼익 열리고 → 철컥(장전) → 탕.
+   * 총성까지 걸린 시간(ms)을 돌려준다(컷신 섬광을 맞추려고).
+   */
+  nightShot(lead = 0): number {
+    if (this.ctx && !this.bank.has('door')) this.loadSfx(['door', 'reload']);
+    this.playSfx('door', { gain: 1, rate: 1.08, trim: Math.max(0.6, lead / 1000 + 0.15) }) || this.playSfx('slam', { gain: 0.9 });
+    return this.execute(lead);
+  }
+
   /** 투표로 떠날 때의 비명. 파일이 없으면 조용히 넘어간다. */
   scream(): boolean {
     return this.playSfx('scream', { gain: 1 });
@@ -401,7 +413,7 @@ export class MansionAudio {
   }
 
   /** 효과음 한 번. 받은 파일이 없으면 false를 돌려준다(부르는 쪽이 대신할 소리를 정한다). */
-  playSfx(name: SfxName, opts: { gain?: number; delay?: number; rate?: number; pan?: number; fade?: number; track?: Array<{ src: AudioBufferSourceNode; gain: GainNode }> } = {}): boolean {
+  playSfx(name: SfxName, opts: { gain?: number; delay?: number; rate?: number; pan?: number; fade?: number; trim?: number; track?: Array<{ src: AudioBufferSourceNode; gain: GainNode }> } = {}): boolean {
     const buffer = this.bank.get(name);
     if (!buffer) {
       if (this.ctx) this.loadSfx([name]);
@@ -424,6 +436,7 @@ export class MansionAudio {
       gain.gain.setValueAtTime(level, at + len - fade);
       gain.gain.linearRampToValueAtTime(0.0001, at + len);
     } else gain.gain.value = level;
+
     let tail: AudioNode = src.connect(gain);
     if (opts.pan && typeof ctx.createStereoPanner === 'function') {
       const pan = ctx.createStereoPanner();
@@ -432,6 +445,12 @@ export class MansionAudio {
     }
     tail.connect(this.bus());
     src.start(at);
+    if (opts.trim && opts.trim > 0) {
+      // 앞부분만 쓰고 짧게 잦아들게 자른다(문 끼익 뒤에 장전 소리가 또렷하게 오도록).
+      gain.gain.setValueAtTime(level, at + Math.max(0, opts.trim - 0.25));
+      gain.gain.linearRampToValueAtTime(0.0001, at + opts.trim);
+      src.stop(at + opts.trim + 0.02);
+    }
     if (opts.track) {
       const row = { src, gain };
       opts.track.push(row);
