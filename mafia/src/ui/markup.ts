@@ -1,4 +1,4 @@
-import { canAgreeNext, citizenCount, clockOf, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
+import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
 import { recommendRoles } from '../game/roles';
 import { roleName } from '../game/roles';
@@ -95,7 +95,7 @@ export function survivorHtml(pub: PublicState, withRelease = false): string {
       const lobbyReady = pub.phase === 'lobby' ? `<em class="${seat.ready ? 'is-ready' : ''}">${seat.ready ? '준비완료' : '대기'}</em>` : '';
       const status = release ? lobbyReady : `<em>${pub.phase === 'lobby' ? (seat.ready ? '준비완료' : '대기') : gone ? (seat.deadRole ? `떠남 · ${esc(roleName(seat.deadRole))}` : '떠남') : '남음'}</em>`;
       const name = release
-        ? `<span class="name-row"><input id="name-${index}" data-name-seat="${index}" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off"><button type="button" class="tiny" data-name-commit="${index}">정하기</button></span>`
+        ? `<span class="name-row"><input id="name-${index}" data-name-seat="${index}" maxlength="${NAME_MAX}" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off"><button type="button" class="tiny" data-name-commit="${index}">정하기</button></span>`
         : `<span>${esc(seat.name)}</span>`;
       const button = release
         ? `<button type="button" class="tiny" data-release="${index}" aria-label="${esc(seat.name)} 빼기">빼기</button>`

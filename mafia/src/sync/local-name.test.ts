@@ -96,7 +96,7 @@ describe('대기실 이름 바꾸기', () => {
     expect(notice).toMatch(/정해졌어요/);
   });
 
-  it('8글자를 넘기거나 제어문자가 있으면 정하기 뒤에 알린다', async () => {
+  it('3글자를 넘기거나 제어문자가 있으면 정하기 뒤에 알린다', async () => {
     const host = new LocalHost();
     hosts.push(host);
     await host.createRoom();
@@ -110,8 +110,8 @@ describe('대기실 이름 바꾸기', () => {
     player.onNotice((message) => {
       notice = message;
     });
-    player.chooseName('가나다라마바사아자');
-    await waitUntil(() => notice.includes('8글자'));
+    player.chooseName('김민준이');
+    await waitUntil(() => notice.includes('3글자'));
     expect(host.getState()!.public.seats[0].name).toBe('1번');
     notice = '';
     player.chooseName('달빛\n모둠');

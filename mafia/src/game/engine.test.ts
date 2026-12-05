@@ -808,13 +808,13 @@ describe('자리 이름', () => {
     expect(state.public.seats[0].name).toBe('달 빛');
     state = renameSeat(state, 0, '   ').state;
     expect(state.public.seats[0].name).toBe('1번');
-    expect(NAME_MAX).toBe(8);
+    expect(NAME_MAX).toBe(3);
   });
 
-  it('8글자까지 받고 더 긴 이름과 제어문자는 거절한다', () => {
+  it('3글자까지 받고 더 긴 이름과 제어문자는 거절한다', () => {
     const room = createRoom('4501');
-    expect(validateSeatName('가나다라마바사아', 0)).toEqual({ name: '가나다라마바사아' });
-    expect(renameSeat(room, 0, '가나다라마바사아자').error).toMatch(/8글자/);
+    expect(validateSeatName('김민준', 0)).toEqual({ name: '김민준' });
+    expect(renameSeat(room, 0, '김민준이').error).toMatch(/3글자/);
     expect(renameSeat(room, 0, '달빛\n모둠').error).toMatch(/쓸 수 없는/);
     expect(room.public.seats[0].name).toBe('1번');
   });

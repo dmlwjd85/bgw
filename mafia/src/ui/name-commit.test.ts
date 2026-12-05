@@ -29,9 +29,9 @@ describe('이름 정하기 화면', () => {
 
   it('거절 메시지는 쓴 값을 남긴다', () => {
     let ui = emptyNameUi();
-    ui = onNameCommitStart(ui, '가나다라마바사아자', 0);
-    expect(ui.notice).toMatch(/8글자/);
-    expect(shownSeatName(ui, '1번')).toBe('가나다라마바사아자');
+    ui = onNameCommitStart(ui, '김민준이', 0);
+    expect(ui.notice).toMatch(/3글자/);
+    expect(shownSeatName(ui, '1번')).toBe('김민준이');
     ui = onNameCommitStart(ui, '달빛', 0);
     ui = onNameNotice(ui, '다른 친구가 먼저 쓴 이름입니다.', '1번');
     expect(ui.notice).toMatch(/먼저/);

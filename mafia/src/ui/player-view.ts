@@ -27,7 +27,7 @@ import { cycleRain, mountRain, rainLabel } from './rain';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { dayLabel, esc, nightNumber, phaseLabel } from './text';
 import { canAgreeNext, clockOf, HIDE_OPTIONS, RETIRED_ICONS, TALK_SPEEDS, talkSpeedOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT,
-  nightHadShot, majorityNeed } from '../game/engine';
+  nightHadShot, majorityNeed, NAME_MAX } from '../game/engine';
 
 const HIDE_ICON = ['🧍', '🍽️', '🙇', '🪑'];
 import { BOSS_WARNING } from '../game/directives';
@@ -2169,7 +2169,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<div class="seat-name">
       <label for="seat-name">이름</label>
       <span class="name-row">
-        <input id="seat-name" data-seat-name maxlength="8" value="${esc(shown)}" aria-label="이름" autocomplete="off">
+        <input id="seat-name" data-seat-name maxlength="${NAME_MAX}" value="${esc(shown)}" aria-label="이름" autocomplete="off">
         <button type="button" class="primary" data-act="name-commit">정하기</button>
       </span>
     </div>`;

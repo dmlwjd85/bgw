@@ -60,6 +60,8 @@ describe('시험용 AI', () => {
     expect(state.public.seats.slice(0, 3).every((s) => s.ready)).toBe(true);
     expect(BOT_NAMES).toContain(state.public.seats[0].name);
     expect(new Set(BOT_NAMES).size).toBe(50);
+    // AI 이름도 사람 이름과 같이 3글자까지
+    expect(BOT_NAMES.every((name) => [...name].length <= 3)).toBe(true);
     expect(new Set(state.public.seats.slice(0, 3).map((s) => s.name)).size).toBe(3);
     state = clearBots(state);
     expect(botSeats(state)).toEqual([]);

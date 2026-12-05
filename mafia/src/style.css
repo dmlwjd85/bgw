@@ -2311,3 +2311,8 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 /* 폰 머리줄 제목은 길면 줄을 넘긴다(한 줄 고정이면 옆 칸을 덮는다) */
 .screen-player .player-top h1 { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
 .me-info .guide, .me-info p, .split-me p { overflow-wrap: anywhere; word-break: keep-all; min-width: 0; }
+
+/* ── 사람 이름은 3글자까지라 줄임표(…) 없이 다 보여 준다 ── */
+.seat-card span, .me-name b, .nt-votes li span, .seat-pick span, .target span, .nv-seat span, .survivors span, .chip-name {
+  text-overflow: clip; overflow: visible;
+}
