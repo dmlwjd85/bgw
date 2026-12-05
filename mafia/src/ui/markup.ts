@@ -11,7 +11,7 @@ import { esc, nightNumber, phaseLabel } from './text';
 
 export function suspectMarksHtml(pub: PublicState, seat: number): string {
   // 정전 뒤 허둥대다 들킨 마피아: 초상화에 총.
-  const gun = pub.guns?.includes(seat) && pub.seats[seat]?.alive ? '<i class="gun-mark" title="정전 뒤에 움직이다 들켰어요" aria-label="총이 보여요">🔫</i>' : '';
+  const gun = pub.guns?.includes(seat) && pub.seats[seat]?.alive ? `<i class="gun-mark" title="정전 뒤에 움직이다 들켰어요" aria-label="총이 보여요"><img src="${ART.gunMark}" alt=""></i>` : '';
   if (!canMarkSuspect(pub.phase)) return gun;
   const count = pub.suspectCounts?.[seat] ?? 0;
   const label = suspectMarkLabel(count);

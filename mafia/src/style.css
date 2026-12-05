@@ -1680,7 +1680,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 @keyframes amb-rattle { 0% { transform: rotate(-5deg) translateX(-2px); } 100% { transform: rotate(5deg) translateX(2px); } }
 @keyframes amb-jolt { 0% { transform: translate(-2px, 1px); } 100% { transform: translate(2px, -1px); } }
 @keyframes amb-ghost { 0% { left: -30%; opacity: 0; } 15% { opacity: 0.4; } 50% { opacity: 0.16; } 70% { opacity: 0.36; } 100% { left: 110%; opacity: 0; } }
-@keyframes amb-ghost-back { 0% { left: 110%; opacity: 0; transform: scaleX(-1); } 20% { opacity: 0.38; } 60% { opacity: 0.14; } 80% { opacity: 0.34; } 100% { left: -30%; opacity: 0; transform: scaleX(-1); } }
+@keyframes amb-ghost-back { 0% { left: 110%; opacity: 0; } 20% { opacity: 0.38; } 60% { opacity: 0.14; } 80% { opacity: 0.34; } 100% { left: -30%; opacity: 0; transform: scaleX(-1); } }
 @media (prefers-reduced-motion: reduce) {
   .cut-night .cut-1, .cut-exile .cut-1, .cut-scream, .night-reel i, html.is-gust .amb-chandelier,
   html.is-rattle .amb-chandelier, html.is-rattle .player-sheet, html.is-rattle .stage, html.is-crash .player-sheet, html.is-crash .stage { animation: none; }
@@ -2010,8 +2010,15 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 /* ── 정전 뒤 들킨 마피아: 초상화에 총 ── */
 @keyframes gun-pulse { 50% { transform: scale(1.18); } }
 .gun-mark {
-  font-style: normal; font-size: 1.25rem; line-height: 1; z-index: 3;
-  filter: drop-shadow(0 0 4px #ff2a2a); animation: gun-pulse 0.9s steps(2, end) infinite;
+  font-style: normal; font-size: 1.25rem; line-height: 0; z-index: 3; display: block;
+  /* 어두운 도트 리볼버: 얇은 밝은 테와 붉은 빛으로 어두운 초상화 위에서도 보이게. */
+  filter: drop-shadow(0 0 1px #ffe2c8) drop-shadow(0 0 4px #ff2a2a); animation: gun-pulse 0.9s steps(2, end) infinite;
+}
+/* 초상화용 img 규칙(액자·정사각·잘라내기)을 모두 끄고 총 그림 그대로 보인다. */
+.gun-mark img, .chip .gun-mark img, .survivors .gun-mark img, .seat-card .gun-mark img, .round-table .seat-card .gun-mark img,
+.round-table.is-mid .seat-card .gun-mark img, .round-table.is-tight .seat-card .gun-mark img {
+  display: block; width: 2.1em; height: auto; aspect-ratio: auto; object-fit: contain;
+  border: 0; border-image: none; background: none; padding: 0; image-rendering: pixelated;
 }
 .seat-card .gun-mark { position: absolute; top: -8px; left: -6px; }
 @media (prefers-reduced-motion: reduce) { .gun-mark { animation: none; } }
