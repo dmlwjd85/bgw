@@ -69,7 +69,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let voiceOn = localStorage.getItem(VOICE_KEY) === '1';
   audio.setVolume(volume / 100);
   audio.setMuted(muted);
-  const voice = new VoicePlayer((on) => audio.setDuck(on));
+  const voice = new VoicePlayer((on) => audio.setDuck(on), audio);
   voice.setEnabled(voiceOn);
   voice.setMuted(muted);
   voice.setVolume(volume / 100);
