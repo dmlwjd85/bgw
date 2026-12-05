@@ -160,16 +160,18 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const rows = feedRows();
     return `<aside class="me-log" aria-label="기록">
-      <header><b>기록 · 채팅</b><button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
+      <header><b>기록 · 채팅</b>${logSpeedHtml()}<button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
       <ol class="log-feed" data-log-feed>${rows.map((row) => row.html).join('') || '<li class="log-sys">아직 기록이 없어요.</li>'}</ol>
-      ${logSpeedHtml()}
     </aside>`;
   }
   /** 대사창 아래 AI 대사 속도(방장이 참가하는 폰에서만. 교실 화면 방장은 TV 쪽에서 바꾼다). */
   function logSpeedHtml(): string {
     if (!inHostSlot || !pub || pub.phase === 'lobby') return '';
     const now = talkSpeedOf(pub.config);
-    return `<div class="log-speed" role="group" aria-label="AI 대사 속도"><span>속도</span>${TALK_SPEEDS.map((v) => `<button type="button" data-act="log-speed" data-speed="${v}" aria-pressed="${v === now}" class="${v === now ? 'is-on' : ''}">${v}</button>`).join('')}</div>`;
+    // 자주 쓰지 않는 기능이라 기록 머리줄의 작은 단추 하나로: 누를 때마다 다음 속도로 넘어간다.
+    const list = [...TALK_SPEEDS] as number[];
+    const next = list[(Math.max(0, list.indexOf(now)) + 1) % list.length];
+    return `<button type="button" class="tiny log-speed-btn" data-act="log-speed" data-speed="${next}" aria-label="AI 대사 속도 ${now}배, 누르면 ${next}배" title="AI 대사 속도">⏩${now}×</button>`;
   }
   /** 화면 전체를 덮는 연출(밤의 경고·유령 선고)과 작은 경고창. 시간이 지나거나 누르면 사라진다. */
   let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
@@ -203,7 +205,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const wait = sayWait();
     return `<section class="say-bar ${wait > 0 ? 'is-wait' : ''}" data-say-bar aria-label="말하기">
       ${trustHtml()}
-      <h3>💬 말하기 <button type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">🎭 직업 밝히기·거짓말 잡기</button> <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요` : '대사를 하나 골라요. AI가 대답해요.'}</small></h3>
+      <h3>💬 말하기 <button type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">🎭 직업 밝히기·거짓말 잡기</button> <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에` : ''}</small></h3>
       ${sayOpts.map((opt, i) => `<button type="button" class="say-opt" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
     </section>`;
   }
@@ -275,7 +277,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     const note = bar.querySelector<HTMLElement>('[data-say-wait]');
-    if (note && wait > 0) note.textContent = `${Math.ceil(wait / 1000)}초 뒤에 다시 말할 수 있어요`;
+    if (note && wait > 0) note.textContent = `${Math.ceil(wait / 1000)}초 뒤에`;
   }
 
   /** 변호사: 추방될 사람을 최후의 변론으로 살릴지 묻는 창. */
@@ -573,6 +575,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (target.dataset.act === 'toggle-card') {
       cardOpen = !cardOpen;
       draw();
+      if (cardOpen) el.querySelector('.me-info')?.scrollTo({ top: 0 });
       return;
     }
     if (target.dataset.seatCard != null) {
@@ -1390,6 +1393,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const seat = pub.seats[self.seat];
     return `<header class="me-head">
       <span class="me-name"><img src="${seatIcon(seat, self.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b></span>
+      ${self.role && !self.spectate ? `<button type="button" class="me-role ${cardOpen ? 'is-on' : ''}" data-act="toggle-card" aria-pressed="${cardOpen}">🃏 ${cardOpen ? '직업 접기' : '내 직업'}</button>` : ''}
       ${stepTrack()}
     </header>`;
   }
@@ -1700,12 +1704,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function myPanel(): string {
     if (!pub || !self) return '';
     if (self.spectate) return `${meHead()}${guideLine()}${toolGrid()}${spectator()}`;
+    // 내 직업 카드를 열면 이름 바로 아래에 펼친다(스크롤하지 않아도 보이게).
     return `${meHead()}
+      ${roleMini()}
       ${guideLine()}
       ${choiceEcho()}
       ${actionButtons()}
       ${agreeButton()}
-      ${roleMini()}
       ${toolGrid()}
       ${newsHtml()}
       ${morningCard()}

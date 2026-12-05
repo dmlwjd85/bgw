@@ -2218,3 +2218,73 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
   .rm-skills, .rm-skills:not(.is-mafia) { display: block; width: 100%; }
   .rm-skills .rs-line { font-size: 0.82rem; padding: 0.25rem 0.45rem; }
 }
+
+/* ── 태블릿(세로·가로): 폰 크기 글씨가 휑하게 작아 보이지 않게 한 단계 키운다 ──
+   TV 진행 화면(.screen-host)은 건드리지 않는다. rem으로 된 글씨·여백이 함께 커진다. */
+@media (min-width: 700px) and (min-height: 700px), (min-width: 1000px) and (min-height: 600px) {
+  html:has(.screen-player):not(:has(.screen-host:not(.is-participant))) { font-size: 20px; }
+  .screen-player button:not(.tiny):not(.phone-voice) { min-height: 54px; }
+  .screen-player .icon-picker .icon-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .screen-player .icon-picker .icon-grid .icon-choice img { width: 58px; height: 58px; }
+  .screen-player .icon-picker .icon-grid .icon-choice small { font-size: 0.66rem; }
+  .player-top .chip { width: 84px; height: 84px; }
+  .screen-player button.phone-voice, .phone-voice { width: 44px; height: 44px; font-size: 22px; }
+  .role-modal .flip-card { height: min(60dvh, 620px); }
+  .role-modal.is-flipped.is-mafia .flip-card { height: min(30dvh, 320px); }
+  .role-modal .primary { width: min(70vw, 460px); }
+  .role-modal .boss-letter { width: min(80vw, 560px); }
+}
+@media (orientation: landscape) and (min-width: 1000px) and (min-height: 600px) {
+  .role-modal.is-flipped.is-mafia .flip-card { height: min(62dvh, 520px); }
+  .rm-side { width: min(46vw, 620px); }
+}
+/* 밤 화면 제목이 오른쪽 위 ✕ 단추에 가리지 않게 양옆을 비운다 */
+.night-veil .nv-head { padding-left: 2.8rem; padding-right: 2.8rem; box-sizing: border-box; max-width: 100%; }
+@media (orientation: landscape) and (min-width: 600px) { .night-veil .nv-head { padding-left: 0; padding-right: 0; } }
+/* '다음 단계로' 단추: 안의 작은 설명 줄이 잘리지 않게 높이를 내용에 맞춘다 */
+.screen-player button.agree-next { height: auto; min-height: 52px; white-space: normal; }
+/* 태블릿: 밤에 고르는 사람 카드와 투표 카드를 손가락에 맞게 키운다 */
+@media (min-width: 700px) and (min-height: 700px), (min-width: 1000px) and (min-height: 600px) {
+  .night-veil .target img, .nv-grid .target img { width: 76px; height: 76px; }
+  .night-veil .nv-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 0.6rem; }
+  .night-veil .nv-main, .night-veil .nv-side { max-width: 760px; }
+}
+
+/* ── 낮 토론: 대사 고르기 칸을 얇게, 채팅 기록이 더 보이게 ── */
+.say-bar { gap: 0.18rem; padding: 0.3rem 0.4rem max(0.35rem, env(safe-area-inset-bottom, 0px)); border-top-width: 2px; }
+.say-bar h3 { font-size: 0.82rem; gap: 0.1rem 0.35rem; align-items: center; }
+.say-bar h3 small:empty { display: none; }
+.say-bar .claim-toggle { min-height: 26px; padding: 0 0.4rem; font-size: 0.7rem; }
+.screen-player .say-bar button.say-opt {
+  min-height: 0; padding: 0.22rem 0.45rem; font-size: 0.8rem; line-height: 1.25; border-width: 1px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.say-opt em { font-size: 0.62rem; padding: 0 0.3rem; margin-right: 0.3rem; }
+.say-bar .trust { font-size: 0.72rem; gap: 0.3rem; }
+.say-bar .trust-bar { height: 6px; }
+/* 세로 화면: 말하기 칸이 얇아진 만큼 위 탁자는 그대로, 기록 칸이 넓어진다 */
+@media (orientation: portrait) {
+  .split:has(.say-bar) .split-me { height: 56svh; max-height: 56svh; }
+}
+
+/* ── AI 대사 속도: 기록 머리줄의 작은 단추 하나 ── */
+.me-log header { display: flex; align-items: center; gap: 0.3rem; }
+.me-log header b { flex: 1; min-width: 0; }
+.screen-player .me-log button.log-speed-btn { min-height: 24px; padding: 0 0.3rem; font-size: 0.62rem; box-shadow: 1px 0 0 #6d4a66, -1px 0 0 #6d4a66, 0 1px 0 #6d4a66, 0 -1px 0 #6d4a66; background: #22161e; color: #d8c4b0; }
+
+/* ── 내 직업: 이름 옆에 늘 보이는 작은 단추 ── */
+.me-info .me-head { grid-template-columns: auto minmax(0, 1fr); }
+.me-info .me-head .step-track { grid-column: 1 / -1; }
+.screen-player .me-head button.me-role {
+  justify-self: start; min-height: 30px; padding: 0.05rem 0.55rem; font-size: 0.8rem;
+  background: #3b1f12; color: #ffe2b8; box-shadow: 2px 0 0 #d99a5a, -2px 0 0 #d99a5a, 0 2px 0 #d99a5a, 0 -2px 0 #d99a5a;
+}
+.screen-player .me-head button.me-role.is-on { background: #6e2c28; color: #fff; }
+/* 채팅 기록 칸을 내 정보 칸보다 넓게: 채팅이 잘 보이는 게 먼저 */
+.split-me:not(.is-log-hidden) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.split.is-gate .split-me { grid-template-columns: minmax(0, 1fr); }
+.screen-player .say-bar button.claim-toggle { min-height: 26px; height: auto; padding: 0.05rem 0.4rem; font-size: 0.7rem; }
+/* 좁은 내 정보 칸에서도 '내 직업' 단추가 잘리지 않게 줄을 넘긴다 */
+.me-info .me-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.me-info .me-head .step-track { flex: 1 1 100%; }
+.me-info .me-name { max-width: 100%; }
