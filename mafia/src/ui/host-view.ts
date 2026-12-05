@@ -14,6 +14,8 @@ import type { HostHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import { narrationHtml, nightCastHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
 import { announceOnce } from './narrate';
+import { captionHasVoice, clockLine, lobbyBlockLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
+import { VoicePlayer } from '../voice/player';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { runMosaic } from './scene';
 import { esc } from './text';
@@ -38,6 +40,7 @@ function savedMode(): HostMode {
   return 'tv';
 }
 const MUTE_KEY = 'mafia-muted';
+const VOICE_KEY = 'mafia-voice';
 
 function roomUrl(code: string): string {
   const url = new URL(import.meta.env.BASE_URL, location.origin);
@@ -63,8 +66,15 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let volume = Number(localStorage.getItem(VOLUME_KEY) ?? '70');
   if (!Number.isFinite(volume)) volume = 70;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
+  let voiceOn = localStorage.getItem(VOICE_KEY) !== '0';
   audio.setVolume(volume / 100);
   audio.setMuted(muted);
+  const voice = new VoicePlayer((on) => audio.setDuck(on));
+  voice.setEnabled(voiceOn);
+  voice.setMuted(muted);
+  voice.setVolume(volume / 100);
+  let voicePrev: VoiceSnap | null = null;
+  let clockLeft: number | null = null;
   let qrCode = '';
   let qrImage = '';
   let notice = '';
@@ -98,7 +108,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   el.addEventListener('mafia-talk-speed', onTalkSpeed);
   const onClick = (event: Event) => {
     if (playerSlot?.contains(event.target as Node)) return;
-    if (mode !== 'player') audio.unlock();
+    if (mode !== 'player') {
+      audio.unlock();
+      voice.unlock();
+    }
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act], [data-release], [data-name-commit]');
     if (!target) return;
     const act = target.dataset.act;
@@ -146,7 +159,15 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'cfg-detective') host.setConfig({ detective: (host.getState()?.public.config.detective ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-avenger') host.setConfig({ avenger: (host.getState()?.public.config.avenger ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-lovers') host.setConfig({ lovers: host.getState()?.public.config.lovers !== true });
-    if (act === 'start') host.start();
+    if (act === 'start') {
+      const playing = host.getState();
+      const blocked = playing ? lobbyBlockLine(startBlockReason(playing)) : null;
+      if (blocked) {
+        if (mode !== 'player') voice.say(blocked);
+        return;
+      }
+      host.start();
+    }
     if (act === 'skip') host.skip();
     if (act === 'end-game') {
       if (typeof window.confirm === 'function' && !window.confirm(END_GAME_CONFIRM)) return;
@@ -178,7 +199,18 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'mute') {
       muted = !muted;
       audio.setMuted(muted);
+      voice.setMuted(muted);
       localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+      draw();
+    }
+    if (act === 'voice') {
+      voiceOn = !voiceOn;
+      voice.setEnabled(voiceOn);
+      try {
+        localStorage.setItem(VOICE_KEY, voiceOn ? '1' : '0');
+      } catch {
+        /* 사생활 보호 모드 */
+      }
       draw();
     }
     if (act === 'rain') {
@@ -197,6 +229,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (input.dataset.volume != null) {
       volume = Number(input.value);
       audio.setVolume(volume / 100);
+      voice.setVolume(volume / 100);
       localStorage.setItem(VOLUME_KEY, String(volume));
       return;
     }
@@ -258,6 +291,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     offNotice();
     window.clearTimeout(tvCutTimer);
     tvAmbience.stop();
+    voice.stop();
     audio.stop();
     stopPlayer?.();
   };
@@ -309,7 +343,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     stamp(state);
     if (mode !== 'player') syncAudio(state);
     else tvAmbience.stop();
-    if (state) lastNarration = announceOnce(lastNarration, state.public, muted || mode === 'player');
+    if (state) {
+      const voiceCovers = mode !== 'player' && voiceOn && !muted && captionHasVoice(state.public.caption);
+      lastNarration = announceOnce(lastNarration, state.public, muted || mode === 'player', voiceCovers);
+    }
     for (const [seat, draft] of [...nameDrafts]) {
       const saved = state?.public.seats[seat]?.name;
       const checked = validateSeatName(draft, seat);
@@ -418,7 +455,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
         <div class="sheet-code"><div><small>방 코드</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
         <p class="quiet">방장도 아래 내 화면에서 자리에 앉고 준비를 눌러야 시작할 수 있어요.</p>
         <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
-        <button class="primary big" data-act="start" ${blocked ? 'disabled' : ''}>시작</button>
+          <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
         ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
         ${survivorHtml(pub, true)}
         ${settingsHtml(pub)}
@@ -458,6 +495,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
         <div class="dock-tools">
           ${manualButtonHtml()}
           <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
+          <button type="button" class="tiny" data-act="voice" aria-pressed="${voiceOn}">${voiceOn ? '안내 음성 끄기' : '안내 음성 켜기'}</button>
           <button type="button" data-act="rain">${rainLabel()}</button>
         </div>
         <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
@@ -484,7 +522,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
           <img data-qr alt="입장 QR" class="qr">
           <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
           <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
-          <button class="primary big" data-act="start" ${blocked ? 'disabled' : ''}>시작</button>
+          <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
           ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
           <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
           ${manualButtonHtml()}
@@ -540,6 +578,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   function soundHtml(): string {
     return `<div class="sound">
       <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
+      <button type="button" class="tiny" data-act="voice" aria-pressed="${voiceOn}">${voiceOn ? '안내 음성 끄기' : '안내 음성 켜기'}</button>
       <button type="button" data-act="rain">${rainLabel()}</button>
       <label>TV 볼륨 <input data-volume type="range" min="0" max="100" value="${volume}"></label>
     </div>`;
@@ -673,6 +712,9 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (phase === 'day' || phase === 'vote') audio.setHeart(heartBpm(state, Date.now()));
     else if (state.public.revenge && state.public.revenge.endsAt > 0) audio.setHeart(150);
     else audio.setHeart(0);
+    const lines = planVoice(voicePrev, state);
+    voicePrev = voiceSnap(state);
+    voice.sync(phase, state.public.day, lines);
   }
 
   function paintClock() {
@@ -687,6 +729,17 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     const stage = el.querySelector<HTMLElement>('.stage');
     if (stage) stage.style.setProperty('--gloom', tensionOf(state.public, Date.now()).toFixed(3));
     if (state.public.phase === 'day' || state.public.phase === 'vote') audio.setHeart(heartBpm(state, Date.now()));
+    if (mode !== 'player') {
+      const ends = state.public.phaseEndsAt;
+      const duration = state.public.phaseDurationMs;
+      if (ends == null || duration <= 0) clockLeft = null;
+      else {
+        const left = Math.max(0, ends - Date.now()) / 1000;
+        const line = clockLine(state.public.phase, left, clockLeft, duration);
+        clockLeft = left;
+        if (line) voice.say(line);
+      }
+    }
     const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');
     if (rc && state.public.revenge) rc.textContent = String(Math.max(0, Math.ceil((state.public.revenge.endsAt - Date.now()) / 1000)));
   }

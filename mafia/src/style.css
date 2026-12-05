@@ -45,7 +45,13 @@ button {
 button.primary { background: #6e2c28; color: #fff8f2; box-shadow: 4px 0 0 #ffb088, -4px 0 0 #ffb088, 0 4px 0 #ffb088, 0 -4px 0 #ffb088; }
 button.big { min-height: 56px; font-size: 1.2rem; }
 button.tiny { min-height: 34px; font-size: clamp(10px, 1.05cqw, 13px); padding: 0.2rem 0.35rem; box-shadow: 2px 0 0 var(--edge), -2px 0 0 var(--edge), 0 2px 0 var(--edge), 0 -2px 0 var(--edge); }
-button:disabled { opacity: 0.4; cursor: not-allowed; }
+button:disabled, button.is-blocked { opacity: 0.4; cursor: not-allowed; }
+.sound button[data-act='voice'] {
+  white-space: nowrap;
+  font-size: clamp(11px, 1.15cqw, 14px);
+  min-height: 26px;
+  padding: 0.05rem 0.35rem;
+}
 button:focus-visible, input:focus-visible { outline: 3px solid var(--candle-hot); outline-offset: 3px; }
 img { max-width: 100%; }
 .screen { min-height: 100dvh; }
