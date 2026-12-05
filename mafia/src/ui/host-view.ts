@@ -14,7 +14,7 @@ import type { HostHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import { narrationHtml, nightCastHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
 import { announceOnce } from './narrate';
-import { captionHasVoice, clockLine, lobbyBlockLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
+import { captionHasVoice, clockLine, isFocusLine, lobbyBlockLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
 import { VoicePlayer } from '../voice/player';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { runMosaic } from './scene';
@@ -66,7 +66,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let volume = Number(localStorage.getItem(VOLUME_KEY) ?? '70');
   if (!Number.isFinite(volume)) volume = 70;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
-  let voiceOn = localStorage.getItem(VOICE_KEY) !== '0';
+  let voiceOn = localStorage.getItem(VOICE_KEY) === '1';
   audio.setVolume(volume / 100);
   audio.setMuted(muted);
   const voice = new VoicePlayer((on) => audio.setDuck(on));
@@ -163,7 +163,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       const playing = host.getState();
       const blocked = playing ? lobbyBlockLine(startBlockReason(playing)) : null;
       if (blocked) {
-        if (mode !== 'player') voice.say(blocked);
+        if (mode !== 'player' && isFocusLine(blocked)) voice.say(blocked);
         return;
       }
       host.start();
@@ -344,7 +344,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (mode !== 'player') syncAudio(state);
     else tvAmbience.stop();
     if (state) {
-      const voiceCovers = mode !== 'player' && voiceOn && !muted && captionHasVoice(state.public.caption);
+      const voiceCovers = mode !== 'player' && captionHasVoice(state.public.caption);
       lastNarration = announceOnce(lastNarration, state.public, muted || mode === 'player', voiceCovers);
     }
     for (const [seat, draft] of [...nameDrafts]) {
@@ -737,7 +737,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
         const left = Math.max(0, ends - Date.now()) / 1000;
         const line = clockLine(state.public.phase, left, clockLeft, duration);
         clockLeft = left;
-        if (line) voice.say(line);
+        if (line && isFocusLine(line)) voice.say(line);
       }
     }
     const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');

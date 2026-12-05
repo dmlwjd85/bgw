@@ -52,6 +52,17 @@ button:disabled, button.is-blocked { opacity: 0.4; cursor: not-allowed; }
   min-height: 26px;
   padding: 0.05rem 0.35rem;
 }
+.phone-voice {
+  position: absolute;
+  z-index: 8;
+  top: max(6px, env(safe-area-inset-top, 0px));
+  right: max(6px, env(safe-area-inset-right, 0px));
+  min-height: 28px;
+  padding: 0.05rem 0.45rem;
+  font-size: clamp(11px, 2.8vw, 13px);
+  white-space: nowrap;
+  line-height: 1.2;
+}
 button:focus-visible, input:focus-visible { outline: 3px solid var(--candle-hot); outline-offset: 3px; }
 img { max-width: 100%; }
 .screen { min-height: 100dvh; }
@@ -596,9 +607,10 @@ img { max-width: 100%; }
 @media (max-width: 430px) {
   .view-switch { grid-template-columns: 1fr 1fr; }
   .seat-grid, .icon-grid, .targets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
-  .seat-pick, .icon-choice, .target, .view-switch button, .screen-player button:not(.tiny) {
+  .seat-pick, .icon-choice, .target, .view-switch button, .screen-player button:not(.tiny):not(.phone-voice) {
     min-height: 48px;
   }
+  .screen-player button.phone-voice { min-height: 28px; padding: 0.05rem 0.4rem; }
   .player-top h1, .ask, .role-name, .survivors span, .player-top p {
     white-space: normal;
   }
