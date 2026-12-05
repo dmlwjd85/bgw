@@ -2299,3 +2299,15 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .blackout-card .bo-line { margin: 0.55rem 0 0 !important; font-size: 0.78rem; opacity: 0.7; }
 @keyframes bo-card-light { 0% { opacity: 1; } 12% { opacity: 0.6; } 20% { opacity: 1; } 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .blackout-card .bo-alarm { animation: none; } }
+
+/* ── 대기실 두 칸: 왼쪽 칸 내용이 오른쪽 초상화 칸을 덮지 않게(글씨가 커지는 기기에서도) ── */
+.lobby-main > *, .lobby-side > *, .lobby-tail > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.lobby-main .player-top > div { min-width: 0; }
+.lobby-main .player-top h1 { font-size: clamp(1rem, 1.2rem + 0.6vw, 1.7rem); overflow-wrap: anywhere; word-break: keep-all; line-height: 1.2; }
+@media (orientation: landscape) {
+  .lobby-cols { grid-template-columns: minmax(0, 36%) minmax(0, 1fr); }
+}
+.icon-picker, .icon-picker .icon-grid { width: 100%; max-width: 100%; box-sizing: border-box; }
+/* 폰 머리줄 제목은 길면 줄을 넘긴다(한 줄 고정이면 옆 칸을 덮는다) */
+.screen-player .player-top h1 { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
+.me-info .guide, .me-info p, .split-me p { overflow-wrap: anywhere; word-break: keep-all; min-width: 0; }
