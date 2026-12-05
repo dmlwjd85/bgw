@@ -816,7 +816,8 @@ export function applyPlayerAction(state: GameState, action: PlayerAction, now: n
   hydrateGameState(state);
   if (state.secret.revenge && state.secret.revenge.seat === action.seat) return applyRevenge(state, action.seat, action.target, now);
   if (state.public.blackout && state.public.phase === 'day' && action.type === 'night') return applyBlackout(state, action.seat, action.target, now);
-  if (state.public.phase === 'day' && action.type === 'night') return applyDig(state, action.seat, action.target);
+  // 뒷조사는 낮의 'vote' 칸으로 받는다. 정전 창·밤 고르기가 늦게 닿은 'night'가 뒷조사로 새지 않게.
+  if (state.public.phase === 'day' && action.type === 'vote') return applyDig(state, action.seat, action.target);
   if (action.type === 'night') return applyNight(state, action.seat, action.target, now);
   return applyVote(state, action.seat, action.target, now);
 }
@@ -1238,6 +1239,8 @@ function feastCheck(state: GameState) {
 export const BLACKOUT_MIN_MS = 3000;
 export const BLACKOUT_MAX_MS = 10000;
 export const BLACKOUT_TAIL_MS = 2000;
+/** 불이 들어온 직후 이만큼은 어둠 속에서 누른 손이 늦게 닿은 것으로 보고 총을 띄우지 않는다. */
+export const BLACKOUT_LATE_GRACE_MS = 500;
 export const HIDE_MISS_CHANCE = 0.25;
 /** 시민(과 혼자 남은 마피아)이 어둠 속에서 고르는 몸짓. */
 export const HIDE_OPTIONS = ['가만히 있기', '탁자 밑으로 숨기', '고개 숙이기', '의자 뒤로 숨기'] as const;
@@ -1375,6 +1378,8 @@ function applyBlackout(state: GameState, seat: number, target: number, now: numb
   const next = clone(state);
   const nb = next.secret.blackout!;
   if (pb.state === 'light') {
+    // 불이 들어온 '뒤에' 눌러야 들킨다. 어둠 속에서 누른 손이 막 닿은 것은 봐준다.
+    if (now < pb.lightAt + BLACKOUT_LATE_GRACE_MS) return { state };
     if (aims && target !== seat && target >= 0 && target < SEAT_COUNT && next.public.seats[target]?.joined) {
       const guns = next.public.guns ?? [];
       if (!guns.includes(seat)) next.public.guns = [...guns, seat];

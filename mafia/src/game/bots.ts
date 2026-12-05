@@ -1703,7 +1703,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
         .sort((x, y) => y[0] - x[0]);
       const target = rows[0]?.[1];
       if (target != null) {
-        const res = applyPlayerAction(next, { type: 'night', seat, target }, now);
+        const res = applyPlayerAction(next, { type: 'vote', seat, target }, now);
         if (!res.error) next = res.state;
       }
     }

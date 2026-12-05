@@ -621,7 +621,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'dig-pick') {
       if (!self?.dig?.ready) return;
-      player.submit({ type: 'night', seat: self.seat, target: Number(target.dataset.v) });
+      player.submit({ type: 'vote', seat: self.seat, target: Number(target.dataset.v) });
       digOpen = false;
       tapFeedback();
       draw();
@@ -1519,6 +1519,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           <span class="flip-front role-${self.role}">
             <span class="role-name">${esc(role.name)}</span>
             <span class="role-blurb">${esc(role.blurb)}</span>
+            ${skillsHtml(role)}
             ${fellows.length ? `<span class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name) + (f.godfather ? '(대부)' : '')).join(', ')}</span>` : ''}
             ${self.godfather ? `<span class="godfather-line">🎩 당신은 대부입니다. 경찰이 조사해도 시민으로 나와요. 탐정은 속일 수 없어요.</span>` : ''}
             ${self.lover ? `<span class="lover-line">💕 연인: ${esc(self.lover.name)} — 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.</span>` : ''}
@@ -1528,6 +1529,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       </div>
       <div class="rm-side">
       ${flipped && self.role === 'mafia' ? bossLetter(true) : ''}
+      ${flipped && self.role === 'mafia' ? `<div class="rm-skills role-mafia">${skillsHtml(role)}</div>` : ''}
       <button type="button" class="primary big" data-act="role-seen" ${flipped ? '' : 'disabled'}>${flipped ? '확인했어요 · 카드 덮기' : '카드를 먼저 뒤집으세요'}</button>
       </div>
     </div>`;
@@ -1809,7 +1811,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const fellows = myFellows().filter((fellow) => fellow.seat !== self!.seat);
     return `<section class="role-face role-${self.role}" data-role-card>
       <p class="role-name">${esc(role.name)}</p>
-      <p>${esc(role.blurb)}</p>
+      <p class="role-blurb">${esc(role.blurb)}</p>
+      ${skillsHtml(role)}
       ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name) + (f.godfather ? '(대부)' : '')).join(', ')}</p>` : ''}
       ${extraLines()}
       ${self.lover ? `<p class="lover-line">💕 연인: ${esc(self.lover.name)} — 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.</p>` : ''}
@@ -1910,13 +1913,18 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       .join('');
     return `<section class="role-plate is-open" data-hold>
       <p class="role-name">${role ? esc(role.name) : '아직 밤이 아닙니다'}</p>
-      <p>${role ? esc(role.blurb) : ''}</p>
+      ${role ? `<p class="role-blurb">${esc(role.blurb)}</p>${skillsHtml(role)}` : ''}
       ${directive ? `<p class="directive" data-directive>${esc(directive)}</p>` : ''}
       ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
       ${extraLines()}
       ${fellows ? `<h3>같은 편</h3><ul class="fellows">${fellows}</ul>` : ''}
       <button type="button" data-act="close-card">카드 닫기</button>
     </section>`;
+  }
+
+  /** 직업 카드의 기술 설명: 한 줄에 하나, 쉬운 말로. 버튼 안에도 들어가므로 span으로 만든다. */
+  function skillsHtml(role: { skills: readonly string[] }): string {
+    return `<span class="role-skills">${role.skills.map((line) => `<span class="rs-line">${esc(line)}</span>`).join('')}</span>`;
   }
 
   /** 대부·탐정에게만 보이는 줄. */
