@@ -1,3 +1,4 @@
+import { freshImport } from '../stale';
 /**
  * 아주 작은 실시간 저장소 껍데기. 실제로는 Firebase, 시험(?local=1)에는 같은 브라우저 탭끼리 나눠 쓰는 저장소.
  * 값은 경로 하나에 JSON으로 들어간다.
@@ -112,10 +113,10 @@ export class LocalNet implements Net {
 
 // ---------- Firebase ----------
 export async function connectFirebase(): Promise<Net> {
-  const { firebaseConfig } = await import('../firebase-config');
-  const { initializeApp } = await import('firebase/app');
-  const { getAuth, initializeAuth, inMemoryPersistence, signInAnonymously } = await import('firebase/auth');
-  const { getDatabase, ref, set, remove, onValue, get } = await import('firebase/database');
+  const { firebaseConfig } = await freshImport(() => import('../firebase-config'));
+  const { initializeApp } = await freshImport(() => import('firebase/app'));
+  const { getAuth, initializeAuth, inMemoryPersistence, signInAnonymously } = await freshImport(() => import('firebase/auth'));
+  const { getDatabase, ref, set, remove, onValue, get } = await freshImport(() => import('firebase/database'));
 
   const timeout = <T>(work: Promise<T>, ms: number) =>
     new Promise<T>((resolve, reject) => {

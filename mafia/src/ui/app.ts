@@ -9,6 +9,7 @@ import { installButtonHtml } from './install';
 import { rolesGuideButtonHtml } from './roles-guide';
 import { lockRooms, roomsLockHtml, roomsUnlocked, tryUnlockRooms } from './rooms-lock';
 import { loadFirebaseSettings } from '../sync/config';
+import { freshImport } from '../stale';
 import { agoText, isStale, leftText, phaseText, STALE_MS, type RoomSummary } from '../sync/room-list';
 import { backdropHtml } from './scene';
 import { startAmbience } from './scene';
@@ -162,7 +163,7 @@ export function boot(root: HTMLElement) {
         root.innerHTML = roomsHtml(view, '이 화면은 온라인(Firebase) 방에서만 볼 수 있어요.');
         return;
       }
-      const { watchRoomList } = await import('../sync/firebase');
+      const { watchRoomList } = await freshImport(() => import('../sync/firebase'));
       const stop = await withTimeout(
         watchRoomList(settings, (next) => {
           view = { ...next, at: Date.now() };
