@@ -6,7 +6,57 @@ const BASE = import.meta.env.BASE_URL ?? '/';
 const KEY = 'gems-sound';
 
 export type Sfx = 'pick' | 'take' | 'buy' | 'pay' | 'reserve' | 'discard' | 'noble' | 'turn' | 'last' | 'win' | 'error' | 'shuffle';
-export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}`;
+export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}`;
+
+/** 장터 상인 대사 (일레븐랩스): mk-1~4·13~20 내 차례, 나머지 남의 차례 */
+export const MARKET_LINES: Record<number, string> = {
+  1: '어서 옵쇼~!',
+  2: '나리, 골라 보시지요!',
+  3: '자, 이번엔 나리 차례요!',
+  4: '좋은 물건 막 들어왔습니다요~',
+  5: '골라 골라~ 싸다 싸!',
+  6: '구경은 공짜요, 공짜!',
+  7: '자, 다음 손님!',
+  8: '떨이요, 떨이~!',
+  9: '흥정은 붙이고 싸움은 말리랬소!',
+  10: '엿 사려~ 엿!',
+  11: '오늘 장 좋습니다요~',
+  12: '에누리는 없소이다!',
+  13: '나리, 오늘은 청자 한 점 어떠십니까?',
+  14: '귀한 홍삼 들어왔습니다요, 나리!',
+  15: '나리 차례요~ 천천히 고르시지요.',
+  16: '객주 나리, 물건 보러 오셨습니까?',
+  17: '엽전 두둑하신 나리 오셨네!',
+  18: '나리, 육의전 큰 가게 하나 들이시지요!',
+  19: '자자, 나리 봇짐 좀 채워 보시지요!',
+  20: '단골 나리 오셨다~ 자리 비켜라!',
+  21: '강진 청자요, 비췻빛이 곱소~',
+  22: '개성 홍삼이요, 기운이 펄펄~!',
+  23: '안성 유기요, 안성맞춤이오!',
+  24: '전주 한지요, 천 년을 가오~',
+  25: '해주 먹이요, 향이 그윽하오!',
+  26: '엽전 세는 소리 좋다~ 짤랑짤랑!',
+  27: '육의전 물건은 값부터 다르오!',
+  28: '객주에 짐 풀고 가시오~',
+  29: '장터 구경 한번 하고 가시오~',
+  30: '놋그릇 사려~ 놋그릇!',
+  31: '홍삼 한 뿌리에 엽전 닷 냥이오!',
+  32: '청자 깨질라, 살살 다루시오!',
+  33: '한지 한 묶음 덤으로 드리리다~',
+  34: '먹 갈 줄 아는 양반은 다 사 가오!',
+  35: '보부상 행차요, 길 비키시오~',
+  36: '찜해 두면 임자 있는 물건이오!',
+  37: '자, 물건 떨어지기 전에 오시오!',
+  38: '이 집 유기 광 좀 보소~',
+  39: '흥정 잘하면 덤이 있소!',
+  40: '귀한 분이 장에 납신다는 소문이 있소~',
+  41: '큰손 오셨다! 객주가 들썩하오!',
+  42: '어허, 그 값엔 못 주오!',
+};
+const mk = (ns: number[]): Voice[] => ns.map((n) => `mk-${n}` as Voice);
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+export const MARKET_MINE: Voice[] = mk([...range(1, 4), ...range(13, 20)]);
+export const MARKET_OTHER: Voice[] = mk([...range(5, 12), ...range(21, 42)]);
 
 export const VOICE_LINES: Record<Voice, string> = {
   start: '자, 장이 섰습니다. 팔도 제일의 거상이 되어 보시지요.',
@@ -34,6 +84,26 @@ export function soundOn(): boolean {
   } catch {
     return true;
   }
+}
+
+const VOICE_KEY = 'gems-voice';
+
+/** 말소리(대사)만 따로 켜고 끈다. 효과음·배경음은 그대로 */
+export function voiceOn(): boolean {
+  try {
+    return localStorage.getItem(VOICE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function setVoiceOn(on: boolean) {
+  try {
+    localStorage.setItem(VOICE_KEY, on ? '1' : '0');
+  } catch {
+    /* 사생활 보호 모드 */
+  }
+  if (!on) stopVoice();
 }
 
 export function setSoundOn(on: boolean) {
@@ -180,7 +250,7 @@ export function stopVoice() {
 
 /** 안내 음성(하나씩). 새 대사가 오면 앞 대사를 끊는다. 튼 길이(초)를 돌려준다(못 틀면 0) */
 export async function voice(name: Voice, delay = 0.15): Promise<number> {
-  if (!soundOn()) return 0;
+  if (!soundOn() || !voiceOn()) return 0;
   const c = context();
   if (!c || !master) return 0;
   if (c.state === 'suspended') void c.resume();

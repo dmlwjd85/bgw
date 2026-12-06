@@ -30,7 +30,7 @@ export interface CoachView {
 
 /** 튜토리얼 판: 첫 장터에 싼 가게가 여럿 깔리는 씨앗 */
 export const TUTORIAL_SEED = 20261205;
-export const TUTORIAL_BOT_DELAY = 1700;
+export const TUTORIAL_BOT_DELAY: [number, number] = [2000, 3500];
 export const TUTORIAL_DONE_KEY = 'gems-tutorial-done';
 
 type StepId = 'intro' | 'take3' | 'others' | 'take2' | 'buy' | 'discount' | 'reserve' | 'nobles' | 'end';

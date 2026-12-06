@@ -2,7 +2,7 @@ import { card, noble } from '../game/cards';
 import { act, bonuses, overflow, payment, points, RESERVE_LIMIT, tokenCount } from '../game/engine';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
-import { cardArt, nobleArt, nobleName } from '../art';
+import { cardArt, coinArt, nobleArt, nobleName } from '../art';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { cardLabel, logText } from './text';
 import type { Why } from './why';
@@ -37,6 +37,16 @@ function gemDot(g: Gem, n?: number, extra = ''): string {
   const label = n === undefined ? '' : String(n);
   const coin = g === GOLD && n !== undefined ? ` data-n="${n}"` : '';
   return `<i class="gem g${g} ${extra}"${coin} aria-label="${esc(gemName(g))}${label ? ` ${label}` : ''}">${label}</i>`;
+}
+
+/** 쌓인 동전: 몇 개 남았는지 높이로 보인다 (8개부터는 높이 그대로, 숫자로) */
+export const STACK_MAX = 7;
+function coinStack(g: number, n: number, extra = ''): string {
+  const shown = Math.min(Math.max(n, 0), STACK_MAX);
+  const coins = shown
+    ? Array.from({ length: shown }, (_, i) => `<i style="--i:${i}"></i>`).join('')
+    : '<i class="ghost" style="--i:0"></i>';
+  return `<span class="stack g${g}${n <= 0 ? ' empty' : ''}${extra ? ` ${extra}` : ''}" style="--coin:url('${coinArt(g)}');--n:${shown}" aria-label="${esc(gemName(g as Gem))} ${n}개">${coins}<b class="stack-n">${n}</b></span>`;
 }
 
 function costHtml(cost: number[], afford?: number[]): string {
@@ -98,7 +108,7 @@ function bankHtml(state: GameState, ui: Ui, myTurn: boolean): string {
       const left = state.bank[g] - (g < 5 ? picked(g) : 0);
       const sel = g < 5 && picked(g) ? ` sel${picked(g)}` : '';
       const blocked = g === GOLD || !myTurn || left <= 0;
-      return `<button class="pile g${g}${sel}${lit(focus.piles?.includes(g))}" data-gem="${g}"${off(blocked)}>${gemDot(g as Gem, left)}${picked(g) ? `<em>+${picked(g)}</em>` : ''}</button>`;
+      return `<button class="pile g${g}${sel}${lit(focus.piles?.includes(g))}" data-gem="${g}"${off(blocked)}>${coinStack(g, left)}${picked(g) ? `<em>+${picked(g)}</em>` : ''}</button>`;
     })
     .join('');
   return `<div class="bank">${piles}</div>`;
@@ -118,14 +128,14 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
   const b = bonuses(p);
   const myTurn = state.turn === me && state.phase === 'play';
   const row = [0, 1, 2, 3, 4]
-    .map((c) => `<span class="mine g${c}"><b title="보너스">${b[c]}</b>${gemDot(c as Gem, p.tokens[c])}</span>`)
+    .map((c) => `<span class="mine g${c}">${coinStack(c, p.tokens[c])}<b title="보너스">${b[c]}</b></span>`)
     .join('');
   const reserved = p.reserved.length
     ? p.reserved.map((id) => cardHtml(id, { mine: p, small: true })).join('')
     : `<span class="empty">${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${RESERVE_LIMIT})</span>`;
   return `<section class="me-panel${lit(focus.me)}">
     <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span><span class="me-count">${THEME.token} ${tokenCount(p)}/10</span></div>
-    <div class="me-gems">${row}<span class="mine g5">${gemDot(GOLD, p.tokens[GOLD])}</span></div>
+    <div class="me-gems">${row}<span class="mine g5">${coinStack(GOLD, p.tokens[GOLD])}<b class="nob"></b></span></div>
     <div class="me-reserved">${reserved}</div>
     ${myTurn ? takeBar(state, me, ui) : ''}
   </section>`;
@@ -152,7 +162,8 @@ function turnBanner(state: GameState, me: number | null): string {
   const p = state.players[state.turn];
   const mine = state.turn === me;
   const last = state.lastRound ? '<em>마지막 바퀴</em>' : '';
-  const text = mine ? '내 차례' : `${esc(p.name)} 차례${p.bot ? '…' : ''}`;
+  const thinking = p.bot && state.phase === 'play';
+  const text = mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
   return `<div class="banner${mine ? ' my-turn' : ''}">${text} ${last}<span class="round">${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
 }
 
@@ -231,7 +242,7 @@ function discardHtml(state: GameState, me: number, ui: Ui): string {
   const marked = (g: number) => ui.discard.filter((x) => x === g).length;
   const piles = [0, 1, 2, 3, 4, GOLD]
     .filter((g) => p.tokens[g] > 0)
-    .map((g) => `<button class="pile g${g}${marked(g) ? ' sel1' : ''}" data-discard="${g}">${gemDot(g as Gem, p.tokens[g] - marked(g))}${marked(g) ? `<em>-${marked(g)}</em>` : ''}</button>`)
+    .map((g) => `<button class="pile g${g}${marked(g) ? ' sel1' : ''}" data-discard="${g}">${coinStack(g, p.tokens[g] - marked(g))}${marked(g) ? `<em>-${marked(g)}</em>` : ''}</button>`)
     .join('');
   return `<div class="veil"></div><div class="sheet" role="dialog">
     <p class="sheet-title">봇짐이 너무 무거워요</p>
@@ -258,6 +269,7 @@ export interface GameOpts {
   code?: string;
   backToLobby?: boolean;
   sound?: boolean;
+  voice?: boolean;
   coach?: CoachView | null;
 }
 
@@ -330,6 +342,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
       ${turnBanner(state, me)}
       ${opts.code ? `<span class="room-code">방 ${opts.code}</span>` : ''}
       <button class="icon-btn${opts.sound ? '' : ' off'}" data-act="sound" aria-label="소리 ${opts.sound ? '끄기' : '켜기'}">♪</button>
+      <button class="icon-btn${opts.voice ? '' : ' off'}" data-act="voice" aria-label="말소리 ${opts.voice ? '끄기' : '켜기'}">말</button>
       <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
     </header>
     <div class="players${lit(focus.players)}">${chips}</div>

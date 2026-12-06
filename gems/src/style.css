@@ -900,6 +900,78 @@ button:focus-visible {
   opacity: 1;
 }
 
+/* ---------- 쌓인 동전 (물산) ---------- */
+.stack {
+  --w: 100%;
+  position: relative;
+  display: block;
+  width: var(--w);
+  --ar: 1.45;
+  --st: 13%;
+  aspect-ratio: 1 / var(--ar);
+  font-style: normal;
+}
+
+.stack i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* 동전 한 닢: 위에서 내려다본 납작한 모양 */
+  bottom: calc(var(--i) * var(--st));
+  height: calc(67% / var(--ar));
+  background: var(--coin) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.55));
+}
+
+.stack i.ghost {
+  opacity: 0.3;
+  filter: grayscale(1) brightness(0.8);
+}
+
+.stack .stack-n {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  min-width: 1.35em;
+  height: 1.35em;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #201608;
+  background: var(--gold-hi);
+  box-shadow: 0 0 0 1px #4a3518, 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.stack.empty .stack-n,
+.mine .stack.empty .stack-n {
+  background: #4a4038;
+  color: #b9ab93;
+}
+
+.pile .stack {
+  margin-top: auto;
+}
+
+.pile {
+  aspect-ratio: auto;
+  border-radius: 6px;
+  padding: 2px 3px 4px;
+}
+
+.mine .stack {
+  width: min(100%, 42px);
+  --ar: 1.05;
+  --st: 6.5%;
+}
+
+.mine b.nob {
+  visibility: hidden;
+}
+
 /* 내 봇짐 */
 .me-panel {
   display: grid;
@@ -1869,4 +1941,25 @@ button:focus-visible {
   .ns-dust {
     display: none;
   }
+}
+
+/* AI가 셈하는 중: 점 세 개가 차례로 */
+.thinking {
+  font-size: 0.78em;
+  color: var(--dim);
+  margin-left: 4px;
+}
+.thinking i {
+  font-style: normal;
+  animation: think 1.2s infinite;
+}
+.thinking i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.thinking i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes think {
+  0%, 60%, 100% { opacity: 0.2; }
+  30% { opacity: 1; }
 }

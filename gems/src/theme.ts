@@ -17,7 +17,7 @@ export interface Theme {
 }
 
 export const THEME: Theme = {
-  title: '조선 거상',
+  title: '조선의 거상',
   tagline: '팔도 물산을 모아 조선 제일의 거상이 되어라',
   token: '물산',
   gold: '엽전',

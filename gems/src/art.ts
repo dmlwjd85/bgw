@@ -25,6 +25,11 @@ export function cardArt(id: string): string {
   return `${BASE}art/card-t${c.tier}-c${c.color}.webp`;
 }
 
+/** 물산 동전 (제미나이): 0 청자 · 1 홍삼 · 2 유기 · 3 한지 · 4 먹 · 5 엽전 */
+export function coinArt(g: number): string {
+  return `${BASE}art/coin-${g}.webp`;
+}
+
 export function nobleArt(id: string): string {
   const n = NOBLE_ART[id];
   return n === undefined ? '' : `${BASE}art/noble-${n}.webp`;
