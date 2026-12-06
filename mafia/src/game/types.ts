@@ -1,4 +1,5 @@
 import type { RoleId } from './roles';
+import type { Slip } from './clues';
 
 export type { RoleId };
 
@@ -61,6 +62,8 @@ export interface RoomConfig {
   detective?: number;
   /** 복수의 화신 수(0 또는 1). */
   avenger?: number;
+  /** 추리 쪽지 모드. 없으면 꺼짐. */
+  slips?: boolean;
 }
 
 /** 저택 이벤트(둘째 날부터 낮마다 하나). */
@@ -183,6 +186,12 @@ export interface PublicState {
   guessScores: GuessScorePublic[] | null;
   /** 시민 승리일 때 추리왕 자리. 동점이면 여러 명. 마피아 승리나 0점이면 빈 배열. */
   detectiveKings: number[] | null;
+  /** 공개된 쪽지·유품. 쪽지 모드가 아니면 없다. */
+  slipPublic?: { id: number; owner: number; text: string; half: boolean; day: number; forged: boolean }[];
+  /** TV용. 내용은 비밀. */
+  slipProgress?: { locked: number; opened: number };
+  /** 결과 화면의 쪽지 점수. */
+  slipScores?: { seat: number; score: number }[];
   config: RoomConfig;
   warning: string;
   joined: number;
@@ -384,6 +393,13 @@ export interface SecretState {
   rouletteArmed: boolean;
   /** 지령 실패가 짝수 번째가 되어 다음 낮이 끝날 때 룰렛을 돌려야 하는지. */
   rouletteDue?: boolean;
+  /** 추리 쪽지 원본. 모드가 꺼지면 없다. */
+  slips?: Slip[];
+  /** AI 마피아가 공유하는 가짜 세계(마피아 자리). */
+  fakeWorld?: number[];
+  slipSolves?: { seat: number; slipId: number; at: number; hintUsed: boolean }[];
+  /** 자리별 남은 힌트 양초. */
+  slipCandles?: number[];
 }
 
 export interface FellowView {
@@ -476,6 +492,16 @@ export interface PrivateState {
   dig?: { ready: boolean; result: { target: number; name: string; role: RoleId; day: number; by: string } | null } | null;
   /** 정전 창: 마피아(2명 이상)는 조준, 나머지는 몸 숨기기. 겉모양은 같다. */
   blackout?: { mode: 'aim' | 'hide'; pick: number | null; hide: number | null; mates: { seat: number; name: string; pick: number | null }[] } | null;
+  /** 내 쪽지. 답은 빠진다. */
+  mySlips?: { id: number; text: string; half: boolean; locked: boolean; puzzle?: { star: number; prompt: string; choices: string[]; hint?: string }; hintsLeft: number; status: string }[];
+  forge?: { options: { id: number; text: string; clashesPublic: boolean }[]; picked?: number };
+  hintCandles?: number;
+  /** 수첩용 남은 세계 수. */
+  worldCount?: number;
+  /** 쉬움에서만 사람별 범인 비율. */
+  worldRates?: { seat: number; rate: number }[];
+  /** 보통에서 절대 아닌 사람. */
+  worldClear?: number[];
 }
 
 export interface MafiaBoard {
@@ -484,6 +510,8 @@ export interface MafiaBoard {
   directiveHowTo?: string;
   directiveHint?: string;
   members: FellowView[];
+  /** 같은 편 마피아가 낸 위조 쪽지. */
+  forges?: { seat: number; name: string; text: string }[];
 }
 
 export interface GameState {

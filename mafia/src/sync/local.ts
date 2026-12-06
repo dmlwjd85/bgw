@@ -2,6 +2,7 @@ import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, type SayPick } from '../game/chat';
 import {
   applyPlayerAction,
+  applySlipPick,
   applyRecommendation,
   applySuspectPick,
   buildDossier,
@@ -361,6 +362,18 @@ export class LocalHost implements HostHandle {
       this.enqueue();
       return;
     }
+    if (msg.kind === 'slip') {
+      const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
+      if (seat < 0) return;
+      const res = applySlipPick(this.state, seat, msg.pick);
+      if (res.error) {
+        this.notice(msg.token, res.error);
+        return;
+      }
+      this.state = res.state;
+      this.enqueue();
+      return;
+    }
     if (msg.kind === 'say') {
       const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
       if (seat < 0) return;
@@ -528,6 +541,27 @@ export class LocalPlayer implements PlayerHandle {
   say(pick: SayPick): void {
     if (!this.code) return;
     this.channel.postMessage({ kind: 'say', code: this.code, token: this.token, pick } satisfies LocalMessage);
+  }
+
+  solveSlip(id: number, choice: number): void {
+    this.sendSlip('solve', id, choice);
+  }
+
+  hintSlip(id: number): void {
+    this.sendSlip('hint', id, -1);
+  }
+
+  revealSlip(id: number): void {
+    this.sendSlip('reveal', id, -1);
+  }
+
+  forgeSlip(choice: number): void {
+    this.sendSlip('forge', 0, choice);
+  }
+
+  private sendSlip(kind: 'solve' | 'hint' | 'reveal' | 'forge', id: number, choice: number) {
+    if (!this.code) return;
+    this.channel.postMessage({ kind: 'slip', code: this.code, token: this.token, pick: { kind, id, choice, at: Date.now() } } satisfies LocalMessage);
   }
 
   leave(): Promise<void> {

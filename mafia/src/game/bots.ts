@@ -12,6 +12,9 @@ import {
   ABSTAIN_TARGET,
   applyPlayerAction,
   applySuspectPick,
+  aiOpenSlips,
+  speakSlip,
+  slipSuspicion,
   joinSeat,
   releaseSeat,
   highlight,
@@ -761,6 +764,7 @@ function suspicion(c: Ctx, i: number): number {
   if (c.mine.some((line) => line.tag === 'accuse' && line.to === i)) w += 2;
   // 대화에서 뽑은 단서. 마피아를 잡는 데 한몫한 사람은 믿는다. 시민은 단서를 더 무겁게 본다.
   w += clueWeight(c, i) * (c.role === 'mafia' ? 1 : 2.4);
+  w += slipSuspicion(c.state, c.seat, i);
   // 사람 참가자의 말: 신뢰도가 높을수록 그 사람이 의심한 사람을 더 의심한다(시민 AI만).
   if (c.role !== 'mafia') {
     const trust = c.state.public.trust ?? [];
@@ -960,6 +964,12 @@ function dayLine(c: Ctx): Out | null {
     const v = w * (kind ? style[kind] ?? 1 : 1);
     if (v > 0) moves.push([v, make]);
   };
+  if (c.state.public.config.slips) {
+    add(7, () => {
+      const text = speakSlip(c.state, c.seat, c.rng);
+      return text ? { text, tag: 'note' } : null;
+    });
+  }
   const heavy = c.marks >= 2;
   const dayLines = c.today.filter((line) => line.key === `day:${c.day}`);
   const aliveClaimers = c.claimers.filter((seat) => isAlive(c, seat));
@@ -1626,6 +1636,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       if (!me.ready) next = setSeatReady(next, seat, true).state;
       continue;
     }
+    if (next.public.config.slips) next = aiOpenSlips(next, seat);
     const persona = personaOf(next, seat);
     const jitter = jitterOf(next, seat);
     const rate = TALK_RATE[persona] * jitter * talkSpeed;

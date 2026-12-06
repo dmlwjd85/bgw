@@ -1,6 +1,7 @@
 import type { ConfigPatch } from '../game/engine';
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
 import type { SayPick } from '../game/chat';
+import type { SlipPick } from '../game/engine';
 
 export interface HostHandle {
   readonly mode: 'local' | 'firebase';
@@ -42,6 +43,10 @@ export interface PlayerHandle {
   setSuspect(target: number): void;
   /** 낮 토론에서 고른 대사를 말한다. */
   say(pick: SayPick): void;
+  solveSlip(id: number, choice: number): void;
+  hintSlip(id: number): void;
+  revealSlip(id: number): void;
+  forgeSlip(choice: number): void;
   /** 나가기 요청을 보낸다. 보내기가 끝나면(또는 실패하면) 끝난다. */
   leave(): Promise<void>;
   submit(action: PlayerAction): void;
@@ -60,6 +65,7 @@ export type LocalMessage =
   | { kind: 'ready'; code: string; token: string; ready: boolean }
   | { kind: 'suspect'; code: string; token: string; target: number }
   | { kind: 'say'; code: string; token: string; pick: SayPick }
+  | { kind: 'slip'; code: string; token: string; pick: SlipPick }
   | { kind: 'leave'; code: string; token: string }
   | { kind: 'public'; code: string; state: PublicState }
   | { kind: 'private'; code: string; token: string; payload: string }
