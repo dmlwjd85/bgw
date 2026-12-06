@@ -8,7 +8,7 @@ import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, ty
 import { SoloTable, type Table } from '../sync/table';
 import { THEME } from '../theme';
 import { card } from '../game/cards';
-import { playBgm, preloadSounds, setSoundOn, sfx, soundOn, unlockAudio, voice } from '../audio';
+import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, sfx, soundOn, unlockAudio, voice, voiceOn, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
 import { clearScenes, nobleScene } from './cutscene';
@@ -121,6 +121,7 @@ export function boot(root: HTMLElement) {
         <div class="two">
           <button class="btn ghost" data-act="home-help">규칙 보기</button>
           <button class="btn ghost" data-act="sound">소리 ${soundOn() ? '켬' : '끔'}</button>
+          <button class="btn ghost" data-act="voice">말소리 ${voiceOn() ? '켬' : '끔'}</button>
         </div>
       </div>
       ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${helpHtml(savedGoal())}</div>` : ''}
@@ -221,7 +222,7 @@ export function boot(root: HTMLElement) {
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
       const coachView = coach && !room ? coach.view(state) : null;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn(), coach: coachView }) + toastHtml());
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + toastHtml());
       return;
     }
     paint((screen === 'join' ? joinHtml() : homeHtml()) + toastHtml());
@@ -245,6 +246,17 @@ export function boot(root: HTMLElement) {
   let heard = { log: -1, turn: -1, phase: '' as GameState['phase'] | '', seed: -1 };
 
   /** 판이 바뀐 만큼 소리를 낸다 (내 일·TV는 크게, 남의 일은 작게) */
+  /** 차례가 넘어갈 때 장터 상인 대사: 내 차례면 손님 맞이, 남이면 장터 소리 (바로 앞 것은 피한다) */
+  let lastLine = '';
+  function marketLine(mine: boolean): Voice {
+    const pool = mine ? MARKET_MINE : MARKET_OTHER;
+    const pick = () => pool[Math.floor(Math.random() * pool.length)];
+    let v = pick();
+    if (v === lastLine) v = pick();
+    lastLine = v;
+    return v;
+  }
+
   function playSounds(state: GameState) {
     const me = table?.me ?? null;
     const tv = me === null;
@@ -256,6 +268,7 @@ export function boot(root: HTMLElement) {
       }
       return;
     }
+    let spoke = false;
     for (const e of state.log.slice(heard.log)) {
       const mine = e.seat === me;
       const vol = mine || tv ? 1 : 0.55;
@@ -263,15 +276,20 @@ export function boot(root: HTMLElement) {
       else if (e.kind === 'buy') {
         void sfx('buy', vol);
         void sfx('pay', vol * 0.8, 0.12);
-        if (mine && card(e.card).tier === 3) void voice('big_shop', 0.5);
+        if (mine && card(e.card).tier === 3) {
+          void voice('big_shop', 0.5);
+          spoke = true;
+        }
       } else if (e.kind === 'reserve') void sfx('reserve', vol);
       else if (e.kind === 'discard') void sfx('discard', vol * 0.8);
       else if (e.kind === 'noble') {
         // 귀인 등장 장면 (효과음·대사 포함)
         nobleScene({ noble: e.noble, owner: state.players[e.seat]?.name ?? '', mine });
+        spoke = true;
       } else if (e.kind === 'last') {
         void sfx('last', 1, 0.3);
         void voice(state.goal === 16 ? 'last_16' : state.goal === 21 ? 'last_21' : 'last', 0.9);
+        spoke = true;
       }
     }
     if (state.phase === 'over' && heard.phase !== 'over') {
@@ -281,7 +299,10 @@ export function boot(root: HTMLElement) {
       void voice('heavy', 0.3);
     } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
       void sfx('turn', 0.8, 0.35);
-      if (state.round === 1) void voice('my_turn', 0.6);
+      if (!spoke) void voice(marketLine(true), 0.5);
+    } else if (state.phase === 'play' && heard.turn !== state.turn && heard.log < state.log.length && !spoke) {
+      // 남의 차례로 넘어갈 때 장터 소리
+      void voice(marketLine(false), 0.4);
     }
     heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
   }
@@ -407,6 +428,11 @@ export function boot(root: HTMLElement) {
     );
     if (!el) return;
     const d = el.dataset;
+    if (d.act === 'voice') {
+      setVoiceOn(!voiceOn());
+      if (soundOn()) void sfx('pick');
+      return render();
+    }
     if (d.act === 'sound') {
       setSoundOn(!soundOn());
       if (soundOn()) void sfx('pick');

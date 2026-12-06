@@ -15,7 +15,13 @@ export interface Table {
   readonly code?: string;
 }
 
-export const BOT_DELAY_MS = 1100;
+/** AI가 생각하는 시간(ms): 사람처럼 2~5초 사이에서 그때그때 */
+export type BotDelay = number | [number, number];
+export const BOT_DELAY_MS: BotDelay = [2000, 5000];
+
+function pickDelay(d: BotDelay): number {
+  return typeof d === 'number' ? d : d[0] + Math.random() * (d[1] - d[0]);
+}
 
 export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
@@ -28,7 +34,7 @@ export class Referee {
   constructor(
     public state: GameState,
     private onChange: (state: GameState) => void,
-    private delay = BOT_DELAY_MS,
+    private delay: BotDelay = BOT_DELAY_MS,
   ) {
     this.schedule();
   }
@@ -60,7 +66,7 @@ export class Referee {
     const s = this.state;
     if (s.phase === 'over' || !s.players[s.turn].bot) return;
     // 버리기·귀족 고르기는 짧게, 본 행동은 사람이 따라볼 수 있게 천천히
-    const wait = s.phase === 'play' ? this.delay : this.delay / 3;
+    const wait = s.phase === 'play' ? pickDelay(this.delay) : 600;
     this.timer = setTimeout(() => {
       this.timer = null;
       this.apply(this.state.turn, botAction(this.state));
@@ -76,7 +82,7 @@ export class SoloTable implements Table {
 
   constructor(
     private seats: Seat[],
-    delay = BOT_DELAY_MS,
+    delay: BotDelay = BOT_DELAY_MS,
     seed = newSeed(),
     private goal = DEFAULT_GOAL,
   ) {
