@@ -38,6 +38,7 @@ import { CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, ira } from '../game/bot-lines-cla
 import { catchFor, latestClaim, rolesInGame } from '../game/claims';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 import { withGun } from './gun-icon';
+import { notebookHtml } from './notebook';
 import { clockLine, isFocusLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
 import { VoicePlayer } from '../voice/player';
 
@@ -162,7 +163,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const rows = feedRows();
     return `<aside class="me-log" aria-label="기록">
-      <header><b>기록 · 채팅</b>${logSpeedHtml()}<button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
+      <header><b>기록 · 채팅</b>${logSpeedHtml()}<button type="button" class="tiny" data-act="notebook" ${pub?.config.slips ? '' : 'hidden'}>수첩</button><button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
       <ol class="log-feed" data-log-feed>${rows.map((row) => row.html).join('') || '<li class="log-sys">아직 기록이 없어요.</li>'}</ol>
     </aside>`;
   }
@@ -214,6 +215,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   /** 직업 밝히기(참말이든 거짓말이든)와 거짓말 잡기. 고르면 바로 말한다. 아래에서 올라오는 창으로 띄운다. */
   let claimOpen: false | 'menu' | 'police' = false;
+  let notebookOpen = false;
+  let puzzleId: number | null = null;
   function claimSheet(): string {
     if (!claimOpen || !pub || !self || pub.phase !== 'day' || !self.alive || self.spectate) return '';
     return `<div class="claim-veil" data-act="claim-close"><div class="claim-sheet" role="dialog" aria-label="직업 밝히기 · 거짓말 잡기">
@@ -604,6 +607,41 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'leave-yes') {
       void exitRoom();
+      return;
+    }
+    if (target.dataset.act === 'notebook') {
+      notebookOpen = true;
+      puzzleId = null;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'slip-close') {
+      const hit = event.target as HTMLElement;
+      if (hit.closest('.claim-sheet') && !hit.closest('[data-act="slip-close"].pop-x')) return;
+      if (puzzleId != null) puzzleId = null;
+      else notebookOpen = false;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'slip-puzzle') {
+      puzzleId = Number(target.dataset.id);
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'slip-solve' && self) {
+      player.solveSlip(Number(target.dataset.id), Number(target.dataset.choice));
+      return;
+    }
+    if (target.dataset.act === 'slip-hint' && self) {
+      player.hintSlip(Number(target.dataset.id));
+      return;
+    }
+    if (target.dataset.act === 'slip-reveal' && self) {
+      player.revealSlip(Number(target.dataset.id));
+      return;
+    }
+    if (target.dataset.act === 'slip-forge' && self) {
+      player.forgeSlip(Number(target.dataset.choice));
       return;
     }
     if (target.dataset.act === 'log-toggle') {
@@ -1223,7 +1261,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}${claimSheet()}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}${claimSheet()}${notebookOpen && pub && self ? notebookHtml(pub, self, puzzleId) : ''}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1533,6 +1571,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${full && order.howTo ? `<p class="bl-how"><b>이렇게 하면 성공</b>${esc(order.howTo)}</p>` : ''}
       ${order.hint ? `<p class="bl-hint"><b>💡 힌트</b>${esc(order.hint)}</p>` : ''}
       ${full ? `<p class="bl-count">지령을 어기면 실패. 실패가 두 번 쌓이면 러시안 룰렛으로 <b>마피아 한 명이 처단</b>됩니다. 지금까지 실패 <b>${order.fails}</b>번${oneLeft ? ' · <em>한 번만 더 어기면 룰렛!</em>' : ''}</p>` : ''}
+      ${(board?.forges ?? []).map((row) => `<p class="bl-hint"><b>위조 쪽지</b> ${esc(row.name)}: ${esc(row.text)}</p>`).join('')}
     </div>`;
   }
 

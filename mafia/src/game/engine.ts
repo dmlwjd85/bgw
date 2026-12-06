@@ -13,6 +13,8 @@ import {
   sameTeam,
 } from './night';
 import { recommendRoles, roleName, type RoleId } from './roles';
+import { combinations, consistentWorlds, createSlipDeck, deliverDay, forgeOptions, openHalves, predsClash, publicText, publishRelic, slipScore, type SlipPred } from './clues';
+import { puzzleFor } from './puzzles';
 import {
   aggregateSuspectCounts,
   canMarkSuspect,
@@ -154,6 +156,12 @@ export function hydrateGameState(state: GameState): GameState {
   if (state.public.guns !== undefined) state.public.guns = asHistory<number>(state.public.guns, []);
   if (state.public.claims !== undefined) state.public.claims = asHistory(state.public.claims, []);
   if (secret.pairChecks !== undefined) secret.pairChecks = asHistory(secret.pairChecks, []);
+  if (secret.slips !== undefined) secret.slips = asHistory(secret.slips, []);
+  if (secret.fakeWorld !== undefined) secret.fakeWorld = asHistory<number>(secret.fakeWorld, []);
+  if (secret.slipSolves !== undefined) secret.slipSolves = asHistory(secret.slipSolves, []);
+  if (secret.slipCandles !== undefined) secret.slipCandles = padList(asHistory<number>(secret.slipCandles, []), SEAT_COUNT, 0);
+  if (state.public.slipPublic !== undefined) state.public.slipPublic = asHistory(state.public.slipPublic, []);
+  if (state.public.slipScores !== undefined) state.public.slipScores = asHistory(state.public.slipScores, []);
   if (state.public.runoff) state.public.runoff.cands = asHistory<number>(state.public.runoff.cands, []);
   if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
   if (state.public.replay) state.public.replay = asHistory(state.public.replay, []);
@@ -377,6 +385,7 @@ export interface ConfigPatch {
   lovers?: boolean;
   detective?: number;
   avenger?: number;
+  slips?: boolean;
 }
 
 /** 복수의 화신이 고르는 시간(ms). 화면에는 3초로 보이고, 전송이 늦을 것을 생각해 조금 더 기다린다. */
@@ -422,6 +431,7 @@ export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   if (patch.lovers != null) config.lovers = patch.lovers === true;
   if (patch.detective != null) config.detective = patch.detective ? 1 : 0;
   if (patch.avenger != null) config.avenger = patch.avenger ? 1 : 0;
+  if (patch.slips != null) config.slips = patch.slips === true;
   if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
   if (patch.nightStepSeconds != null) {
     config.nightStepSeconds = clampInt(patch.nightStepSeconds, LIMITS.night.min, LIMITS.night.max, config.nightStepSeconds);
@@ -716,6 +726,21 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   // 연인: 누구든 둘(마피아와 시민이 사랑에 빠질 수도 있다). 한 명이 떠나면 다른 한 명도 슬픔을 못 이기고 떠난다.
   // 편은 그대로다. 마피아 연인은 자기 편을 위해 싸우지만, 연인을 잃으면 함께 떠난다.
   next.secret.lovers = next.public.config.lovers && joined.length >= 6 ? shuffle(joined, rng).slice(0, 2) : null;
+  if (next.public.config.slips) {
+    const made = createSlipDeck(
+      joined.map((seat) => ({ seat, icon: next.public.seats[seat].icon, mafia: next.secret.roles[seat] === 'mafia' })),
+      next.public.config.difficulty,
+      rng,
+    );
+    if (made.error || !made.deck) return { state, error: made.error ?? '쪽지를 만들지 못했습니다.' };
+    next.secret.slips = made.deck.slips;
+    next.secret.fakeWorld = made.deck.fakeWorld;
+    next.secret.slipCandles = Array(SEAT_COUNT).fill(made.deck.candles);
+    next.secret.slipSolves = [];
+    next.public.slipPublic = [];
+    deliverDay(next.secret.slips, 1, new Set(joined));
+    paintSlipProgress(next);
+  }
   next.secret.lawyerUsed = false;
   next.secret.quiet = [];
   // 판마다 다른 값. AI 말버릇을 판마다 새로 고르는 데 쓴다.
@@ -1186,6 +1211,10 @@ function enterDay(state: GameState, now: number): GameState {
   state.public.blackoutOver = false;
   state.secret.blackout = event?.kind === 'blackout' ? scheduleBlackout(state, now, state.public.phaseDurationMs) : null;
   state.public.phaseEndsAt = now + state.public.phaseDurationMs;
+  if (state.public.config.slips && state.secret.slips) {
+    deliverDay(state.secret.slips, state.public.day, new Set(living(state)));
+    paintSlipProgress(state);
+  }
   state.public.voteCounts = null;
   state.public.revealShown = 0;
   state.public.revealTotal = 0;
@@ -1421,6 +1450,10 @@ function enterVote(state: GameState, now: number): GameState {
     if (over) return over;
   }
   if (state.public.phase === 'day' && state.public.event?.kind === 'feast') feastCheck(state);
+  if (state.secret.slips) {
+    openHalves(state.secret.slips);
+    paintSlipProgress(state);
+  }
   state.public.phase = 'vote';
   // 아침 결과 문구가 표 공개 화면까지 남지 않게 한다.
   state.public.outcome = '';
@@ -1561,6 +1594,7 @@ function markDead(state: GameState, seat: number, hide = false) {
   row.alive = false;
   if (hide) delete row.deadRole;
   else row.deadRole = state.secret.roles[seat] ?? null;
+  releaseSlipRelic(state, seat);
 }
 
 /** 연인이 떠나면 남은 연인도 떠난다. 떠난 연인의 자리를 돌려준다(없으면 null). */
@@ -1978,6 +2012,11 @@ function enterEnded(state: GameState, win: PendingWin, _now: number): GameState 
     });
   }
   state.public.revealedDirectives = revealed;
+  if (state.secret.slips?.length) {
+    state.public.slipScores = state.public.seats.flatMap((seat, index) =>
+      seat.joined ? [{ seat: index, score: (state.secret.slips ?? []).filter((slip) => slip.owner === index).reduce((sum, slip) => sum + slipScore(slip), 0) }] : [],
+    );
+  }
   state.public.replay = replayOf(state);
   state.public.defense = null;
   state.secret.pendingWin = win;
@@ -2177,6 +2216,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     nightCard,
     suspect: canSeeSuspect ? state.secret.suspects[seat] : null,
     vote: vote ? vote.target : null,
+    ...slipPrivate(state, seat, role),
   };
 }
 
@@ -2200,6 +2240,9 @@ export function buildMafiaBoard(state: GameState): MafiaBoard | null {
     directiveHowTo: state.secret.directive.howTo ?? '',
     directiveHint: state.secret.directive.hint ?? '',
     members: fellowViews(state),
+    ...(state.public.config.slips
+      ? { forges: (state.public.slipPublic ?? []).filter((row) => row.forged).map((row) => ({ seat: row.owner, name: seatName(state, row.owner), text: row.text })) }
+      : {}),
   };
 }
 
@@ -2229,6 +2272,206 @@ export function tensionOf(pub: PublicState, now: number): number {
   }
   if (pub.phase === 'night' || pub.phase === 'roulette' || pub.phase === 'reveal') return 0.42;
   return 0.08;
+}
+
+function slipIcons(state: GameState) {
+  const joined = state.public.seats.flatMap((seat, index) => (seat.joined ? [index] : []));
+  const mafiaCount = joined.filter((seat) => state.secret.roles[seat] === 'mafia').length;
+  const worlds = combinations(joined, mafiaCount);
+  const icons = new Map(joined.map((seat) => [seat, state.public.seats[seat].icon]));
+  const seats = joined.map((seat) => ({ seat, icon: state.public.seats[seat].icon, mafia: state.secret.roles[seat] === 'mafia' }));
+  return { joined, worlds, icons, seats };
+}
+
+function paintSlipProgress(state: GameState) {
+  const slips = (state.secret.slips ?? []).filter((slip) => slip.delivered && !slip.forged);
+  const opened = slips.filter((slip) => slip.status !== 'locked').length;
+  state.public.slipProgress = { locked: slips.length - opened, opened };
+}
+
+function pushPublicSlip(state: GameState, slip: NonNullable<GameState['secret']['slips']>[number]) {
+  const row = { id: slip.id, owner: slip.owner, text: publicText(slip), half: slip.status === 'half' && !slip.halfPlain, day: slip.day, forged: slip.forged };
+  const list = state.public.slipPublic ?? [];
+  if (!list.some((item) => item.id === row.id)) state.public.slipPublic = [...list, row];
+}
+
+function releaseSlipRelic(state: GameState, seat: number) {
+  if (!state.secret.slips?.length) return;
+  const opened = publishRelic(state.secret.slips, seat, state.secret.roles[seat] === 'mafia');
+  for (const slip of opened) pushPublicSlip(state, slip);
+  paintSlipProgress(state);
+}
+
+function slipPrivate(state: GameState, seat: number, role: RoleId | null | undefined) {
+  if (!state.public.config.slips || !state.secret.slips) return {};
+  const candles = state.secret.slipCandles?.[seat] ?? 0;
+  const mySlips = state.secret.slips
+    .filter((slip) => slip.owner === seat && slip.delivered && !slip.forged)
+    .map((slip) => ({
+      id: slip.id,
+      text: slip.status === 'locked' ? '' : publicText(slip),
+      half: slip.status === 'half',
+      locked: slip.status === 'locked',
+      puzzle:
+        slip.status === 'locked' && state.public.phase !== 'vote' && state.public.phase !== 'reveal'
+          ? { star: slip.puzzle.star, prompt: slip.puzzle.prompt, choices: slip.puzzle.choices, hint: slip.hintUsed ? slip.puzzle.hint : undefined }
+          : undefined,
+      hintsLeft: candles,
+      status: slip.status,
+    }));
+  const { worlds, icons, seats } = slipIcons(state);
+  const known: SlipPred[] = [];
+  for (const slip of state.secret.slips) {
+    if (slip.owner === seat && (slip.status === 'full' || slip.status === 'half' || slip.status === 'relic')) known.push(slip.status === 'half' && !slip.halfPlain ? slip.half : slip.pred);
+    if (slip.revealed && slip.owner !== seat) known.push(slip.status === 'half' && !slip.halfPlain ? slip.half : slip.pred);
+  }
+  const left = consistentWorlds(worlds, known, icons);
+  const diff = state.public.config.difficulty ?? 'normal';
+  const worldRates = diff === 'easy' ? seats.filter((row) => !row.mafia || true).map((row) => ({ seat: row.seat, rate: left.length ? left.filter((world) => world.includes(row.seat)).length / left.length : 0 })) : undefined;
+  const worldClear = diff === 'normal' ? seats.filter((row) => left.length > 0 && left.every((world) => !world.includes(row.seat))).map((row) => row.seat) : undefined;
+  let forge: PrivateState['forge'];
+  if (role === 'mafia' && state.secret.fakeWorld && state.public.phase !== 'lobby') {
+    const publicPreds = state.secret.slips.filter((slip) => slip.revealed).map((slip) => (slip.status === 'half' && !slip.halfPlain ? slip.half : slip.pred));
+    forge = { options: forgeOptions(state.secret.fakeWorld, icons, seats, publicPreds, worlds).map((option, index) => ({ id: index, text: option.text, clashesPublic: option.clashesPublic })) };
+  }
+  return { mySlips, forge, hintCandles: candles, worldCount: left.length, worldRates: diff === 'easy' ? worldRates : undefined, worldClear: diff === 'hard' ? undefined : worldClear };
+}
+
+export interface SlipPick {
+  kind: 'solve' | 'hint' | 'reveal' | 'forge';
+  id: number;
+  choice: number;
+  at: number;
+}
+
+/** 폰이 보낸 쪽지 동작. 틀린 답은 열지 않는다. */
+export function applySlipPick(state: GameState, seat: number, pick: SlipPick): ActionResult {
+  if (!state.public.config.slips || !state.secret.slips) return { state, error: '추리 쪽지 모드가 아닙니다.' };
+  if (!state.public.seats[seat]?.joined) return { state, error: '자리에 앉아 있지 않습니다.' };
+  const next = clone(state);
+  const slips = next.secret.slips ?? [];
+  if (pick.kind === 'forge') {
+    if (next.secret.roles[seat] !== 'mafia') return { state, error: '위조 쪽지는 마피아만 냅니다.' };
+    const { worlds, icons, seats } = slipIcons(next);
+    const publicPreds = slips.filter((slip) => slip.revealed).map((slip) => (slip.status === 'half' && !slip.halfPlain ? slip.half : slip.pred));
+    const options = forgeOptions(next.secret.fakeWorld ?? [], icons, seats, publicPreds, worlds);
+    const chosen = options[pick.choice];
+    if (!chosen) return { state, error: '고를 수 없는 위조입니다.' };
+    const puzzle = slips[0]?.puzzle ?? puzzleFor(seat + next.public.day);
+    const forged = {
+      id: 100 + slips.length,
+      owner: seat,
+      day: next.public.day,
+      pred: chosen.pred,
+      half: chosen.pred,
+      halfPlain: true,
+      status: 'full' as const,
+      delivered: true,
+      revealed: true,
+      forged: true,
+      puzzle,
+      hintUsed: false,
+    };
+    slips.push(forged);
+    next.secret.slips = slips;
+    pushPublicSlip(next, forged);
+    return { state: next };
+  }
+  const slip = slips.find((item) => item.id === pick.id && item.owner === seat && !item.forged);
+  if (!slip) return { state, error: '그 쪽지는 내 것이 아닙니다.' };
+  if (pick.kind === 'hint') {
+    const left = next.secret.slipCandles?.[seat] ?? 0;
+    if (left <= 0 || slip.hintUsed || slip.status !== 'locked') return { state, error: '양초를 쓸 수 없습니다.' };
+    next.secret.slipCandles![seat] = left - 1;
+    slip.hintUsed = true;
+    return { state: next };
+  }
+  if (pick.kind === 'solve') {
+    if (slip.status !== 'locked') return { state, error: '이미 열린 쪽지입니다.' };
+    if (next.public.phase === 'vote' || next.public.phase === 'reveal') return { state, error: '투표가 시작되어 퍼즐은 닫혔습니다.' };
+    if (pick.choice !== slip.puzzle.answer) return { state, error: '다시 고르세요. 쪽지는 아직 잠겨 있습니다.' };
+    slip.status = 'full';
+    next.secret.slipSolves = [...(next.secret.slipSolves ?? []), { seat, slipId: slip.id, at: pick.at, hintUsed: slip.hintUsed }];
+    paintSlipProgress(next);
+    return { state: next };
+  }
+  if (slip.status === 'locked') return { state, error: '아직 열리지 않은 쪽지입니다.' };
+  slip.revealed = true;
+  pushPublicSlip(next, slip);
+  paintSlipProgress(next);
+  return { state: next };
+}
+
+/** AI 시민은 잠긴 쪽지를 스스로 연다. */
+export function aiOpenSlips(state: GameState, seat: number): GameState {
+  if (!state.public.config.slips || state.secret.roles[seat] === 'mafia') return state;
+  if (state.public.phase === 'vote' || state.public.phase === 'reveal') return state;
+  for (const slip of state.secret.slips ?? []) {
+    if (slip.owner === seat && slip.delivered && slip.status === 'locked') slip.status = 'full';
+  }
+  paintSlipProgress(state);
+  return state;
+}
+
+/** 낮에 쪽지 문장을 말로 낸다. 고른 뒤에만 공개한다. */
+export function speakSlip(state: GameState, seat: number, rng: () => number): string | null {
+  if (!state.public.config.slips || !state.secret.slips || rng() > 0.45) return null;
+  if (state.secret.roles[seat] === 'mafia') {
+    const { worlds, icons, seats } = slipIcons(state);
+    const publicPreds = state.secret.slips.filter((slip) => slip.revealed).map((slip) => (slip.status === 'half' && !slip.halfPlain ? slip.half : slip.pred));
+    const options = forgeOptions(state.secret.fakeWorld ?? [], icons, seats, publicPreds, worlds);
+    if (!options.length) return null;
+    const diff = state.public.config.difficulty ?? 'normal';
+    const mistake = diff === 'easy' ? 0.3 : diff === 'hard' ? 0 : 0.1;
+    const bad = options.filter((option) => option.clashesPublic);
+    const good = options.filter((option) => !option.clashesPublic);
+    const chosen = rng() < mistake && bad.length ? bad[Math.floor(rng() * bad.length)] : good[0] ?? options[0];
+    if ((state.public.slipPublic ?? []).some((row) => row.owner === seat && row.text === chosen.text)) return null;
+    const forged = {
+      id: 200 + state.secret.slips.length,
+      owner: seat,
+      day: state.public.day,
+      pred: chosen.pred,
+      half: chosen.pred,
+      halfPlain: true,
+      status: 'full' as const,
+      delivered: true,
+      revealed: true,
+      forged: true,
+      puzzle: puzzleFor(seat + state.public.day),
+      hintUsed: false,
+    };
+    state.secret.slips.push(forged);
+    pushPublicSlip(state, forged);
+    return chosen.text;
+  }
+  const slip = state.secret.slips.find((item) => item.owner === seat && !item.forged && !item.revealed && (item.status === 'full' || item.status === 'half'));
+  if (!slip) return null;
+  slip.revealed = true;
+  pushPublicSlip(state, slip);
+  return publicText(slip);
+}
+
+/** 시민 AI가 쪽지로 보는 수상함. */
+export function slipSuspicion(state: GameState, viewer: number, target: number): number {
+  if (!state.public.config.slips || !state.secret.slips || state.secret.roles[viewer] === 'mafia') return 0;
+  const { worlds, icons } = slipIcons(state);
+  const preds: SlipPred[] = [];
+  for (const slip of state.secret.slips) {
+    const opened = slip.status === 'full' || slip.status === 'half' || slip.status === 'relic' || slip.revealed;
+    if (!opened) continue;
+    if (slip.owner !== viewer && !slip.revealed) continue;
+    preds.push(slip.status === 'half' && !slip.halfPlain ? slip.half : slip.pred);
+  }
+  const left = consistentWorlds(worlds, preds, icons);
+  if (!left.length) return 0;
+  let weight = (left.filter((world) => world.includes(target)).length / left.length) * 5;
+  const mine = state.secret.slips.filter((slip) => slip.owner === viewer && (slip.status === 'full' || slip.status === 'half'));
+  for (const pub of state.secret.slips.filter((slip) => slip.revealed && slip.owner === target)) {
+    const pred = pub.status === 'half' && !pub.halfPlain ? pub.half : pub.pred;
+    if (mine.some((slip) => predsClash(slip.pred, pred, worlds, icons))) weight += 12;
+  }
+  return weight;
 }
 
 export function clockOf(pub: PublicState, now: number): { text: string; ratio: number; low: boolean } | null {

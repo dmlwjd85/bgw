@@ -70,6 +70,8 @@ export function restoreHostState(
     suspectCounts: padList(loadedPub.suspectCounts, SEAT_COUNT, 0).map((n) => (Number.isInteger(n) ? (n as number) : 0)),
     guessScores: loadedPub.guessScores == null ? null : asList(loadedPub.guessScores, []),
     detectiveKings: loadedPub.detectiveKings == null ? null : asList(loadedPub.detectiveKings, []),
+    ...(loadedPub.slipPublic != null ? { slipPublic: asList(loadedPub.slipPublic, []) } : {}),
+    ...(loadedPub.slipScores != null ? { slipScores: asList(loadedPub.slipScores, []) } : {}),
   };
 
   const { seatTokens: rawTokens, seatUids: rawUids, ...secretRest } = loadedSecret;
@@ -88,6 +90,10 @@ export function restoreHostState(
     logs: asList(loadedSecret.logs, defaults.logs),
     investigations: asList(loadedSecret.investigations, defaults.investigations),
     guessLog: asList(loadedSecret.guessLog, defaults.guessLog),
+    ...(loadedSecret.slips != null ? { slips: asList(loadedSecret.slips, []) } : {}),
+    ...(loadedSecret.fakeWorld != null ? { fakeWorld: asList<number>(loadedSecret.fakeWorld, []) } : {}),
+    ...(loadedSecret.slipSolves != null ? { slipSolves: asList(loadedSecret.slipSolves, []) } : {}),
+    ...(loadedSecret.slipCandles != null ? { slipCandles: padList(loadedSecret.slipCandles, SEAT_COUNT, 0).map((n) => (Number.isInteger(n) ? (n as number) : 0)) } : {}),
   };
 
   const state: GameState = {
@@ -130,6 +136,8 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   if (pub.exiledTown) pub.exiledTown = list<number>(pub.exiledTown);
   if (pub.guns) pub.guns = list<number>(pub.guns);
   if (pub.claims) pub.claims = list(pub.claims);
+  if (pub.slipPublic) pub.slipPublic = list(pub.slipPublic);
+  if (pub.slipScores) pub.slipScores = list(pub.slipScores);
   if (pub.runoff) pub.runoff = { ...pub.runoff, cands: list<number>(pub.runoff.cands) };
   pub.botTalk = list<BotLine>(pub.botTalk).filter((line) => line && typeof line.text === 'string');
   return pub;
@@ -208,5 +216,36 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
       src.votedBy && Number.isInteger(src.votedBy.day)
         ? { day: src.votedBy.day, names: (Array.isArray(src.votedBy.names) ? src.votedBy.names : Object.values(src.votedBy.names ?? {})).filter((n): n is string => typeof n === 'string') }
         : null,
+    ...(src.mySlips != null ? { mySlips: slipRows(src.mySlips) } : {}),
+    ...(src.forge?.options ? { forge: { options: forgeRows(src.forge.options) } } : {}),
+    ...(Number.isInteger(src.hintCandles) ? { hintCandles: src.hintCandles as number } : {}),
+    ...(Number.isInteger(src.worldCount) ? { worldCount: src.worldCount as number } : {}),
+    ...(src.worldRates ? { worldRates: rateRows(src.worldRates) } : {}),
+    ...(src.worldClear ? { worldClear: (Array.isArray(src.worldClear) ? src.worldClear : Object.values(src.worldClear as object)).filter((n): n is number => Number.isInteger(n)) } : {}),
   };
+}
+
+function slipRows(raw: unknown): NonNullable<PrivateState['mySlips']> {
+  const list = (Array.isArray(raw) ? raw : Object.values(raw as object)) as NonNullable<PrivateState['mySlips']>;
+  return list.filter((row) => row && Number.isInteger(row.id)).map((row) => ({
+    id: row.id,
+    text: String(row.text ?? ''),
+    half: row.half === true,
+    locked: row.locked === true,
+    ...(row.puzzle && typeof row.puzzle.prompt === 'string'
+      ? { puzzle: { star: Number(row.puzzle.star) || 1, prompt: row.puzzle.prompt, choices: Array.isArray(row.puzzle.choices) ? row.puzzle.choices.map(String) : [], ...(row.puzzle.hint ? { hint: String(row.puzzle.hint) } : {}) } }
+      : {}),
+    hintsLeft: Number(row.hintsLeft) || 0,
+    status: String(row.status ?? ''),
+  }));
+}
+
+function forgeRows(raw: unknown): { id: number; text: string; clashesPublic: boolean }[] {
+  const list = (Array.isArray(raw) ? raw : Object.values(raw as object)) as { id?: number; text?: string; clashesPublic?: boolean }[];
+  return list.filter((row) => row && typeof row.text === 'string').map((row) => ({ id: Number(row.id) || 0, text: String(row.text), clashesPublic: row.clashesPublic === true }));
+}
+
+function rateRows(raw: unknown): { seat: number; rate: number }[] {
+  const list = (Array.isArray(raw) ? raw : Object.values(raw as object)) as { seat?: number; rate?: number }[];
+  return list.filter((row) => row && Number.isInteger(row.seat)).map((row) => ({ seat: row.seat as number, rate: Number(row.rate) || 0 }));
 }

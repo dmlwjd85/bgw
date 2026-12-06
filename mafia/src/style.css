@@ -2268,8 +2268,9 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 }
 
 /* ── AI 대사 속도: 기록 머리줄의 작은 단추 하나 ── */
-.me-log header { display: flex; align-items: center; gap: 0.3rem; }
+.me-log header { display: flex; align-items: center; gap: 0.3rem; flex-wrap: nowrap; }
 .me-log header b { flex: 1; min-width: 0; }
+.me-log header button[data-act="notebook"] { min-height: 24px; padding: 0 0.35rem; white-space: nowrap; }
 .screen-player .me-log button.log-speed-btn { min-height: 24px; padding: 0 0.3rem; font-size: 0.62rem; box-shadow: 1px 0 0 #6d4a66, -1px 0 0 #6d4a66, 0 1px 0 #6d4a66, 0 -1px 0 #6d4a66; background: #22161e; color: #d8c4b0; }
 
 /* ── 내 직업: 이름 옆에 늘 보이는 작은 단추 ── */

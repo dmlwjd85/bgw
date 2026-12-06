@@ -5,6 +5,7 @@ import { getAuth, inMemoryPersistence, initializeAuth, signInAnonymously, type A
 import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, serverTimestamp, set, update, type Database } from 'firebase/database';
 import {
   applyPlayerAction,
+  applySlipPick,
   applyRecommendation,
   applySuspectPick,
   buildDossier,
@@ -196,6 +197,7 @@ export class FirebaseHost implements HostHandle {
   private seenNameAt = new Map<string, number>();
   private seenReadyAt = new Map<string, number>();
   private seenSuspectAt = new Map<string, number>();
+  private seenSlipAt = new Map<string, number>();
   private seenActionAt = new Map<string, number>();
   private seenLeaveAt = new Map<string, number>();
 
@@ -395,6 +397,7 @@ export class FirebaseHost implements HostHandle {
     this.seenNameAt.clear();
     this.seenReadyAt.clear();
     this.seenSuspectAt.clear();
+    this.seenSlipAt.clear();
     this.seenActionAt.clear();
     this.seenLeaveAt.clear();
     clearHostRestore();
@@ -512,6 +515,11 @@ export class FirebaseHost implements HostHandle {
       if (!all) return;
       for (const [uid, raw] of Object.entries(all)) this.queueSuspect(code, uid, Number(raw?.target), Number(raw?.at));
     });
+    const slips = onValue(ref(this.db, `mafiaRooms/${code}/slipPicks`), (snap) => {
+      const all = snap.val() as Record<string, { kind?: string; id?: number; choice?: number; at?: number }> | null;
+      if (!all) return;
+      for (const [uid, raw] of Object.entries(all)) this.queueSlip(code, uid, raw);
+    });
     const leaves = onChildAdded(ref(this.db, `mafiaRooms/${code}/leaveRequests`), (snap) => {
       this.queue = this.queue
         .then(() => this.takeLeave(code, snap.key ?? '', snap.val()))
@@ -526,6 +534,7 @@ export class FirebaseHost implements HostHandle {
       () => names(),
       () => readies(),
       () => suspects(),
+      () => slips(),
       () => leaves(),
     );
   }
@@ -574,6 +583,36 @@ export class FirebaseHost implements HostHandle {
       })
       .catch((err: unknown) => {
         this.tell(err instanceof Error ? err.message : '준비를 저장하지 못했습니다.');
+      });
+  }
+
+  private queueSlip(code: string, uid: string, raw: { kind?: string; id?: number; choice?: number; at?: number }) {
+    this.touch();
+    const at = Number(raw?.at);
+    if (!uid || !Number.isFinite(at)) return;
+    this.queue = this.queue
+      .then(async () => {
+        if (!this.state || this.state.public.roomCode !== code) return;
+        if (this.seenSlipAt.get(uid) === at) return;
+        this.seenSlipAt.set(uid, at);
+        this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
+        const seat = seatIndexOfUid(this.seatUids, uid);
+        if (seat < 0) {
+          await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), '먼저 자리에 앉으세요.');
+          return;
+        }
+        const kind = raw.kind;
+        if (kind !== 'solve' && kind !== 'hint' && kind !== 'reveal' && kind !== 'forge') return;
+        const res = applySlipPick(this.state, seat, { kind, id: Number(raw.id), choice: Number(raw.choice), at });
+        if (res.error) {
+          await set(ref(this.db, `mafiaRooms/${code}/notices/${uid}`), res.error);
+          return;
+        }
+        this.state = res.state;
+        await this.flush();
+      })
+      .catch((err: unknown) => {
+        this.tell(err instanceof Error ? err.message : '쪽지를 저장하지 못했습니다.');
       });
   }
 
@@ -1018,6 +1057,29 @@ export class FirebasePlayer implements PlayerHandle {
     if (!this.code || !this.uid) return;
     void set(ref(this.db, `mafiaRooms/${this.code}/suspectPicks/${this.uid}`), packSay(pick, Date.now())).catch(() => {
       for (const cb of this.noticeCb) cb('말을 전하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+    });
+  }
+
+  solveSlip(id: number, choice: number): void {
+    this.sendSlip('solve', id, choice);
+  }
+
+  hintSlip(id: number): void {
+    this.sendSlip('hint', id, -1);
+  }
+
+  revealSlip(id: number): void {
+    this.sendSlip('reveal', id, -1);
+  }
+
+  forgeSlip(choice: number): void {
+    this.sendSlip('forge', 0, choice);
+  }
+
+  private sendSlip(kind: 'solve' | 'hint' | 'reveal' | 'forge', id: number, choice: number) {
+    if (!this.code || !this.uid) return;
+    void set(ref(this.db, `mafiaRooms/${this.code}/slipPicks/${this.uid}`), { kind, id, choice, at: Date.now() }).catch(() => {
+      for (const cb of this.noticeCb) cb('쪽지를 전하지 못했습니다. 데이터베이스 규칙을 확인하세요.');
     });
   }
 
