@@ -6,13 +6,15 @@ const BASE = import.meta.env.BASE_URL ?? '/';
 const KEY = 'gems-sound';
 
 export type Sfx = 'pick' | 'take' | 'buy' | 'pay' | 'reserve' | 'discard' | 'noble' | 'turn' | 'last' | 'win' | 'error' | 'shuffle';
-export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}`;
+export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}`;
 
 export const VOICE_LINES: Record<Voice, string> = {
   start: '자, 장이 섰습니다. 팔도 제일의 거상이 되어 보시지요.',
   my_turn: '나리, 차례이옵니다.',
   noble: '귀한 손님께서 찾아오셨습니다!',
   last: '명성 열다섯에 이른 이가 나왔습니다. 이번 바퀴가 마지막이옵니다.',
+  last_16: '명성 열여섯에 이른 이가 나왔습니다. 이번 바퀴가 마지막이옵니다.',
+  last_21: '명성 스물하나에 이른 이가 나왔습니다. 이번 바퀴가 마지막이옵니다.',
   heavy: '봇짐이 무겁사옵니다. 물산을 열 개로 덜어 내시지요.',
   big_shop: '육의전에 가게를 내셨습니다. 장안이 떠들썩하겠군요!',
   win: '경하드립니다! 조선 제일의 거상이 되셨습니다.',

@@ -1,4 +1,4 @@
-import { act, createGame, MAX_PLAYERS, MIN_PLAYERS, type Seat } from '../game/engine';
+import { act, cleanGoal, createGame, MAX_PLAYERS, MIN_PLAYERS, type Seat } from '../game/engine';
 import { card } from '../game/cards';
 import type { Action, ActionResult, BotLevel, GameState } from '../game/types';
 import type { Net } from './net';
@@ -32,6 +32,8 @@ export interface RoomPublic {
   seats: RoomSeat[];
   view: string | null;
   at: number;
+  /** 목표 명성 (15·16·21) */
+  goal?: number;
 }
 
 export interface Room extends Table {
@@ -41,6 +43,9 @@ export interface Room extends Table {
   readonly myUid: string;
   status(): RoomStatus;
   seats(): RoomSeat[];
+  /** 목표 명성 */
+  goal(): number;
+  setGoal?(goal: number): void;
   /** 방 정보·판이 바뀌면 부른다 */
   watch(listener: () => void): () => void;
   addBot?(level?: BotLevel): void;
@@ -128,7 +133,7 @@ export class HostRoom implements Room {
     this.stops.push(net.on(`${roomPath(code)}/actions`, (v) => this.onActions(v)));
   }
 
-  static async create(net: Net, mode: RoomMode, hostName: string): Promise<HostRoom> {
+  static async create(net: Net, mode: RoomMode, hostName: string, goal?: number): Promise<HostRoom> {
     let code = '';
     for (let i = 0; i < 8 && !code; i += 1) {
       const tryCode = randomCode();
@@ -144,7 +149,7 @@ export class HostRoom implements Room {
     if (!code) throw new Error('방 번호를 못 정했어요. 다시 해 주세요.');
     await net.set(`${roomPath(code)}/config`, { game: 'gems', at: Date.now() });
     const seats: RoomSeat[] = mode === 'phones' ? [{ uid: net.uid, name: cleanName(hostName), bot: false }] : [];
-    const pub: RoomPublic = { game: 'gems', status: 'lobby', mode, seats, view: null, at: Date.now() };
+    const pub: RoomPublic = { game: 'gems', status: 'lobby', mode, seats, view: null, at: Date.now(), goal: cleanGoal(goal) };
     const room = new HostRoom(net, code, mode, pub, null);
     await room.publish();
     saveHost(code);
@@ -182,6 +187,16 @@ export class HostRoom implements Room {
 
   seats() {
     return this.pub.seats;
+  }
+
+  goal() {
+    return cleanGoal(this.pub.goal);
+  }
+
+  setGoal(goal: number) {
+    if (this.pub.status !== 'lobby') return;
+    this.pub.goal = cleanGoal(goal);
+    void this.publish();
   }
 
   state(): GameState {
@@ -223,7 +238,7 @@ export class HostRoom implements Room {
   start(): ActionResult {
     if (this.pub.seats.length < MIN_PLAYERS) return { ok: false, error: `${MIN_PLAYERS}명 이상 모여야 시작해요. AI를 넣어 보세요.` };
     const seats: Seat[] = this.pub.seats.map((s) => ({ id: s.uid, name: s.name, bot: s.bot, level: s.level }));
-    const state = createGame(seats, newSeed());
+    const state = createGame(seats, newSeed(), this.goal());
     this.pub.status = 'play';
     if (this.ref) this.ref.reset(state);
     else this.ref = new Referee(state, (s) => this.onGame(s));
@@ -388,6 +403,10 @@ export class GuestRoom implements Room {
 
   seats() {
     return this.pub?.seats ?? [];
+  }
+
+  goal() {
+    return cleanGoal(this.pub?.goal);
   }
 
   state(): GameState {

@@ -18,6 +18,13 @@ export const TOKEN_LIMIT = 10;
 export const RESERVE_LIMIT = 3;
 export const MARKET_SLOTS = 4;
 export const DEFAULT_GOAL = 15;
+/** 고를 수 있는 목표 명성 */
+export const GOALS = [15, 16, 21] as const;
+
+export function cleanGoal(n: unknown): number {
+  const v = Number(n);
+  return (GOALS as readonly number[]).includes(v) ? v : DEFAULT_GOAL;
+}
 
 /** 인원별 색 토큰 수 (황금은 언제나 5개) */
 export function tokensFor(count: number): number {
