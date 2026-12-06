@@ -34,3 +34,27 @@ export function nobleName(id: string): string {
   const n = NOBLE_ART[id];
   return n === undefined ? '귀인' : NOBLE_NAMES[n];
 }
+
+export function nobleIndex(id: string): number {
+  return NOBLE_ART[id] ?? -1;
+}
+
+/** 등장 장면용 큰 초상 (제미나이, 3:4) */
+export function nobleFull(id: string): string {
+  const n = NOBLE_ART[id];
+  return n === undefined ? '' : `${BASE}art/noble-full-${n}.webp`;
+}
+
+/** 귀인 등장 장면: 낙관 글자 · 별칭 · 대사 (음성은 public/voice/noble-n.mp3, 일레븐랩스) */
+export const NOBLE_LORE: { seal: string; title: string; line: string }[] = [
+  { seal: '士', title: '천 권을 읽은 붓', line: '붓으로 천 권을 읽었으나, 그대만 한 장부는 처음 보았소. 이 선비, 그대 곁에 서겠소.' },
+  { seal: '御', title: '어명을 품은 자', line: '암행어사 출두요! 허나 오늘은 죄를 묻지 않겠소. 그대의 공을 팔도에 알리러 왔으니.' },
+  { seal: '守', title: '고을의 주인', line: '이 고을의 모든 길이, 오늘부터 그대의 봇짐을 위해 열릴 것이다.' },
+  { seal: '醫', title: '궐의 손길', line: '팔도를 누빈 그 고된 발걸음, 이제부터는 제가 지켜 드리겠습니다.' },
+  { seal: '畵', title: '도화서의 붓끝', line: '그대가 일군 이 장터, 내 붓끝으로 천 년을 남겨 드리리다.' },
+  { seal: '商', title: '팔도 상단의 우두머리', line: '허허허! 물산은 돌고 돌아도 사람은 남는 법. 이 늙은이, 그대에게 걸겠네!' },
+  { seal: '宮', title: '궐의 안주인', line: '궐 안까지 그대의 이름이 자자하옵니다. 중전마마께서 기다리고 계시옵니다.' },
+  { seal: '譯', title: '바다 건너의 말', line: '바다 건너 청나라, 왜국의 저잣거리까지. 그대의 이름, 내가 전하겠소.' },
+  { seal: '將', title: '변방의 호랑이', line: '그대의 길을 막는 자가 있거든, 내 칼이 먼저 답할 것이다!' },
+  { seal: '世', title: '조선의 내일', line: '조선의 앞날이 그대 같은 이의 어깨에 있구나. 가까이 오라. 내 그대를 기억하겠다.' },
+];

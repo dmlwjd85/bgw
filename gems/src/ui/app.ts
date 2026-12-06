@@ -11,6 +11,7 @@ import { card } from '../game/cards';
 import { playBgm, preloadSounds, setSoundOn, sfx, soundOn, unlockAudio, voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
+import { clearScenes, nobleScene } from './cutscene';
 import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY, TUTORIAL_SEED } from './tutorial';
 
 const NAME_KEY = 'gems-name';
@@ -251,8 +252,8 @@ export function boot(root: HTMLElement) {
       } else if (e.kind === 'reserve') void sfx('reserve', vol);
       else if (e.kind === 'discard') void sfx('discard', vol * 0.8);
       else if (e.kind === 'noble') {
-        void sfx('noble', mine || tv ? 1 : 0.7, 0.25);
-        if (mine || tv) void voice('noble', 0.7);
+        // 귀인 등장 장면 (효과음·대사 포함)
+        nobleScene({ noble: e.noble, owner: state.players[e.seat]?.name ?? '', mine });
       } else if (e.kind === 'last') {
         void sfx('last', 1, 0.3);
         void voice('last', 0.9);
@@ -378,6 +379,7 @@ export function boot(root: HTMLElement) {
     table?.leave();
     table = null;
     room = null;
+    clearScenes();
     if (coach) endTutorial();
     ui = emptyUi();
     screen = 'home';
@@ -610,4 +612,10 @@ export function boot(root: HTMLElement) {
 
   render();
   void resume();
+
+  // 미리 보기: ?scene=0~9 로 귀인 등장 장면만 띄워 본다
+  const sceneN = Number(params.get('scene'));
+  if (params.has('scene') && sceneN >= 0 && sceneN <= 9) {
+    nobleScene({ noble: sceneN < 5 ? `n-pair-${sceneN}` : `n-trio-${sceneN - 5}`, owner: '토리', mine: true });
+  }
 }
