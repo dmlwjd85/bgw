@@ -86,6 +86,9 @@ jobs:
           mkdir -p boardgameworld-web/dist/gems
           cp -a gems/dist/. boardgameworld-web/dist/gems/
           test -f boardgameworld-web/dist/gems/index.html
+          test -f boardgameworld-web/dist/gems/art/hero.webp
+          test -f boardgameworld-web/dist/gems/art/card-t3-c4.webp
+          test -f boardgameworld-web/dist/gems/art/noble-9.webp
 
       - name: Write version.json (설치판 업데이트 확인용)
         run: |

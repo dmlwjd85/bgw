@@ -29,10 +29,11 @@ export const games = [
   },
   {
     id: 'gems',
-    name: '조선 거상 (시험판)',
+    name: '조선 거상',
     blurb: '2~4명 · 보부상 장사 · AI 대전',
     href: './gems/',
-    theme: 'gems'
+    theme: 'gems',
+    images: [hubArt('jg-street.webp'), hubArt('jg-cards.webp')]
   },
   {
     id: 'classic',
