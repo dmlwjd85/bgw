@@ -153,7 +153,7 @@ function turnBanner(state: GameState, me: number | null): string {
   const mine = state.turn === me;
   const last = state.lastRound ? '<em>마지막 바퀴</em>' : '';
   const text = mine ? '내 차례' : `${esc(p.name)} 차례${p.bot ? '…' : ''}`;
-  return `<div class="banner${mine ? ' my-turn' : ''}">${text} ${last}<span class="round">${state.round}바퀴</span></div>`;
+  return `<div class="banner${mine ? ' my-turn' : ''}">${text} ${last}<span class="round">${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
 }
 
 function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
@@ -207,12 +207,12 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
       <p class="sheet-sub">${THEME.nobleWord}</p><div class="sheet-row">${nobles}</div>
       <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
   } else {
-    body = helpHtml();
+    body = helpHtml(state.goal);
   }
   return `<div class="veil" data-act="close"></div><div class="sheet" role="dialog">${body}</div>`;
 }
 
-export function helpHtml(): string {
+export function helpHtml(goal = 15): string {
   return `<p class="sheet-title">어떻게 해요?</p>
     <ol class="help">
       <li>내 차례엔 셋 중 하나: <b>물산 가져오기</b> · <b>가게 들이기</b> · <b>가게 찜하기</b></li>
@@ -220,7 +220,7 @@ export function helpHtml(): string {
       <li>들인 가게는 그 물산 1개 몫을 계속 깎아 줘요(할인).</li>
       <li>찜은 3곳까지, 찜하면 엽전(아무 물산이나 대신)을 1개 받아요.</li>
       <li>할인이 귀인의 조건에 닿으면 차례 끝에 귀인이 찾아와 명성 3.</li>
-      <li>누가 명성 15에 닿으면 그 바퀴까지 하고 끝. 같으면 가게를 덜 들인 사람이 이겨요.</li>
+      <li>누가 명성 ${goal}에 닿으면 그 바퀴까지 하고 끝. 같으면 가게를 덜 들인 사람이 이겨요.</li>
     </ol>
     <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
 }

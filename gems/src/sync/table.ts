@@ -1,5 +1,5 @@
 import { botAction } from '../game/bots';
-import { act, createGame, type Seat } from '../game/engine';
+import { act, createGame, DEFAULT_GOAL, type Seat } from '../game/engine';
 import type { Action, ActionResult, GameState } from '../game/types';
 
 /** 화면이 보는 판. 혼자 대전·방 대전·TV 모두 같은 모양으로 준다. */
@@ -78,8 +78,9 @@ export class SoloTable implements Table {
     private seats: Seat[],
     delay = BOT_DELAY_MS,
     seed = newSeed(),
+    private goal = DEFAULT_GOAL,
   ) {
-    this.ref = new Referee(createGame(seats, seed), (s) => this.listeners.forEach((fn) => fn(s)), delay);
+    this.ref = new Referee(createGame(seats, seed, goal), (s) => this.listeners.forEach((fn) => fn(s)), delay);
   }
 
   state() {
@@ -96,7 +97,7 @@ export class SoloTable implements Table {
   }
 
   restart() {
-    this.ref.reset(createGame(this.seats, newSeed()));
+    this.ref.reset(createGame(this.seats, newSeed(), this.goal));
   }
 
   leave() {

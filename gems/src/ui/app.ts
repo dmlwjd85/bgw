@@ -1,6 +1,6 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
-import { MAX_PLAYERS, MIN_PLAYERS } from '../game/engine';
+import { cleanGoal, GOALS, MAX_PLAYERS, MIN_PLAYERS } from '../game/engine';
 import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { getNet } from '../sync/net';
@@ -17,11 +17,21 @@ import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY, TUTORIAL_SEED } from './t
 const NAME_KEY = 'gems-name';
 const BOTS_KEY = 'gems-bots';
 const LEVEL_KEY = 'gems-level';
+const GOAL_KEY = 'gems-goal';
+const GOAL_HINT: Record<number, string> = { 15: '기본 · 30분 안팎', 16: '조금 더 길게', 21: '큰 판 · 느긋한 장기전' };
 const LEVEL_HINT: Record<BotLevel, string> = { 1: '장터 봇짐장수 · 느긋하게', 2: '객주 주인 · 알뜰하게', 3: '팔도 거상 · 수를 읽는다' };
 
 function savedLevel(): BotLevel {
   const n = Number(load(LEVEL_KEY, '2'));
   return (n === 1 || n === 3 ? n : 2) as BotLevel;
+}
+
+function savedGoal(): number {
+  return cleanGoal(load(GOAL_KEY, '15'));
+}
+
+function goalSegs(current: number): string {
+  return GOALS.map((g) => `<button class="seg${g === current ? ' on' : ''}" data-goal="${g}">${g}점</button>`).join('');
 }
 
 function levelSegs(): string {
@@ -99,6 +109,7 @@ export function boot(root: HTMLElement) {
         ${nameField()}
         <div class="field"><span>혼자 하기 · AI 상대</span><div class="segs">${botBtns}</div></div>
         <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
+        <div class="field"><span>목표 명성 · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         <button class="btn go big" data-act="solo">AI와 시작</button>
         <button class="btn${load(TUTORIAL_DONE_KEY, '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>
         <div class="split"><span>여럿이 하기</span></div>
@@ -112,7 +123,7 @@ export function boot(root: HTMLElement) {
           <button class="btn ghost" data-act="sound">소리 ${soundOn() ? '켬' : '끔'}</button>
         </div>
       </div>
-      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${helpHtml()}</div>` : ''}
+      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${helpHtml(savedGoal())}</div>` : ''}
     </div>`;
   }
 
@@ -152,6 +163,9 @@ export function boot(root: HTMLElement) {
       });
     }
     const count = r.seats().length;
+    const goalRow = r.isHost
+      ? `<div class="field"><span>목표 명성 · ${GOAL_HINT[r.goal()]}</span><div class="segs">${goalSegs(r.goal())}</div></div>`
+      : `<p class="tag">목표 명성 ${r.goal()}점</p>`;
     const hostBtns = r.isHost
       ? `<div class="field"><span>넣을 AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
         <div class="two">
@@ -167,6 +181,7 @@ export function boot(root: HTMLElement) {
       </div>
       ${seatList(r)}
       <p class="tag">${MIN_PLAYERS}~${MAX_PLAYERS}명 · 빈자리는 AI로 채울 수 있어요</p>
+      ${goalRow}
       ${hostBtns}
       <button class="btn ghost" data-act="leave">${r.isHost ? '방 닫기' : '나가기'}</button>
     </div></div>`;
@@ -256,7 +271,7 @@ export function boot(root: HTMLElement) {
         nobleScene({ noble: e.noble, owner: state.players[e.seat]?.name ?? '', mine });
       } else if (e.kind === 'last') {
         void sfx('last', 1, 0.3);
-        void voice('last', 0.9);
+        void voice(state.goal === 16 ? 'last_16' : state.goal === 21 ? 'last_21' : 'last', 0.9);
       }
     }
     if (state.phase === 'over' && heard.phase !== 'over') {
@@ -317,7 +332,7 @@ export function boot(root: HTMLElement) {
 
   async function host(mode: RoomMode) {
     const name = myName();
-    const r = await withNet('방을 여는 중…', async () => HostRoom.create(await getNet(), mode, name));
+    const r = await withNet('방을 여는 중…', async () => HostRoom.create(await getNet(), mode, name, savedGoal()));
     if (r) attach(r);
   }
 
@@ -336,7 +351,7 @@ export function boot(root: HTMLElement) {
     const level: BotLevel = tutorial ? 1 : savedLevel();
     const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true, level }))];
     coach = tutorial ? new Coach() : null;
-    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, TUTORIAL_SEED) : new SoloTable(seats);
+    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, TUTORIAL_SEED) : new SoloTable(seats, undefined, undefined, savedGoal());
     table = solo;
     ui = emptyUi();
     prevMarket = solo.state().market.flat().filter((id): id is string => !!id);
@@ -388,7 +403,7 @@ export function boot(root: HTMLElement) {
 
   root.addEventListener('click', (ev) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-gem],[data-card],[data-deck],[data-player],[data-bots],[data-level],[data-discard],[data-noble],[data-kick]',
+      '[data-act],[data-gem],[data-card],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick]',
     );
     if (!el) return;
     const d = el.dataset;
@@ -403,6 +418,11 @@ export function boot(root: HTMLElement) {
     }
     if (d.level) {
       save(LEVEL_KEY, d.level);
+      return render();
+    }
+    if (d.goal) {
+      save(GOAL_KEY, d.goal);
+      if (room?.isHost && room.status() === 'lobby') room.setGoal?.(Number(d.goal));
       return render();
     }
     if (d.kick && room?.removeSeat) return room.removeSeat(d.kick);

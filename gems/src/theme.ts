@@ -18,7 +18,7 @@ export interface Theme {
 
 export const THEME: Theme = {
   title: '조선 거상',
-  tagline: '보부상이 되어 팔도 물산을 모아 먼저 명성 15!',
+  tagline: '팔도 물산을 모아 조선 제일의 거상이 되어라',
   token: '물산',
   gold: '엽전',
   // 오방색: 청·적·황·백·흑

@@ -225,7 +225,7 @@ function tycoonAction(state: GameState): Action {
         .filter((id): id is string => !!id)
         .filter((id) => canBuyNext(other, id))
         .map((id) => ({ id, gain: card(id).points + nobleGain(state, other, id) }))
-        .filter((x) => op + x.gain >= state.goal || (x.gain >= 4 && op >= 9))
+        .filter((x) => op + x.gain >= state.goal || (x.gain >= 4 && op >= state.goal - 6))
         .sort((a, b) => b.gain - a.gain)[0];
       if (danger) {
         if (payment(p, danger.id)) return { type: 'buy', card: danger.id };
