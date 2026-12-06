@@ -1816,7 +1816,10 @@ button:focus-visible {
 .ns-line p {
   margin: 0;
   font-family: var(--serif);
-  font-size: 1.04rem;
+  /* 한 줄(한 문장)이 접히지 않게: 가장 긴 줄 ~20자에 맞춰 글자 크기를 줄인다 */
+  font-size: min(1.04rem, calc((100vw - 80px) / 21.5));
+  white-space: pre-line;
+  word-break: keep-all;
   line-height: 1.6;
   color: var(--ivory);
   text-align: center;
@@ -1866,7 +1869,7 @@ button:focus-visible {
   }
   .ns-line p {
     text-align: left;
-    font-size: clamp(1rem, 2.2vw, 1.5rem);
+    font-size: min(clamp(1rem, 2.2vw, 1.5rem), max(0.86rem, calc((40vw - 60px) / 21.5)));
   }
   .ns-name {
     font-size: clamp(2.6rem, 7vw, 6rem);
