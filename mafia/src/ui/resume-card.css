@@ -97,3 +97,13 @@
 .net-banner b { font-size: clamp(1.1rem, 4.4vw, 1.4rem); }
 .net-banner span { font-size: clamp(1rem, 3.8vw, 1.15rem); }
 .seat-resume { margin-top: 0.6rem; }
+
+/* 첫 화면 단추 줄(너비 280)보다 안내 카드가 넓어서 한쪽으로 삐져나오던 것을 가운데로 맞춤 */
+.home-actions [data-resume-slot] {
+  justify-self: start;
+  width: min(360px, 92vw);
+  /* 단추 줄(280px)보다 넓은 만큼 양옆으로 똑같이 나눠 가운데에 맞춤 */
+  margin-inline: calc((100% - min(360px, 92vw)) / 2);
+}
+.home-actions [data-resume-slot]:empty { display: none; }
+.home-actions [data-resume-slot] .resume-card { width: 100%; margin-bottom: 0; }
