@@ -11,34 +11,82 @@ export interface Table {
   subscribe(listener: (state: GameState) => void): () => void;
   restart?(): void;
   leave(): void;
+  /** 방 코드 (혼자 대전은 없음) */
+  readonly code?: string;
 }
 
 export const BOT_DELAY_MS = 1100;
 
-/** 폰 한 대로 AI와 하는 판 */
-export class SoloTable implements Table {
-  readonly me = 0;
-  private current: GameState;
-  private listeners = new Set<(state: GameState) => void>();
+export function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
+
+/** 판을 쥐고 규칙대로 바꾸고, AI 차례면 알아서 둔다. 혼자 대전과 방장 기기가 같이 쓴다. */
+export class Referee {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
-    private seats: Seat[],
+    public state: GameState,
+    private onChange: (state: GameState) => void,
     private delay = BOT_DELAY_MS,
   ) {
-    this.current = createGame(seats, Math.floor(Math.random() * 2 ** 31));
     this.schedule();
   }
 
-  state() {
-    return this.current;
-  }
-
-  send(action: Action): ActionResult {
-    const res = act(this.current, this.me, action);
+  apply(seat: number, action: Action): ActionResult {
+    const res = act(this.state, seat, action);
     if (!res.ok) return { ok: false, error: res.error };
     this.set(res.state);
     return { ok: true };
+  }
+
+  reset(state: GameState) {
+    this.set(state);
+  }
+
+  stop() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private set(state: GameState) {
+    this.state = state;
+    this.onChange(state);
+    this.schedule();
+  }
+
+  private schedule() {
+    this.stop();
+    const s = this.state;
+    if (s.phase === 'over' || !s.players[s.turn].bot) return;
+    // 버리기·귀족 고르기는 짧게, 본 행동은 사람이 따라볼 수 있게 천천히
+    const wait = s.phase === 'play' ? this.delay : this.delay / 3;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.apply(this.state.turn, botAction(this.state));
+    }, wait);
+  }
+}
+
+/** 폰 한 대로 AI와 하는 판 */
+export class SoloTable implements Table {
+  readonly me = 0;
+  private listeners = new Set<(state: GameState) => void>();
+  private ref: Referee;
+
+  constructor(
+    private seats: Seat[],
+    delay = BOT_DELAY_MS,
+  ) {
+    this.ref = new Referee(createGame(seats, newSeed()), (s) => this.listeners.forEach((fn) => fn(s)), delay);
+  }
+
+  state() {
+    return this.ref.state;
+  }
+
+  send(action: Action): ActionResult {
+    return this.ref.apply(this.me, action);
   }
 
   subscribe(listener: (state: GameState) => void) {
@@ -47,36 +95,11 @@ export class SoloTable implements Table {
   }
 
   restart() {
-    this.stop();
-    this.set(createGame(this.seats, Math.floor(Math.random() * 2 ** 31)));
+    this.ref.reset(createGame(this.seats, newSeed()));
   }
 
   leave() {
-    this.stop();
+    this.ref.stop();
     this.listeners.clear();
-  }
-
-  private stop() {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-  }
-
-  private set(state: GameState) {
-    this.current = state;
-    for (const fn of this.listeners) fn(state);
-    this.schedule();
-  }
-
-  private schedule() {
-    this.stop();
-    const s = this.current;
-    if (s.phase === 'over' || !s.players[s.turn].bot) return;
-    // 버리기·귀족 고르기는 짧게, 본 행동은 사람이 따라볼 수 있게 천천히
-    const wait = s.phase === 'play' ? this.delay : this.delay / 3;
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      const res = act(this.current, this.current.turn, botAction(this.current));
-      if (res.ok) this.set(res.state);
-    }, wait);
   }
 }

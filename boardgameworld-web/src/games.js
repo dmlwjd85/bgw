@@ -29,8 +29,8 @@ export const games = [
   },
   {
     id: 'gems',
-    name: '보석 상단 (시험판)',
-    blurb: '2~4명 · AI 대전 · 세계관 준비 중',
+    name: '조선 거상 (시험판)',
+    blurb: '2~4명 · 보부상 장사 · AI 대전',
     href: './gems/',
     theme: 'gems'
   },

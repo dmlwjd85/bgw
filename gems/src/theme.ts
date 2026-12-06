@@ -17,23 +17,24 @@ export interface Theme {
 }
 
 export const THEME: Theme = {
-  title: '보석 상단',
-  tagline: '토큰을 모아 카드를 사고, 먼저 15점!',
-  token: '보석',
-  gold: '황금',
+  title: '조선 거상',
+  tagline: '보부상이 되어 팔도 물산을 모아 먼저 명성 15!',
+  token: '물산',
+  gold: '엽전',
+  // 오방색: 청·적·황·백·흑
   colors: [
-    { name: '빨강', hex: '#e2483d', ink: '#fff' },
-    { name: '파랑', hex: '#3a7be0', ink: '#fff' },
-    { name: '초록', hex: '#2fa860', ink: '#fff' },
-    { name: '하양', hex: '#f1ede4', ink: '#2a2a2a' },
-    { name: '검정', hex: '#3b3546', ink: '#fff' },
+    { name: '청자', hex: '#4f9a94', ink: '#fff' },
+    { name: '홍삼', hex: '#b8322c', ink: '#fff' },
+    { name: '유기', hex: '#d9a521', ink: '#3a2600' },
+    { name: '한지', hex: '#efe6d2', ink: '#3a2f22' },
+    { name: '먹', hex: '#2b2a30', ink: '#fff' },
   ],
-  goldHex: '#e8b631',
-  cardWord: '카드',
-  tierNames: ['1단계', '2단계', '3단계'],
-  nobleWord: '귀족',
+  goldHex: '#8a6a3f',
+  cardWord: '가게',
+  tierNames: ['장터', '객주', '육의전'],
+  nobleWord: '귀인',
   reserveWord: '찜하기',
-  buyWord: '사기',
+  buyWord: '들이기',
 };
 
 export function gemName(g: number): string {
