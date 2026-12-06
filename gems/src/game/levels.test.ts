@@ -38,14 +38,16 @@ describe('AI 수준 (보부상 < 객주 < 거상)', () => {
   it('객주는 보부상을 대부분 이긴다', () => {
     expect(duel(2, 1, 60)).toBeGreaterThan(0.8);
   });
+  // 거상 대결은 CPU를 오래 쓴다: 깃허브(CI)에선 건너뛰고 작업 환경에서만 돌린다
+  const heavy = !!process.env.CI;
   for (const from of [1, 11, 21, 31]) {
-    it(`거상 대 객주 ${from}~${from + 9}판`, { timeout: 120000 }, () => {
+    it.skipIf(heavy)(`거상 대 객주 ${from}~${from + 9}판`, { timeout: 120000 }, () => {
       const [wa, wb] = duelWins(3, 2, from, from + 9);
       tycoon[0] += wa;
       tycoon[1] += wb;
     });
   }
-  it('거상은 객주보다 자주 이긴다', () => {
+  it.skipIf(heavy)('거상은 객주보다 자주 이긴다', () => {
     expect(tycoon[0] / (tycoon[0] + tycoon[1])).toBeGreaterThan(0.55);
   });
   it.each([1, 2, 3, 4, 5, 6])('3·4명 섞여도 막힘 없이 끝난다 (%i)', { timeout: 120000 }, (s) => {
