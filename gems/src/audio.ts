@@ -109,7 +109,7 @@ export async function playBgm(name: string) {
   const src = c.createBufferSource();
   const g = c.createGain();
   src.buffer = buf;
-  src.loop = true;
+  src.loop = name !== 'finale'; // 끝 음악은 한 번만
   g.gain.setValueAtTime(0, c.currentTime);
   g.gain.linearRampToValueAtTime(BGM_VOLUME, c.currentTime + 1.5);
   src.connect(g).connect(master);

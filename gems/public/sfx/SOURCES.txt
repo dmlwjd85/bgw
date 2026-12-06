@@ -3,3 +3,6 @@
 - OpenGameArt "80 CC0 RPG SFX" (rubberduck, CC0): take
 - BigSoundBank.com (CC0): pay(#0339 동전 컵), discard(#0193 동전), noble(#2553 티베트 주발), turn(#2079 풍경), last(#1483 징), win(#1482 징), error(#0466 목탁 나무토막)
 도구: /tmp/sfx/build.py (작업 자리)
+
+배경 음악(public/bgm): 제미나이 음악 생성으로 만든 연주곡 3곡(title·market·finale), 2026-12-06.
+반복용 두 곡은 끝 페이드를 자르고 끝 4초를 앞머리에 겹쳐 이음매 없이 돌게 다듬음.
