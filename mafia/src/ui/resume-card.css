@@ -107,3 +107,19 @@
 }
 .home-actions [data-resume-slot]:empty { display: none; }
 .home-actions [data-resume-slot] .resume-card { width: 100%; margin-bottom: 0; }
+
+/* 가로 화면: 오른쪽 단추 줄 안에서만 넓히고, 화면 밖으로 나가지 않게 한다.
+   선택자를 더 구체적으로 해서, 기존 단추 줄 너비(최대 260)가 나중에 오더라도 이 규칙이 이긴다. */
+@media (orientation: landscape) {
+  .title-screen .title-dock.home-actions {
+    width: min(360px, 100%);
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .title-screen .home-actions [data-resume-slot] {
+    justify-self: stretch;
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+}
