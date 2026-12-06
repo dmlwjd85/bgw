@@ -1,0 +1,15 @@
+import { THEME } from './theme';
+import { boot } from './ui/app';
+import './style.css';
+
+const rootStyle = document.documentElement.style;
+THEME.colors.forEach((c, i) => {
+  rootStyle.setProperty(`--g${i}`, c.hex);
+  rootStyle.setProperty(`--g${i}-ink`, c.ink);
+});
+rootStyle.setProperty('--g5', THEME.goldHex);
+rootStyle.setProperty('--g5-ink', '#3a2a00');
+document.title = THEME.title;
+
+const root = document.querySelector<HTMLElement>('#app');
+if (root) boot(root);

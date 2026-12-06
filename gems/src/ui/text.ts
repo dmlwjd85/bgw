@@ -1,0 +1,31 @@
+import { card, noble } from '../game/cards';
+import type { GameState, LogEntry } from '../game/types';
+import { THEME, gemName } from '../theme';
+
+export function cardLabel(id: string): string {
+  const c = card(id);
+  const pts = c.points ? ` ${c.points}점` : '';
+  return `${THEME.tierNames[c.tier - 1]} ${gemName(c.color)}${pts} ${THEME.cardWord}`;
+}
+
+export function logText(state: GameState, entry: LogEntry): string {
+  const who = state.players[entry.seat]?.name ?? '?';
+  switch (entry.kind) {
+    case 'take': {
+      const names = entry.gems.map(gemName);
+      return `${who}: ${THEME.token} ${names.join('·')} 가져옴`;
+    }
+    case 'reserve':
+      return `${who}: ${entry.card ? cardLabel(entry.card) : `${THEME.tierNames[entry.tier - 1]} 더미 맨 위`} ${THEME.reserveWord}${entry.gold ? ` (+${THEME.gold})` : ''}`;
+    case 'buy':
+      return `${who}: ${cardLabel(entry.card)} ${THEME.buyWord}`;
+    case 'discard':
+      return `${who}: ${THEME.token} ${entry.gems.length}개 내려놓음`;
+    case 'noble':
+      return `${who}: ${THEME.nobleWord}가 찾아옴 (+${noble(entry.noble).points}점)`;
+    case 'pass':
+      return `${who}: 할 수 있는 게 없어 넘김`;
+    case 'last':
+      return `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
+  }
+}

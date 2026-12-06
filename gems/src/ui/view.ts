@@ -1,0 +1,289 @@
+import { card, noble } from '../game/cards';
+import { act, bonuses, overflow, payment, points, RESERVE_LIMIT, tokenCount } from '../game/engine';
+import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
+import { THEME, gemName } from '../theme';
+import { cardLabel, logText } from './text';
+
+/** 화면에서만 쓰는 고르는 중 상태 */
+export interface Ui {
+  picks: Color[];
+  sheet: { kind: 'card'; id: string } | { kind: 'deck'; tier: Tier } | { kind: 'player'; seat: number } | { kind: 'help' } | null;
+  discard: Gem[];
+  error: string;
+  /** 방금 바뀐 카드(새로 깔린 자리) 반짝임 */
+  flash: string[];
+}
+
+export function emptyUi(): Ui {
+  return { picks: [], sheet: null, discard: [], error: '', flash: [] };
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
+
+function gemDot(g: Gem, n?: number, extra = ''): string {
+  const label = n === undefined ? '' : String(n);
+  return `<i class="gem g${g} ${extra}" aria-label="${esc(gemName(g))}">${label}</i>`;
+}
+
+function costHtml(cost: number[], afford?: number[]): string {
+  return cost
+    .map((n, c) => {
+      if (!n) return '';
+      const short = afford && afford[c] < n ? ' short' : '';
+      return `<span class="cost g${c}${short}">${n}</span>`;
+    })
+    .join('');
+}
+
+function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: boolean } = {}): string {
+  const c = card(id);
+  const p = opts.mine;
+  let can = '';
+  let have: number[] | undefined;
+  if (p) {
+    const b = bonuses(p);
+    have = b.map((n, i) => n + p.tokens[i] + p.tokens[GOLD]);
+    can = payment(p, id) ? ' can' : '';
+  }
+  return `<button class="card t${c.tier} c${c.color}${can}${opts.flash ? ' flash' : ''}${opts.small ? ' small' : ''}" data-card="${id}" aria-label="${esc(cardLabel(id))}">
+    <span class="cd-head"><b class="pts">${c.points || ''}</b>${gemDot(c.color, undefined, 'bonus')}</span>
+    <span class="cd-art" aria-hidden="true"></span>
+    <span class="cd-cost">${costHtml(c.cost, have)}</span>
+  </button>`;
+}
+
+function nobleHtml(id: string, state: GameState, me: number | null): string {
+  const n = noble(id);
+  const fit = me !== null ? bonuses(state.players[me]) : null;
+  const reqs = n.need
+    .map((v, c) => (v ? `<span class="need g${c}${fit && fit[c] >= v ? ' met' : ''}">${v}</span>` : ''))
+    .join('');
+  return `<div class="noble" aria-label="${THEME.nobleWord} ${n.points}점"><b class="pts">${n.points}</b><span class="needs">${reqs}</span></div>`;
+}
+
+function playerChip(state: GameState, seat: number, me: number | null): string {
+  const p = state.players[seat];
+  const b = bonuses(p);
+  const turn = state.turn === seat && state.phase !== 'over';
+  const gems = [0, 1, 2, 3, 4]
+    .map((c) => `<span class="pc g${c}"><b>${b[c]}</b><i>${p.tokens[c]}</i></span>`)
+    .join('');
+  return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}" data-player="${seat}">
+    <span class="pc-name">${esc(p.name)}${p.bot ? '<small>AI</small>' : ''}</span>
+    <span class="pc-pts">${points(p)}<small>점</small></span>
+    <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
+    <span class="pc-meta">${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}</span>
+  </button>`;
+}
+
+function bankHtml(state: GameState, ui: Ui, myTurn: boolean): string {
+  const picked = (g: number) => ui.picks.filter((x) => x === g).length;
+  const piles = [0, 1, 2, 3, 4, GOLD]
+    .map((g) => {
+      const left = state.bank[g] - (g < 5 ? picked(g) : 0);
+      const sel = g < 5 && picked(g) ? ` sel${picked(g)}` : '';
+      const off = g === GOLD || !myTurn || left <= 0 ? ' disabled' : '';
+      return `<button class="pile g${g}${sel}" data-gem="${g}"${off}>${gemDot(g as Gem, left)}${picked(g) ? `<em>+${picked(g)}</em>` : ''}</button>`;
+    })
+    .join('');
+  return `<div class="bank">${piles}</div>`;
+}
+
+function takeBar(state: GameState, me: number, ui: Ui): string {
+  if (!ui.picks.length) return `<p class="hint">${THEME.token}을 눌러 고르거나, ${THEME.cardWord}를 눌러 사거나 ${THEME.reserveWord}</p>`;
+  const ok = act(state, me, { type: 'take', gems: ui.picks }).ok;
+  const names = ui.picks.map(gemName).join('·');
+  return `<div class="takebar"><span>${names}</span>
+    <button class="btn ghost" data-act="clear-picks">취소</button>
+    <button class="btn go" data-act="take"${ok ? '' : ' disabled'}>가져오기</button></div>`;
+}
+
+function myPanel(state: GameState, me: number, ui: Ui): string {
+  const p = state.players[me];
+  const b = bonuses(p);
+  const myTurn = state.turn === me && state.phase === 'play';
+  const row = [0, 1, 2, 3, 4]
+    .map((c) => `<span class="mine g${c}"><b title="보너스">${b[c]}</b>${gemDot(c as Gem, p.tokens[c])}</span>`)
+    .join('');
+  const reserved = p.reserved.length
+    ? p.reserved.map((id) => cardHtml(id, { mine: p, small: true })).join('')
+    : `<span class="empty">${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${RESERVE_LIMIT})</span>`;
+  return `<section class="me-panel">
+    <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span><span class="me-count">${THEME.token} ${tokenCount(p)}/10</span></div>
+    <div class="me-gems">${row}<span class="mine g5">${gemDot(GOLD, p.tokens[GOLD])}</span></div>
+    <div class="me-reserved">${reserved}</div>
+    ${myTurn ? takeBar(state, me, ui) : ''}
+  </section>`;
+}
+
+function marketHtml(state: GameState, me: number | null, ui: Ui): string {
+  const mine = me !== null ? state.players[me] : undefined;
+  return ([3, 2, 1] as Tier[])
+    .map((tier) => {
+      const deckLeft = state.decks[tier - 1].length;
+      const cards = state.market[tier - 1]
+        .map((id) => (id ? cardHtml(id, { mine, flash: ui.flash.includes(id) }) : '<span class="card blank"></span>'))
+        .join('');
+      return `<div class="mrow">
+        <button class="deck t${tier}" data-deck="${tier}"${deckLeft ? '' : ' disabled'}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small></button>
+        ${cards}
+      </div>`;
+    })
+    .join('');
+}
+
+function turnBanner(state: GameState, me: number | null): string {
+  if (state.phase === 'over') return '';
+  const p = state.players[state.turn];
+  const mine = state.turn === me;
+  const last = state.lastRound ? '<em>마지막 바퀴</em>' : '';
+  const text = mine ? '내 차례' : `${esc(p.name)} 차례${p.bot ? '…' : ''}`;
+  return `<div class="banner${mine ? ' my-turn' : ''}">${text} ${last}<span class="round">${state.round}바퀴</span></div>`;
+}
+
+function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
+  const sheet = ui.sheet;
+  if (!sheet) return '';
+  const myTurn = me !== null && state.turn === me && state.phase === 'play';
+  let body = '';
+  if (sheet.kind === 'card') {
+    const id = sheet.id;
+    const p = me !== null ? state.players[me] : null;
+    const inMarket = state.market.flat().includes(id);
+    const inHand = !!p && p.reserved.includes(id);
+    const canBuy = myTurn && !!p && (inMarket || inHand) && !!payment(p, id);
+    const canReserve = myTurn && !!p && inMarket && p.reserved.length < RESERVE_LIMIT;
+    const pay = p ? payment(p, id) : null;
+    const payText = pay
+      ? pay.map((n, g) => (n ? `${gemName(g)} ${n}` : '')).filter(Boolean).join(', ') || '공짜(보너스로 충분)'
+      : '';
+    body = `<div class="sheet-card">${cardHtml(id)}</div>
+      <p class="sheet-title">${esc(cardLabel(id))}</p>
+      ${pay && myTurn ? `<p class="sheet-sub">낼 ${THEME.token}: ${payText}</p>` : ''}
+      <div class="sheet-btns">
+        ${myTurn ? `<button class="btn go" data-act="buy" data-id="${id}"${canBuy ? '' : ' disabled'}>${THEME.buyWord}</button>` : ''}
+        ${myTurn && inMarket ? `<button class="btn" data-act="reserve" data-id="${id}"${canReserve ? '' : ' disabled'}>${THEME.reserveWord}${state.bank[GOLD] ? ` (+${THEME.gold})` : ''}</button>` : ''}
+        <button class="btn ghost" data-act="close">닫기</button>
+      </div>`;
+  } else if (sheet.kind === 'deck') {
+    const p = me !== null ? state.players[me] : null;
+    const can = myTurn && !!p && p.reserved.length < RESERVE_LIMIT && state.decks[sheet.tier - 1].length > 0;
+    body = `<p class="sheet-title">${THEME.tierNames[sheet.tier - 1]} 더미 (${state.decks[sheet.tier - 1].length}장)</p>
+      <p class="sheet-sub">맨 위 ${THEME.cardWord}를 몰래 ${THEME.reserveWord}할 수 있어요.</p>
+      <div class="sheet-btns">
+        ${myTurn ? `<button class="btn" data-act="reserve-deck" data-tier="${sheet.tier}"${can ? '' : ' disabled'}>더미에서 ${THEME.reserveWord}</button>` : ''}
+        <button class="btn ghost" data-act="close">닫기</button>
+      </div>`;
+  } else if (sheet.kind === 'player') {
+    const p = state.players[sheet.seat];
+    const hidden = sheet.seat !== me;
+    const reserved = p.reserved.length
+      ? hidden
+        ? p.reserved.map((id) => `<span class="card back t${card(id).tier}"></span>`).join('')
+        : p.reserved.map((id) => cardHtml(id, { small: true })).join('')
+      : '<span class="empty">없음</span>';
+    const nobles = p.nobles.length ? p.nobles.map((id) => nobleHtml(id, state, null)).join('') : '<span class="empty">없음</span>';
+    body = `<p class="sheet-title">${esc(p.name)} · ${points(p)}점 · 산 ${THEME.cardWord} ${p.cards.length}장</p>
+      <p class="sheet-sub">${THEME.reserveWord.replace('하기', '')}</p><div class="sheet-row">${reserved}</div>
+      <p class="sheet-sub">${THEME.nobleWord}</p><div class="sheet-row">${nobles}</div>
+      <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
+  } else {
+    body = helpHtml();
+  }
+  return `<div class="veil" data-act="close"></div><div class="sheet" role="dialog">${body}</div>`;
+}
+
+export function helpHtml(): string {
+  return `<p class="sheet-title">어떻게 해요?</p>
+    <ol class="help">
+      <li>내 차례엔 셋 중 하나: <b>${THEME.token} 가져오기</b> · <b>${THEME.cardWord} ${THEME.buyWord}</b> · <b>${THEME.cardWord} ${THEME.reserveWord}</b></li>
+      <li>${THEME.token}은 서로 다른 색 3개, 또는 같은 색 2개(그 색이 4개 이상 남았을 때). 손에는 10개까지.</li>
+      <li>산 ${THEME.cardWord}는 그 색 ${THEME.token} 1개 몫을 영원히 깎아 줘요(보너스).</li>
+      <li>${THEME.reserveWord}는 3장까지, 하면 ${THEME.gold}(아무 색이나 대신)을 1개 받아요.</li>
+      <li>보너스가 ${THEME.nobleWord} 조건에 닿으면 차례 끝에 저절로 찾아와 3점.</li>
+      <li>누가 ${15}점에 닿으면 그 바퀴까지 하고 끝. 점수가 같으면 ${THEME.cardWord}를 덜 산 사람이 이겨요.</li>
+    </ol>
+    <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
+}
+
+function discardHtml(state: GameState, me: number, ui: Ui): string {
+  const p = state.players[me];
+  const need = overflow(state, me);
+  const marked = (g: number) => ui.discard.filter((x) => x === g).length;
+  const piles = [0, 1, 2, 3, 4, GOLD]
+    .filter((g) => p.tokens[g] > 0)
+    .map((g) => `<button class="pile g${g}${marked(g) ? ' sel1' : ''}" data-discard="${g}">${gemDot(g as Gem, p.tokens[g] - marked(g))}${marked(g) ? `<em>-${marked(g)}</em>` : ''}</button>`)
+    .join('');
+  return `<div class="veil"></div><div class="sheet" role="dialog">
+    <p class="sheet-title">${THEME.token}이 너무 많아요</p>
+    <p class="sheet-sub">${need}개를 내려놓아 10개로 맞춰 주세요. (${ui.discard.length}/${need})</p>
+    <div class="bank">${piles}</div>
+    <div class="sheet-btns">
+      <button class="btn ghost" data-act="discard-reset">다시</button>
+      <button class="btn go" data-act="discard"${ui.discard.length === need ? '' : ' disabled'}>내려놓기</button>
+    </div></div>`;
+}
+
+function nobleChoiceHtml(state: GameState): string {
+  const list = state.nobleChoices
+    .map((id) => `<button class="pick-noble" data-noble="${id}">${nobleHtml(id, state, null)}</button>`)
+    .join('');
+  return `<div class="veil"></div><div class="sheet" role="dialog">
+    <p class="sheet-title">${THEME.nobleWord} 둘 이상이 찾아왔어요</p>
+    <p class="sheet-sub">한 명만 모실 수 있어요. 골라 주세요.</p>
+    <div class="sheet-row">${list}</div></div>`;
+}
+
+function overHtml(state: GameState, me: number | null, canRestart: boolean): string {
+  const rows = state.players
+    .map((p, seat) => ({ p, seat, pts: points(p) }))
+    .sort((a, b) => b.pts - a.pts || a.p.cards.length - b.p.cards.length)
+    .map(
+      (r, i) => `<li class="${state.winners.includes(r.seat) ? 'win' : ''}${r.seat === me ? ' me' : ''}">
+        <span>${i + 1}</span><b>${esc(r.p.name)}</b><em>${r.pts}점</em><small>${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}</small></li>`,
+    )
+    .join('');
+  const iWon = me !== null && state.winners.includes(me);
+  return `<div class="veil"></div><div class="sheet over" role="dialog">
+    <p class="sheet-title">${iWon ? '이겼어요! 🎉' : `${esc(state.winners.map((w) => state.players[w].name).join(', '))} 승리`}</p>
+    <ol class="rank">${rows}</ol>
+    <div class="sheet-btns">
+      ${canRestart ? '<button class="btn go" data-act="restart">한 판 더</button>' : ''}
+      <button class="btn ghost" data-act="leave">나가기</button>
+    </div></div>`;
+}
+
+export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: { canRestart: boolean }): string {
+  const myTurn = me !== null && state.turn === me && state.phase === 'play';
+  const chips = state.players.map((_, seat) => playerChip(state, seat, me)).join('');
+  const nobles = state.nobles.map((id) => nobleHtml(id, state, me)).join('');
+  const log = state.log
+    .slice(-3)
+    .reverse()
+    .map((e, i) => `<li class="${i === 0 ? 'new' : ''}">${esc(logText(state, e))}</li>`)
+    .join('');
+  let modal = '';
+  if (state.phase === 'over') modal = overHtml(state, me, opts.canRestart);
+  else if (me !== null && state.turn === me && state.phase === 'discard') modal = discardHtml(state, me, ui);
+  else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);
+  else modal = sheetHtml(state, me, ui);
+  return `<div class="game${me === null ? ' tv' : ''}">
+    <header class="topbar">
+      <button class="icon-btn" data-act="leave" aria-label="나가기">✕</button>
+      ${turnBanner(state, me)}
+      <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
+    </header>
+    <div class="players">${chips}</div>
+    <main class="board">
+      <div class="nobles">${nobles}</div>
+      <div class="market">${marketHtml(state, me, ui)}</div>
+    </main>
+    <aside class="side">
+      ${bankHtml(state, ui, myTurn)}
+      ${me !== null ? myPanel(state, me, ui) : ''}
+      <ul class="log">${log}</ul>
+    </aside>
+    ${ui.error ? `<div class="toast err">${esc(ui.error)}</div>` : ''}
+    ${modal}
+  </div>`;
+}
