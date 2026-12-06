@@ -1,0 +1,99 @@
+.resume-card {
+  display: grid;
+  gap: 0.45rem;
+  width: min(360px, 92vw);
+  box-sizing: border-box;
+  padding: 0.85rem 0.9rem;
+  margin: 0 auto 0.6rem;
+  background: rgba(20, 14, 18, 0.94);
+  color: var(--ink);
+  text-align: center;
+  position: relative;
+  z-index: 5;
+  border: 4px solid #ffd36b;
+}
+
+.resume-card .rc-title {
+  margin: 0;
+  font-size: clamp(1.1rem, 4.4vw, 1.35rem);
+  color: #ffd36b;
+  line-height: 1.3;
+}
+
+.resume-card .rc-go {
+  width: 100%;
+  min-height: 64px;
+  font-size: clamp(1.3rem, 5.4vw, 1.7rem);
+  letter-spacing: 0.02em;
+  animation: rc-pulse 1.1s steps(2, end) infinite alternate;
+}
+
+.resume-card .rc-detail {
+  margin: 0;
+  font-size: clamp(1rem, 4vw, 1.15rem);
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.resume-card .rc-hint {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.resume-card.is-checking .rc-title {
+  color: var(--muted);
+}
+
+@keyframes rc-pulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.18); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resume-card .rc-go { animation: none; }
+}
+
+.resume-card.tone-result {
+  border-color: #9ff0b0;
+}
+.tone-result .rc-title { color: #9ff0b0; }
+
+.resume-card.tone-gone {
+  border-color: #8a7a70;
+}
+.tone-gone .rc-title { color: var(--ink); }
+
+.resume-card .rc-close {
+  justify-self: center;
+  min-height: 48px;
+  min-width: 140px;
+  font-size: 1.05rem;
+}
+
+@media (max-height: 520px) {
+  .resume-card { padding: 0.55rem 0.7rem; gap: 0.3rem; }
+  .resume-card .rc-go { min-height: 52px; font-size: 1.25rem; }
+  .resume-card .rc-hint { display: none; }
+}
+
+/* 인터넷이 끊겼을 때 화면 위에 뜨는 안내 띠 */
+.net-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 60;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem;
+  text-align: center;
+  background: #6e2c28;
+  color: #fff8f2;
+  border-bottom: 4px solid #ffd36b;
+}
+.net-banner b { font-size: clamp(1.1rem, 4.4vw, 1.4rem); }
+.net-banner span { font-size: clamp(1rem, 3.8vw, 1.15rem); }
+.seat-resume { margin-top: 0.6rem; }
