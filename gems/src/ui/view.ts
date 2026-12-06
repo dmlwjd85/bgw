@@ -243,6 +243,7 @@ export interface GameOpts {
   canRestart: boolean;
   code?: string;
   backToLobby?: boolean;
+  sound?: boolean;
 }
 
 function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
@@ -284,6 +285,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
       <button class="icon-btn" data-act="leave" aria-label="나가기">✕</button>
       ${turnBanner(state, me)}
       ${opts.code ? `<span class="room-code">방 ${opts.code}</span>` : ''}
+      <button class="icon-btn${opts.sound ? '' : ' off'}" data-act="sound" aria-label="소리 ${opts.sound ? '끄기' : '켜기'}">♪</button>
       <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
     </header>
     <div class="players">${chips}</div>

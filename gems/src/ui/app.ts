@@ -6,6 +6,8 @@ import { getNet } from '../sync/net';
 import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, type RoomMode } from '../sync/room';
 import { SoloTable, type Table } from '../sync/table';
 import { THEME } from '../theme';
+import { card } from '../game/cards';
+import { playBgm, preloadSounds, setSoundOn, sfx, soundOn, unlockAudio, voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 
 const NAME_KEY = 'gems-name';
@@ -50,6 +52,7 @@ export function boot(root: HTMLElement) {
   let ui: Ui = emptyUi();
   let prevMarket: string[] = [];
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let audioReady = false;
   let qr = { code: '', src: '' };
   const params = new URLSearchParams(location.search);
   let joinCode = params.get('join') ?? '';
@@ -83,7 +86,10 @@ export function boot(root: HTMLElement) {
           <button class="btn" data-act="host-tv">TV 공개판<small>이 화면은 판만</small></button>
         </div>
         <button class="btn" data-act="to-join">번호로 참가하기</button>
-        <button class="btn ghost" data-act="home-help">규칙 보기</button>
+        <div class="two">
+          <button class="btn ghost" data-act="home-help">규칙 보기</button>
+          <button class="btn ghost" data-act="sound">소리 ${soundOn() ? '켬' : '끔'}</button>
+        </div>
       </div>
       ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${helpHtml()}</div>` : ''}
     </div>`;
@@ -144,7 +150,20 @@ export function boot(root: HTMLElement) {
     </div></div>`;
   }
 
+  function music() {
+    let name = 'title';
+    if (table && !(room && room.status() === 'lobby')) {
+      try {
+        name = table.state().phase === 'over' ? 'finale' : 'market';
+      } catch {
+        name = 'title';
+      }
+    }
+    void playBgm(name);
+  }
+
   function render() {
+    if (audioReady) music();
     if (room && room.status() === 'closed') {
       const wasHost = room.isHost;
       room.leave();
@@ -164,7 +183,7 @@ export function boot(root: HTMLElement) {
       }
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost }) + toastHtml());
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn() }) + toastHtml());
       return;
     }
     paint((screen === 'join' ? joinHtml() : homeHtml()) + toastHtml());
@@ -176,6 +195,7 @@ export function boot(root: HTMLElement) {
   }
   function toast(msg: string) {
     toastText = msg;
+    if (table) void sfx('error', 0.8);
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastText = '';
@@ -184,7 +204,52 @@ export function boot(root: HTMLElement) {
     render();
   }
 
+  let heard = { log: -1, turn: -1, phase: '' as GameState['phase'] | '', seed: -1 };
+
+  /** 판이 바뀐 만큼 소리를 낸다 (내 일·TV는 크게, 남의 일은 작게) */
+  function playSounds(state: GameState) {
+    const me = table?.me ?? null;
+    const tv = me === null;
+    if (heard.seed !== state.seed || state.log.length < heard.log) {
+      heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
+      if (state.log.length === 0) {
+        void sfx('shuffle', 0.9);
+        void voice('start', 0.4);
+      }
+      return;
+    }
+    for (const e of state.log.slice(heard.log)) {
+      const mine = e.seat === me;
+      const vol = mine || tv ? 1 : 0.55;
+      if (e.kind === 'take') void sfx('take', vol);
+      else if (e.kind === 'buy') {
+        void sfx('buy', vol);
+        void sfx('pay', vol * 0.8, 0.12);
+        if (mine && card(e.card).tier === 3) void voice('big_shop', 0.5);
+      } else if (e.kind === 'reserve') void sfx('reserve', vol);
+      else if (e.kind === 'discard') void sfx('discard', vol * 0.8);
+      else if (e.kind === 'noble') {
+        void sfx('noble', mine || tv ? 1 : 0.7, 0.25);
+        if (mine || tv) void voice('noble', 0.7);
+      } else if (e.kind === 'last') {
+        void sfx('last', 1, 0.3);
+        void voice('last', 0.9);
+      }
+    }
+    if (state.phase === 'over' && heard.phase !== 'over') {
+      void sfx('win', 1, 0.6);
+      void voice(tv ? 'tv_end' : state.winners.includes(me ?? -1) ? 'win' : 'lose', 1.4);
+    } else if (me !== null && state.turn === me && state.phase === 'discard' && heard.phase !== 'discard') {
+      void voice('heavy', 0.3);
+    } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
+      void sfx('turn', 0.8, 0.35);
+      if (state.round === 1) void voice('my_turn', 0.6);
+    }
+    heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
+  }
+
   function onState(state: GameState) {
+    playSounds(state);
     const now = state.market.flat().filter((id): id is string => !!id);
     ui.flash = prevMarket.length ? now.filter((id) => !prevMarket.includes(id)) : [];
     prevMarket = now;
@@ -205,6 +270,7 @@ export function boot(root: HTMLElement) {
     table = r;
     ui = emptyUi();
     prevMarket = [];
+    heard.seed = -1;
     r.subscribe(onState);
     r.watch(render);
     if (r instanceof GuestRoom) r.noticeHandler = (e) => toast(e);
@@ -249,6 +315,8 @@ export function boot(root: HTMLElement) {
     ui = emptyUi();
     prevMarket = solo.state().market.flat().filter((id): id is string => !!id);
     solo.subscribe(onState);
+    heard.seed = -1;
+    playSounds(solo.state());
     render();
   }
 
@@ -277,6 +345,11 @@ export function boot(root: HTMLElement) {
     );
     if (!el) return;
     const d = el.dataset;
+    if (d.act === 'sound') {
+      setSoundOn(!soundOn());
+      if (soundOn()) void sfx('pick');
+      return render();
+    }
     if (d.bots) {
       save(BOTS_KEY, d.bots);
       return render();
@@ -324,6 +397,7 @@ export function boot(root: HTMLElement) {
     // ---- 판 안 ----
     const state = table.state();
     if (d.gem !== undefined) {
+      void sfx('pick', 0.9);
       const g = Number(d.gem) as Color;
       const picks = ui.picks;
       const same = picks.filter((x) => x === g).length;
@@ -338,6 +412,7 @@ export function boot(root: HTMLElement) {
       return render();
     }
     if (d.discard !== undefined) {
+      void sfx('pick', 0.8);
       const g = Number(d.discard) as Gem;
       const p = state.players[table.me ?? 0];
       const marked = ui.discard.filter((x) => x === g).length;
@@ -399,6 +474,15 @@ export function boot(root: HTMLElement) {
       }
     }
   });
+
+  const unlock = () => {
+    unlockAudio();
+    preloadSounds();
+    audioReady = true;
+    music();
+  };
+  root.addEventListener('pointerdown', unlock, { once: true });
+  root.addEventListener('keydown', unlock, { once: true });
 
   root.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && (ev.target as HTMLElement).id === 'code') void join();

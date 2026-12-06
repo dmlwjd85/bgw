@@ -1263,3 +1263,9 @@ button:focus-visible {
 .game.tv .banner {
   font-size: 1.3rem;
 }
+
+.icon-btn.off {
+  color: var(--dim);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
