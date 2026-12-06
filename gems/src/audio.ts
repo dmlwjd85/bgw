@@ -207,10 +207,71 @@ export function stopBgm(fade = 0.6) {
   }
 }
 
+// ---------- 짧은 장면 음악 (귀인 등장 등): 한 번만, 그동안 배경 음악은 거의 끈다 ----------
+let stingSource: AudioBufferSourceNode | null = null;
+let stingGain: GainNode | null = null;
+const STING_VOLUME = 0.55;
+
+export async function sting(name: string): Promise<number> {
+  if (!soundOn()) return 0;
+  const c = context();
+  if (!c || !master) return 0;
+  if (c.state === 'suspended') void c.resume();
+  const buf = await load(`${BASE}bgm/sting-${name}.mp3`);
+  if (!buf) return 0;
+  stopSting(0.2);
+  const src = c.createBufferSource();
+  const g = c.createGain();
+  g.gain.value = STING_VOLUME;
+  src.buffer = buf;
+  src.connect(g).connect(master);
+  src.start();
+  stingSource = src;
+  stingGain = g;
+  if (bgmGain) {
+    const bg = bgmGain.gain;
+    bg.cancelScheduledValues(c.currentTime);
+    bg.setValueAtTime(bg.value, c.currentTime);
+    bg.linearRampToValueAtTime(BGM_VOLUME * 0.08, c.currentTime + 0.4);
+    bg.setValueAtTime(BGM_VOLUME * 0.08, c.currentTime + buf.duration);
+    bg.linearRampToValueAtTime(BGM_VOLUME, c.currentTime + buf.duration + 1.5);
+  }
+  src.onended = () => {
+    if (stingSource === src) {
+      stingSource = null;
+      stingGain = null;
+    }
+  };
+  return buf.duration;
+}
+
+export function stopSting(fade = 0.5) {
+  const c = ctx;
+  const src = stingSource;
+  const g = stingGain;
+  stingSource = null;
+  stingGain = null;
+  if (!c || !src || !g) return;
+  g.gain.cancelScheduledValues(c.currentTime);
+  g.gain.setValueAtTime(g.gain.value, c.currentTime);
+  g.gain.linearRampToValueAtTime(0, c.currentTime + fade);
+  try {
+    src.stop(c.currentTime + fade + 0.05);
+  } catch {
+    /* 이미 멈춤 */
+  }
+  if (bgmGain) {
+    const bg = bgmGain.gain;
+    bg.cancelScheduledValues(c.currentTime);
+    bg.setValueAtTime(bg.value, c.currentTime);
+    bg.linearRampToValueAtTime(BGM_VOLUME, c.currentTime + 1.2);
+  }
+}
+
 /** 음성이 나오는 동안 배경 음악을 낮춘다 */
 function duckBgm(seconds: number) {
   const c = ctx;
-  if (!c || !bgmGain) return;
+  if (!c || !bgmGain || stingSource) return;
   const g = bgmGain.gain;
   g.cancelScheduledValues(c.currentTime);
   g.setValueAtTime(g.value, c.currentTime);

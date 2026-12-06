@@ -1,5 +1,5 @@
 import { NOBLE_LORE, NOBLE_NAMES, nobleFull, nobleIndex } from '../art';
-import { sfx, stopVoice, voice } from '../audio';
+import { sfx, sting, stopSting, stopVoice, voice } from '../audio';
 
 /**
  * 귀인 등장 장면. 판 화면(morphdom) 바깥 body에 따로 띄우고, 눌러서 넘길 수 있다.
@@ -26,6 +26,7 @@ export function nobleScene(scene: Scene) {
 export function clearScenes() {
   queue.length = 0;
   document.querySelectorAll('.ns').forEach((el) => el.remove());
+  stopSting(0.3);
   playing = false;
 }
 
@@ -48,9 +49,27 @@ function dust(): string {
   }).join('');
 }
 
+/** 대사를 한 문장에 한 줄로. 긴 문장은 쉼표에서 한 번 더 끊는다 */
+export function lineBreaks(line: string, max = 18): string {
+  return line
+    .split(/(?<=[.!?…])\s+/)
+    .flatMap((s) => {
+      if ([...s].length <= max || !s.includes(', ')) return [s];
+      // 가운데에 가장 가까운 쉼표에서 끊기
+      const mid = s.length / 2;
+      let best = -1;
+      for (let i = s.indexOf(', '); i >= 0; i = s.indexOf(', ', i + 1)) {
+        if (best < 0 || Math.abs(i - mid) < Math.abs(best - mid)) best = i;
+      }
+      return [s.slice(0, best + 1), s.slice(best + 2)];
+    })
+    .join('\n');
+}
+
 function show(scene: Scene) {
   const n = nobleIndex(scene.noble);
   const lore = NOBLE_LORE[n];
+  const text = lineBreaks(lore.line);
   const name = NOBLE_NAMES[n];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div');
@@ -83,7 +102,8 @@ function show(scene: Scene) {
     done = true;
     if (typing) clearInterval(typing);
     if (closeTimer) clearTimeout(closeTimer);
-    lineEl.textContent = lore.line;
+    lineEl.textContent = text;
+    stopSting(1.2);
     el.classList.add('out');
     setTimeout(() => {
       el.remove();
@@ -95,16 +115,17 @@ function show(scene: Scene) {
     finish();
   });
 
-  void sfx('noble', 1);
+  void sfx('noble', 0.6);
+  void sting('noble');
   // 낙관이 찍히고 초상이 들어온 뒤 대사
   const lineAt = reduce ? 0 : 1300;
   setTimeout(async () => {
     if (done) return;
     const secs = await voice(`noble-${n}`, 0);
     const span = (secs || Math.max(2.6, lore.line.length * 0.09)) * 1000;
-    if (reduce) lineEl.textContent = lore.line;
+    if (reduce) lineEl.textContent = text;
     else {
-      const chars = [...lore.line];
+      const chars = [...text];
       let i = 0;
       const step = Math.max(22, (span * 0.85) / chars.length);
       typing = setInterval(() => {
