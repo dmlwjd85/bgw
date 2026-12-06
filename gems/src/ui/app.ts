@@ -10,6 +10,8 @@ import { THEME } from '../theme';
 import { card } from '../game/cards';
 import { playBgm, preloadSounds, setSoundOn, sfx, soundOn, unlockAudio, voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
+import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
+import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY, TUTORIAL_SEED } from './tutorial';
 
 const NAME_KEY = 'gems-name';
 const BOTS_KEY = 'gems-bots';
@@ -69,6 +71,7 @@ export function boot(root: HTMLElement) {
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let audioReady = false;
   let qr = { code: '', src: '' };
+  let coach: Coach | null = null;
   const params = new URLSearchParams(location.search);
   let joinCode = params.get('join') ?? '';
   if (joinCode) screen = 'join';
@@ -96,6 +99,7 @@ export function boot(root: HTMLElement) {
         <div class="field"><span>혼자 하기 · AI 상대</span><div class="segs">${botBtns}</div></div>
         <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
         <button class="btn go big" data-act="solo">AI와 시작</button>
+        <button class="btn${load(TUTORIAL_DONE_KEY, '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>
         <div class="split"><span>여럿이 하기</span></div>
         <div class="two">
           <button class="btn" data-act="host-phones">방 만들기<small>각자 폰으로</small></button>
@@ -200,7 +204,8 @@ export function boot(root: HTMLElement) {
       }
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn() }) + toastHtml());
+      const coachView = coach && !room ? coach.view(state) : null;
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn(), coach: coachView }) + toastHtml());
       return;
     }
     paint((screen === 'join' ? joinHtml() : homeHtml()) + toastHtml());
@@ -267,6 +272,7 @@ export function boot(root: HTMLElement) {
 
   function onState(state: GameState) {
     playSounds(state);
+    coach?.seen(state);
     const now = state.market.flat().filter((id): id is string => !!id);
     ui.flash = prevMarket.length ? now.filter((id) => !prevMarket.includes(id)) : [];
     prevMarket = now;
@@ -290,7 +296,7 @@ export function boot(root: HTMLElement) {
     heard.seed = -1;
     r.subscribe(onState);
     r.watch(render);
-    if (r instanceof GuestRoom) r.noticeHandler = (e) => toast(e);
+    if (r instanceof GuestRoom) r.noticeHandler = (e) => explain(whyFromError(e));
     screen = 'home';
     render();
   }
@@ -323,12 +329,13 @@ export function boot(root: HTMLElement) {
     if (r) attach(r);
   }
 
-  function startSolo() {
+  function startSolo(tutorial = false) {
     const name = myName();
-    const bots = Math.min(3, Math.max(1, Number(load(BOTS_KEY, '2'))));
-    const level = savedLevel();
+    const bots = tutorial ? 1 : Math.min(3, Math.max(1, Number(load(BOTS_KEY, '2'))));
+    const level: BotLevel = tutorial ? 1 : savedLevel();
     const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true, level }))];
-    const solo = new SoloTable(seats);
+    coach = tutorial ? new Coach() : null;
+    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, TUTORIAL_SEED) : new SoloTable(seats);
     table = solo;
     ui = emptyUi();
     prevMarket = solo.state().market.flat().filter((id): id is string => !!id);
@@ -338,10 +345,29 @@ export function boot(root: HTMLElement) {
     render();
   }
 
+  /** 왜 안 되는지 팝업으로 */
+  function explain(why: Why) {
+    ui.why = why;
+    void sfx('error', 0.6);
+    render();
+  }
+
+  /** 막혔으면 까닭을 보여 주고 true */
+  function blocked(why: Why | null): boolean {
+    if (!why) return false;
+    explain(why);
+    return true;
+  }
+
+  function endTutorial() {
+    coach = null;
+    save(TUTORIAL_DONE_KEY, '1');
+  }
+
   function send(action: Action) {
     if (!table) return;
     const res = table.send(action);
-    if (!res.ok) return toast(res.error ?? '할 수 없어요.');
+    if (!res.ok) return explain(whyFromError(res.error ?? '할 수 없어요.'));
     ui.picks = [];
     ui.sheet = null;
     ui.discard = [];
@@ -352,6 +378,7 @@ export function boot(root: HTMLElement) {
     table?.leave();
     table = null;
     room = null;
+    if (coach) endTutorial();
     ui = emptyUi();
     screen = 'home';
     render();
@@ -383,6 +410,8 @@ export function boot(root: HTMLElement) {
       switch (d.act) {
         case 'solo':
           return startSolo();
+        case 'tutorial':
+          return startSolo(true);
         case 'host-phones':
           return void host('phones');
         case 'host-tv':
@@ -418,13 +447,30 @@ export function boot(root: HTMLElement) {
 
     // ---- 판 안 ----
     const state = table.state();
+    const me = table.me;
+    if (d.act === 'why-close') {
+      ui.why = null;
+      return render();
+    }
+    if (d.act === 'tut-next' || d.act === 'tut-quit') {
+      if (!coach) return;
+      if (d.act === 'tut-quit') endTutorial();
+      else {
+        coach.next();
+        if (coach.done) endTutorial();
+        else coach.seen(state);
+      }
+      return render();
+    }
     if (d.gem !== undefined) {
+      if (me === null) return;
+      if (blocked(whyNotPick(state, me, Number(d.gem), ui.picks))) return;
       void sfx('pick', 0.9);
       const g = Number(d.gem) as Color;
       const picks = ui.picks;
       const same = picks.filter((x) => x === g).length;
       if (same) {
-        if (picks.length === 1 && same === 1) ui.picks = [g, g];
+        if (picks.length === 1 && same === 1) ui.picks = state.bank[g] >= 2 ? [g, g] : [];
         else ui.picks = picks.filter((x, i) => !(x === g && i === picks.lastIndexOf(g)));
       } else if (picks.length >= 2 && picks[0] === picks[1]) {
         ui.picks = [g];
@@ -439,7 +485,8 @@ export function boot(root: HTMLElement) {
       const p = state.players[table.me ?? 0];
       const marked = ui.discard.filter((x) => x === g).length;
       const need = p.tokens.reduce((a, b) => a + b, 0) - 10;
-      if (marked < p.tokens[g] && ui.discard.length < need) ui.discard = [...ui.discard, g];
+      if (ui.discard.length >= need) return explain({ title: `${need}개를 다 골랐어요`, lines: ['내려놓기를 누르거나, 다시를 눌러 바꿔 고르세요.'] });
+      if (marked < p.tokens[g]) ui.discard = [...ui.discard, g];
       return render();
     }
     if (d.noble) return send({ type: 'noble', noble: d.noble });
@@ -454,6 +501,21 @@ export function boot(root: HTMLElement) {
     if (d.player) {
       ui.sheet = { kind: 'player', seat: Number(d.player) };
       return render();
+    }
+    if (me !== null && ['take', 'buy', 'reserve', 'reserve-deck', 'discard'].includes(d.act ?? '')) {
+      const why =
+        d.act === 'take'
+          ? whyNotTake(state, me, ui.picks)
+          : d.act === 'buy'
+            ? whyNotBuy(state, me, d.id ?? '')
+            : d.act === 'reserve'
+              ? whyNotReserve(state, me)
+              : d.act === 'reserve-deck'
+                ? whyNotReserve(state, me, Number(d.tier) as Tier)
+                : state.phase === 'discard'
+                  ? whyNotDiscard(state, me, ui.discard.length)
+                  : whyNotNow(state, me);
+      if (blocked(why)) return;
     }
     switch (d.act) {
       case 'take':
@@ -482,6 +544,7 @@ export function boot(root: HTMLElement) {
         return render();
       case 'restart':
         ui = emptyUi();
+        if (coach) endTutorial();
         return table.restart?.();
       case 'to-lobby':
         if (room instanceof HostRoom) {
