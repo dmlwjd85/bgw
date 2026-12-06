@@ -1269,3 +1269,263 @@ button:focus-visible {
   text-decoration: line-through;
   opacity: 0.6;
 }
+
+/* ---------- 못 하는 버튼: 흐리게, 그래도 누르면 까닭을 알려 줌 ---------- */
+.btn[aria-disabled='true'],
+.deck[aria-disabled='true'] {
+  opacity: 0.38;
+}
+
+.pile[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
+.pile.g5[aria-disabled='true'],
+.game.tv .pile[aria-disabled='true'] {
+  opacity: 1;
+}
+
+/* ---------- 왜 안 돼요? ---------- */
+.why-veil {
+  z-index: 70;
+}
+
+.why {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(400px, calc(100vw - 32px));
+  z-index: 71;
+  display: grid;
+  gap: 10px;
+  padding: 20px 18px 16px;
+  background: linear-gradient(180deg, var(--lacquer3), var(--lacquer2));
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px rgb(168 50 43 / 0.35), 0 18px 50px rgb(0 0 0 / 0.7);
+  animation: why-in 0.18s ease-out;
+}
+
+.why::before {
+  /* 주칠 낙관 */
+  content: '不';
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font-family: var(--serif);
+  font-weight: 700;
+  color: #fff;
+  background: var(--ju);
+  border: 1px solid var(--gold-hi);
+  border-radius: 3px;
+}
+
+.why-title {
+  margin: 4px 0 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-align: center;
+  color: var(--gold-hi);
+}
+
+.why-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.why-lines li {
+  padding: 8px 10px;
+  background: rgb(255 255 255 / 0.04);
+  border-left: 2px solid var(--ju);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.why-tip {
+  margin: 0;
+  color: var(--dim);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@keyframes why-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%);
+  }
+}
+
+/* ---------- 튜토리얼 코치 ---------- */
+.btn.fresh {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px rgb(236 211 152 / 0.25);
+}
+
+.coach {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 20px));
+  z-index: 30;
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  background: rgb(245 239 226 / 0.97);
+  color: var(--ink);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.6);
+}
+
+.coach.waiting {
+  opacity: 0.9;
+}
+
+.coach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.coach-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.coach-dots i {
+  width: 10px;
+  height: 3px;
+  background: rgb(34 29 26 / 0.18);
+}
+
+.coach-dots i.on {
+  background: var(--ju);
+}
+
+.coach-x {
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  color: #6f6455;
+  font-size: 0.76rem;
+  padding: 4px 0 4px 8px;
+}
+
+.coach-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.coach-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.coach-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.coach-btns .btn {
+  min-height: 40px;
+  padding: 6px 16px;
+}
+
+.coach-btns .btn.ghost {
+  color: #6f6455;
+}
+
+/* 코치가 아래를 가리니 판을 그만큼 띄운다 */
+.game.coached {
+  padding-bottom: 190px;
+}
+
+/* 코치가 가리키는 곳 */
+.coach-lit {
+  position: relative;
+  z-index: 2;
+  animation: coach-glow 1.3s ease-in-out infinite;
+}
+
+@keyframes coach-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--gold-hi), 0 0 12px 2px rgb(236 211 152 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--gold-hi), 0 0 22px 6px rgb(236 211 152 / 0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-lit {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--gold-hi);
+  }
+  .why {
+    animation: none;
+  }
+}
+
+/* 나가기: 글자까지 보이게 */
+.icon-btn.leave-btn {
+  width: auto;
+  border-radius: 20px;
+  padding: 0 12px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+}
+
+.leave-btn b {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.coach-acts {
+  display: flex;
+  gap: 10px;
+}
+
+.coach.up {
+  bottom: auto;
+  top: calc(max(var(--pad), env(safe-area-inset-top)) + 50px);
+}
+
+@media (orientation: landscape) and (min-width: 600px) {
+  .game.coached {
+    padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+  }
+  /* 가로: 가리키는 쪽의 반대편 아래에 띄운다 */
+  .coach,
+  .coach.up {
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: var(--pad);
+    right: auto;
+    transform: none;
+    width: min(330px, 37vw);
+  }
+  .coach.on-board {
+    left: auto;
+    right: var(--pad);
+  }
+}

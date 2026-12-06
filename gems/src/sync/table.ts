@@ -77,8 +77,9 @@ export class SoloTable implements Table {
   constructor(
     private seats: Seat[],
     delay = BOT_DELAY_MS,
+    seed = newSeed(),
   ) {
-    this.ref = new Referee(createGame(seats, newSeed()), (s) => this.listeners.forEach((fn) => fn(s)), delay);
+    this.ref = new Referee(createGame(seats, seed), (s) => this.listeners.forEach((fn) => fn(s)), delay);
   }
 
   state() {
