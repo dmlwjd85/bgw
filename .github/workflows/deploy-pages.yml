@@ -74,6 +74,19 @@ jobs:
           test -f boardgameworld-web/dist/mafia/art/roulette-room.webp
           test -f boardgameworld-web/dist/mafia/fonts/neodgm.woff2
 
+      - name: Install, test, and build gems
+        working-directory: gems
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Merge gems into site
+        run: |
+          mkdir -p boardgameworld-web/dist/gems
+          cp -a gems/dist/. boardgameworld-web/dist/gems/
+          test -f boardgameworld-web/dist/gems/index.html
+
       - name: Write version.json (설치판 업데이트 확인용)
         run: |
           printf '{"version":"%s","builtAt":"%s"}\n' "$VITE_APP_VERSION" "$VITE_APP_BUILT_AT" > boardgameworld-web/dist/version.json

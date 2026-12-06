@@ -6,7 +6,7 @@ export const BUILT_VERSION = import.meta.env.VITE_APP_VERSION || 'dev';
 export const BUILT_AT = import.meta.env.VITE_APP_BUILT_AT || '';
 
 /** 보드게임 월드에 딸린 게임 첫 화면. 설치 때 같이 새로 받아 둔다. */
-const PAGES = ['', 'index.html', 'mafia/', 'rr/'];
+const PAGES = ['', 'index.html', 'mafia/', 'rr/', 'gems/'];
 
 export async function fetchLatestVersion() {
   const res = await fetch(`${BASE}version.json?t=${Date.now()}`, { cache: 'no-store' });

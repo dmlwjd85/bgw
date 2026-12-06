@@ -28,6 +28,13 @@ export const games = [
     images: [hubArt('rr-room.webp'), hubArt('rr-board.webp')]
   },
   {
+    id: 'gems',
+    name: '보석 상단 (시험판)',
+    blurb: '2~4명 · AI 대전 · 세계관 준비 중',
+    href: './gems/',
+    theme: 'gems'
+  },
+  {
     id: 'classic',
     name: '우노 · 침묵의 1to100',
     blurb: '2~6명 · 같은 테이블',
