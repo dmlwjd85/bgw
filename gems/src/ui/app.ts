@@ -1,7 +1,8 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../game/engine';
-import type { Action, Color, GameState, Gem, Tier } from '../game/types';
+import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
+import { BOT_LEVEL_NAMES } from '../game/bots';
 import { getNet } from '../sync/net';
 import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, type RoomMode } from '../sync/room';
 import { SoloTable, type Table } from '../sync/table';
@@ -12,6 +13,20 @@ import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 
 const NAME_KEY = 'gems-name';
 const BOTS_KEY = 'gems-bots';
+const LEVEL_KEY = 'gems-level';
+const LEVEL_HINT: Record<BotLevel, string> = { 1: '장터 봇짐장수 · 느긋하게', 2: '객주 주인 · 알뜰하게', 3: '팔도 거상 · 수를 읽는다' };
+
+function savedLevel(): BotLevel {
+  const n = Number(load(LEVEL_KEY, '2'));
+  return (n === 1 || n === 3 ? n : 2) as BotLevel;
+}
+
+function levelSegs(): string {
+  const lv = savedLevel();
+  return ([1, 2, 3] as BotLevel[])
+    .map((n) => `<button class="seg lv${n === lv ? ' on' : ''}" data-level="${n}">${BOT_LEVEL_NAMES[n]}</button>`)
+    .join('');
+}
 const BOT_NAMES = ['토리', '모모', '루루'];
 
 function load(key: string, fallback: string): string {
@@ -79,6 +94,7 @@ export function boot(root: HTMLElement) {
         <p class="tag">${THEME.tagline}</p>
         ${nameField()}
         <div class="field"><span>혼자 하기 · AI 상대</span><div class="segs">${botBtns}</div></div>
+        <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
         <button class="btn go big" data-act="solo">AI와 시작</button>
         <div class="split"><span>여럿이 하기</span></div>
         <div class="two">
@@ -112,7 +128,7 @@ export function boot(root: HTMLElement) {
       .map((s, i) => {
         const me = s.uid === r.myUid;
         const kick = r.isHost && r.removeSeat && !(r.mode === 'phones' && i === 0) ? `<button class="x" data-kick="${esc(s.uid)}" aria-label="빼기">✕</button>` : '';
-        return `<li><span class="seat-no">${i + 1}</span><b>${esc(s.name)}</b>${s.bot ? '<small>AI</small>' : ''}${me ? '<small>나</small>' : ''}${kick}</li>`;
+        return `<li><span class="seat-no">${i + 1}</span><b>${esc(s.name)}</b>${s.bot ? `<small>AI · ${BOT_LEVEL_NAMES[s.level ?? 2]}</small>` : ''}${me ? '<small>나</small>' : ''}${kick}</li>`;
       })
       .join('');
     const empty = Array.from({ length: Math.max(0, MAX_PLAYERS - seats.length) }, () => '<li class="empty-seat">빈자리</li>').join('');
@@ -132,7 +148,8 @@ export function boot(root: HTMLElement) {
     }
     const count = r.seats().length;
     const hostBtns = r.isHost
-      ? `<div class="two">
+      ? `<div class="field"><span>넣을 AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
+        <div class="two">
           <button class="btn" data-act="add-bot"${count >= MAX_PLAYERS ? ' disabled' : ''}>AI 넣기</button>
           <button class="btn go" data-act="start"${count >= MIN_PLAYERS ? '' : ' disabled'}>시작</button>
         </div>`
@@ -309,7 +326,8 @@ export function boot(root: HTMLElement) {
   function startSolo() {
     const name = myName();
     const bots = Math.min(3, Math.max(1, Number(load(BOTS_KEY, '2'))));
-    const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true }))];
+    const level = savedLevel();
+    const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true, level }))];
     const solo = new SoloTable(seats);
     table = solo;
     ui = emptyUi();
@@ -341,7 +359,7 @@ export function boot(root: HTMLElement) {
 
   root.addEventListener('click', (ev) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-gem],[data-card],[data-deck],[data-player],[data-bots],[data-discard],[data-noble],[data-kick]',
+      '[data-act],[data-gem],[data-card],[data-deck],[data-player],[data-bots],[data-level],[data-discard],[data-noble],[data-kick]',
     );
     if (!el) return;
     const d = el.dataset;
@@ -352,6 +370,10 @@ export function boot(root: HTMLElement) {
     }
     if (d.bots) {
       save(BOTS_KEY, d.bots);
+      return render();
+    }
+    if (d.level) {
+      save(LEVEL_KEY, d.level);
       return render();
     }
     if (d.kick && room?.removeSeat) return room.removeSeat(d.kick);
@@ -381,7 +403,7 @@ export function boot(root: HTMLElement) {
           homeHelp = false;
           return render();
         case 'add-bot':
-          return room?.addBot?.();
+          return room?.addBot?.(savedLevel());
         case 'start': {
           const res = room?.start?.();
           if (res && !res.ok) toast(res.error ?? '시작할 수 없어요.');
