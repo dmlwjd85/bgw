@@ -25,10 +25,14 @@ export interface Noble {
   need: Five;
 }
 
+/** AI 수준: 1 보부상(쉬움) · 2 객주(보통) · 3 거상(어려움) */
+export type BotLevel = 1 | 2 | 3;
+
 export interface Player {
   id: string;
   name: string;
   bot: boolean;
+  level?: BotLevel;
   tokens: Six;
   cards: string[];
   reserved: string[];

@@ -3,6 +3,7 @@ import { act, bonuses, overflow, payment, points, RESERVE_LIMIT, tokenCount } fr
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardArt, nobleArt, nobleName } from '../art';
+import { BOT_LEVEL_NAMES } from '../game/bots';
 import { cardLabel, logText } from './text';
 
 /** 화면에서만 쓰는 고르는 중 상태 */
@@ -72,7 +73,7 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
     .map((c) => `<span class="pc g${c}"><b>${b[c]}</b><i>${p.tokens[c]}</i></span>`)
     .join('');
   return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}" data-player="${seat}">
-    <span class="pc-name">${esc(p.name)}${p.bot ? '<small>AI</small>' : ''}</span>
+    <span class="pc-name">${esc(p.name)}${p.bot ? `<small>${BOT_LEVEL_NAMES[p.level ?? 2]}</small>` : ''}</span>
     <span class="pc-pts">${points(p)}<small>점</small></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
     <span class="pc-meta">${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}</span>

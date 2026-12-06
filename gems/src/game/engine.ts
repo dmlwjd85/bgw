@@ -2,6 +2,7 @@ import { CARDS, NOBLES, card, noble } from './cards';
 import {
   GOLD,
   type Action,
+  type BotLevel,
   type Color,
   type Five,
   type GameState,
@@ -50,6 +51,7 @@ export interface Seat {
   id: string;
   name: string;
   bot: boolean;
+  level?: BotLevel;
 }
 
 export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL): GameState {
@@ -70,6 +72,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL): Ga
       id: s.id,
       name: s.name,
       bot: s.bot,
+      ...(s.bot ? { level: s.level ?? 2 } : {}),
       tokens: [0, 0, 0, 0, 0, 0],
       cards: [],
       reserved: [],

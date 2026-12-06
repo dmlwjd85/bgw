@@ -1,6 +1,6 @@
 import { act, createGame, MAX_PLAYERS, MIN_PLAYERS, type Seat } from '../game/engine';
 import { card } from '../game/cards';
-import type { Action, ActionResult, GameState } from '../game/types';
+import type { Action, ActionResult, BotLevel, GameState } from '../game/types';
 import type { Net } from './net';
 import { newSeed, Referee, type Table } from './table';
 
@@ -22,6 +22,7 @@ export interface RoomSeat {
   uid: string;
   name: string;
   bot: boolean;
+  level?: BotLevel;
 }
 
 export interface RoomPublic {
@@ -42,7 +43,7 @@ export interface Room extends Table {
   seats(): RoomSeat[];
   /** 방 정보·판이 바뀌면 부른다 */
   watch(listener: () => void): () => void;
-  addBot?(): void;
+  addBot?(level?: BotLevel): void;
   removeSeat?(uid: string): void;
   start?(): ActionResult;
 }
@@ -204,11 +205,11 @@ export class HostRoom implements Room {
     return this.ref.apply(me, action);
   }
 
-  addBot() {
+  addBot(level: BotLevel = 2) {
     if (this.pub.status !== 'lobby' || this.pub.seats.length >= MAX_PLAYERS) return;
     const used = new Set(this.pub.seats.map((s) => s.name));
     const name = BOT_NAMES.find((n) => !used.has(n)) ?? 'AI';
-    this.pub.seats = [...this.pub.seats, { uid: `bot-${Date.now().toString(36)}`, name, bot: true }];
+    this.pub.seats = [...this.pub.seats, { uid: `bot-${Date.now().toString(36)}`, name, bot: true, level }];
     void this.publish();
   }
 
@@ -221,7 +222,7 @@ export class HostRoom implements Room {
 
   start(): ActionResult {
     if (this.pub.seats.length < MIN_PLAYERS) return { ok: false, error: `${MIN_PLAYERS}명 이상 모여야 시작해요. AI를 넣어 보세요.` };
-    const seats: Seat[] = this.pub.seats.map((s) => ({ id: s.uid, name: s.name, bot: s.bot }));
+    const seats: Seat[] = this.pub.seats.map((s) => ({ id: s.uid, name: s.name, bot: s.bot, level: s.level }));
     const state = createGame(seats, newSeed());
     this.pub.status = 'play';
     if (this.ref) this.ref.reset(state);

@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
-import { bonuses, hasMove, overflow, payment, points, RESERVE_LIMIT, tokenCount, TOKEN_LIMIT } from './engine';
-import { GOLD, type Action, type Color, type Five, type GameState, type Gem, type Player } from './types';
+import { act, bonuses, rng, hasMove, overflow, payment, points, RESERVE_LIMIT, tokenCount, TOKEN_LIMIT } from './engine';
+import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
 function missing(p: Player, cardId: string): Five {
@@ -95,7 +95,7 @@ function takeToward(state: GameState, p: Player, target: string | null): Color[]
   return ranked.slice(0, Math.min(3, ranked.length));
 }
 
-export function botAction(state: GameState): Action {
+function merchantAction(state: GameState): Action {
   const seat = state.turn;
   const p = state.players[seat];
   if (state.phase === 'discard') return { type: 'discard', gems: chooseDiscard(state, p) };
@@ -133,4 +133,199 @@ export function botAction(state: GameState): Action {
   }
   if (!hasMove(state, seat)) return { type: 'pass' };
   return { type: 'pass' };
+}
+
+// ======================= 수준별 =======================
+
+/** 판마다 같은 결과가 나오게 판 씨앗·진행으로 만든 난수 */
+function chance(state: GameState, salt: number): number {
+  let x = (state.seed ^ (state.log.length * 2654435761) ^ (salt * 40503)) >>> 0;
+  x ^= x << 13;
+  x ^= x >>> 17;
+  x ^= x << 5;
+  return (x >>> 0) / 4294967296;
+}
+
+/** 보부상(쉬움): 눈앞의 것만 본다. 살 수 있으면 대개 사고, 아니면 아무 물산이나 집는다 */
+function peddlerAction(state: GameState): Action {
+  const p = state.players[state.turn];
+  const affordable = candidates(state, p).filter((id) => payment(p, id));
+  if (affordable.length && chance(state, 1) < 0.75) {
+    // 점수 있는 걸 조금 더 좋아하지만 고르는 눈은 어둡다
+    const pick = affordable.sort((a, b) => card(b).points - card(a).points)[Math.floor(chance(state, 2) * Math.min(3, affordable.length))];
+    return { type: 'buy', card: pick };
+  }
+  const open = ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0);
+  if (open.length) {
+    const shuffled = open.slice().sort((a, b) => chance(state, 10 + a) - chance(state, 10 + b));
+    const double = shuffled.find((c) => state.bank[c] >= 4);
+    if (double !== undefined && (chance(state, 3) < 0.2 || open.length < 3)) return { type: 'take', gems: [double, double] };
+    return { type: 'take', gems: shuffled.slice(0, Math.min(3, shuffled.length)) };
+  }
+  if (affordable.length) return { type: 'buy', card: affordable[0] };
+  if (p.reserved.length < RESERVE_LIMIT) {
+    const visible = state.market.flat().find((id): id is string => !!id);
+    if (visible) return { type: 'reserve', card: visible };
+  }
+  return { type: 'pass' };
+}
+
+/** 이 사람이 다음 차례에 바로 살 수 있나 */
+function canBuyNext(p: Player, cardId: string): boolean {
+  return !!payment(p, cardId);
+}
+
+/** 이 카드를 사면 찾아올 귀인 점수 */
+function nobleGain(state: GameState, p: Player, cardId: string): number {
+  const have = bonuses(p);
+  have[card(cardId).color] += 1;
+  return state.nobles.some((id) => noble(id).need.every((n, c) => have[c] >= n)) ? 3 : 0;
+}
+
+
+/** 거상 판단 무게(시험으로 맞춘 값) */
+export const TYCOON = { rollouts: 4, rounds: 5, bonusW: 0.45 };
+
+
+
+/** 가져오기 후보 전부 (서로 다른 3개, 같은 색 2개, 남은 색이 적을 때 1~2개) */
+function takeOptions(state: GameState): Color[][] {
+  const open = ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0);
+  const out: Color[][] = [];
+  if (open.length >= 3) {
+    for (let a = 0; a < open.length; a += 1)
+      for (let b = a + 1; b < open.length; b += 1) for (let c = b + 1; c < open.length; c += 1) out.push([open[a], open[b], open[c]]);
+  } else if (open.length) out.push(open.slice());
+  for (const c of open) if (state.bank[c] >= 4) out.push([c, c]);
+  return out;
+}
+
+
+/** 거상(어려움): 이기는 수를 먼저 찾고, 남이 가져갈 큰 카드는 찜으로 막고, 두 목표를 함께 노려 물산을 모은다 */
+function tycoonAction(state: GameState): Action {
+  const seat = state.turn;
+  const p = state.players[seat];
+  const mine = points(p);
+  const affordable = candidates(state, p).filter((id) => payment(p, id));
+
+  // 1) 이번에 사면 목표 점수에 닿는 카드
+  const winning = affordable
+    .map((id) => ({ id, pts: mine + card(id).points + nobleGain(state, p, id) }))
+    .filter((x) => x.pts >= state.goal)
+    .sort((a, b) => b.pts - a.pts || card(a.id).cost.reduce((s, v) => s + v, 0) - card(b.id).cost.reduce((s, v) => s + v, 0));
+  if (winning.length) return { type: 'buy', card: winning[0].id };
+
+  // 2) 남이 다음 차례에 사서 크게 앞서거나 이길 카드 막기
+  if (p.reserved.length < RESERVE_LIMIT) {
+    for (let k = 1; k < state.players.length; k += 1) {
+      const other = state.players[(seat + k) % state.players.length];
+      const op = points(other);
+      const danger = state.market
+        .flat()
+        .filter((id): id is string => !!id)
+        .filter((id) => canBuyNext(other, id))
+        .map((id) => ({ id, gain: card(id).points + nobleGain(state, other, id) }))
+        .filter((x) => op + x.gain >= state.goal || (x.gain >= 4 && op >= 9))
+        .sort((a, b) => b.gain - a.gain)[0];
+      if (danger) {
+        if (payment(p, danger.id)) return { type: 'buy', card: danger.id };
+        return { type: 'reserve', card: danger.id };
+      }
+    }
+  }
+
+  // 3) 나머지는 수읽기: 후보 수마다 몇 바퀴 앞을 굴려 보고 가장 앞서는 수
+  return searchAction(state);
+}
+
+// ---------- 거상의 수읽기: 후보 수마다 몇 판을 앞으로 굴려 본다 ----------
+function shuffleUnknown(state: GameState, rand: () => number): GameState {
+  const g = structuredClone(state);
+  // 더미 순서는 모르는 정보: 섞어서 가정한다
+  g.decks = g.decks.map((d) => {
+    const a = d.slice();
+    for (let i = a.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }) as GameState['decks'];
+  return g;
+}
+
+function evalFor(state: GameState, seat: number): number {
+  const me = state.players[seat];
+  if (state.phase === 'over') return state.winners.includes(seat) ? 100 : -100;
+  const mine = points(me) + bonuses(me).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(me) * 0.05;
+  let best = -Infinity;
+  state.players.forEach((p, i) => {
+    if (i === seat) return;
+    best = Math.max(best, points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05);
+  });
+  return mine - best;
+}
+
+function candidateActions(state: GameState): Action[] {
+  const p = state.players[state.turn];
+  const out: Action[] = [];
+  for (const id of candidates(state, p)) if (payment(p, id)) out.push({ type: 'buy', card: id });
+  for (const gems of takeOptions(state)) out.push({ type: 'take', gems });
+  if (p.reserved.length < RESERVE_LIMIT) {
+    const tgt = pickTarget(state, p);
+    if (tgt && !p.reserved.includes(tgt)) out.push({ type: 'reserve', card: tgt });
+  }
+  out.push(merchantAction(state));
+  return out;
+}
+
+function searchAction(state: GameState): Action {
+  const seat = state.turn;
+  const rand = rng((state.seed ^ (state.log.length * 7919)) >>> 0);
+  const cands = candidateActions(state).filter((a) => act(state, seat, a).ok);
+  let best: Action = cands[0] ?? merchantAction(state);
+  let bestScore = -Infinity;
+  const horizon = state.players.length * TYCOON.rounds;
+  for (const a of cands) {
+    let total = 0;
+    for (let r = 0; r < TYCOON.rollouts; r += 1) {
+      let g = act(shuffleUnknown(state, rand), seat, a).state;
+      let k = 0;
+      while (g.phase !== 'over' && k < horizon) {
+        const res = act(g, g.turn, g.phase === 'play' ? merchantAction(g) : botAction(g, 2));
+        if (!res.ok) break;
+        g = res.state;
+        k += 1;
+      }
+      total += evalFor(g, seat);
+    }
+    const score = total / TYCOON.rollouts;
+    if (score > bestScore) {
+      bestScore = score;
+      best = a;
+    }
+  }
+  return best;
+}
+
+export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { 1: '보부상', 2: '객주', 3: '거상' };
+
+export function botAction(state: GameState, level?: BotLevel): Action {
+  const p = state.players[state.turn];
+  const lv = level ?? p.level ?? 2;
+  if (state.phase === 'discard') return { type: 'discard', gems: chooseDiscard(state, p) };
+  if (state.phase === 'noble') {
+    if (lv === 3) {
+      // 거상은 점수가 같으면 아무나, 다르면 큰 쪽
+      const best = state.nobleChoices.slice().sort((a, b) => noble(b).points - noble(a).points)[0];
+      return { type: 'noble', noble: best };
+    }
+    return { type: 'noble', noble: state.nobleChoices[0] };
+  }
+  const tries = lv === 1 ? [peddlerAction, merchantAction] : lv === 3 ? [tycoonAction, merchantAction] : [merchantAction];
+  // 혹시 규칙에 안 맞는 수가 나오면 다음 방식으로(판이 멈추지 않게)
+  for (const fn of tries) {
+    const action = fn(state);
+    if (act(state, state.turn, action).ok) return action;
+  }
+  return merchantAction(state);
 }
