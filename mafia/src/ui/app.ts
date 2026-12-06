@@ -13,6 +13,8 @@ import { agoText, isStale, leftText, phaseText, STALE_MS, type RoomSummary } fro
 import { backdropHtml } from './scene';
 import { startAmbience } from './scene';
 import { keepScreenAwake } from './wake';
+import { loadSavedSeat, forgetSeat } from '../sync/identity';
+import { forgetMafiaTicket, mountResumeCard, playUrl } from './resume-card';
 
 /** 연결이 이만큼 넘게 걸리면 멈춘 것으로 보고 다시 시도 버튼을 보여 준다. */
 const OPEN_TIMEOUT_MS = 20000;
@@ -93,14 +95,54 @@ export function boot(root: HTMLElement) {
       window.setTimeout(() => root.querySelector('[data-flash]')?.classList.remove('is-on'), 160);
     };
     homeAudio.setScene('lobby');
+    void showResumeCard();
     root.onclick = (event) => {
       homeAudio?.unlock();
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (target?.dataset.act === 'resume-go') {
+        location.href = playUrl(location.pathname, target.dataset.code ?? '');
+        return;
+      }
+      if (target?.dataset.act === 'resume-dismiss') {
+        const slot = root.querySelector('[data-resume-slot]');
+        if (slot) slot.innerHTML = '';
+        return;
+      }
       if (target?.dataset.act === 'go-host') location.hash = '#host';
       if (target?.dataset.act === 'go-play') location.hash = '#play';
       if (target?.dataset.act === 'go-rooms') location.hash = '#rooms';
     };
   };
+
+  /** 첫 화면: 이 기기에 하던 게임이 있으면 큰 '이어하기' 카드를 보여 준다(방이 아직 있는지 읽기만 한다). */
+  async function showResumeCard() {
+    const slot = root.querySelector<HTMLElement>('[data-resume-slot]');
+    if (!slot) return;
+    let storage: Storage | null = null;
+    try {
+      storage = localStorage;
+    } catch {
+      storage = null;
+    }
+    const saved = loadSavedSeat();
+    let databaseURL: string | null = null;
+    try {
+      databaseURL = (await loadFirebaseSettings())?.databaseURL ?? null;
+    } catch {
+      databaseURL = null;
+    }
+    await mountResumeCard(slot, {
+      storage,
+      fetchImpl: (url, init) => fetch(url, init as RequestInit),
+      databaseURL,
+      memo: saved ? { code: saved.code, seat: saved.seat, name: saved.name } : null,
+      pathname: location.pathname,
+      forget: () => {
+        forgetSeat();
+        forgetMafiaTicket(storage);
+      },
+    });
+  }
 
   async function openHost() {
     root.className = 'screen';
@@ -290,6 +332,7 @@ function homeHtml(): string {
       <p>폭풍우 치는 저택. 오늘 밤, 누군가 사라진다.</p>
     </header>
     <div class="title-dock home-actions">
+      <div data-resume-slot></div>
       <button class="primary" data-act="go-host">방 만들기</button>
       <button data-act="go-play">입장하기</button>
       <button data-act="go-rooms">진행 중인 방</button>

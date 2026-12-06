@@ -1110,6 +1110,21 @@ export class FirebasePlayer implements PlayerHandle {
     return () => this.noticeCb.delete(cb);
   }
 
+  /** 서버 연결 상태. 처음 연결되기 전의 '끊김'은 알리지 않는다(화면을 막 열었을 때 안내 띠가 깜빡이지 않게). */
+  onConnection(cb: (online: boolean) => void): () => void {
+    let seenOnline = false;
+    return onValue(
+      ref(this.db, '.info/connected'),
+      (snap) => {
+        const on = snap.val() === true;
+        if (on) seenOnline = true;
+        if (!seenOnline) return;
+        cb(on);
+      },
+      () => {},
+    );
+  }
+
   destroy(): void {
     this.reset();
     this.publicCb.clear();

@@ -53,6 +53,8 @@ export interface PlayerHandle {
   onPublic(cb: (state: PublicState | null) => void): () => void;
   onSecret(cb: (view: SecretView) => void): () => void;
   onNotice(cb: (message: string) => void): () => void;
+  /** 서버와 이어져 있는지(인터넷 끊김·복구). 지원하지 않는 방식이면 없다. */
+  onConnection?(cb: (online: boolean) => void): () => void;
   destroy(): void;
 }
 
