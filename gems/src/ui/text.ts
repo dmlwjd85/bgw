@@ -1,6 +1,12 @@
 import { card, noble } from '../game/cards';
 import type { GameState, LogEntry } from '../game/types';
 import { THEME, gemName } from '../theme';
+import { nobleName } from '../art';
+
+function josaIGa(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code % 28 ? '이' : '가';
+}
 
 export function cardLabel(id: string): string {
   const c = card(id);
@@ -22,7 +28,7 @@ export function logText(state: GameState, entry: LogEntry): string {
     case 'discard':
       return `${who}: ${THEME.token} ${entry.gems.length}개 내려놓음`;
     case 'noble':
-      return `${who}: 귀인이 찾아옴 (명성 +${noble(entry.noble).points})`;
+      return `${who}: ${nobleName(entry.noble)}${josaIGa(nobleName(entry.noble))} 찾아옴 (명성 +${noble(entry.noble).points})`;
     case 'pass':
       return `${who}: 할 수 있는 게 없어 넘김`;
     case 'last':

@@ -12,6 +12,7 @@ THEME.colors.forEach((c, i) => {
 rootStyle.setProperty('--g5', THEME.goldHex);
 rootStyle.setProperty('--g5-ink', '#fff3d6');
 document.title = THEME.title;
+rootStyle.setProperty('--hero', `url('${import.meta.env.BASE_URL}art/hero.webp')`);
 
 const root = document.querySelector<HTMLElement>('#app');
 if (root) boot(root);

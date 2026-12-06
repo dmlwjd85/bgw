@@ -2,6 +2,7 @@ import { card, noble } from '../game/cards';
 import { act, bonuses, overflow, payment, points, RESERVE_LIMIT, tokenCount } from '../game/engine';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
+import { cardArt, nobleArt, nobleName } from '../art';
 import { cardLabel, logText } from './text';
 
 /** 화면에서만 쓰는 고르는 중 상태 */
@@ -22,7 +23,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`)
 
 function gemDot(g: Gem, n?: number, extra = ''): string {
   const label = n === undefined ? '' : String(n);
-  return `<i class="gem g${g} ${extra}" aria-label="${esc(gemName(g))}">${label}</i>`;
+  const coin = g === GOLD && n !== undefined ? ` data-n="${n}"` : '';
+  return `<i class="gem g${g} ${extra}"${coin} aria-label="${esc(gemName(g))}${label ? ` ${label}` : ''}">${label}</i>`;
 }
 
 function costHtml(cost: number[], afford?: number[]): string {
@@ -47,7 +49,7 @@ function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: bo
   }
   return `<button class="card t${c.tier} c${c.color}${can}${opts.flash ? ' flash' : ''}${opts.small ? ' small' : ''}" data-card="${id}" aria-label="${esc(cardLabel(id))}">
     <span class="cd-head"><b class="pts">${c.points || ''}</b>${gemDot(c.color, undefined, 'bonus')}</span>
-    <span class="cd-art" aria-hidden="true"></span>
+    <span class="cd-art" aria-hidden="true"${cardArt(id) ? ` style="--art:url('${cardArt(id)}')"` : ''}></span>
     <span class="cd-cost">${costHtml(c.cost, have)}</span>
   </button>`;
 }
@@ -58,7 +60,8 @@ function nobleHtml(id: string, state: GameState, me: number | null): string {
   const reqs = n.need
     .map((v, c) => (v ? `<span class="need g${c}${fit && fit[c] >= v ? ' met' : ''}">${v}</span>` : ''))
     .join('');
-  return `<div class="noble" aria-label="${THEME.nobleWord} ${n.points}점"><b class="pts">${n.points}</b><span class="needs">${reqs}</span></div>`;
+  const art = nobleArt(id);
+  return `<div class="noble" aria-label="${nobleName(id)} ${n.points}점"><span class="medal"${art ? ` style="--art:url('${art}')"` : ''}></span><b class="pts">${n.points}</b><span class="needs">${reqs}</span></div>`;
 }
 
 function playerChip(state: GameState, seat: number, me: number | null): string {
