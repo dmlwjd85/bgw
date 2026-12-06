@@ -22,7 +22,7 @@ export function logText(state: GameState, entry: LogEntry): string {
     case 'discard':
       return `${who}: ${THEME.token} ${entry.gems.length}개 내려놓음`;
     case 'noble':
-      return `${who}: ${THEME.nobleWord}가 찾아옴 (+${noble(entry.noble).points}점)`;
+      return `${who}: 귀인이 찾아옴 (명성 +${noble(entry.noble).points})`;
     case 'pass':
       return `${who}: 할 수 있는 게 없어 넘김`;
     case 'last':

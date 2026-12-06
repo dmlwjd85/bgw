@@ -1,10 +1,13 @@
 import morphdom from 'morphdom';
-import type { Color, GameState, Gem, Tier } from '../game/types';
+import QRCode from 'qrcode';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../game/engine';
+import type { Action, Color, GameState, Gem, Tier } from '../game/types';
+import { getNet } from '../sync/net';
+import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, type RoomMode } from '../sync/room';
 import { SoloTable, type Table } from '../sync/table';
 import { THEME } from '../theme';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 
-export const NAME_MAX = 3;
 const NAME_KEY = 'gems-name';
 const BOTS_KEY = 'gems-bots';
 const BOT_NAMES = ['토리', '모모', '루루'];
@@ -25,59 +28,159 @@ function save(key: string, value: string) {
   }
 }
 
+const esc = (s: string) => s.replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
+
+function joinUrl(code: string): string {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('join', code);
+  if (new URLSearchParams(location.search).get('local') === '1') url.searchParams.set('local', '1');
+  return url.toString();
+}
+
+type Screen = 'home' | 'join' | 'busy';
+
 export function boot(root: HTMLElement) {
   let table: Table | null = null;
+  let room: Room | null = null;
+  let screen: Screen = 'home';
+  let busyText = '';
+  let homeHelp = false;
   let ui: Ui = emptyUi();
-  let lobbyHelp = false;
   let prevMarket: string[] = [];
-  let errorTimer: ReturnType<typeof setTimeout> | null = null;
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let qr = { code: '', src: '' };
+  const params = new URLSearchParams(location.search);
+  let joinCode = params.get('join') ?? '';
+  if (joinCode) screen = 'join';
 
   const paint = (html: string) => {
     const next = document.createElement('div');
-    next.id = root.id;
     next.innerHTML = html;
     morphdom(root, next, { childrenOnly: true });
   };
 
-  function lobbyHtml(): string {
+  // ---------- 화면 ----------
+  function nameField(): string {
     const name = load(NAME_KEY, '');
+    return `<label class="field"><span>내 이름</span><input id="name" maxlength="${NAME_MAX}" value="${esc(name)}" placeholder="${NAME_MAX}글자까지" autocomplete="off" /></label>`;
+  }
+
+  function homeHtml(): string {
     const bots = Number(load(BOTS_KEY, '2'));
-    const botBtns = [1, 2, 3]
-      .map((n) => `<button class="seg${n === bots ? ' on' : ''}" data-bots="${n}">${n}명</button>`)
-      .join('');
+    const botBtns = [1, 2, 3].map((n) => `<button class="seg${n === bots ? ' on' : ''}" data-bots="${n}">${n}명</button>`).join('');
     return `<div class="lobby">
       <div class="lobby-card">
         <h1>${THEME.title}</h1>
         <p class="tag">${THEME.tagline}</p>
-        <label class="field"><span>내 이름</span><input id="name" maxlength="${NAME_MAX}" value="${name.replace(/"/g, '')}" placeholder="${NAME_MAX}글자까지" autocomplete="off" /></label>
-        <div class="field"><span>AI 상대</span><div class="segs">${botBtns}</div></div>
+        ${nameField()}
+        <div class="field"><span>혼자 하기 · AI 상대</span><div class="segs">${botBtns}</div></div>
         <button class="btn go big" data-act="solo">AI와 시작</button>
-        <div class="soon">
-          <button class="btn" disabled>방 만들기 (곧)</button>
-          <button class="btn" disabled>TV 공개판 (곧)</button>
+        <div class="split"><span>여럿이 하기</span></div>
+        <div class="two">
+          <button class="btn" data-act="host-phones">방 만들기<small>각자 폰으로</small></button>
+          <button class="btn" data-act="host-tv">TV 공개판<small>이 화면은 판만</small></button>
         </div>
-        <button class="btn ghost" data-act="lobby-help">규칙 보기</button>
+        <button class="btn" data-act="to-join">번호로 참가하기</button>
+        <button class="btn ghost" data-act="home-help">규칙 보기</button>
       </div>
-      ${lobbyHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${helpHtml()}</div>` : ''}
+      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${helpHtml()}</div>` : ''}
     </div>`;
   }
 
-  function render() {
-    if (!table) {
-      paint(lobbyHtml());
-      return;
-    }
-    const state = table.state();
-    paint(gameHtml(state, table.me, ui, { canRestart: !!table.restart }));
+  function joinHtml(): string {
+    return `<div class="lobby"><div class="lobby-card">
+      <h1>${THEME.title}</h1>
+      <p class="tag">방 번호 다섯 자리를 넣어 주세요</p>
+      <label class="field"><span>방 번호</span><input id="code" inputmode="numeric" maxlength="5" value="${esc(joinCode)}" placeholder="예) 48213" autocomplete="off" /></label>
+      ${nameField()}
+      <button class="btn go big" data-act="join">참가하기</button>
+      <button class="btn ghost" data-act="home">돌아가기</button>
+    </div></div>`;
   }
 
-  function showError(msg: string) {
-    ui.error = msg;
-    if (errorTimer) clearTimeout(errorTimer);
-    errorTimer = setTimeout(() => {
-      ui.error = '';
+  function seatList(r: Room): string {
+    const seats = r.seats();
+    const rows = seats
+      .map((s, i) => {
+        const me = s.uid === r.myUid;
+        const kick = r.isHost && r.removeSeat && !(r.mode === 'phones' && i === 0) ? `<button class="x" data-kick="${esc(s.uid)}" aria-label="빼기">✕</button>` : '';
+        return `<li><span class="seat-no">${i + 1}</span><b>${esc(s.name)}</b>${s.bot ? '<small>AI</small>' : ''}${me ? '<small>나</small>' : ''}${kick}</li>`;
+      })
+      .join('');
+    const empty = Array.from({ length: Math.max(0, MAX_PLAYERS - seats.length) }, () => '<li class="empty-seat">빈자리</li>').join('');
+    return `<ol class="seats">${rows}${empty}</ol>`;
+  }
+
+  function roomLobbyHtml(r: Room): string {
+    const code = r.code;
+    if (qr.code !== code) {
+      qr = { code, src: '' };
+      void QRCode.toDataURL(joinUrl(code), { margin: 1, width: 360 }).then((src) => {
+        if (qr.code === code) {
+          qr.src = src;
+          render();
+        }
+      });
+    }
+    const count = r.seats().length;
+    const hostBtns = r.isHost
+      ? `<div class="two">
+          <button class="btn" data-act="add-bot"${count >= MAX_PLAYERS ? ' disabled' : ''}>AI 넣기</button>
+          <button class="btn go" data-act="start"${count >= MIN_PLAYERS ? '' : ' disabled'}>시작</button>
+        </div>`
+      : '<p class="tag">방장이 시작하기를 기다리는 중…</p>';
+    return `<div class="lobby"><div class="lobby-card room${r.mode === 'tv' ? ' tv' : ''}">
+      <h1>${THEME.title}</h1>
+      <div class="code-box">
+        <div><small>방 번호</small><strong>${code}</strong><small>보드게임월드 → ${THEME.title} → 번호로 참가</small></div>
+        ${qr.src ? `<img src="${qr.src}" alt="참가 QR" />` : '<span class="qr-wait"></span>'}
+      </div>
+      ${seatList(r)}
+      <p class="tag">${MIN_PLAYERS}~${MAX_PLAYERS}명 · 빈자리는 AI로 채울 수 있어요</p>
+      ${hostBtns}
+      <button class="btn ghost" data-act="leave">${r.isHost ? '방 닫기' : '나가기'}</button>
+    </div></div>`;
+  }
+
+  function render() {
+    if (room && room.status() === 'closed') {
+      const wasHost = room.isHost;
+      room.leave();
+      room = null;
+      table = null;
+      screen = 'home';
+      if (!wasHost) toast('방장이 방을 닫았어요.');
+    }
+    if (screen === 'busy') return paint(`<div class="lobby"><div class="lobby-card"><p class="tag">${esc(busyText)}</p></div></div>`);
+    if (room && room.status() === 'lobby') return paint(roomLobbyHtml(room) + toastHtml());
+    if (table) {
+      let state: GameState;
+      try {
+        state = table.state();
+      } catch {
+        return paint('<div class="lobby"><div class="lobby-card"><p class="tag">판을 받는 중…</p></div></div>');
+      }
+      const isRoom = !!room;
+      const canRestart = !isRoom || !!room?.isHost;
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost }) + toastHtml());
+      return;
+    }
+    paint((screen === 'join' ? joinHtml() : homeHtml()) + toastHtml());
+  }
+
+  let toastText = '';
+  function toastHtml() {
+    return toastText ? `<div class="toast err">${esc(toastText)}</div>` : '';
+  }
+  function toast(msg: string) {
+    toastText = msg;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastText = '';
       render();
-    }, 2200);
+    }, 2600);
     render();
   }
 
@@ -85,64 +188,146 @@ export function boot(root: HTMLElement) {
     const now = state.market.flat().filter((id): id is string => !!id);
     ui.flash = prevMarket.length ? now.filter((id) => !prevMarket.includes(id)) : [];
     prevMarket = now;
-    // 차례가 바뀌면 고르던 것은 비운다
     if (table && state.turn !== table.me) ui.picks = [];
     if (state.phase !== 'discard') ui.discard = [];
     render();
   }
 
-  function startSolo() {
+  function myName(): string {
     const input = root.querySelector<HTMLInputElement>('#name');
-    const name = (input?.value.trim() || '나').slice(0, NAME_MAX);
+    const name = (input?.value.trim() || load(NAME_KEY, '') || '나').slice(0, NAME_MAX);
     save(NAME_KEY, name);
-    const bots = Math.min(3, Math.max(1, Number(load(BOTS_KEY, '2'))));
-    const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true }))];
-    table = new SoloTable(seats);
+    return name;
+  }
+
+  function attach(r: Room) {
+    room = r;
+    table = r;
     ui = emptyUi();
-    prevMarket = table.state().market.flat().filter((id): id is string => !!id);
-    table.subscribe(onState);
+    prevMarket = [];
+    r.subscribe(onState);
+    r.watch(render);
+    if (r instanceof GuestRoom) r.noticeHandler = (e) => toast(e);
+    screen = 'home';
     render();
   }
 
-  function send(action: Parameters<Table['send']>[0]) {
+  async function withNet<T>(text: string, work: () => Promise<T>): Promise<T | null> {
+    screen = 'busy';
+    busyText = text;
+    render();
+    try {
+      return await work();
+    } catch (err) {
+      screen = joinCode ? 'join' : 'home';
+      toast(err instanceof Error ? err.message : '연결이 안 돼요. 다시 해 주세요.');
+      return null;
+    }
+  }
+
+  async function host(mode: RoomMode) {
+    const name = myName();
+    const r = await withNet('방을 여는 중…', async () => HostRoom.create(await getNet(), mode, name));
+    if (r) attach(r);
+  }
+
+  async function join() {
+    const code = (root.querySelector<HTMLInputElement>('#code')?.value ?? '').replace(/\D/g, '');
+    joinCode = code;
+    if (!isGemsCode(code)) return toast('방 번호는 숫자 다섯 자리예요.');
+    const name = myName();
+    const r = await withNet('방에 들어가는 중…', async () => GuestRoom.join(await getNet(), code, name));
+    if (r) attach(r);
+  }
+
+  function startSolo() {
+    const name = myName();
+    const bots = Math.min(3, Math.max(1, Number(load(BOTS_KEY, '2'))));
+    const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true }))];
+    const solo = new SoloTable(seats);
+    table = solo;
+    ui = emptyUi();
+    prevMarket = solo.state().market.flat().filter((id): id is string => !!id);
+    solo.subscribe(onState);
+    render();
+  }
+
+  function send(action: Action) {
     if (!table) return;
     const res = table.send(action);
-    if (!res.ok) {
-      showError(res.error ?? '할 수 없어요.');
-      return;
-    }
+    if (!res.ok) return toast(res.error ?? '할 수 없어요.');
     ui.picks = [];
     ui.sheet = null;
     ui.discard = [];
+    render();
+  }
+
+  function leaveAll() {
+    table?.leave();
+    table = null;
+    room = null;
+    ui = emptyUi();
+    screen = 'home';
+    render();
   }
 
   root.addEventListener('click', (ev) => {
-    const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act],[data-gem],[data-card],[data-deck],[data-player],[data-bots],[data-discard],[data-noble]');
+    const el = (ev.target as HTMLElement).closest<HTMLElement>(
+      '[data-act],[data-gem],[data-card],[data-deck],[data-player],[data-bots],[data-discard],[data-noble],[data-kick]',
+    );
     if (!el) return;
     const d = el.dataset;
     if (d.bots) {
       save(BOTS_KEY, d.bots);
-      render();
-      return;
+      return render();
     }
-    if (!table) {
-      if (d.act === 'solo') startSolo();
-      else if (d.act === 'lobby-help') {
-        lobbyHelp = true;
-        render();
-      } else if (d.act === 'close') {
-        lobbyHelp = false;
-        render();
+    if (d.kick && room?.removeSeat) return room.removeSeat(d.kick);
+
+    // ---- 판 밖 ----
+    if (!table || (room && room.status() === 'lobby')) {
+      switch (d.act) {
+        case 'solo':
+          return startSolo();
+        case 'host-phones':
+          return void host('phones');
+        case 'host-tv':
+          return void host('tv');
+        case 'to-join':
+          screen = 'join';
+          return render();
+        case 'join':
+          return void join();
+        case 'home':
+          screen = 'home';
+          joinCode = '';
+          return render();
+        case 'home-help':
+          homeHelp = true;
+          return render();
+        case 'close':
+          homeHelp = false;
+          return render();
+        case 'add-bot':
+          return room?.addBot?.();
+        case 'start': {
+          const res = room?.start?.();
+          if (res && !res.ok) toast(res.error ?? '시작할 수 없어요.');
+          return;
+        }
+        case 'leave':
+          if (room?.isHost && !confirm('방을 닫을까요? 참가자 모두 나가게 돼요.')) return;
+          return leaveAll();
       }
       return;
     }
+
+    // ---- 판 안 ----
     const state = table.state();
     if (d.gem !== undefined) {
       const g = Number(d.gem) as Color;
       const picks = ui.picks;
       const same = picks.filter((x) => x === g).length;
       if (same) {
-        // 한 번 더 누르면 같은 색 2개 시도, 이미 2개면 빼기
         if (picks.length === 1 && same === 1) ui.picks = [g, g];
         else ui.picks = picks.filter((x, i) => !(x === g && i === picks.lastIndexOf(g)));
       } else if (picks.length >= 2 && picks[0] === picks[1]) {
@@ -150,8 +335,7 @@ export function boot(root: HTMLElement) {
       } else if (picks.length < 3) {
         ui.picks = [...picks, g];
       }
-      render();
-      return;
+      return render();
     }
     if (d.discard !== undefined) {
       const g = Number(d.discard) as Gem;
@@ -159,73 +343,102 @@ export function boot(root: HTMLElement) {
       const marked = ui.discard.filter((x) => x === g).length;
       const need = p.tokens.reduce((a, b) => a + b, 0) - 10;
       if (marked < p.tokens[g] && ui.discard.length < need) ui.discard = [...ui.discard, g];
-      render();
-      return;
+      return render();
     }
-    if (d.noble) {
-      send({ type: 'noble', noble: d.noble });
-      return;
-    }
+    if (d.noble) return send({ type: 'noble', noble: d.noble });
     if (d.card) {
       ui.sheet = { kind: 'card', id: d.card };
-      render();
-      return;
+      return render();
     }
     if (d.deck) {
       ui.sheet = { kind: 'deck', tier: Number(d.deck) as Tier };
-      render();
-      return;
+      return render();
     }
     if (d.player) {
       ui.sheet = { kind: 'player', seat: Number(d.player) };
-      render();
-      return;
+      return render();
     }
     switch (d.act) {
       case 'take':
-        send({ type: 'take', gems: ui.picks });
-        break;
+        return send({ type: 'take', gems: ui.picks });
       case 'clear-picks':
         ui.picks = [];
-        render();
-        break;
+        return render();
       case 'buy':
         if (d.id) send({ type: 'buy', card: d.id });
-        break;
+        return;
       case 'reserve':
         if (d.id) send({ type: 'reserve', card: d.id });
-        break;
+        return;
       case 'reserve-deck':
-        send({ type: 'reserve', tier: Number(d.tier) as Tier });
-        break;
+        return send({ type: 'reserve', tier: Number(d.tier) as Tier });
       case 'discard':
-        send({ type: 'discard', gems: ui.discard });
-        break;
+        return send({ type: 'discard', gems: ui.discard });
       case 'discard-reset':
         ui.discard = [];
-        render();
-        break;
+        return render();
       case 'help':
         ui.sheet = { kind: 'help' };
-        render();
-        break;
+        return render();
       case 'close':
         ui.sheet = null;
-        render();
-        break;
+        return render();
       case 'restart':
         ui = emptyUi();
-        table.restart?.();
-        break;
-      case 'leave':
-        if (state.phase !== 'over' && !confirm('이 판을 그만두고 나갈까요?')) return;
-        table.leave();
-        table = null;
-        ui = emptyUi();
-        render();
-        break;
+        return table.restart?.();
+      case 'to-lobby':
+        if (room instanceof HostRoom) {
+          ui = emptyUi();
+          room.backToLobby();
+        }
+        return;
+      case 'leave': {
+        const msg = room?.isHost ? '방을 닫을까요? 참가자 모두 나가게 돼요.' : '이 판을 그만두고 나갈까요?';
+        if (state.phase !== 'over' && !confirm(msg)) return;
+        return leaveAll();
+      }
     }
   });
 
+  root.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && (ev.target as HTMLElement).id === 'code') void join();
+  });
+
+  // 방장 기기 새로고침 → 판 되살리기, 참가자 → 자리로 돌아가기
+  async function resume() {
+    const hostCode = savedHostCode();
+    let guestCode = '';
+    try {
+      guestCode = localStorage.getItem('gems-guest') ?? '';
+    } catch {
+      /* 무시 */
+    }
+    if (!hostCode && !guestCode) return;
+    try {
+      const net = await getNet();
+      if (hostCode) {
+        const r = await HostRoom.resume(net, hostCode);
+        if (r) return attach(r);
+        try {
+          localStorage.removeItem('gems-host');
+        } catch {
+          /* 무시 */
+        }
+      }
+      if (guestCode && !joinCode) {
+        const r = await GuestRoom.join(net, guestCode, load(NAME_KEY, '손님')).catch(() => null);
+        if (r) return attach(r);
+        try {
+          localStorage.removeItem('gems-guest');
+        } catch {
+          /* 무시 */
+        }
+      }
+    } catch {
+      /* 연결이 안 되면 첫 화면 */
+    }
+  }
+
   render();
+  void resume();
 }

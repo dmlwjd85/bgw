@@ -32,6 +32,8 @@ export interface Player {
   tokens: Six;
   cards: string[];
   reserved: string[];
+  /** 더미에서 몰래 찜한 카드(남에게는 뒷면만) */
+  hidden: string[];
   nobles: string[];
 }
 

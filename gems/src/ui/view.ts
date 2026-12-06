@@ -90,7 +90,7 @@ function bankHtml(state: GameState, ui: Ui, myTurn: boolean): string {
 }
 
 function takeBar(state: GameState, me: number, ui: Ui): string {
-  if (!ui.picks.length) return `<p class="hint">${THEME.token}을 눌러 고르거나, ${THEME.cardWord}를 눌러 사거나 ${THEME.reserveWord}</p>`;
+  if (!ui.picks.length) return `<p class="hint">물산을 눌러 고르거나, 가게를 눌러 들이거나 찜하기</p>`;
   const ok = act(state, me, { type: 'take', gems: ui.picks }).ok;
   const names = ui.picks.map(gemName).join('·');
   return `<div class="takebar"><span>${names}</span>
@@ -169,7 +169,7 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     const p = me !== null ? state.players[me] : null;
     const can = myTurn && !!p && p.reserved.length < RESERVE_LIMIT && state.decks[sheet.tier - 1].length > 0;
     body = `<p class="sheet-title">${THEME.tierNames[sheet.tier - 1]} 더미 (${state.decks[sheet.tier - 1].length}장)</p>
-      <p class="sheet-sub">맨 위 ${THEME.cardWord}를 몰래 ${THEME.reserveWord}할 수 있어요.</p>
+      <p class="sheet-sub">맨 위 가게를 몰래 찜할 수 있어요.</p>
       <div class="sheet-btns">
         ${myTurn ? `<button class="btn" data-act="reserve-deck" data-tier="${sheet.tier}"${can ? '' : ' disabled'}>더미에서 ${THEME.reserveWord}</button>` : ''}
         <button class="btn ghost" data-act="close">닫기</button>
@@ -179,7 +179,9 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     const hidden = sheet.seat !== me;
     const reserved = p.reserved.length
       ? hidden
-        ? p.reserved.map((id) => `<span class="card back t${card(id).tier}"></span>`).join('')
+        ? p.reserved
+            .map((id) => (id.startsWith('h') || p.hidden.includes(id) ? `<span class="card back small t${id.startsWith('h') ? id.slice(1) : card(id).tier}"></span>` : cardHtml(id, { small: true })))
+            .join('')
         : p.reserved.map((id) => cardHtml(id, { small: true })).join('')
       : '<span class="empty">없음</span>';
     const nobles = p.nobles.length ? p.nobles.map((id) => nobleHtml(id, state, null)).join('') : '<span class="empty">없음</span>';
@@ -196,12 +198,12 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
 export function helpHtml(): string {
   return `<p class="sheet-title">어떻게 해요?</p>
     <ol class="help">
-      <li>내 차례엔 셋 중 하나: <b>${THEME.token} 가져오기</b> · <b>${THEME.cardWord} ${THEME.buyWord}</b> · <b>${THEME.cardWord} ${THEME.reserveWord}</b></li>
-      <li>${THEME.token}은 서로 다른 색 3개, 또는 같은 색 2개(그 색이 4개 이상 남았을 때). 손에는 10개까지.</li>
-      <li>산 ${THEME.cardWord}는 그 색 ${THEME.token} 1개 몫을 영원히 깎아 줘요(보너스).</li>
-      <li>${THEME.reserveWord}는 3장까지, 하면 ${THEME.gold}(아무 색이나 대신)을 1개 받아요.</li>
-      <li>보너스가 ${THEME.nobleWord} 조건에 닿으면 차례 끝에 저절로 찾아와 3점.</li>
-      <li>누가 ${15}점에 닿으면 그 바퀴까지 하고 끝. 점수가 같으면 ${THEME.cardWord}를 덜 산 사람이 이겨요.</li>
+      <li>내 차례엔 셋 중 하나: <b>물산 가져오기</b> · <b>가게 들이기</b> · <b>가게 찜하기</b></li>
+      <li>물산은 서로 다른 것 3개, 또는 같은 것 2개(그 물산이 4개 이상 남았을 때). 봇짐에는 10개까지.</li>
+      <li>들인 가게는 그 물산 1개 몫을 계속 깎아 줘요(할인).</li>
+      <li>찜은 3곳까지, 찜하면 엽전(아무 물산이나 대신)을 1개 받아요.</li>
+      <li>할인이 귀인의 조건에 닿으면 차례 끝에 귀인이 찾아와 명성 3.</li>
+      <li>누가 명성 15에 닿으면 그 바퀴까지 하고 끝. 같으면 가게를 덜 들인 사람이 이겨요.</li>
     </ol>
     <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
 }
@@ -215,7 +217,7 @@ function discardHtml(state: GameState, me: number, ui: Ui): string {
     .map((g) => `<button class="pile g${g}${marked(g) ? ' sel1' : ''}" data-discard="${g}">${gemDot(g as Gem, p.tokens[g] - marked(g))}${marked(g) ? `<em>-${marked(g)}</em>` : ''}</button>`)
     .join('');
   return `<div class="veil"></div><div class="sheet" role="dialog">
-    <p class="sheet-title">${THEME.token}이 너무 많아요</p>
+    <p class="sheet-title">봇짐이 너무 무거워요</p>
     <p class="sheet-sub">${need}개를 내려놓아 10개로 맞춰 주세요. (${ui.discard.length}/${need})</p>
     <div class="bank">${piles}</div>
     <div class="sheet-btns">
@@ -234,7 +236,13 @@ function nobleChoiceHtml(state: GameState): string {
     <div class="sheet-row">${list}</div></div>`;
 }
 
-function overHtml(state: GameState, me: number | null, canRestart: boolean): string {
+export interface GameOpts {
+  canRestart: boolean;
+  code?: string;
+  backToLobby?: boolean;
+}
+
+function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
   const rows = state.players
     .map((p, seat) => ({ p, seat, pts: points(p) }))
     .sort((a, b) => b.pts - a.pts || a.p.cards.length - b.p.cards.length)
@@ -248,12 +256,13 @@ function overHtml(state: GameState, me: number | null, canRestart: boolean): str
     <p class="sheet-title">${iWon ? '이겼어요! 🎉' : `${esc(state.winners.map((w) => state.players[w].name).join(', '))} 승리`}</p>
     <ol class="rank">${rows}</ol>
     <div class="sheet-btns">
-      ${canRestart ? '<button class="btn go" data-act="restart">한 판 더</button>' : ''}
+      ${opts.canRestart ? '<button class="btn go" data-act="restart">한 판 더</button>' : '<p class="sheet-sub wide">방장이 다음 판을 준비하고 있어요</p>'}
+      ${opts.backToLobby ? '<button class="btn" data-act="to-lobby">대기실로</button>' : ''}
       <button class="btn ghost" data-act="leave">나가기</button>
     </div></div>`;
 }
 
-export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: { canRestart: boolean }): string {
+export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: GameOpts): string {
   const myTurn = me !== null && state.turn === me && state.phase === 'play';
   const chips = state.players.map((_, seat) => playerChip(state, seat, me)).join('');
   const nobles = state.nobles.map((id) => nobleHtml(id, state, me)).join('');
@@ -263,7 +272,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: { ca
     .map((e, i) => `<li class="${i === 0 ? 'new' : ''}">${esc(logText(state, e))}</li>`)
     .join('');
   let modal = '';
-  if (state.phase === 'over') modal = overHtml(state, me, opts.canRestart);
+  if (state.phase === 'over') modal = overHtml(state, me, opts);
   else if (me !== null && state.turn === me && state.phase === 'discard') modal = discardHtml(state, me, ui);
   else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);
   else modal = sheetHtml(state, me, ui);
@@ -271,6 +280,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: { ca
     <header class="topbar">
       <button class="icon-btn" data-act="leave" aria-label="나가기">✕</button>
       ${turnBanner(state, me)}
+      ${opts.code ? `<span class="room-code">방 ${opts.code}</span>` : ''}
       <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
     </header>
     <div class="players">${chips}</div>

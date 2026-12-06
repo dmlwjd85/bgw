@@ -73,6 +73,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL): Ga
       tokens: [0, 0, 0, 0, 0, 0],
       cards: [],
       reserved: [],
+      hidden: [],
       nobles: [],
     })),
     bank: [each, each, each, each, each, 5],
@@ -300,6 +301,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
         tier = action.tier;
         id = state.decks[tier - 1].shift() ?? null;
         if (!id) return fail(input, '그 더미는 비었어요.');
+        p.hidden.push(id);
       } else {
         return fail(input, '찜할 카드를 골라 주세요.');
       }
@@ -323,7 +325,10 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
         state.bank[g] += pay[g];
       }
       if (fromMarket) refill(state, fromMarket.tier, fromMarket.slot);
-      else p.reserved.splice(fromHand, 1);
+      else {
+        p.reserved.splice(fromHand, 1);
+        p.hidden = p.hidden.filter((id) => id !== action.card);
+      }
       p.cards.push(action.card);
       state.log.push({ seat, kind: 'buy', card: action.card });
       break;
