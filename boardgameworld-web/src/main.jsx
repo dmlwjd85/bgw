@@ -5,6 +5,15 @@ import Hub from './Hub.jsx';
 import './appInstall.js';
 import './index.css';
 
+// 새 배포 뒤 옛 화면이 찾던 조각 파일이 사라졌으면 한 번만 새로 불러온다.
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  const last = Number(sessionStorage.getItem('bgw-stale-reload-at') || 0);
+  if (Date.now() - last < 30000) return;
+  sessionStorage.setItem('bgw-stale-reload-at', String(Date.now()));
+  window.location.reload();
+});
+
 const Classic = lazy(() => import('./App.jsx'));
 
 function Root() {
