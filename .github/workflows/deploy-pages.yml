@@ -89,6 +89,7 @@ jobs:
           test -f boardgameworld-web/dist/gems/art/hero.webp
           test -f boardgameworld-web/dist/gems/art/card-t3-c4.webp
           test -f boardgameworld-web/dist/gems/art/noble-9.webp
+          test -f boardgameworld-web/dist/gems/sfx/take.mp3
 
       - name: Write version.json (설치판 업데이트 확인용)
         run: |
