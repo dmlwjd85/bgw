@@ -6,7 +6,7 @@ const BASE = import.meta.env.BASE_URL ?? '/';
 const KEY = 'gems-sound';
 
 export type Sfx = 'pick' | 'take' | 'buy' | 'pay' | 'reserve' | 'discard' | 'noble' | 'turn' | 'last' | 'win' | 'error' | 'shuffle';
-export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end';
+export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}`;
 
 export const VOICE_LINES: Record<Voice, string> = {
   start: '자, 장이 섰습니다. 팔도 제일의 거상이 되어 보시지요.',
@@ -176,14 +176,14 @@ export function stopVoice() {
   voiceSource = null;
 }
 
-/** 안내 음성(하나씩). 새 대사가 오면 앞 대사를 끊는다 */
-export async function voice(name: Voice, delay = 0.15) {
-  if (!soundOn()) return;
+/** 안내 음성(하나씩). 새 대사가 오면 앞 대사를 끊는다. 튼 길이(초)를 돌려준다(못 틀면 0) */
+export async function voice(name: Voice, delay = 0.15): Promise<number> {
+  if (!soundOn()) return 0;
   const c = context();
-  if (!c || !master) return;
+  if (!c || !master) return 0;
   if (c.state === 'suspended') void c.resume();
   const buf = await load(`${BASE}voice/${name}.mp3`);
-  if (!buf) return;
+  if (!buf) return 0;
   stopVoice();
   const src = c.createBufferSource();
   const g = c.createGain();
@@ -197,4 +197,5 @@ export async function voice(name: Voice, delay = 0.15) {
   src.onended = () => {
     if (voiceSource === src) voiceSource = null;
   };
+  return buf.duration;
 }

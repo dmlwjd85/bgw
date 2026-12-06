@@ -1529,3 +1529,344 @@ button:focus-visible {
     right: var(--pad);
   }
 }
+
+/* ==========================================================
+   귀인 등장 장면 — 암전 · 금빛 후광 · 낙관 · 두루마리 대사
+   ========================================================== */
+.ns {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  cursor: pointer;
+  background: radial-gradient(120% 90% at 50% 40%, #141114 0%, #0c0a0c 55%, #040304 100%);
+  color: var(--text);
+  animation: ns-in 0.35s ease-out both, ns-shake 0.32s 0.42s ease-out both;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ns.out {
+  animation: ns-out 0.45s ease-in forwards;
+}
+
+/* 영화 띠: 위아래에서 닫히듯 */
+.ns-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8vh;
+  background: #000;
+  z-index: 4;
+}
+.ns-bar.top {
+  top: 0;
+  border-bottom: 1px solid var(--gold-lo);
+  animation: ns-bar-top 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ns-bar.bottom {
+  bottom: 0;
+  border-top: 1px solid var(--gold-lo);
+  animation: ns-bar-bottom 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 금빛 후광 + 빛살 */
+.ns-glow {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 120vmin;
+  height: 120vmin;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgb(236 211 152 / 0.42) 0%, rgb(201 165 92 / 0.16) 32%, transparent 62%);
+  animation: ns-glow 1.2s 0.25s ease-out both, ns-breathe 3.2s 1.5s ease-in-out infinite;
+}
+.ns-rays {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 160vmax;
+  height: 160vmax;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgb(236 211 152 / 0.07) 0deg 4deg, transparent 4deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 55%);
+  mask-image: radial-gradient(circle, #000 10%, transparent 55%);
+  animation: ns-fade 1s 0.3s both, ns-spin 40s linear infinite;
+}
+
+/* 초상: 옆에서 밀려 들어와 번쩍, 그다음 천천히 다가온다 */
+.ns-fig {
+  position: absolute;
+  left: 50%;
+  bottom: 30vh;
+  height: 66vh;
+  max-width: 104vw;
+  object-fit: contain;
+  transform: translateX(-50%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 99%), radial-gradient(ellipse 50% 56% at 50% 42%, #000 58%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 99%), radial-gradient(ellipse 50% 56% at 50% 42%, #000 58%, transparent 100%);
+  mask-composite: intersect;
+  animation: ns-fig 0.9s 0.45s cubic-bezier(0.16, 0.9, 0.2, 1) both, ns-drift 7s 1.35s ease-out forwards;
+  z-index: 1;
+}
+
+/* 금가루 */
+.ns-dust {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.ns-dust i {
+  position: absolute;
+  left: var(--x);
+  bottom: 22vh;
+  width: var(--s);
+  height: var(--s);
+  background: var(--gold-hi);
+  transform: rotate(45deg);
+  box-shadow: 0 0 6px 1px rgb(236 211 152 / 0.8);
+  opacity: 0;
+  animation: ns-dust 3.6s calc(0.6s + var(--d)) ease-out infinite;
+}
+
+/* 이름판 */
+.ns-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(8vh + 92px);
+  padding: 0 22px;
+  z-index: 3;
+  text-align: center;
+}
+.ns-herald {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 0.86rem;
+  letter-spacing: 0.5em;
+  color: var(--gold);
+  animation: ns-rise 0.5s 0.75s both;
+}
+.ns-namerow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+}
+.ns-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(2.4rem, 10vw, 4.4rem);
+  line-height: 1.05;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fff6dc 0%, var(--gold-hi) 42%, var(--gold) 70%, #8a6d35 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.6)) drop-shadow(0 0 18px rgb(201 165 92 / 0.45));
+  animation: ns-name 0.7s 0.85s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+/* 주칠 낙관: 쾅 찍힌다 */
+.ns-seal {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 11vw, 64px);
+  height: clamp(44px, 11vw, 64px);
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 7vw, 2.4rem);
+  color: #fff3e6;
+  background: radial-gradient(circle at 35% 30%, #c94a3d, var(--ju) 60%, #7c1f19);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px rgb(255 235 220 / 0.55), inset 0 0 0 4px var(--ju), 0 4px 14px rgb(0 0 0 / 0.6);
+  transform: rotate(-6deg);
+  animation: ns-seal 0.42s 0.25s cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+.ns-title {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  color: var(--ivory2);
+  letter-spacing: 0.14em;
+  animation: ns-rise 0.5s 1.05s both;
+}
+.ns-owner {
+  margin: 8px 0 0;
+  font-size: 0.84rem;
+  color: var(--dim);
+  animation: ns-rise 0.5s 1.2s both;
+}
+.ns-owner b {
+  margin-left: 6px;
+  color: var(--gold-hi);
+}
+.ns.mine .ns-owner {
+  color: var(--ivory2);
+}
+
+/* 대사 두루마리 */
+.ns-line {
+  position: absolute;
+  left: 50%;
+  bottom: calc(8vh + 14px);
+  width: min(620px, calc(100vw - 28px));
+  min-height: 70px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: grid;
+  align-items: center;
+  padding: 12px 20px;
+  background: linear-gradient(180deg, rgb(20 17 14 / 0.92), rgb(10 8 9 / 0.92));
+  border-top: 1px solid var(--gold);
+  border-bottom: 1px solid var(--gold);
+  animation: ns-scroll 0.5s 1.15s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ns-line::before,
+.ns-line::after {
+  /* 두루마리 축 */
+  content: '';
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 7px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #5a3d1e, #b88a4a 50%, #5a3d1e);
+}
+.ns-line::before {
+  left: -4px;
+}
+.ns-line::after {
+  right: -4px;
+}
+.ns-line p {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.04rem;
+  line-height: 1.6;
+  color: var(--ivory);
+  text-align: center;
+  min-height: 1.6em;
+}
+.ns-skip {
+  position: absolute;
+  right: 14px;
+  top: calc(8vh + 10px);
+  margin: 0;
+  z-index: 5;
+  font-size: 0.72rem;
+  color: rgb(241 234 217 / 0.45);
+  animation: ns-fade 0.4s 1.6s both;
+}
+
+/* 가로 화면·TV: 초상은 왼쪽, 글은 오른쪽 */
+@media (orientation: landscape) and (min-width: 600px) {
+  .ns-glow,
+  .ns-rays {
+    left: 32%;
+    top: 50%;
+  }
+  .ns-fig {
+    left: 32%;
+    bottom: 8vh;
+    height: 86vh;
+  }
+  .ns-dust i {
+    bottom: 10vh;
+  }
+  .ns-text {
+    left: 56%;
+    right: 4vw;
+    bottom: auto;
+    top: 22vh;
+    text-align: left;
+    padding: 0;
+  }
+  .ns-line {
+    left: 56%;
+    right: 4vw;
+    width: auto;
+    transform: none;
+    top: 58vh;
+    bottom: auto;
+  }
+  .ns-line p {
+    text-align: left;
+    font-size: clamp(1rem, 2.2vw, 1.5rem);
+  }
+  .ns-name {
+    font-size: clamp(2.6rem, 7vw, 6rem);
+  }
+}
+
+@keyframes ns-in {
+  from { opacity: 0; }
+}
+@keyframes ns-out {
+  to { opacity: 0; transform: scale(1.03); }
+}
+@keyframes ns-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translate(-5px, 3px); }
+  45% { transform: translate(4px, -3px); }
+  70% { transform: translate(-2px, 1px); }
+}
+@keyframes ns-bar-top {
+  from { transform: translateY(-100%); }
+}
+@keyframes ns-bar-bottom {
+  from { transform: translateY(100%); }
+}
+@keyframes ns-glow {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  45% { opacity: 1; }
+}
+@keyframes ns-breathe {
+  50% { opacity: 0.75; }
+}
+@keyframes ns-fade {
+  from { opacity: 0; }
+}
+@keyframes ns-spin {
+  to { rotate: 360deg; }
+}
+@keyframes ns-fig {
+  from { opacity: 0; translate: 9vw 0; scale: 1.14; filter: brightness(2.6) saturate(0.6); }
+  55% { filter: brightness(1.35); }
+  to { opacity: 1; translate: 0 0; scale: 1; filter: none; }
+}
+@keyframes ns-drift {
+  to { scale: 1.045; }
+}
+@keyframes ns-dust {
+  0% { opacity: 0; transform: translateY(0) rotate(45deg); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-46vh) rotate(225deg); }
+}
+@keyframes ns-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes ns-name {
+  from { opacity: 0; letter-spacing: 0.6em; filter: blur(6px); }
+}
+@keyframes ns-seal {
+  from { opacity: 0; transform: rotate(-24deg) scale(3.2); }
+  to { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+@keyframes ns-scroll {
+  from { opacity: 0; clip-path: inset(0 50% 0 50%); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ns,
+  .ns *,
+  .ns-dust i {
+    animation: none !important;
+  }
+  .ns-dust {
+    display: none;
+  }
+}
