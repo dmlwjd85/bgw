@@ -7,14 +7,14 @@ import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/type
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { getNet } from '../sync/net';
 import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, type RoomMode } from '../sync/room';
-import { SoloTable, type Table } from '../sync/table';
+import { setTurnHold, SoloTable, type Table } from '../sync/table';
 import { THEME } from '../theme';
 import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, sfx, soundOn, unlockAudio, voice, voiceOn, watchPageVisibility, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp } from './dhsView';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
-import { clearScenes, courtScene, nobleScene } from './cutscene';
+import { clearScenes, courtScene, nobleScene, scenePlaying } from './cutscene';
 import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY as GS_DONE_KEY, TUTORIAL_SEED as GS_SEED } from './tutorial';
 import { DhsCoach, DHS_TUTORIAL_DONE_KEY, DHS_TUTORIAL_SEED } from './dhsTutorial';
 
@@ -80,6 +80,8 @@ function joinUrl(code: string): string {
 type Screen = 'home' | 'join' | 'busy';
 
 export function boot(root: HTMLElement) {
+  // 귀인·측근 장면이 나오는 동안은 AI가 다음 수를 두지 않는다
+  setTurnHold(scenePlaying);
   let table: Table | null = null;
   let room: Room | null = null;
   let screen: Screen = 'home';
@@ -339,10 +341,10 @@ export function boot(root: HTMLElement) {
       void voice(isDhs(state) ? 'dh-tax' : 'heavy', 0.3);
     } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
       void sfx('turn', 0.8, 0.35);
-      if (!spoke) void voice(marketLine(true), 0.5);
+      if (!spoke) void voice(marketLine(true), 0.5, 0);
     } else if (state.phase === 'play' && heard.turn !== state.turn && heard.log < state.log.length && !spoke) {
       // 남의 차례로 넘어갈 때 장터 소리
-      void voice(marketLine(false), 0.4);
+      void voice(marketLine(false), 0.4, 0);
     }
     heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
   }

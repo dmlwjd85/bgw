@@ -83,7 +83,6 @@ export const VOICE_LINES: Record<Voice, string> = {
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
-let voiceSource: AudioBufferSourceNode | null = null;
 let duckUntil = 0;
 
 export function soundOn(): boolean {
@@ -357,35 +356,86 @@ export async function sfx(name: Sfx, volume = 1, delay = 0) {
   src.start(c.currentTime + delay);
 }
 
-export function stopVoice() {
-  try {
-    voiceSource?.stop();
-  } catch {
-    /* 이미 끝남 */
-  }
-  voiceSource = null;
-}
 
-/** 안내 음성(하나씩). 새 대사가 오면 앞 대사를 끊는다. 튼 길이(초)를 돌려준다(못 틀면 0) */
-export async function voice(name: Voice, delay = 0.15): Promise<number> {
-  if (!soundOn() || !voiceOn() || pageHidden) return 0;
+/**
+ * 안내 음성은 한 번에 하나, 겹치지 않게 줄을 세운다.
+ * - prio 0(장터 외침): 다른 음성이 나오는 중이면 그냥 건너뛴다
+ * - prio 1(안내): 앞 음성이 끝난 뒤 이어서
+ * - prio 2(귀인·측근 장면): 장터 외침은 살짝 줄여 끊고, 안내는 끝까지 기다린다
+ */
+export type VoicePrio = 0 | 1 | 2;
+interface Spoken {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  prio: VoicePrio;
+  end: number;
+}
+/** 틀고 있거나 줄 선 음성들 */
+let spoken: Spoken[] = [];
+const VOICE_GAP = 0.18;
+
+/** 대사를 틀고 {길이, 시작까지 기다린 초}를 돌려준다(못 틀면 길이 0) */
+export async function speak(name: Voice, delay = 0.15, prio: VoicePrio = 1): Promise<{ secs: number; wait: number }> {
+  const none = { secs: 0, wait: 0 };
+  if (!soundOn() || !voiceOn() || pageHidden) return none;
   const c = context();
-  if (!c || !master) return 0;
+  if (!c || !master) return none;
   wake(c);
   const buf = await load(`${BASE}voice/${name}.mp3`);
-  if (!buf) return 0;
-  stopVoice();
+  if (!buf) return none;
+  const now = c.currentTime;
+  spoken = spoken.filter((v) => v.end > now);
+  if (spoken.length && prio === 0) return none;
+  // 장터 외침은 귀한 대사에 자리를 내준다
+  if (prio > 0) {
+    spoken.filter((v) => v.prio === 0).forEach((v) => fade(v, 0.12));
+    spoken = spoken.filter((v) => v.prio > 0);
+  }
+  const after = spoken.reduce((t, v) => Math.max(t, v.end + VOICE_GAP), 0);
+  const at = Math.max(now + delay, after);
   const src = c.createBufferSource();
-  const g = c.createGain();
-  g.gain.value = 1;
+  const gain = c.createGain();
+  gain.gain.value = 1;
   src.buffer = buf;
-  src.connect(g).connect(master);
-  src.start(c.currentTime + delay);
-  voiceSource = src;
-  duckUntil = performance.now() + (buf.duration + delay) * 1000;
-  duckBgm(buf.duration + delay);
+  src.connect(gain).connect(master);
+  src.start(at);
+  const item: Spoken = { src, gain, prio, end: at + buf.duration };
+  spoken.push(item);
+  const wait = at - now;
+  duckUntil = performance.now() + (buf.duration + wait) * 1000;
+  duckBgm(buf.duration + wait);
   src.onended = () => {
-    if (voiceSource === src) voiceSource = null;
+    spoken = spoken.filter((v) => v !== item);
   };
-  return buf.duration;
+  return { secs: buf.duration, wait };
 }
+
+/** 안내 음성. 튼 길이(초)를 돌려준다(못 틀면 0) */
+export async function voice(name: Voice, delay = 0.15, prio: VoicePrio = 1): Promise<number> {
+  return (await speak(name, delay, prio)).secs;
+}
+
+/** 짧게 줄이며 끊는다 (뚝 끊기는 소리 없이) */
+function fade(v: Spoken, secs: number) {
+  const c = context();
+  if (!c) return;
+  try {
+    v.gain.gain.setValueAtTime(v.gain.gain.value, c.currentTime);
+    v.gain.gain.linearRampToValueAtTime(0, c.currentTime + secs);
+    v.src.stop(c.currentTime + secs + 0.02);
+  } catch {
+    /* 아직 시작 전이거나 이미 끝남 */
+    try {
+      v.src.stop();
+    } catch {
+      /* 끝남 */
+    }
+  }
+}
+
+/** 나오는 음성·줄 선 음성을 모두 거둔다 */
+export function stopVoice() {
+  spoken.forEach((v) => fade(v, 0.08));
+  spoken = [];
+}
+

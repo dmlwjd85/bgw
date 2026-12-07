@@ -1,5 +1,5 @@
 import { NOBLE_LORE, NOBLE_NAMES, nobleFull, nobleIndex } from '../art';
-import { sfx, sting, stopSting, stopVoice, voice, type Voice } from '../audio';
+import { sfx, speak, sting, stopSting, stopVoice, voice, type Voice } from '../audio';
 import { court } from '../game/daehaengsu';
 
 const BASE = import.meta.env.BASE_URL ?? '/';
@@ -92,6 +92,11 @@ export function courtScene(id: string, owner: string, mine: boolean, fame: numbe
     mine,
   });
   if (!playing) next();
+}
+
+/** 귀인·측근 장면이 나오는 중인지 (그동안 AI 차례를 멈춘다) */
+export function scenePlaying(): boolean {
+  return playing || queue.length > 0;
 }
 
 /** 판을 나가면 남은 장면을 치운다 */
@@ -198,11 +203,14 @@ function show(scene: Shot) {
   void sfx('noble', 0.6);
   void sting('noble');
   // 낙관이 찍히고 초상이 들어온 뒤 대사
-  if (court) void voice('dh-line', 0.1);
+  if (court) void voice('dh-line', 0.1, 2);
   const lineAt = reduce ? 0 : court ? 2300 : 1300;
   setTimeout(async () => {
     if (done) return;
-    const secs = await voice(scene.voice, 0);
+    // 앞 대사가 끝날 때까지 기다렸다면 그만큼 늦게 글자를 친다 (소리와 글자를 맞춘다)
+    const { secs, wait } = await speak(scene.voice, 0, 2);
+    if (wait > 0.05) await new Promise((r) => setTimeout(r, wait * 1000));
+    if (done) return;
     const span = (secs || Math.max(2.6, lore.line.length * 0.09)) * 1000;
     if (reduce) lineEl.textContent = text;
     else {

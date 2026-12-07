@@ -33,6 +33,14 @@ export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
+/** 화면이 장면(귀인 등장 등)을 보여 주는 동안 AI 차례를 멈추게 하는 고리 */
+let holdTurns: () => boolean = () => false;
+export function setTurnHold(fn: () => boolean) {
+  holdTurns = fn;
+}
+/** 장면이 끝난 뒤 숨 돌릴 틈(ms) */
+const AFTER_HOLD_MS = 900;
+
 /** 판을 쥐고 규칙대로 바꾸고, AI 차례면 알아서 둔다. 혼자 대전과 방장 기기가 같이 쓴다. */
 export class Referee {
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -73,10 +81,20 @@ export class Referee {
     if (s.phase === 'over' || !s.players[s.turn].bot) return;
     // 버리기·귀족 고르기는 짧게, 본 행동은 사람이 따라볼 수 있게 천천히
     const wait = s.phase === 'play' ? pickDelay(this.delay) : 600;
-    this.timer = setTimeout(() => {
+    const fire = () => {
       this.timer = null;
+      // 귀인 등장 장면이 나오는 동안은 기다렸다가, 끝나면 잠깐 쉬고 둔다
+      if (holdTurns()) {
+        const waitOut = () => {
+          if (holdTurns()) this.timer = setTimeout(waitOut, 250);
+          else this.timer = setTimeout(fire, AFTER_HOLD_MS);
+        };
+        this.timer = setTimeout(waitOut, 250);
+        return;
+      }
       this.apply(this.state.turn, botAction(this.state));
-    }, wait);
+    };
+    this.timer = setTimeout(fire, wait);
   }
 }
 
