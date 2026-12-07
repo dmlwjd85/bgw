@@ -12,6 +12,7 @@ import { THEME } from '../theme';
 import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, sfx, soundOn, unlockAudio, voice, voiceOn, watchPageVisibility, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
+import { dhsHelp } from './dhsView';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
 import { clearScenes, courtScene, nobleScene } from './cutscene';
 import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY, TUTORIAL_SEED } from './tutorial';
@@ -126,7 +127,7 @@ export function boot(root: HTMLElement) {
           <button class="btn ghost" data-act="voice">말소리 ${voiceOn() ? '켬' : '끔'}</button>
         </div>
       </div>
-      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${helpHtml(savedGoal())}</div>` : ''}
+      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : ''}
     </div>`;
   }
 
@@ -739,4 +740,7 @@ export function boot(root: HTMLElement) {
   if (params.has('scene') && sceneN >= 0 && sceneN <= 9) {
     nobleScene({ noble: sceneN < 5 ? `n-pair-${sceneN}` : `n-trio-${sceneN - 5}`, owner: '토리', mine: true });
   }
+  // 미리 보기: ?court=jwa 로 측근 줄대기 장면만 띄워 본다 (대행수)
+  const courtId = params.get('court');
+  if (courtId) courtScene(courtId, '토리', true, 3);
 }
