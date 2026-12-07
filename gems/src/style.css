@@ -1765,6 +1765,46 @@ button:focus-visible {
   letter-spacing: 0.14em;
   animation: ns-rise 0.5s 1.05s both;
 }
+.ns-visit {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 8px 16px 8px 10px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: rgb(10 8 10 / 0.72);
+  font-family: var(--serif);
+  animation: ns-rise 0.5s 1.15s both;
+}
+.ns-visit-label {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ju);
+  color: #fff3e6;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.ns-from {
+  color: var(--gold-hi);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.ns-arrow {
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+.ns-to {
+  color: #fff6dc;
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+.ns.mine .ns-visit {
+  border-width: 2px;
+  background: rgb(60 44 16 / 0.8);
+  box-shadow: 0 0 18px rgb(236 211 152 / 0.45);
+}
 .ns-owner {
   margin: 8px 0 0;
   font-size: 0.84rem;
@@ -1965,4 +2005,176 @@ button:focus-visible {
 @keyframes think {
   0%, 60%, 100% { opacity: 0.2; }
   30% { opacity: 1; }
+}
+
+
+/* ---------- 버리기 창 내리기 ---------- */
+.sheet .btn.peek {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  border-color: var(--gold);
+  color: var(--gold-hi);
+}
+.sheet .btn.peek small {
+  font-size: 0.7rem;
+  color: var(--dim);
+}
+.discard-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #2c1612, #1d0e0c);
+  border-top: 2px solid var(--ju);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.55);
+}
+.db-text {
+  flex: 1;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.db-text b {
+  color: var(--gold-hi);
+  font-family: var(--serif);
+  font-size: 1rem;
+}
+.db-text small {
+  display: block;
+  color: var(--dim);
+  font-size: 0.72rem;
+}
+.db-open {
+  flex: none;
+  min-height: 46px;
+  padding: 8px 16px;
+  font-weight: 700;
+  animation: db-pulse 1.4s ease-in-out infinite;
+}
+@keyframes db-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(236 211 152 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgb(236 211 152 / 0);
+  }
+}
+.game.discard-away {
+  padding-bottom: 84px;
+}
+.game.discard-away .sheet {
+  bottom: 70px;
+  max-height: calc(88dvh - 70px);
+}
+
+/* ---------- 귀인 표시: 내 귀인 / 방문한 귀인 ---------- */
+.me-nobles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 5px 8px;
+  border: 1px dashed var(--hair);
+  border-radius: 3px;
+  min-height: 34px;
+}
+.me-nobles.has {
+  border: 1px solid var(--gold);
+  background: linear-gradient(90deg, rgb(201 165 92 / 0.2), rgb(201 165 92 / 0.06));
+}
+.mn-label {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: #201608;
+  background: var(--gold-hi);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.me-nobles:not(.has) .mn-label {
+  background: transparent;
+  color: var(--dim);
+  border: 1px solid var(--hair);
+}
+.mn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.mn .medal {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--art) center / cover;
+  box-shadow: 0 0 0 1.5px var(--gold-hi), 0 0 8px rgb(236 211 152 / 0.6);
+}
+.mn b {
+  font-family: var(--serif);
+  color: var(--gold-hi);
+  font-size: 0.92rem;
+}
+.mn small {
+  color: var(--ivory2);
+  font-size: 0.7rem;
+}
+.pc-nobles {
+  display: flex;
+  gap: 3px;
+}
+.pc-nobles i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--art) center / cover;
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.pchip.me .pc-nobles i {
+  box-shadow: 0 0 0 1.5px var(--gold-hi), 0 0 5px rgb(236 211 152 / 0.7);
+}
+.noble.visited .medal {
+  filter: grayscale(0.6) brightness(0.7);
+  box-shadow: 0 0 0 1.5px var(--dim), 0 0 0 4px var(--lacquer), 0 3px 8px rgb(0 0 0 / 0.6);
+}
+.noble.visited .pts {
+  background: var(--dim);
+}
+.owner-tag {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--dim);
+  background: var(--lacquer3);
+  color: var(--ivory2);
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.noble.visited.mine .medal {
+  filter: none;
+  box-shadow: 0 0 0 2px var(--gold-hi), 0 0 0 4px var(--lacquer), 0 0 12px 3px rgb(236 211 152 / 0.65);
+}
+.noble.visited.mine .pts {
+  background: var(--gold-hi);
+}
+.noble.visited.mine .owner-tag {
+  border-color: var(--gold-hi);
+  background: var(--gold-hi);
+  color: #201608;
+}
+
+.game.tv .owner-tag {
+  font-size: 0.95rem;
+  padding: 2px 10px;
+}
+.game.tv .mn b,
+.game.tv .mn-label {
+  font-size: 1.05rem;
 }

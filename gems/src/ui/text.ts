@@ -8,6 +8,11 @@ function josaIGa(word: string): string {
   return code >= 0 && code % 28 ? '이' : '가';
 }
 
+function josaEulReul(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code % 28 ? '을' : '를';
+}
+
 export function cardLabel(id: string): string {
   const c = card(id);
   const pts = c.points ? ` ${c.points}점` : '';
@@ -28,7 +33,7 @@ export function logText(state: GameState, entry: LogEntry): string {
     case 'discard':
       return `${who}: ${THEME.token} ${entry.gems.length}개 내려놓음`;
     case 'noble':
-      return `${who}: ${nobleName(entry.noble)}${josaIGa(nobleName(entry.noble))} 찾아옴 (명성 +${noble(entry.noble).points})`;
+      return `귀인 ${nobleName(entry.noble)}${josaIGa(nobleName(entry.noble))} ${who}${josaEulReul(who)} 방문 (명성 +${noble(entry.noble).points})`;
     case 'pass':
       return `${who}: 할 수 있는 게 없어 넘김`;
     case 'last':
