@@ -176,7 +176,7 @@ function bankHtml(state: GameState, ui: Ui, myTurn: boolean): string {
 function takeBar(state: GameState, me: number, ui: Ui): string {
   if (!ui.picks.length) {
     if (dhs()) {
-      return `<div class="takebar dhs"><span class="hint">물산을 고르거나, 가게·측근을 눌러 보세요</span><button class="btn" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
+      return `<div class="takebar dhs"><span class="hint">물산을 고르거나, 가게·측근을 눌러 보세요</span><button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
     }
     return `<p class="hint">물산을 눌러 고르거나, 가게를 눌러 들이거나 찜하기</p>`;
   }
@@ -453,7 +453,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
   CUR = state;
   const myTurn = me !== null && state.turn === me && state.phase === 'play';
   const chips = state.players.map((_, seat) => playerChip(state, seat, me)).join('');
-  const nobles = dhs() ? courtsHtml(state, me) : boardNobles(state, me);
+  const nobles = dhs() ? courtsHtml(state, me, focus.courts) : boardNobles(state, me);
   const log = state.log
     .slice(-3)
     .reverse()
@@ -476,11 +476,11 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
     </header>
     <div class="players${lit(focus.players)}">${chips}</div>
     <main class="board">
-      ${dhs() ? `<div class="dhs-top">${fairHtml(state, me)}<div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
+      ${dhs() ? `<div class="dhs-top">${fairHtml(state, me, focus.fair)}<div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
       <div class="market">${marketHtml(state, me, ui)}</div>
     </main>
     <aside class="side">
-      ${dhs() ? `<div class="dhs-side">${fairHtml(state, me)}<div class="nobles courts">${nobles}</div></div>` : ''}
+      ${dhs() ? `<div class="dhs-side">${fairHtml(state, me, focus.fair)}<div class="nobles courts">${nobles}</div></div>` : ''}
       ${bankHtml(state, ui, myTurn)}
       ${me !== null ? myPanel(state, me, ui) : ''}
       <ul class="log">${log}</ul>

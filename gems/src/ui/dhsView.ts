@@ -64,7 +64,7 @@ function slotsHtml(state: GameState, id: string, me: number | null): string {
 }
 
 /** 판 위 측근 줄 */
-export function courtsHtml(state: GameState, me: number | null): string {
+export function courtsHtml(state: GameState, me: number | null, lit: string[] = []): string {
   return (state.courts ?? [])
     .map((row) => {
       const c = court(row.id);
@@ -72,7 +72,7 @@ export function courtsHtml(state: GameState, me: number | null): string {
       const met = p ? courtMet(p, row.id) : false;
       const ready = me !== null && !canLine(state, me, row.id);
       const full = row.slots.length >= 3;
-      return `<button class="court${ready ? ' ready' : ''}${full ? ' full' : ''}" data-court="${row.id}" aria-label="${esc(c.title)}: ${esc(needText(c.need, gemName))}, 바칠 것 ${esc(payText(c.pay, gemName))}">
+      return `<button class="court${ready ? ' ready' : ''}${full ? ' full' : ''}${lit.includes(row.id) ? ' coach-lit' : ''}" data-court="${row.id}" aria-label="${esc(c.title)}: ${esc(needText(c.need, gemName))}, 바칠 것 ${esc(payText(c.pay, gemName))}">
         <span class="medal" style="--art:url('${courtArt(row.id)}')"></span>
         <b class="ct-title">${esc(c.title)}</b>
         <span class="ct-need${met ? ' met' : ''}">${esc(needText(c.need, gemName))}</span>
@@ -84,7 +84,7 @@ export function courtsHtml(state: GameState, me: number | null): string {
 }
 
 /** 장날 띠: 오늘 장날 · 다음 소문 · 시세판 */
-export function fairHtml(state: GameState, me: number | null): string {
+export function fairHtml(state: GameState, me: number | null, lit = false): string {
   const ev = state.event ?? null;
   const art = ev ? rumorArt(ev) : '';
   const now = ev
@@ -103,7 +103,7 @@ export function fairHtml(state: GameState, me: number | null): string {
       return `<span class="price g${c} ${cls}" aria-label="${gemName(c)} 시세 ${sign}"><i style="--coin:url('${BASE}art/coin-${c}.webp')"></i><b>${sign}</b></span>`;
     })
     .join('');
-  return `<div class="fair">${now}${next}<div class="prices" aria-label="오늘 시세: 가게 값이 이만큼 오르내려요">${prices}</div></div>`;
+  return `<div class="fair${lit ? ' coach-lit' : ''}">${now}${next}<div class="prices" aria-label="오늘 시세: 가게 값이 이만큼 오르내려요">${prices}</div></div>`;
 }
 
 /** 지방 꼬리표 */

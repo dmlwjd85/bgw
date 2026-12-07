@@ -15,7 +15,12 @@ import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp } from './dhsView';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
 import { clearScenes, courtScene, nobleScene } from './cutscene';
-import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY, TUTORIAL_SEED } from './tutorial';
+import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY as GS_DONE_KEY, TUTORIAL_SEED as GS_SEED } from './tutorial';
+import { DhsCoach, DHS_TUTORIAL_DONE_KEY, DHS_TUTORIAL_SEED } from './dhsTutorial';
+
+/** 거상·대행수 튜토리얼 열쇠 (판마다 따로) */
+const tutorialKey = () => (isDhsApp() ? DHS_TUTORIAL_DONE_KEY : GS_DONE_KEY);
+const tutorialSeed = () => (isDhsApp() ? DHS_TUTORIAL_SEED : GS_SEED);
 
 const NAME_KEY = 'gems-name';
 const BOTS_KEY = 'gems-bots';
@@ -85,7 +90,7 @@ export function boot(root: HTMLElement) {
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let audioReady = false;
   let qr = { code: '', src: '' };
-  let coach: Coach | null = null;
+  let coach: Coach | DhsCoach | null = null;
   const params = new URLSearchParams(location.search);
   let joinCode = params.get('join') ?? '';
   if (joinCode) screen = 'join';
@@ -114,7 +119,7 @@ export function boot(root: HTMLElement) {
         <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
         <div class="field"><span>목표 명성 · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         <button class="btn go big" data-act="solo">AI와 시작</button>
-        ${isDhsApp() ? '' : `<button class="btn${load(TUTORIAL_DONE_KEY, '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>`}
+        <button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>
         <div class="split"><span>여럿이 하기</span></div>
         <div class="two">
           <button class="btn" data-act="host-phones">방 만들기<small>각자 폰으로</small></button>
@@ -399,8 +404,8 @@ export function boot(root: HTMLElement) {
     const bots = tutorial ? 1 : Math.min(3, Math.max(1, Number(load(BOTS_KEY, '2'))));
     const level: BotLevel = tutorial ? 1 : savedLevel();
     const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true, level }))];
-    coach = tutorial ? new Coach() : null;
-    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, TUTORIAL_SEED, undefined, false) : new SoloTable(seats, undefined, undefined, savedGoal());
+    coach = tutorial ? (isDhsApp() ? new DhsCoach() : new Coach()) : null;
+    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, tutorialSeed(), undefined, false) : new SoloTable(seats, undefined, undefined, savedGoal());
     table = solo;
     ui = emptyUi();
     prevMarket = solo.state().market.flat().filter((id): id is string => !!id);
@@ -426,7 +431,7 @@ export function boot(root: HTMLElement) {
 
   function endTutorial() {
     coach = null;
-    save(TUTORIAL_DONE_KEY, '1');
+    save(tutorialKey(), '1');
   }
 
   function send(action: Action) {

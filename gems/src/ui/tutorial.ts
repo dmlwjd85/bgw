@@ -14,6 +14,10 @@ export interface CoachFocus {
   nobles?: boolean;
   me?: boolean;
   players?: boolean;
+  /** 대행수: 장날 띠 · 측근 · 팔기 단추 */
+  fair?: boolean;
+  courts?: string[];
+  sell?: boolean;
 }
 
 export interface CoachView {
