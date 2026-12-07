@@ -18,10 +18,12 @@ export interface Ui {
   flash: string[];
   /** 막힌 까닭 팝업 */
   why: Why | null;
+  /** 버리기 창을 잠깐 내려 시장을 보는 중 (버리기는 그대로 해야 한다) */
+  discardAway: boolean;
 }
 
 export function emptyUi(): Ui {
-  return { picks: [], sheet: null, discard: [], error: '', flash: [], why: null };
+  return { picks: [], sheet: null, discard: [], error: '', flash: [], why: null, discardAway: false };
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
@@ -86,6 +88,36 @@ function nobleHtml(id: string, state: GameState, me: number | null): string {
   return `<div class="noble" aria-label="${nobleName(id)} ${n.points}점"><span class="medal"${art ? ` style="--art:url('${art}')"` : ''}></span><b class="pts">${n.points}</b><span class="needs">${reqs}</span></div>`;
 }
 
+/** 이미 누군가를 찾아간 귀인: 판 위에 그 자리를 남기고 누구에게 갔는지 이름표를 단다 */
+function visitedNobleHtml(id: string, seat: number, state: GameState, me: number | null): string {
+  const n = noble(id);
+  const mine = seat === me;
+  const owner = esc(state.players[seat]?.name ?? '?');
+  const art = nobleArt(id);
+  return `<div class="noble visited${mine ? ' mine' : ''}" aria-label="${nobleName(id)} ${mine ? '내 상단에 방문함' : `${owner}의 상단에 방문함`}"><span class="medal"${art ? ` style="--art:url('${art}')"` : ''}></span><b class="pts">${n.points}</b><span class="owner-tag">${mine ? '내 귀인' : `→ ${owner}`}</span></div>`;
+}
+
+/** 판 위 귀인 줄: 기다리는 귀인 먼저, 이미 방문한 귀인은 주인 이름표와 함께 */
+function boardNobles(state: GameState, me: number | null): string {
+  const waiting = state.nobles.map((id) => nobleHtml(id, state, me));
+  const visited = state.players.flatMap((p, seat) => p.nobles.map((id) => visitedNobleHtml(id, seat, state, me)));
+  return [...waiting, ...visited].join('');
+}
+
+/** 내 귀인 줄: 내가 영입한 귀인을 이름과 함께 금빛으로 */
+function myNobles(state: GameState, me: number): string {
+  const p = state.players[me];
+  const list = p.nobles.length
+    ? p.nobles
+        .map((id) => {
+          const art = nobleArt(id);
+          return `<span class="mn"><span class="medal"${art ? ` style="--art:url('${art}')"` : ''}></span><b>${nobleName(id)}</b><small>+${noble(id).points}</small></span>`;
+        })
+        .join('')
+    : `<span class="empty">아직 없어요 · 할인이 조건에 닿으면 찾아와요</span>`;
+  return `<div class="me-nobles${p.nobles.length ? ' has' : ''}"><span class="mn-label">내 귀인</span>${list}</div>`;
+}
+
 function playerChip(state: GameState, seat: number, me: number | null): string {
   const p = state.players[seat];
   const b = bonuses(p);
@@ -98,6 +130,7 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
     <span class="pc-pts">${points(p)}<small>점</small></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
     <span class="pc-meta">${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}</span>
+    ${p.nobles.length ? `<span class="pc-nobles" aria-label="${p.nobles.map(nobleName).join(', ')}">${p.nobles.map((id) => `<i style="--art:url('${nobleArt(id)}')" title="${nobleName(id)}"></i>`).join('')}</span>` : ''}
   </button>`;
 }
 
@@ -136,6 +169,7 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
   return `<section class="me-panel${lit(focus.me)}">
     <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span><span class="me-count">${THEME.token} ${tokenCount(p)}/10</span></div>
     <div class="me-gems">${row}<span class="mine g5">${coinStack(GOLD, p.tokens[GOLD])}<b class="nob"></b></span></div>
+    ${myNobles(state, me)}
     <div class="me-reserved">${reserved}</div>
     ${myTurn ? takeBar(state, me, ui) : ''}
   </section>`;
@@ -251,7 +285,17 @@ function discardHtml(state: GameState, me: number, ui: Ui): string {
     <div class="sheet-btns">
       <button class="btn ghost" data-act="discard-reset">다시</button>
       <button class="btn go" data-act="discard"${off(ui.discard.length !== need)}>내려놓기</button>
-    </div></div>`;
+    </div>
+    <button class="btn peek" data-act="discard-away">▼ 창을 내리고 시장 보기<small>내려놓기는 나중에 다시 해요</small></button></div>`;
+}
+
+/** 창을 내려 둔 동안 화면 아래에 계속 떠 있는 '다시 펴기' 띠. 버리기를 건너뛸 수는 없다. */
+function discardBarHtml(state: GameState, me: number, ui: Ui): string {
+  const need = overflow(state, me);
+  return `<div class="discard-bar" role="region" aria-label="버리기 남음">
+    <span class="db-text"><b>${THEME.token} ${need}개</b>를 아직 내려놓아야 해요<small>(${ui.discard.length}/${need} 골랐어요)</small></span>
+    <button class="btn go db-open" data-act="discard-back">▲ 버리기 창 펴기</button>
+  </div>`;
 }
 
 function nobleChoiceHtml(state: GameState): string {
@@ -325,7 +369,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
   focus = opts.coach?.focus ?? {};
   const myTurn = me !== null && state.turn === me && state.phase === 'play';
   const chips = state.players.map((_, seat) => playerChip(state, seat, me)).join('');
-  const nobles = state.nobles.map((id) => nobleHtml(id, state, me)).join('');
+  const nobles = boardNobles(state, me);
   const log = state.log
     .slice(-3)
     .reverse()
@@ -333,10 +377,11 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
     .join('');
   let modal = '';
   if (state.phase === 'over') modal = overHtml(state, me, opts);
-  else if (me !== null && state.turn === me && state.phase === 'discard') modal = discardHtml(state, me, ui);
-  else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);
+  else if (me !== null && state.turn === me && state.phase === 'discard') {
+    modal = ui.discardAway ? sheetHtml(state, me, ui) + discardBarHtml(state, me, ui) : discardHtml(state, me, ui);
+  } else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);
   else modal = sheetHtml(state, me, ui);
-  return `<div class="game${me === null ? ' tv' : ''}${opts.coach ? ' coached' : ''}">
+  return `<div class="game${me === null ? ' tv' : ''}${opts.coach ? ' coached' : ''}${ui.discardAway && state.phase === 'discard' ? ' discard-away' : ''}">
     <header class="topbar">
       <button class="icon-btn leave-btn" data-act="leave" aria-label="나가기"><span aria-hidden="true">✕</span><b>나가기</b></button>
       ${turnBanner(state, me)}

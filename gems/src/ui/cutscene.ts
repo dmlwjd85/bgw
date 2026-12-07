@@ -86,7 +86,12 @@ function show(scene: Scene) {
       <p class="ns-herald">귀인 납시오</p>
       <div class="ns-namerow"><h2 class="ns-name">${esc(name)}</h2><span class="ns-seal" aria-hidden="true">${lore.seal}</span></div>
       <p class="ns-title">${esc(lore.title)}</p>
-      <p class="ns-owner">${scene.mine ? '내 상단' : `${esc(scene.owner)}의 상단`}에 찾아왔습니다 <b>명성 +3</b></p>
+      <div class="ns-visit" aria-label="${esc(name)}이(가) ${scene.mine ? '나' : esc(scene.owner)}를 방문">
+        <span class="ns-visit-label">방문</span>
+        <span class="ns-from">${esc(name)}</span><span class="ns-arrow" aria-hidden="true">▶</span>
+        <span class="ns-to">${scene.mine ? '나의 상단' : `${esc(scene.owner)}의 상단`}</span>
+      </div>
+      <p class="ns-owner">${scene.mine ? '내가 영입한 귀인이에요' : `${esc(scene.owner)}에게 찾아왔어요`} <b>명성 +3</b></p>
     </div>
     <div class="ns-line"><p></p></div>
     <p class="ns-skip">눌러서 넘기기</p>`;

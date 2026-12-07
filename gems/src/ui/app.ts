@@ -314,7 +314,10 @@ export function boot(root: HTMLElement) {
     ui.flash = prevMarket.length ? now.filter((id) => !prevMarket.includes(id)) : [];
     prevMarket = now;
     if (table && state.turn !== table.me) ui.picks = [];
-    if (state.phase !== 'discard') ui.discard = [];
+    if (state.phase !== 'discard') {
+      ui.discard = [];
+      ui.discardAway = false;
+    }
     render();
   }
 
@@ -408,6 +411,7 @@ export function boot(root: HTMLElement) {
     ui.picks = [];
     ui.sheet = null;
     ui.discard = [];
+    ui.discardAway = false;
     render();
   }
 
@@ -581,6 +585,15 @@ export function boot(root: HTMLElement) {
         return send({ type: 'reserve', tier: Number(d.tier) as Tier });
       case 'discard':
         return send({ type: 'discard', gems: ui.discard });
+      case 'discard-away':
+        // 시장을 보려고 창만 내린다. 단계는 그대로라 버리기를 건너뛸 수 없다.
+        ui.discardAway = true;
+        ui.sheet = null;
+        return render();
+      case 'discard-back':
+        ui.discardAway = false;
+        ui.sheet = null;
+        return render();
       case 'discard-reset':
         ui.discard = [];
         return render();
