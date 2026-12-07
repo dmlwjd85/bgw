@@ -2511,3 +2511,297 @@ button:focus-visible {
   background: #1b1626;
   border-top: 1px solid var(--gold);
 }
+
+/* ================= 조선 대행수 ================= */
+/* 측근 줄: 가로로 넘겨 보는 초상 패 */
+.nobles.courts {
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 2px 2px;
+  gap: 6px;
+  scroll-snap-type: x proximity;
+}
+.nobles.courts::-webkit-scrollbar {
+  display: none;
+}
+.court {
+  flex: 0 0 auto;
+  width: max(84px, calc(var(--cw) * 1.08));
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--hair);
+  background: linear-gradient(170deg, #241f27, #121013);
+  color: var(--text);
+  font: inherit;
+  scroll-snap-align: start;
+  cursor: pointer;
+  position: relative;
+}
+.court .medal {
+  width: 46px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--art) center 20% / cover;
+  box-shadow: 0 0 0 1.5px var(--gold), 0 0 0 3.5px var(--lacquer), 0 0 0 4.5px var(--gold-lo);
+}
+.court .ct-title {
+  font-family: var(--serif);
+  font-size: 0.78rem;
+  color: var(--gold-hi);
+  letter-spacing: 0.02em;
+}
+.court .ct-need,
+.court .ct-pay {
+  font-size: 0.58rem;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--dim);
+}
+.court .ct-need {
+  color: var(--ivory2);
+}
+.court .ct-need.met {
+  color: #9fe0a8;
+}
+.court .ct-need.met::before {
+  content: '✓ ';
+}
+.court .ct-slots {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+}
+.slot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+.slot.open {
+  color: var(--gold-hi);
+  box-shadow: inset 0 0 0 1px var(--gold-lo);
+}
+.slot.taken {
+  background: var(--lacquer3);
+  color: var(--ivory);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.slot.taken.me {
+  background: var(--ju);
+  color: #fff;
+}
+.court.ready {
+  border-color: var(--gold-hi);
+  box-shadow: 0 0 0 1px var(--gold-hi), 0 0 14px rgb(236 211 152 / 0.35);
+}
+.court.ready::after {
+  content: '줄댈 수 있어요';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.54rem;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #201608;
+  background: var(--gold-hi);
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+.court.full {
+  opacity: 0.55;
+}
+
+/* 장날 띠: 오늘 장날 · 다음 소문 · 시세 */
+.fair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-areas: 'now next' 'prices prices';
+  gap: 4px 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--hair);
+  background: linear-gradient(90deg, rgb(168 50 43 / 0.18), rgb(17 16 19 / 0.4) 60%);
+}
+.jd {
+  min-width: 0;
+}
+.jd.now {
+  grid-area: now;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.jd-art {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 3px;
+  background: var(--art, linear-gradient(150deg, #3b3222, #1a1612)) center / cover;
+  box-shadow: 0 0 0 1px var(--gold-lo);
+}
+.jd-txt,
+.jd.next {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.jd small {
+  font-size: 0.58rem;
+  color: var(--dim);
+}
+.jd b {
+  font-family: var(--serif);
+  font-size: 0.84rem;
+  color: var(--gold-hi);
+}
+.jd em {
+  font-style: normal;
+  font-size: 0.62rem;
+  color: var(--ivory2);
+}
+.jd.next {
+  grid-area: next;
+  align-content: center;
+  border-left: 1px solid var(--hair);
+  padding-left: 8px;
+}
+.jd.next b {
+  font-size: 0.74rem;
+  color: var(--ivory);
+}
+.prices {
+  grid-area: prices;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.price {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.62rem;
+  color: var(--dim);
+}
+.price i {
+  width: 16px;
+  height: 16px;
+  background: var(--coin) center / contain no-repeat;
+}
+.price.up b {
+  color: #ff8a7a;
+}
+.price.down b {
+  color: #8fd6a0;
+}
+
+/* 지방 꼬리표 · 현판 */
+.prov {
+  display: inline-block;
+  font-size: 0.56rem;
+  font-weight: 800;
+  padding: 0 4px;
+  margin-right: 3px;
+  border-radius: 2px;
+  background: var(--c, var(--gold-lo));
+  color: var(--ink, #fff);
+  vertical-align: 1px;
+}
+.cd-sp {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  font-family: var(--serif);
+  font-size: calc(var(--cw) * 0.11);
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #1b130b;
+  color: var(--gold-hi);
+  box-shadow: 0 0 0 1px var(--gold);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.me-sp {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.me-sp .sp {
+  font-size: 0.62rem;
+  padding: 2px 6px;
+  border-radius: 10px;
+  color: var(--ivory2);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.me-sp .sp b {
+  color: var(--gold-hi);
+  font-family: var(--serif);
+}
+.me-sp .prov-sp {
+  background: var(--c);
+  color: var(--ink);
+  box-shadow: none;
+  font-weight: 700;
+}
+.me-sp .pt {
+  color: var(--gold-hi);
+}
+.me-tag em.warn {
+  color: #ff8a7a;
+}
+.takebar.dhs {
+  justify-content: space-between;
+}
+.takebar.dhs .hint {
+  margin: 0;
+}
+.court-hero {
+  display: grid;
+  justify-items: center;
+}
+.court-hero img {
+  width: min(46vw, 180px);
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--gold), 0 8px 24px rgb(0 0 0 / 0.6);
+}
+.btn small {
+  display: block;
+}
+
+/* 세로: 판 위에 장날·측근 / 가로: 오른쪽 칸 위에 */
+.dhs-top,
+.dhs-side {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.nobles.courts {
+  min-height: max-content;
+}
+.dhs-side {
+  display: none;
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .dhs-top {
+    display: none;
+  }
+  .dhs-side {
+    display: grid;
+    margin-bottom: 6px;
+  }
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { games, hubRows } from './games.js';
 
 test('허브는 배열 순서를 따르고 준비 중은 맨 아래에 남는다', () => {
-  assert.deepEqual(hubRows().map((row) => row.id), ['mafia', 'rr', 'gems', 'classic', 'soon']);
+  assert.deepEqual(hubRows().map((row) => row.id), ['mafia', 'rr', 'gems', 'dhs', 'classic', 'soon']);
   for (const game of games) {
     if (game.href.startsWith('#')) continue;
     assert.equal(game.href.startsWith('./'), true);
@@ -17,6 +17,7 @@ test('허브는 배열 순서를 따르고 준비 중은 맨 아래에 남는다
     'mafia',
     'rr',
     'gems',
+    'dhs',
     'classic',
     'omok',
     'soon'

@@ -2,6 +2,7 @@ import { card, noble } from '../game/cards';
 import type { GameState, LogEntry } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { nobleName } from '../art';
+import { court, rumor, RUMOR_INFO } from '../game/daehaengsu';
 
 function josaIGa(word: string): string {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
@@ -28,8 +29,20 @@ export function logText(state: GameState, entry: LogEntry): string {
     }
     case 'reserve':
       return `${who}: ${entry.card ? cardLabel(entry.card) : `${THEME.tierNames[entry.tier - 1]} 더미 맨 위`} ${THEME.reserveWord}${entry.gold ? ` (+${THEME.gold})` : ''}`;
-    case 'buy':
-      return `${who}: ${cardLabel(entry.card)} ${THEME.buyWord}`;
+    case 'buy': {
+      const friend = entry.partner !== undefined ? state.players[entry.partner]?.name : null;
+      return `${who}: ${cardLabel(entry.card)} ${THEME.buyWord}${friend ? ` (동업 · ${friend} 명성 +1)` : ''}`;
+    }
+    case 'sell':
+      return `${who}: ${entry.gems.map(gemName).join('·')} 팔아 ${THEME.gold} 1개`;
+    case 'line':
+      return `${who}: ${court(entry.court).title}에게 줄대기 (명성 +${entry.fame})`;
+    case 'event': {
+      const r = rumor(entry.card);
+      return `장날 · ${RUMOR_INFO[r.kind].name}: ${RUMOR_INFO[r.kind].text(gemName(r.color))}`;
+    }
+    case 'tax':
+      return `${who}: 관아 세금으로 ${THEME.token} ${entry.gems.length}개`;
     case 'discard':
       return `${who}: ${THEME.token} ${entry.gems.length}개 내려놓음`;
     case 'noble':
@@ -37,6 +50,8 @@ export function logText(state: GameState, entry: LogEntry): string {
     case 'pass':
       return `${who}: 할 수 있는 게 없어 넘김`;
     case 'last':
-      return `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
+      return state.variant === 'daehaengsu'
+        ? `${who}${josaIGa(who)} 육의전 추천을 받았어요! 이번 바퀴가 마지막이에요`
+        : `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
   }
 }

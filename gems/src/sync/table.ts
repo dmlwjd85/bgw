@@ -1,6 +1,7 @@
 import { botAction } from '../game/bots';
 import { act, createGame, DEFAULT_GOAL, type Seat } from '../game/engine';
 import type { Action, ActionResult, GameState } from '../game/types';
+import { VARIANT } from '../variant';
 
 /** 화면이 보는 판. 혼자 대전·방 대전·TV 모두 같은 모양으로 준다. */
 export interface Table {
@@ -93,7 +94,7 @@ export class SoloTable implements Table {
     /** 튜토리얼은 늘 내가 먼저 */
     private randomFirst = true,
   ) {
-    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat()), (s) => this.listeners.forEach((fn) => fn(s)), delay);
+    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat(), VARIANT), (s) => this.listeners.forEach((fn) => fn(s)), delay);
   }
 
   state() {
@@ -110,7 +111,7 @@ export class SoloTable implements Table {
   }
 
   restart() {
-    this.ref.reset(createGame(this.seats, newSeed(), this.goal, this.firstSeat()));
+    this.ref.reset(createGame(this.seats, newSeed(), this.goal, this.firstSeat(), VARIANT));
   }
 
   private firstSeat() {

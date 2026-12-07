@@ -1,6 +1,8 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
-import { cleanGoal, GOALS, MAX_PLAYERS, MIN_PLAYERS } from '../game/engine';
+import { cleanGoal, GOALS, isDhs, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
+import { rumor, RUMOR_INFO } from '../game/daehaengsu';
+import { isDhsApp } from '../variant';
 import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { getNet } from '../sync/net';
@@ -11,7 +13,7 @@ import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, sfx, soundOn, unlockAudio, voice, voiceOn, watchPageVisibility, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
-import { clearScenes, nobleScene } from './cutscene';
+import { clearScenes, courtScene, nobleScene } from './cutscene';
 import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY, TUTORIAL_SEED } from './tutorial';
 
 const NAME_KEY = 'gems-name';
@@ -111,7 +113,7 @@ export function boot(root: HTMLElement) {
         <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
         <div class="field"><span>목표 명성 · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         <button class="btn go big" data-act="solo">AI와 시작</button>
-        <button class="btn${load(TUTORIAL_DONE_KEY, '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>
+        ${isDhsApp() ? '' : `<button class="btn${load(TUTORIAL_DONE_KEY, '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>`}
         <div class="split"><span>여럿이 하기</span></div>
         <div class="two">
           <button class="btn" data-act="host-phones">방 만들기<small>각자 폰으로</small></button>
@@ -262,9 +264,9 @@ export function boot(root: HTMLElement) {
     const tv = me === null;
     if (heard.seed !== state.seed || state.log.length < heard.log) {
       heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
-      if (state.log.length === 0) {
+      if (state.log.length <= 1) {
         void sfx('shuffle', 0.9);
-        void voice('start', 0.4);
+        void voice(isDhs(state) ? 'dh-start' : 'start', 0.4);
       }
       return;
     }
@@ -282,21 +284,43 @@ export function boot(root: HTMLElement) {
         }
       } else if (e.kind === 'reserve') void sfx('reserve', vol);
       else if (e.kind === 'discard') void sfx('discard', vol * 0.8);
+      else if (e.kind === 'sell') {
+        void sfx('pay', vol);
+        void sfx('take', vol * 0.7, 0.15);
+      } else if (e.kind === 'tax') {
+        void sfx('discard', vol);
+        if (mine || tv) {
+          void voice('dh-tax', 0.2);
+          spoke = true;
+        }
+      } else if (e.kind === 'event') {
+        void sfx('shuffle', 0.6);
+        const r = rumor(e.card);
+        const art = RUMOR_INFO[r.kind].art;
+        void voice(`jd-${art < 0 ? 5 : art}`, 0.6);
+        spoke = true;
+      } else if (e.kind === 'line') {
+        const row = state.courts?.find((c) => c.id === e.court);
+        courtScene(e.court, state.players[e.seat]?.name ?? '', mine, e.fame);
+        if (row && row.slots.length >= 3 && !mine) void voice('dh-full', 4);
+        spoke = true;
+      }
       else if (e.kind === 'noble') {
         // 귀인 등장 장면 (효과음·대사 포함)
         nobleScene({ noble: e.noble, owner: state.players[e.seat]?.name ?? '', mine });
         spoke = true;
       } else if (e.kind === 'last') {
         void sfx('last', 1, 0.3);
-        void voice(state.goal === 16 ? 'last_16' : state.goal === 21 ? 'last_21' : 'last', 0.9);
+        void voice(isDhs(state) ? 'dh-pick' : state.goal === 16 ? 'last_16' : state.goal === 21 ? 'last_21' : 'last', 0.9);
         spoke = true;
       }
     }
     if (state.phase === 'over' && heard.phase !== 'over') {
       void sfx('win', 1, 0.6);
-      void voice(tv ? 'tv_end' : state.winners.includes(me ?? -1) ? 'win' : 'lose', 1.4);
+      const d = isDhs(state);
+      void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : state.winners.includes(me ?? -1) ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
     } else if (me !== null && state.turn === me && state.phase === 'discard' && heard.phase !== 'discard') {
-      void voice('heavy', 0.3);
+      void voice(isDhs(state) ? 'dh-tax' : 'heavy', 0.3);
     } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
       void sfx('turn', 0.8, 0.35);
       if (!spoke) void voice(marketLine(true), 0.5);
@@ -428,7 +452,7 @@ export function boot(root: HTMLElement) {
 
   root.addEventListener('click', (ev) => {
     const el = (ev.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-gem],[data-card],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick]',
+      '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick]',
     );
     if (!el) return;
     const d = el.dataset;
@@ -536,12 +560,27 @@ export function boot(root: HTMLElement) {
       const g = Number(d.discard) as Gem;
       const p = state.players[table.me ?? 0];
       const marked = ui.discard.filter((x) => x === g).length;
-      const need = p.tokens.reduce((a, b) => a + b, 0) - 10;
-      if (ui.discard.length >= need) return explain({ title: `${need}개를 다 골랐어요`, lines: ['내려놓기를 누르거나, 다시를 눌러 바꿔 고르세요.'] });
+      const need = overflow(state, table.me ?? 0);
+      if (ui.discard.length >= need) return explain({ title: `${need}개를 다 골랐어요`, lines: [`${isDhs(state) ? '세금 바치기' : '내려놓기'}를 누르거나, 다시를 눌러 바꿔 고르세요.`] });
+      if (isDhs(state) && g === 5) return explain({ title: '엽전은 세금으로 안 걷어요', lines: ['물산으로만 바쳐요.'] });
       if (marked < p.tokens[g]) ui.discard = [...ui.discard, g];
       return render();
     }
     if (d.noble) return send({ type: 'noble', noble: d.noble });
+    if (d.court) {
+      ui.sheet = { kind: 'court', id: d.court };
+      if (state.courts?.find((c) => c.id === d.court)?.slots.length === 3) void voice('dh-full', 0.1);
+      return render();
+    }
+    if (d.sell !== undefined) {
+      if (me === null) return;
+      const g = Number(d.sell) as Color;
+      const p = state.players[me];
+      if (ui.sell.length >= 2) return explain({ title: '2개까지 골라요', lines: ['다시를 눌러 바꿔 고르세요.'] });
+      if (ui.sell.filter((x) => x === g).length < p.tokens[g]) ui.sell = [...ui.sell, g];
+      void sfx('pick', 0.8);
+      return render();
+    }
     if (d.card) {
       ui.sheet = { kind: 'card', id: d.card };
       return render();
@@ -569,7 +608,28 @@ export function boot(root: HTMLElement) {
                   : whyNotNow(state, me);
       if (blocked(why)) return;
     }
+    if (me !== null && ['sell-open', 'sell', 'line', 'buy-partner'].includes(d.act ?? '')) {
+      if (blocked(whyNotNow(state, me))) return;
+    }
     switch (d.act) {
+      case 'sell-open':
+        ui.sell = [];
+        ui.sheet = { kind: 'sell' };
+        return render();
+      case 'sell-reset':
+        ui.sell = [];
+        return render();
+      case 'sell': {
+        const gems = ui.sell;
+        ui.sell = [];
+        return send({ type: 'sell', gems });
+      }
+      case 'line':
+        if (d.id) send({ type: 'line', court: d.id });
+        return;
+      case 'buy-partner':
+        if (d.id) send({ type: 'buy', card: d.id, partner: true });
+        return;
       case 'take':
         return send({ type: 'take', gems: ui.picks });
       case 'clear-picks':

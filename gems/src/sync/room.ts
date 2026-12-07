@@ -3,6 +3,7 @@ import { card } from '../game/cards';
 import type { Action, ActionResult, BotLevel, GameState } from '../game/types';
 import type { Net } from './net';
 import { newSeed, pickFirst, Referee, type Table } from './table';
+import { VARIANT } from '../variant';
 
 /**
  * 방 데이터 (기존 데이터베이스 규칙의 rooms/$code 아래를 그대로 쓴다. 룰렛 4자리와 겹치지 않게 5자리 코드)
@@ -54,7 +55,7 @@ export interface Room extends Table {
 }
 
 const BOT_NAMES = ['토리', '모모', '루루', '바바'];
-const HOST_KEY = 'gems-host';
+const hostKey = () => (VARIANT === 'daehaengsu' ? 'dhs-host' : 'gems-host');
 export const NAME_MAX = 3;
 
 const roomPath = (code: string) => `rooms/${code}`;
@@ -93,8 +94,8 @@ function cleanName(name: string): string {
 
 function saveHost(code: string | null) {
   try {
-    if (code) localStorage.setItem(HOST_KEY, code);
-    else localStorage.removeItem(HOST_KEY);
+    if (code) localStorage.setItem(hostKey(), code);
+    else localStorage.removeItem(hostKey());
   } catch {
     /* 사생활 보호 모드 */
   }
@@ -102,7 +103,7 @@ function saveHost(code: string | null) {
 
 export function savedHostCode(): string | null {
   try {
-    return localStorage.getItem(HOST_KEY);
+    return localStorage.getItem(hostKey());
   } catch {
     return null;
   }
@@ -238,7 +239,7 @@ export class HostRoom implements Room {
   start(): ActionResult {
     if (this.pub.seats.length < MIN_PLAYERS) return { ok: false, error: `${MIN_PLAYERS}명 이상 모여야 시작해요. AI를 넣어 보세요.` };
     const seats: Seat[] = this.pub.seats.map((s) => ({ id: s.uid, name: s.name, bot: s.bot, level: s.level }));
-    const state = createGame(seats, newSeed(), this.goal(), pickFirst(seats.length));
+    const state = createGame(seats, newSeed(), this.goal(), pickFirst(seats.length), VARIANT);
     this.pub.status = 'play';
     if (this.ref) this.ref.reset(state);
     else this.ref = new Referee(state, (s) => this.onGame(s));

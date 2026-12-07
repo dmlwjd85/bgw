@@ -39,7 +39,19 @@ export interface Player {
   /** 더미에서 몰래 찜한 카드(남에게는 뒷면만) */
   hidden: string[];
   nobles: string[];
+  // ---- 조선 대행수 ----
+  /** 도(특산물 색): 그 색 할인 1 */
+  prov?: Color;
+  /** 측근·동업으로 얻은 명성 */
+  extra?: number;
+  /** 줄을 댄 측근 */
+  lines?: string[];
+  /** 동업패를 썼나 */
+  partnerUsed?: boolean;
 }
+
+/** geosang: 조선의 거상 · daehaengsu: 조선 대행수 */
+export type Variant = 'geosang' | 'daehaengsu';
 
 export type Phase = 'play' | 'discard' | 'noble' | 'over';
 
@@ -47,7 +59,11 @@ export type Phase = 'play' | 'discard' | 'noble' | 'over';
 export type LogEntry =
   | { seat: number; kind: 'take'; gems: Color[] }
   | { seat: number; kind: 'reserve'; card: string | null; tier: Tier; gold: boolean }
-  | { seat: number; kind: 'buy'; card: string }
+  | { seat: number; kind: 'buy'; card: string; partner?: number }
+  | { seat: number; kind: 'sell'; gems: Color[] }
+  | { seat: number; kind: 'line'; court: string; fame: number }
+  | { seat: number; kind: 'event'; card: string }
+  | { seat: number; kind: 'tax'; gems: Gem[] }
   | { seat: number; kind: 'discard'; gems: Gem[] }
   | { seat: number; kind: 'noble'; noble: string }
   | { seat: number; kind: 'pass' }
@@ -74,12 +90,25 @@ export interface GameState {
   winners: number[];
   log: LogEntry[];
   goal: number;
+  // ---- 조선 대행수 ----
+  variant?: Variant;
+  /** 시세: 물산별 -1 쌈 · 0 보통 · +1 비쌈 */
+  prices?: Five;
+  /** 다음 바퀴에 실행될 소문 */
+  rumor?: string | null;
+  /** 이번 바퀴 장날 */
+  event?: string | null;
+  rumorDeck?: string[];
+  /** 펼친 측근과 자리(먼저 온 순서대로 자리 번호) */
+  courts?: { id: string; slots: number[] }[];
 }
 
 export type Action =
   | { type: 'take'; gems: Color[] }
   | { type: 'reserve'; card?: string; tier?: Tier }
-  | { type: 'buy'; card: string }
+  | { type: 'buy'; card: string; partner?: boolean }
+  | { type: 'sell'; gems: Color[] }
+  | { type: 'line'; court: string }
   | { type: 'discard'; gems: Gem[] }
   | { type: 'noble'; noble: string }
   | { type: 'pass' };

@@ -36,6 +36,14 @@ export const games = [
     images: [hubArt('jg-street.webp'), hubArt('jg-cards.webp')]
   },
   {
+    id: 'dhs',
+    name: '조선 대행수',
+    blurb: '2~4명 · 장날·측근 줄대기 · AI 대전',
+    href: './gems/dhs/',
+    theme: 'gems',
+    images: [hubArt('dhs-hanyang.webp'), hubArt('dhs-court.webp')]
+  },
+  {
     id: 'classic',
     name: '우노 · 침묵의 1to100',
     blurb: '2~6명 · 같은 테이블',

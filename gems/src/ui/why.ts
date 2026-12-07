@@ -1,5 +1,6 @@
 import { card } from '../game/cards';
-import { bonuses, overflow, RESERVE_LIMIT, tokenCount } from '../game/engine';
+import { act, bonuses, isDhs, overflow, payment, reserveLimit, tokenCount } from '../game/engine';
+import { dhsNeed, eventIs, goodsCount, hasSpecial, taxLimit } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -31,6 +32,9 @@ export function whyNotNow(state: GameState, me: number | null): Why | null {
       tip: who.bot ? 'AI는 금방 둬요. 위쪽 이름표가 빛나면 내 차례예요.' : '위쪽 이름표가 빛나면 내 차례예요.',
     };
   }
+  if (state.phase === 'discard' && isDhs(state)) {
+    return { title: '세금부터 바쳐요', lines: [`물산이 ${taxLimit(state)}개를 넘었어요. 관아에 ${overflow(state, me)}개를 바쳐야 다음으로 넘어가요.`] };
+  }
   if (state.phase === 'discard') {
     return { title: '봇짐부터 정리해요', lines: [`물산이 10개를 넘었어요. ${overflow(state, me)}개를 내려놓아야 다음으로 넘어가요.`] };
   }
@@ -46,17 +50,22 @@ export function whyNotBuy(state: GameState, me: number, id: string): Why | null 
   const c = card(id);
   const inMarket = state.market.flat().includes(id);
   if (!inMarket && !p.reserved.includes(id)) return { title: '들일 수 없는 가게예요', lines: ['진열된 가게나 내가 찜한 가게만 들일 수 있어요.'] };
+  const dhs = isDhs(state);
+  if (dhs && payment(p, id, state)) return null;
   const b = bonuses(p);
+  const after5 = dhs ? dhsNeed(state, p, id, null) : null;
   const short: string[] = [];
   let missing = 0;
   c.cost.forEach((need, col) => {
     if (!need) return;
-    const after = Math.max(0, need - b[col]);
+    const after = after5 ? after5[col] : Math.max(0, need - b[col]);
     const lack = after - p.tokens[col];
     if (lack > 0) {
       missing += lack;
-      const parts = [`필요 ${need}`];
-      if (b[col]) parts.push(`할인 ${b[col]}`);
+      const price = dhs ? (state.prices?.[col] ?? 0) : 0;
+      const parts = [`필요 ${need}${price > 0 ? ` (시세 +${price})` : price < 0 ? ` (시세 ${price})` : ''}`];
+      const disc = b[col] + (dhs && p.prov === col ? 1 : 0);
+      if (disc) parts.push(`할인 ${disc}`);
       parts.push(`가진 물산 ${p.tokens[col]}`);
       short.push(`${gemName(col)} ${lack}개 모자라요 (${parts.join(' · ')})`);
     }
@@ -67,8 +76,11 @@ export function whyNotBuy(state: GameState, me: number, id: string): Why | null 
   return {
     title: `${cardLabel(id)}: 아직 못 들여요`,
     lines,
-    tip:
-      p.reserved.length < RESERVE_LIMIT && inMarket
+    tip: dhs
+      ? p.reserved.length < reserveLimit(state, p) && inMarket
+        ? '계약해 두면 남이 못 가져가고, 들일 때 1개 깎아 줘요. 남는 물산 2개를 팔면 엽전 1개.'
+        : '물산을 더 모으거나, 남는 물산을 팔아 엽전으로 메워 보세요.'
+      : p.reserved.length < reserveLimit(state, p) && inMarket
         ? `물산을 더 모으거나, 남이 먼저 들이지 못하게 찜해 두세요. 찜하면 ${THEME.gold}도 1개 받아요.`
         : '물산을 더 모아 오면 들일 수 있어요.',
   };
@@ -78,9 +90,12 @@ export function whyNotReserve(state: GameState, me: number, tier?: Tier): Why | 
   const now = whyNotNow(state, me);
   if (now) return now;
   const p = state.players[me];
-  if (p.reserved.length >= RESERVE_LIMIT) {
+  const limit = reserveLimit(state, p);
+  if (isDhs(state) && tier) return { title: '계약은 펼쳐진 가게로만', lines: ['더미 속 가게와는 계약할 수 없어요.'] };
+  if (p.reserved.length >= limit) {
+    if (isDhs(state)) return { title: `계약증은 ${limit}장까지예요`, lines: [`이미 ${p.reserved.length}장을 갖고 있어요.`], tip: '계약한 가게를 들이면 자리가 생겨요. 역참 현판이 있으면 3장까지.' };
     return {
-      title: `찜은 ${RESERVE_LIMIT}곳까지예요`,
+      title: `찜은 ${limit}곳까지예요`,
       lines: [`이미 ${p.reserved.length}곳을 찜했어요.`],
       tip: '찜한 가게를 하나 들이면 자리가 생겨요. 찜한 가게는 내 칸 아래에 있어요.',
     };
@@ -93,6 +108,12 @@ export function whyNotReserve(state: GameState, me: number, tier?: Tier): Why | 
 export function whyNotPick(state: GameState, me: number | null, g: number, picks: Color[]): Why | null {
   const now = whyNotNow(state, me);
   if (now) return now;
+  if (g === GOLD && isDhs(state)) {
+    return { title: `${eun(THEME.gold)} 그냥 못 받아요`, lines: ['남는 물산 2개를 팔면 엽전 1개를 받아요 (내 칸 팔기).', '엽전은 아무 물산 대신 낼 수 있어요.'] };
+  }
+  if (isDhs(state) && eventIs(state, 'sink') === g) {
+    return { title: `조운선이 가라앉았어요`, lines: [`이번 바퀴엔 ${josa(gemName(g), '을', '를')} 받을 수 없어요.`], tip: '다음 바퀴엔 다시 들어와요.' };
+  }
   if (g === GOLD) {
     return {
       title: `${eun(THEME.gold)} 그냥 못 가져와요`,
@@ -107,6 +128,11 @@ export function whyNotPick(state: GameState, me: number | null, g: number, picks
       ? { title: `${gemName(g)} 더미가 비었어요`, lines: ['누가 가게를 들이며 물산을 내면 다시 채워져요.'], tip: '다른 물산을 골라 보세요.' }
       : { title: `${eun(gemName(g))} 더 못 골라요`, lines: ['남은 걸 다 골랐어요.'] };
   }
+  if (isDhs(state)) {
+    const cap = hasSpecial(state.players[me!], 'inn') ? 3 : 2;
+    if (picks.length >= cap) return { title: `한 번에 ${cap}개까지예요`, lines: [cap === 3 ? '객주 현판 덕에 3개까지 받아요.' : '대행수 판에선 물산을 2개씩 받아요.'], tip: '고른 걸 다시 누르면 빠져요.' };
+    return null;
+  }
   if (picks.length >= 3) return { title: '한 번에 3개까지예요', lines: ['서로 다른 물산 3개를 이미 골랐어요.'], tip: '고른 걸 다시 누르면 빠져요.' };
   return null;
 }
@@ -115,6 +141,11 @@ export function whyNotPick(state: GameState, me: number | null, g: number, picks
 export function whyNotTake(state: GameState, me: number, picks: Color[]): Why | null {
   const now = whyNotNow(state, me);
   if (now) return now;
+  if (isDhs(state)) {
+    if (!picks.length) return { title: '물산을 골라 주세요', lines: ['서로 다른 것 2개, 또는 같은 것 2개(4개 이상 남았을 때)를 받아요.'] };
+    const r = act(state, me, { type: 'take', gems: picks });
+    return r.ok ? null : { title: '이렇게는 못 받아요', lines: [r.error ?? '규칙에 안 맞아요.'] };
+  }
   const rule = '물산은 서로 다른 것 3개, 또는 같은 것 2개를 가져와요.';
   if (!picks.length) return { title: '물산을 골라 주세요', lines: [rule] };
   const kinds = new Set(picks);
@@ -143,6 +174,11 @@ export function whyNotTake(state: GameState, me: number, picks: Color[]): Why | 
 export function whyNotDiscard(state: GameState, me: number, chosen: number): Why | null {
   const need = overflow(state, me);
   if (chosen === need) return null;
+  if (isDhs(state)) {
+    return chosen < need
+      ? { title: `${need - chosen}개 더 골라 주세요`, lines: [`물산 ${goodsCount(state.players[me])}개 · 세금으로 ${need}개를 바쳐야 해요.`] }
+      : { title: '너무 많이 골랐어요', lines: [`${need}개만 바치면 돼요.`], tip: '다시를 눌러 처음부터 골라 주세요.' };
+  }
   return chosen < need
     ? { title: `${need - chosen}개 더 골라 주세요`, lines: [`봇짐에 ${tokenCount(state.players[me])}개가 있어요. 10개가 되게 ${need}개를 내려놓아야 해요.`] }
     : { title: '너무 많이 골랐어요', lines: [`${need}개만 내려놓으면 돼요.`], tip: '다시를 눌러 처음부터 골라 주세요.' };

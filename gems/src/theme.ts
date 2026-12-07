@@ -37,6 +37,16 @@ export const THEME: Theme = {
   buyWord: '들이기',
 };
 
+/** 조선 대행수: 같은 그림·물산, 다른 이름과 말 */
+export function useDaehaengsu() {
+  Object.assign(THEME, {
+    title: '조선 대행수',
+    tagline: '팔도 상인이 한양에 모였다. 왕의 측근에게 줄을 대 육의전 대행수가 되어라',
+    nobleWord: '측근',
+    reserveWord: '계약',
+  });
+}
+
 export function gemName(g: number): string {
   return g === 5 ? THEME.gold : THEME.colors[g].name;
 }
