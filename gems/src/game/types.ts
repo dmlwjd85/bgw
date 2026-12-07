@@ -63,6 +63,8 @@ export interface GameState {
   market: [(string | null)[], (string | null)[], (string | null)[]];
   nobles: string[];
   turn: number;
+  /** 첫 차례 자리 (없으면 0). 한 바퀴는 이 자리에서 시작해 이 자리 앞에서 끝난다 */
+  first?: number;
   round: number;
   phase: Phase;
   /** 누군가 목표 점수에 닿으면 그 바퀴 끝에 끝난다 */

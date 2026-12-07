@@ -2,7 +2,7 @@ import { act, cleanGoal, createGame, MAX_PLAYERS, MIN_PLAYERS, type Seat } from 
 import { card } from '../game/cards';
 import type { Action, ActionResult, BotLevel, GameState } from '../game/types';
 import type { Net } from './net';
-import { newSeed, Referee, type Table } from './table';
+import { newSeed, pickFirst, Referee, type Table } from './table';
 
 /**
  * 방 데이터 (기존 데이터베이스 규칙의 rooms/$code 아래를 그대로 쓴다. 룰렛 4자리와 겹치지 않게 5자리 코드)
@@ -238,7 +238,7 @@ export class HostRoom implements Room {
   start(): ActionResult {
     if (this.pub.seats.length < MIN_PLAYERS) return { ok: false, error: `${MIN_PLAYERS}명 이상 모여야 시작해요. AI를 넣어 보세요.` };
     const seats: Seat[] = this.pub.seats.map((s) => ({ id: s.uid, name: s.name, bot: s.bot, level: s.level }));
-    const state = createGame(seats, newSeed(), this.goal());
+    const state = createGame(seats, newSeed(), this.goal(), pickFirst(seats.length));
     this.pub.status = 'play';
     if (this.ref) this.ref.reset(state);
     else this.ref = new Referee(state, (s) => this.onGame(s));
