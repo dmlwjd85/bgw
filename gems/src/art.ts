@@ -25,6 +25,32 @@ export function cardArt(id: string): string {
   return `${BASE}art/card-t${c.tier}-c${c.color}.webp`;
 }
 
+/** 카드 그림에 그려진 물건 이름 (단계 t1~t3 × 색 0~4). 그림 15장을 하나씩 보고 붙였다 */
+export const ITEM_NAMES: Record<string, string> = {
+  't1-0': '청자 사발',
+  't1-1': '인삼 다발',
+  't1-2': '놋그릇 수저',
+  't1-3': '한지 묶음',
+  't1-4': '먹과 벼루',
+  't2-0': '청자 항아리',
+  't2-1': '말린 홍삼',
+  't2-2': '놋그릇 세 벌',
+  't2-3': '한지와 부채',
+  't2-4': '문방사우',
+  't3-0': '청자 향로·병',
+  't3-1': '나전 홍삼함',
+  't3-2': '유기 한 상',
+  't3-3': '책과 두루마리',
+  't3-4': '용 벼루와 먹',
+};
+
+/** 카드 아래에 쓰는 물건 이름 (그림이 없는 카드는 빈 글) */
+export function cardItemName(id: string): string {
+  if (id.startsWith('h')) return '';
+  const c = card(id);
+  return ITEM_NAMES[`t${c.tier}-${c.color}`] ?? '';
+}
+
 /** 물산 동전 (제미나이): 0 청자 · 1 홍삼 · 2 유기 · 3 한지 · 4 먹 · 5 엽전 */
 export function coinArt(g: number): string {
   return `${BASE}art/coin-${g}.webp`;

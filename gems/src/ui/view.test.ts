@@ -97,3 +97,58 @@ describe('귀인 표시', () => {
     expect(text).toContain('명성 +3');
   });
 });
+
+describe('토큰·점포 구분과 카드 이름', () => {
+  function mine(): GameState {
+    const g = createGame(seats, 7);
+    // 청자(0) 색 1단계 가게 두 장 = 점포(할인) 청자 2
+    g.players[0].cards = g.market[0].filter((id): id is string => !!id).filter((id) => id.startsWith('t1-0-')).concat(g.decks[0].filter((id) => id.startsWith('t1-0-'))).slice(0, 2);
+    g.players[0].tokens = [3, 0, 1, 0, 0, 2];
+    return g;
+  }
+
+  it('내 칸에 보유 물산·내 점포·쓸 힘 이름표가 따로 있다', () => {
+    const html = gameHtml(mine(), 0, emptyUi(), opts);
+    expect(html).toContain('보유 물산');
+    expect(html).toContain('내 점포');
+    expect(html).toContain('쓸 힘');
+    expect(html).toContain('me-tokens');
+    expect(html).toContain('me-shops');
+    expect(html).toContain('me-power');
+  });
+
+  it('쓸 수 있는 힘은 물산 + 점포이고 황금은 따로 센다', () => {
+    const g = mine();
+    expect(g.players[0].cards).toHaveLength(2);
+    const html = gameHtml(g, 0, emptyUi(), opts);
+    expect(html).toContain('청자 쓸 수 있는 힘 5 (물산 3 + 점포 2)');
+    expect(html).toContain('청자 점포 2곳');
+    expect(html).toContain('내 점포</b><small>계속 할인돼요</small><em>2곳');
+    expect(html).toContain('아무 색 대신');
+  });
+
+  it('게임 규칙은 그대로: 보여 주는 것만 바뀌고 점수·물산 수는 같다', () => {
+    const g = mine();
+    const before = JSON.stringify(g);
+    gameHtml(g, 0, emptyUi(), opts);
+    expect(JSON.stringify(g)).toBe(before);
+  });
+
+  it('공용 창고에 이름표가 있고, 7개 더미는 칸 안에 들어오도록 촘촘한 표시를 쓴다', () => {
+    const four = createGame([...seats, { id: 'c', name: '토리', bot: true }, { id: 'd', name: '보라', bot: true }], 7);
+    const html = gameHtml(four, 0, emptyUi(), opts);
+    expect(html).toContain('공용 물산 창고');
+    expect(html).toContain('stack g0 h7');
+    const two = gameHtml(createGame(seats, 7), 0, emptyUi(), opts);
+    expect(two).not.toContain(' h7');
+  });
+
+  it('카드 아래에 물건 이름이 쓰인다 (그림 15장 모두 이름이 있다)', async () => {
+    const html = gameHtml(createGame(seats, 7), 0, emptyUi(), opts);
+    expect(html).toContain('class="cd-name"');
+    const { ITEM_NAMES, cardItemName } = await import('../art');
+    expect(Object.keys(ITEM_NAMES)).toHaveLength(15);
+    for (const t of [1, 2, 3]) for (const c of [0, 1, 2, 3, 4]) expect(ITEM_NAMES[`t${t}-${c}`]).toBeTruthy();
+    expect(cardItemName('t2-2-0')).toBe('놋그릇 세 벌');
+  });
+});

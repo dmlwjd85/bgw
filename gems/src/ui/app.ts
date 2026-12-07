@@ -8,7 +8,7 @@ import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, ty
 import { SoloTable, type Table } from '../sync/table';
 import { THEME } from '../theme';
 import { card } from '../game/cards';
-import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, sfx, soundOn, unlockAudio, voice, voiceOn, type Voice } from '../audio';
+import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, sfx, soundOn, unlockAudio, voice, voiceOn, watchPageVisibility, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
 import { clearScenes, nobleScene } from './cutscene';
@@ -621,6 +621,8 @@ export function boot(root: HTMLElement) {
     }
   });
 
+  // 잠금화면·앱 전환으로 화면이 가려지면 소리를 멈추고, 돌아오면 이어서 튼다
+  watchPageVisibility();
   const unlock = () => {
     unlockAudio();
     preloadSounds();
