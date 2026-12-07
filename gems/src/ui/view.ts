@@ -1,6 +1,6 @@
 import { card, noble } from '../game/cards';
 import { act, bonuses, isDhs, overflow, payment, points, reserveLimit, tokenCount } from '../game/engine';
-import { court, goodsCount, taxLimit } from '../game/daehaengsu';
+import { court, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
@@ -283,6 +283,7 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     body = `<div class="sheet-card">${cardHtml(id)}</div>
       <p class="sheet-title">${esc(cardLabel(id))}</p>
       ${pay && myTurn ? `<p class="sheet-sub">낼 ${THEME.token}: ${payText}</p>` : ''}
+      ${dhs() && specialOf(id) ? `<p class="sheet-sub sp-line">현판 <b>${SPECIAL_INFO[specialOf(id)!].name}</b> · 들이면 ${SPECIAL_INFO[specialOf(id)!].text}</p>` : ''}
       <div class="sheet-btns">
         ${seated && (inMarket || inHand) ? `<button class="btn go" data-act="buy" data-id="${id}"${off(!canBuy)}>${THEME.buyWord}</button>` : ''}
         ${seated && dhs() && me !== null && (inMarket || inHand) ? partnerBtn(state, me, id, myTurn) : ''}
@@ -404,7 +405,7 @@ function coachHtml(c: CoachView): string {
     c.next ? `<button class="btn go" data-act="tut-next">${esc(c.next)}</button>` : '',
   ].join('');
   // 아래쪽(물산·내 칸)을 가리킬 땐 위에, 아니면 아래에 뜬다
-  const up = !!(c.focus.piles?.length || c.focus.me);
+  const up = !!(c.focus.piles?.length || c.focus.me || c.focus.sell);
   // 가로 화면: 판(왼쪽)을 가리키면 오른쪽에, 아니면 왼쪽에
   const board = !!(c.focus.cards?.length || c.focus.tiers?.length || c.focus.nobles);
   return `<aside class="coach${up ? ' up' : ''}${board ? ' on-board' : ''}${c.waiting ? ' waiting' : ''}" aria-live="polite">

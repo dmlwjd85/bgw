@@ -1,5 +1,5 @@
 import { card } from '../game/cards';
-import { canLine, court, dhsNeed, eventIs, needText, provinceOf, rumor, RUMOR_INFO, taxLimit } from '../game/daehaengsu';
+import { canLine, court, dhsNeed, eventIs, needText, payText, provinceOf, rumor, RUMOR_INFO, taxLimit } from '../game/daehaengsu';
 import { payment } from '../game/engine';
 import { GOLD, type Color, type GameState } from '../game/types';
 import { gemName } from '../theme';
@@ -14,8 +14,8 @@ const ME = 0;
 export const DHS_TUTORIAL_SEED = 20261207;
 export const DHS_TUTORIAL_DONE_KEY = 'dhs-tutorial-done';
 
-type StepId = 'intro' | 'fair' | 'take' | 'others' | 'buy' | 'court' | 'sell' | 'contract' | 'tax' | 'end';
-const STEPS: StepId[] = ['intro', 'fair', 'take', 'others', 'buy', 'court', 'sell', 'contract', 'tax', 'end'];
+type StepId = 'intro' | 'fair' | 'take' | 'others' | 'buy' | 'shop' | 'tags' | 'court' | 'sell' | 'contract' | 'tax' | 'end';
+const STEPS: StepId[] = ['intro', 'fair', 'take', 'others', 'buy', 'shop', 'tags', 'court', 'sell', 'contract', 'tax', 'end'];
 
 /** 이 가게까지 모자란 물산 (시세·지방 할인까지) */
 function lack(state: GameState, id: string): number[] {
@@ -71,8 +71,8 @@ export class DhsCoach {
     const myTurn = state.turn === ME && state.phase === 'play';
     const id = this.stepId;
     if (id === 'take' && (this.takes >= 1 || p.cards.length)) this.go('others');
-    else if (id === 'others' && myTurn) this.go(p.cards.length ? 'court' : 'buy');
-    else if (id === 'buy' && p.cards.length) this.go('court');
+    else if (id === 'others' && myTurn) this.go(p.cards.length ? 'shop' : 'buy');
+    else if (id === 'buy' && p.cards.length) this.go('shop');
     else if (id === 'court' && (p.lines?.length ?? 0) > 0) this.go('sell');
     else if (id === 'sell' && this.sells > 0) this.go('contract');
     else if (id === 'contract' && p.reserved.length) this.go('tax');
@@ -103,18 +103,18 @@ export class DhsCoach {
         return {
           ...base,
           title: '대행수가 되어 볼까요?',
-          text: '가게를 들이고 왕의 측근에게 줄을 대 명성을 모아요. 내 차례엔 하나만: 물산 받기 · 가게 들이기 · 계약 · 팔기 · 줄대기.',
+          text: `팔도 상인이 되어 명성(점수)을 모아요. 가게를 들이고 왕의 측근에게 줄을 대면 명성이 올라요. 차례가 오면 다섯 가지 중 딱 하나만 해요: 물산 받기 · 가게 들이기 · 계약 · 팔기 · 줄대기. 차근차근 해 볼게요.`,
           next: '시작',
           focus: {},
         };
       case 'fair': {
         const ev = state.event ? rumor(state.event) : null;
-        const now = ev ? `오늘은 '${RUMOR_INFO[ev.kind].name}' 장날이에요. ` : '';
-        const prov = p.prov !== undefined ? ` 나는 ${provinceOf(p.prov).name} 상인이라 ${eul(gemName(p.prov))} 늘 1개 덜 내요(이름표 꼬리표).` : '';
+        const now = ev ? `오늘은 '${RUMOR_INFO[ev.kind].name}' 장날이라 ${RUMOR_INFO[ev.kind].text(gemName(ev.color))}. ` : '';
+        const prov = p.prov !== undefined ? ` 그리고 나는 ${provinceOf(p.prov).name} 상인이에요(내 이름 앞 꼬리표). ${eul(gemName(p.prov))} 늘 1개 덜 내요.` : '';
         return {
           ...base,
           title: '장날과 시세',
-          text: `${now}바퀴마다 장날 소문이 터져 물산 값(▲▼)이 오르내리고, 다음 소문은 미리 보여요.${prov}`,
+          text: `모두가 한 번씩 두면 한 바퀴. 바퀴마다 장날 소문이 하나 터져요. ${now}▲1이 붙은 물산은 가게 값이 1개씩 비싸지고, ▼1은 싸져요. 오른쪽 '다음 바퀴 소문'으로 미리 대비해요.${prov}`,
           next: '다음',
           focus: { fair: true },
         };
@@ -127,8 +127,8 @@ export class DhsCoach {
           ...base,
           title: '물산 받기',
           text: same
-            ? `한 번에 2개씩 받아요. 같은 것 2개는 4개 이상 남았을 때만. 반짝이는 ${eul(gemName(s[0]))} 두 번 눌러 '가져오기'.`
-            : `한 번에 2개씩 받아요(서로 다른 것 2개, 또는 4개 이상 남은 것 2개). 반짝이는 ${eul(s.map(gemName).join('·'))} 골라 '가져오기'.`,
+            ? `아래 공용 창고에서 물산을 2개 받아요. 같은 물산 2개는 그 더미가 4개 이상일 때만 돼요. 반짝이는 ${eul(gemName(s[0]))} 두 번 누르고, 아래에 뜨는 '가져오기'를 눌러요.`
+            : `아래 공용 창고에서 물산을 2개 받아요(서로 다른 것 2개). 반짝이는 ${eul(s.map(gemName).join('·'))} 하나씩 누르고, 아래에 뜨는 '가져오기'를 눌러요.`,
           focus: { piles: [...new Set(s)] },
         };
       }
@@ -141,7 +141,7 @@ export class DhsCoach {
           return {
             ...base,
             title: '가게 들이기',
-            text: '금빛 테두리 가게는 지금 들일 수 있어요. 반짝이는 가게를 눌러 \'들이기\'. 가게 위 숫자는 시세까지 붙은 값이에요.',
+            text: '가게 왼쪽의 색 동그라미가 값이에요(그 색 물산을 그 개수만큼). 금빛 테두리면 지금 들일 수 있어요. 반짝이는 가게를 눌러 \'들이기\'.',
             focus: { cards: [goal] },
           };
         }
@@ -149,10 +149,26 @@ export class DhsCoach {
         return {
           ...base,
           title: '조금만 더 모아요',
-          text: `반짝이는 장터 가게를 들이려면 물산이 더 필요해요. ${eul([...new Set(s)].map(gemName).join('·'))} 받아 보세요.`,
+          text: `가게 왼쪽 색 동그라미가 값이에요. 반짝이는 장터 가게를 들이려면 물산이 더 필요해요. ${eul([...new Set(s)].map(gemName).join('·'))} 받아 보세요.`,
           focus: { piles: [...new Set(s)], cards: goal ? [goal] : [] },
         };
       }
+      case 'shop':
+        return {
+          ...base,
+          title: '들인 가게 = 할인 + 명성',
+          text: `들인 가게는 그 색 물산을 앞으로 계속 1개씩 깎아 줘요(내 칸 '내 점포'의 −1). 가게 왼쪽 위 큰 숫자는 명성이에요. 싼 장터 가게로 할인을 모아 비싼 객주·육의전 가게를 노려요.`,
+          next: '다음',
+          focus: { me: true },
+        };
+      case 'tags':
+        return {
+          ...base,
+          title: '꼬리표 읽기',
+          text: `가게 그림 아래 검은 패(객주·포구·전당포…)는 특수 가게예요. 들이면 효과가 생겨요(가게를 누르면 설명). 내 칸 아래 꼬리표에 내 지방 할인, 가진 효과, 동업패(옆 사람 할인 1개를 한 번 빌리기)가 보여요.`,
+          next: '다음',
+          focus: { me: true },
+        };
       case 'court': {
         const ready = (state.courts ?? []).find((r) => !canLine(state, ME, r.id));
         if (ready && myTurn) {
@@ -164,11 +180,16 @@ export class DhsCoach {
             focus: { courts: [ready.id] },
           };
         }
-        const first = state.courts?.[0]?.id;
+        // 예로 들 측근: 내가 들인 가게 색이 조건인 측근 → 없으면 가장 쉬운 측근
+        const mine = new Set(p.cards.map((id) => card(id).color));
+        const rows = state.courts ?? [];
+        const ex = rows.find((r) => { const n = court(r.id).need; return n.kind === 'color' && mine.has(n.color); }) ?? rows.find((r) => court(r.id).need.kind === 'color') ?? rows[0];
+        const c = ex ? court(ex.id) : null;
+        const pay = c?.pay ? payText(c.pay, gemName) : '';
         return {
           ...base,
           title: '측근에게 줄대기',
-          text: `초상이 왕의 측근이에요. 조건(가게)을 채우고 적힌 물산을 바치면 줄을 대요. 예: ${first ? `${court(first).title}는 ${needText(court(first).need, gemName)}` : ''}. 먼저 온 순서로 명성 3·2·1, 줄댈 수 있으면 금빛으로 빛나요.`,
+          text: `초상은 왕의 측근이에요. 윗줄은 필요한 가게, 아랫줄은 바칠 물산이에요.${c ? ` 예: ${c.title} — ${needText(c.need, gemName)}이 있어야 하고, 바칠 것은 ${pay || '없음(보여 주기만)'}.` : ''} 아래 +3·+2·+1은 먼저 온 순서대로 받는 명성이에요. 줄댈 수 있으면 금빛으로 빛나요.`,
           next: '다음',
           focus: { courts: (state.courts ?? []).map((r) => r.id) },
         };
@@ -177,7 +198,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '물산 팔기 → 엽전',
-          text: '내 칸의 \'팔기\'로 아무 물산 2개를 엽전 1개로 바꿔요. 엽전은 가게를 들이거나 줄을 댈 때 아무 물산 대신 내요. 1개 모자랄 때 쓰면 좋아요.',
+          text: '반짝이는 \'팔기\'로 아무 물산 2개를 엽전 1개로 바꿔요(이것도 한 차례를 써요). 엽전은 가게를 들이거나 줄을 댈 때 모자란 물산 대신 내요. 딱 1개 모자랄 때 쓰면 좋아요.',
           skip: '알겠어요',
           focus: { sell: true },
         };
@@ -185,7 +206,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '계약하기',
-          text: '탐나는 가게를 눌러 \'계약\'하면 남이 못 들이고, 내가 들일 때 1개 깎아 줘요. 계약증은 2장까지. 엽전은 안 줘요.',
+          text: '탐나는 가게를 눌러 \'계약\'하면 내 칸으로 옮겨 와 남이 못 들이고, 나중에 들일 때 1개 깎아 줘요. 계약은 2장까지. 반짝이는 객주·육의전 줄에서 골라 보거나 건너뛰어요.',
           skip: '건너뛰기',
           focus: { tiers: [2, 3] },
         };
@@ -193,7 +214,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '관아 세금 조심',
-          text: `차례가 끝날 때 물산이 ${taxLimit(state)}개를 넘으면 넘친 만큼에 1개를 더 걷어 가요. 암행어사 장날엔 6개가 기준! 내 칸의 '물산 N/8'을 보세요.`,
+          text: `물산을 너무 쌓아 두면 안 돼요. 차례가 끝날 때 물산이 ${taxLimit(state)}개를 넘으면 넘친 만큼에 1개를 더 세금으로 걷어 가요(엽전은 안 걷어요). 암행어사 장날엔 6개가 기준! 내 칸 '물산 ○/8'을 늘 보세요.`,
           next: '다음',
           focus: { me: true },
         };
@@ -201,7 +222,7 @@ export class DhsCoach {
         return {
           ...base,
           title: state.phase === 'over' ? '첫 판 끝!' : '이제 혼자 해 봐요',
-          text: `육의전 추천을 받으면 그 바퀴까지 하고 끝: 명성 ${state.goal}, 또는 육의전 가게 + 명성 ${state.goal - 3}, 또는 측근 3명 + 명성 ${state.goal - 5}. 막히는 버튼을 누르면 왜 안 되는지 알려 줘요.`,
+          text: `누가 '육의전 추천'을 받으면 그 바퀴까지 하고 끝나요. 추천 조건은 셋 중 하나: 명성 ${state.goal} · 육의전(맨 위 줄) 가게 1곳 + 명성 ${state.goal - 3} · 측근 3명 + 명성 ${state.goal - 5}. 안 되는 버튼을 누르면 까닭을 알려 주고, 오른쪽 위 ?에서 규칙을 다시 볼 수 있어요.`,
           next: state.phase === 'over' ? '닫기' : '혼자 해 보기',
           focus: {},
         };
