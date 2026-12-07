@@ -309,7 +309,24 @@ function searchAction(state: GameState): Action {
 
 // ======================= 대행수(가장 어려움) =======================
 /** 대행수 판단 무게 */
-export const CHIEF = { rollouts: 24, rounds: 8, budgetMs: 1400, blockW: 0.35 };
+export const CHIEF = {
+  rollouts: 24,
+  rounds: 8,
+  budgetMs: 1400,
+  blockW: 0.35,
+  /** AI가 여럿일 때: 사람 노림수 위험을 몇 배로 볼지 */
+  humanThreat: 1.8,
+  /** AI가 여럿일 때: 사람 쪽 형세에 더하는 몫(점) */
+  humanEdge: 1.5,
+  /** AI가 여럿일 때: 다른 AI가 이긴 판의 값(사람이 이긴 판은 -100) */
+  allyWin: -30,
+};
+
+/** 사람 한 명 이상 + AI 둘 이상이면 AI들은 사람을 먼저 견제한다 */
+function teamUp(state: GameState): boolean {
+  const bots = state.players.filter((p) => p.bot).length;
+  return bots >= 2 && bots < state.players.length;
+}
 
 /** 상대가 노리는 것(테크): 찜한 카드, 곧 살 수 있는 값진 카드, 가까운 귀인 */
 export interface Plan {
@@ -344,7 +361,8 @@ export function readPlans(state: GameState, seat: number): Plan[] {
       const closing = pts + gain >= state.goal ? 6 : 0;
       const soon = 1 / (short + 1);
       const order = 1 - (k - 1) * 0.15;
-      const threat = (gain * 1.4 + closing + (reserved ? 1 : 0) + pts * 0.15) * soon * order;
+      const human = !p.bot && teamUp(state) ? CHIEF.humanThreat : 1;
+      const threat = (gain * 1.4 + closing + (reserved ? 1 : 0) + pts * 0.15) * soon * order * human;
       out.push({ seat: s, card: id, gain, short, need: missing(p, id), threat });
     }
   }
@@ -401,8 +419,12 @@ function finisherAction(state: GameState): Action {
 }
 
 function chiefEval(state: GameState, seat: number): number {
+  const team = teamUp(state);
   if (state.phase === 'over') {
-    if (!state.winners.includes(seat)) return -100;
+    if (!state.winners.includes(seat)) {
+      // 다른 AI가 이긴 판은 사람이 이긴 판보다 덜 나쁘다
+      return team && state.winners.every((w) => state.players[w].bot) ? CHIEF.allyWin : -100;
+    }
     return state.winners.length > 1 ? 40 : 100;
   }
   const score = (p: Player) => {
@@ -418,7 +440,7 @@ function chiefEval(state: GameState, seat: number): number {
   const mine = score(state.players[seat]);
   let best = -Infinity;
   state.players.forEach((p, i) => {
-    if (i !== seat) best = Math.max(best, score(p));
+    if (i !== seat) best = Math.max(best, score(p) + (team ? (p.bot ? -CHIEF.humanEdge : CHIEF.humanEdge) : 0));
   });
   return mine - best;
 }
