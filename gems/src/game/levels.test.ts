@@ -70,6 +70,19 @@ describe('AI 수준 (보부상 < 객주 < 거상 < 대행수)', () => {
     const plans = readPlans(g, 0);
     expect(plans.some((p) => p.seat === 1 && p.card === big)).toBe(true);
   });
+  it('AI가 여럿이면 대행수는 사람의 노림수를 더 무겁게 본다', () => {
+    const seat = (id: string, bot: boolean) => ({ id, name: id, bot, level: 4 as BotLevel });
+    let g = createGame([seat('me', true), seat('ai', true), seat('you', false)], 42);
+    g = act(g, 0, { type: 'take', gems: [0, 1, 2] }).state;
+    const big = g.market[2][0] as string;
+    const big2 = g.market[2][1] as string;
+    g = act(g, 1, { type: 'reserve', card: big }).state;
+    g = act(g, 2, { type: 'reserve', card: big2 }).state;
+    const plans = readPlans(g, 0);
+    const ai = plans.find((p) => p.seat === 1 && p.card === big)!;
+    const you = plans.find((p) => p.seat === 2 && p.card === big2)!;
+    expect(you.threat / ai.threat).toBeGreaterThan(1.3);
+  });
   it.each([1, 2, 3, 4, 5, 6])('3·4명 섞여도 막힘 없이 끝난다 (%i)', { timeout: 120000 }, (s) => {
     {
       const seats = ([1, 2, 3, 3] as BotLevel[]).slice(0, 3 + (s % 2)).map((lv, i) => ({ id: `p${i}`, name: `p${i}`, bot: true, level: lv }));
