@@ -308,6 +308,16 @@ function nobleChoiceHtml(state: GameState): string {
     <div class="sheet-row">${list}</div></div>`;
 }
 
+/** 결과 화면에 쓸 AI 수준 안내. 사람끼리만 있으면 빈 문자열 */
+export function aiLevelLine(state: GameState): string {
+  const bots = state.players.filter((p) => p.bot);
+  if (!bots.length) return '';
+  const labels = bots.map((p) => BOT_LEVEL_NAMES[p.level ?? 2]);
+  const unique = [...new Set(labels)];
+  if (unique.length === 1) return `AI 수준: ${unique[0]}`;
+  return `AI 수준: ${bots.map((p) => `${p.name} ${BOT_LEVEL_NAMES[p.level ?? 2]}`).join(' · ')}`;
+}
+
 export interface GameOpts {
   canRestart: boolean;
   code?: string;
@@ -355,8 +365,10 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     )
     .join('');
   const iWon = me !== null && state.winners.includes(me);
+  const levelLine = aiLevelLine(state);
   return `<div class="veil"></div><div class="sheet over" role="dialog">
     <p class="sheet-title">${iWon ? '이겼어요! 🎉' : `${esc(state.winners.map((w) => state.players[w].name).join(', '))} 승리`}</p>
+    ${levelLine ? `<p class="sheet-sub">${esc(levelLine)}</p>` : ''}
     <ol class="rank">${rows}</ol>
     <div class="sheet-btns">
       ${opts.canRestart ? '<button class="btn go" data-act="restart">한 판 더</button>' : '<p class="sheet-sub wide">방장이 다음 판을 준비하고 있어요</p>'}

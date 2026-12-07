@@ -97,3 +97,94 @@ describe('귀인 표시', () => {
     expect(text).toContain('명성 +3');
   });
 });
+
+describe('결과 화면 AI 수준', () => {
+  function overGame(people: Seat[], winners: number[]): GameState {
+    const g = createGame(people, 7);
+    g.phase = 'over';
+    g.winners = winners;
+    return g;
+  }
+
+  it('AI를 이긴 화면에 그 판의 AI 수준이 게임에서 쓰는 이름으로 나온다', () => {
+    const hard = overGame(
+      [
+        { id: 'a', name: '나나', bot: false },
+        { id: 'b', name: '모모', bot: true, level: 3 },
+      ],
+      [0],
+    );
+    const html = gameHtml(hard, 0, emptyUi(), opts);
+    expect(html).toContain('이겼어요! 🎉');
+    expect(html).toContain('AI 수준: 거상');
+
+    const easy = overGame(
+      [
+        { id: 'a', name: '나나', bot: false },
+        { id: 'b', name: '모모', bot: true, level: 1 },
+      ],
+      [0],
+    );
+    expect(gameHtml(easy, 0, emptyUi(), opts)).toContain('AI 수준: 보부상');
+
+    const mid = overGame(
+      [
+        { id: 'a', name: '나나', bot: false },
+        { id: 'b', name: '모모', bot: true, level: 2 },
+      ],
+      [0],
+    );
+    expect(gameHtml(mid, 0, emptyUi(), opts)).toContain('AI 수준: 객주');
+  });
+
+  it('AI 수준이 다르면 이름과 함께 각각 보여 준다', () => {
+    const g = overGame(
+      [
+        { id: 'a', name: '나나', bot: false },
+        { id: 'b', name: '모모', bot: true, level: 1 },
+        { id: 'c', name: '토리', bot: true, level: 3 },
+      ],
+      [0],
+    );
+    const html = gameHtml(g, 0, emptyUi(), opts);
+    expect(html).toContain('AI 수준: 모모 보부상 · 토리 거상');
+  });
+
+  it('AI 수준이 같으면 한 번만 보여 준다', () => {
+    const g = overGame(
+      [
+        { id: 'a', name: '나나', bot: false },
+        { id: 'b', name: '모모', bot: true, level: 2 },
+        { id: 'c', name: '토리', bot: true, level: 2 },
+      ],
+      [0],
+    );
+    const html = gameHtml(g, 0, emptyUi(), opts);
+    expect(html).toContain('AI 수준: 객주');
+    expect(html).not.toContain('모모 객주');
+  });
+
+  it('사람끼리만 두면 AI 수준을 보여 주지 않는다', () => {
+    const g = overGame(
+      [
+        { id: 'a', name: '나나', bot: false },
+        { id: 'b', name: '모모', bot: false },
+      ],
+      [0],
+    );
+    expect(gameHtml(g, 0, emptyUi(), opts)).not.toContain('AI 수준');
+  });
+
+  it('내가 져도 AI가 있으면 그 판의 수준은 보여 준다', () => {
+    const g = overGame(
+      [
+        { id: 'a', name: '나나', bot: false },
+        { id: 'b', name: '모모', bot: true, level: 3 },
+      ],
+      [1],
+    );
+    const html = gameHtml(g, 0, emptyUi(), opts);
+    expect(html).toContain('모모 승리');
+    expect(html).toContain('AI 수준: 거상');
+  });
+});
