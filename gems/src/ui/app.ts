@@ -375,7 +375,7 @@ export function boot(root: HTMLElement) {
     const level: BotLevel = tutorial ? 1 : savedLevel();
     const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true, level }))];
     coach = tutorial ? new Coach() : null;
-    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, TUTORIAL_SEED) : new SoloTable(seats, undefined, undefined, savedGoal());
+    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, TUTORIAL_SEED, undefined, false) : new SoloTable(seats, undefined, undefined, savedGoal());
     table = solo;
     ui = emptyUi();
     prevMarket = solo.state().market.flat().filter((id): id is string => !!id);

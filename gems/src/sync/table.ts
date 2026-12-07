@@ -23,6 +23,11 @@ function pickDelay(d: BotDelay): number {
   return typeof d === 'number' ? d : d[0] + Math.random() * (d[1] - d[0]);
 }
 
+/** 첫 차례는 제비뽑기: 사람이 늘 먼저 두지 않게 */
+export function pickFirst(players: number): number {
+  return Math.floor(Math.random() * players);
+}
+
 export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
@@ -85,8 +90,10 @@ export class SoloTable implements Table {
     delay: BotDelay = BOT_DELAY_MS,
     seed = newSeed(),
     private goal = DEFAULT_GOAL,
+    /** 튜토리얼은 늘 내가 먼저 */
+    private randomFirst = true,
   ) {
-    this.ref = new Referee(createGame(seats, seed, goal), (s) => this.listeners.forEach((fn) => fn(s)), delay);
+    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat()), (s) => this.listeners.forEach((fn) => fn(s)), delay);
   }
 
   state() {
@@ -103,7 +110,11 @@ export class SoloTable implements Table {
   }
 
   restart() {
-    this.ref.reset(createGame(this.seats, newSeed(), this.goal));
+    this.ref.reset(createGame(this.seats, newSeed(), this.goal, this.firstSeat()));
+  }
+
+  private firstSeat() {
+    return this.randomFirst ? pickFirst(this.seats.length) : 0;
   }
 
   leave() {

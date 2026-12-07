@@ -114,3 +114,22 @@ describe('AI끼리 끝까지', () => {
     });
   }
 });
+
+describe('첫 차례 제비뽑기', () => {
+  it('셋째 자리부터 시작해도 모두 같은 횟수를 두고 끝난다', () => {
+    const seats = [0, 1, 2].map((i) => ({ id: `p${i}`, name: `p${i}`, bot: true, level: 2 as const }));
+    let g = createGame(seats, 7, 15, 2);
+    expect(g.turn).toBe(2);
+    const turns = [0, 0, 0];
+    let k = 0;
+    while (g.phase !== 'over' && k < 3000) {
+      const seat = g.turn;
+      const before = g.log.length;
+      g = act(g, seat, botAction(g)).state;
+      if (g.log.length > before && g.log.slice(before).some((e) => e.seat === seat && e.kind !== 'noble' && e.kind !== 'last')) turns[seat] += 1;
+      k += 1;
+    }
+    expect(g.phase).toBe('over');
+    expect(Math.max(...turns) - Math.min(...turns)).toBe(0);
+  });
+});

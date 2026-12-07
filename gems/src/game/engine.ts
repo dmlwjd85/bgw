@@ -61,7 +61,7 @@ export interface Seat {
   level?: BotLevel;
 }
 
-export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL): GameState {
+export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, first = 0): GameState {
   if (seats.length < MIN_PLAYERS || seats.length > MAX_PLAYERS) throw new Error('players');
   const rand = rng(seed);
   const each = tokensFor(seats.length);
@@ -90,7 +90,8 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL): Ga
     decks,
     market,
     nobles,
-    turn: 0,
+    turn: first,
+    first,
     round: 1,
     phase: 'play',
     lastRound: false,
@@ -235,12 +236,13 @@ function advance(state: GameState) {
     state.log.push({ seat, kind: 'last' });
   }
   const next = (seat + 1) % state.players.length;
-  if (next === 0 && state.lastRound) {
+  const first = state.first ?? 0;
+  if (next === first && state.lastRound) {
     state.phase = 'over';
     state.winners = winnersOf(state);
     return;
   }
-  if (next === 0) state.round += 1;
+  if (next === first) state.round += 1;
   state.turn = next;
   state.phase = 'play';
 }

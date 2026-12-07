@@ -383,12 +383,25 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     .sort((a, b) => b.pts - a.pts || a.p.cards.length - b.p.cards.length)
     .map(
       (r, i) => `<li class="${state.winners.includes(r.seat) ? 'win' : ''}${r.seat === me ? ' me' : ''}">
-        <span>${i + 1}</span><b>${esc(r.p.name)}</b><em>${r.pts}점</em><small>${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}</small></li>`,
+        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${BOT_LEVEL_NAMES[r.p.level ?? 2]}</i>` : ''}</b><em>${r.pts}점</em><small>${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}</small></li>`,
     )
     .join('');
   const iWon = me !== null && state.winners.includes(me);
+  // 이긴 AI 난이도: 가장 어려운 상대부터
+  const beaten = state.players
+    .filter((p, seat) => p.bot && !state.winners.includes(seat))
+    .map((p) => p.level ?? 2)
+    .sort((a, b) => b - a);
+  const tally = [...new Set(beaten)]
+    .map((lv) => {
+      const n = beaten.filter((x) => x === lv).length;
+      return `<b class="lv lv${lv}">${BOT_LEVEL_NAMES[lv]}</b>${n > 1 ? ` ${n}명` : ''}`;
+    })
+    .join(' · ');
+  const beatLine = iWon && beaten.length ? `<p class="sheet-sub beat">이긴 AI · ${tally}</p>` : '';
   return `<div class="veil"></div><div class="sheet over" role="dialog">
     <p class="sheet-title">${iWon ? '이겼어요! 🎉' : `${esc(state.winners.map((w) => state.players[w].name).join(', '))} 승리`}</p>
+    ${beatLine}
     <ol class="rank">${rows}</ol>
     <div class="sheet-btns">
       ${opts.canRestart ? '<button class="btn go" data-act="restart">한 판 더</button>' : '<p class="sheet-sub wide">방장이 다음 판을 준비하고 있어요</p>'}

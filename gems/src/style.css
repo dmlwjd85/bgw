@@ -707,7 +707,16 @@ button:focus-visible {
   box-shadow: inset 0 0 0 3px #0d0c0f, inset 0 0 0 4px rgb(201 165 92 / 0.35);
 }
 
-
+/* 더미도 같은 액자 */
+.deck::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url('/art/frame-t1.webp') center / 100% 100% no-repeat;
+}
+.deck.t2::before { background-image: url('/art/frame-t2.webp'); }
+.deck.t3::before { background-image: url('/art/frame-t3.webp'); }
 
 .deck.t2 {
   background: linear-gradient(160deg, #4a1714, #250b0a);
@@ -737,11 +746,12 @@ button:focus-visible {
   opacity: 0.35;
 }
 
-/* 가게 카드: 상아 한지, 금선 두 줄 */
+/* 가게 카드: 상아 한지 + 단계별 액자(제미나이) — 장터 나무 · 객주 옻칠 · 육의전 금박 자개 */
 .card {
+  --frame: url('/art/frame-t1.webp');
   width: var(--cw);
   height: calc(var(--cw) * 1.36);
-  padding: calc(var(--cw) * 0.07);
+  padding: calc(var(--cw) * 0.1) calc(var(--cw) * 0.095);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   position: relative;
@@ -750,44 +760,40 @@ button:focus-visible {
   text-align: left;
   color: var(--ink);
   background: linear-gradient(175deg, var(--ivory), var(--ivory2));
-  box-shadow:
-    inset 0 0 0 1px var(--gold-lo),
-    inset 0 0 0 3px var(--ivory),
-    inset 0 0 0 3.6px rgb(138 109 53 / 0.55),
-    0 3px 8px rgb(0 0 0 / 0.55);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.55);
   overflow: hidden;
 }
 
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--frame) center / 100% 100% no-repeat;
+}
+
+.card > * {
+  z-index: 2;
+}
+
 .card.t2 {
-  box-shadow:
-    inset 0 0 0 1px var(--ju),
-    inset 0 0 0 3px var(--ivory),
-    inset 0 0 0 3.6px rgb(168 50 43 / 0.6),
-    0 3px 8px rgb(0 0 0 / 0.55);
+  --frame: url('/art/frame-t2.webp');
 }
 
 .card.t3 {
+  --frame: url('/art/frame-t3.webp');
   background: linear-gradient(175deg, #fbf5e6, #ede1c4);
   box-shadow:
-    inset 0 0 0 1.5px var(--gold),
-    inset 0 0 0 3px #fbf5e6,
-    inset 0 0 0 4px var(--gold),
+    0 0 0 1px rgb(240 200 100 / 0.55),
+    0 0 10px rgb(240 200 100 / 0.35),
     0 3px 10px rgb(0 0 0 / 0.6);
-}
-
-.card.t3::after {
-  content: '';
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  top: 2px;
-  height: 2px;
-  background: var(--nacre);
 }
 
 .cd-art {
   position: absolute;
-  inset: 20% 5% 19% 24%;
+  z-index: 0 !important;
+  inset: 19% 10% 18% 24%;
   background: var(--art, radial-gradient(circle at 55% 55%, color-mix(in srgb, var(--c) 26%, transparent), transparent 62%)) center / contain no-repeat;
 }
 
@@ -845,7 +851,7 @@ button:focus-visible {
 }
 
 .card.small .cd-art {
-  inset: 20% 5% 5% 24%;
+  inset: 19% 10% 9% 24%;
 }
 
 .cost {
@@ -1283,6 +1289,27 @@ button:focus-visible {
 .rank li b { grid-area: name; font-family: var(--serif); }
 .rank li em { grid-area: pts; font-style: normal; font-family: var(--serif); font-weight: 700; }
 .rank li small { grid-area: sub; color: var(--dim); }
+
+/* AI 난이도 표: 보부상 < 객주 < 거상 < 대행수 */
+.lv {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.45em;
+  border-radius: 999px;
+  font-family: var(--sans, inherit);
+  font-size: 0.72em;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.6;
+  vertical-align: 0.12em;
+  color: #2a1d0a;
+  background: #b9ab93;
+}
+.lv.lv2 { background: #c9a96a; }
+.lv.lv3 { background: #e0b84a; }
+.lv.lv4 { background: linear-gradient(135deg, #f6dc8a, #c8902a); color: #2a1300; box-shadow: 0 0 6px rgb(240 200 100 / 0.6); }
+.sheet-sub.beat { margin-top: -0.2rem; text-align: center; }
+.sheet-sub.beat .lv { margin: 0 0.15em; }
 
 .rank li.win {
   border: 1px solid var(--gold);
