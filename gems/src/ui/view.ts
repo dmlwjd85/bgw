@@ -2,7 +2,7 @@ import { card, noble } from '../game/cards';
 import { act, bonuses, overflow, payment, points, RESERVE_LIMIT, tokenCount } from '../game/engine';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
-import { cardArt, coinArt, nobleArt, nobleName } from '../art';
+import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { cardLabel, logText } from './text';
 import type { Why } from './why';
@@ -48,7 +48,8 @@ function coinStack(g: number, n: number, extra = ''): string {
   const coins = shown
     ? Array.from({ length: shown }, (_, i) => `<i style="--i:${i}"></i>`).join('')
     : '<i class="ghost" style="--i:0"></i>';
-  return `<span class="stack g${g}${n <= 0 ? ' empty' : ''}${extra ? ` ${extra}` : ''}" style="--coin:url('${coinArt(g)}');--n:${shown}" aria-label="${esc(gemName(g as Gem))} ${n}개">${coins}<b class="stack-n">${n}</b></span>`;
+  const tall = shown >= 6 ? ` h${shown}` : '';
+  return `<span class="stack g${g}${n <= 0 ? ' empty' : ''}${tall}${extra ? ` ${extra}` : ''}" style="--coin:url('${coinArt(g)}');--n:${shown}" aria-label="${esc(gemName(g as Gem))} ${n}개">${coins}<b class="stack-n">${n}</b></span>`;
 }
 
 function costHtml(cost: number[], afford?: number[]): string {
@@ -61,6 +62,11 @@ function costHtml(cost: number[], afford?: number[]): string {
     .join('');
 }
 
+/** 이름이 카드 폭에 들어가는지 가늠하는 글자 수 (띄어쓰기·가운뎃점은 좁게 센다) */
+export function nameLen(name: string): number {
+  return Array.from(name).reduce((n, ch) => n + (ch === ' ' ? 0.4 : ch === '·' ? 0.5 : 1), 0);
+}
+
 function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: boolean; lit?: boolean } = {}): string {
   const c = card(id);
   const p = opts.mine;
@@ -71,10 +77,11 @@ function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: bo
     have = b.map((n, i) => n + p.tokens[i] + p.tokens[GOLD]);
     can = payment(p, id) ? ' can' : '';
   }
-  return `<button class="card t${c.tier} c${c.color}${can}${opts.flash ? ' flash' : ''}${opts.small ? ' small' : ''}${lit(opts.lit)}" data-card="${id}" aria-label="${esc(cardLabel(id))}">
+  return `<button class="card t${c.tier} c${c.color}${can}${opts.flash ? ' flash' : ''}${opts.small ? ' small' : ''}${lit(opts.lit)}" data-card="${id}" aria-label="${esc(cardLabel(id))}${cardItemName(id) ? ` · ${esc(cardItemName(id))}` : ''}">
     <span class="cd-head"><b class="pts">${c.points || ''}</b>${gemDot(c.color, undefined, 'bonus')}</span>
     <span class="cd-art" aria-hidden="true"${cardArt(id) ? ` style="--art:url('${cardArt(id)}')"` : ''}></span>
     <span class="cd-cost">${costHtml(c.cost, have)}</span>
+    ${cardItemName(id) ? `<span class="cd-name" style="--len:${nameLen(cardItemName(id))}">${cardItemName(id)}</span>` : ''}
   </button>`;
 }
 
@@ -123,11 +130,11 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
   const b = bonuses(p);
   const turn = state.turn === seat && state.phase !== 'over';
   const gems = [0, 1, 2, 3, 4]
-    .map((c) => `<span class="pc g${c}"><b>${b[c]}</b><i>${p.tokens[c]}</i></span>`)
+    .map((c) => `<span class="pc g${c}" aria-label="${esc(gemName(c))} 점포 ${b[c]}, ${THEME.token} ${p.tokens[c]}"><b>${b[c]}</b><i>${p.tokens[c]}</i></span>`)
     .join('');
   return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}" data-player="${seat}">
     <span class="pc-name">${esc(p.name)}${p.bot ? `<small>${BOT_LEVEL_NAMES[p.level ?? 2]}</small>` : ''}</span>
-    <span class="pc-pts">${points(p)}<small>점</small></span>
+    <span class="pc-line"><span class="pc-pts">${points(p)}<small>점</small></span><span class="pc-legend" aria-hidden="true"><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
     <span class="pc-meta">${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}</span>
     ${p.nobles.length ? `<span class="pc-nobles" aria-label="${p.nobles.map(nobleName).join(', ')}">${p.nobles.map((id) => `<i style="--art:url('${nobleArt(id)}')" title="${nobleName(id)}"></i>`).join('')}</span>` : ''}
@@ -144,7 +151,7 @@ function bankHtml(state: GameState, ui: Ui, myTurn: boolean): string {
       return `<button class="pile g${g}${sel}${lit(focus.piles?.includes(g))}" data-gem="${g}"${off(blocked)}>${coinStack(g, left)}${picked(g) ? `<em>+${picked(g)}</em>` : ''}</button>`;
     })
     .join('');
-  return `<div class="bank">${piles}</div>`;
+  return `<div class="bank-wrap"><p class="bank-tag"><i class="ico-coin" aria-hidden="true"></i><b>공용 물산 창고</b><small>${myTurn ? '눌러서 가져오기' : '모두가 같이 써요'}</small></p><div class="bank">${piles}</div></div>`;
 }
 
 function takeBar(state: GameState, me: number, ui: Ui): string {
@@ -160,15 +167,40 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
   const p = state.players[me];
   const b = bonuses(p);
   const myTurn = state.turn === me && state.phase === 'play';
-  const row = [0, 1, 2, 3, 4]
-    .map((c) => `<span class="mine g${c}">${coinStack(c, p.tokens[c])}<b title="보너스">${b[c]}</b></span>`)
+  const coins = [0, 1, 2, 3, 4]
+    .map((c) => `<span class="mine g${c}">${coinStack(c, p.tokens[c])}</span>`)
+    .join('');
+  // 점포: 산 가게가 주는 영구 할인. 동전(둥근 것)과 달리 지붕 달린 가게 카드 모양
+  const shops = [0, 1, 2, 3, 4]
+    .map(
+      (c) =>
+        `<span class="shop g${c}${b[c] ? '' : ' none'}" aria-label="${esc(gemName(c))} 점포 ${b[c]}곳, ${gemName(c)} 값 ${b[c]} 할인"><i class="roof"></i><b>${b[c] ? `−${b[c]}` : '0'}</b></span>`,
+    )
+    .join('');
+  // 쓸 수 있는 힘 = 내 물산 + 점포 (황금은 아무 색 대신)
+  const power = [0, 1, 2, 3, 4]
+    .map(
+      (c) =>
+        `<span class="pw g${c}" aria-label="${esc(gemName(c))} 쓸 수 있는 힘 ${p.tokens[c] + b[c]} (물산 ${p.tokens[c]} + 점포 ${b[c]})"><b>${p.tokens[c] + b[c]}</b><small>${p.tokens[c]}+${b[c]}</small></span>`,
+    )
     .join('');
   const reserved = p.reserved.length
     ? p.reserved.map((id) => cardHtml(id, { mine: p, small: true })).join('')
     : `<span class="empty">${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${RESERVE_LIMIT})</span>`;
   return `<section class="me-panel${lit(focus.me)}">
-    <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span><span class="me-count">${THEME.token} ${tokenCount(p)}/10</span></div>
-    <div class="me-gems">${row}<span class="mine g5">${coinStack(GOLD, p.tokens[GOLD])}<b class="nob"></b></span></div>
+    <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span></div>
+    <div class="me-block me-tokens">
+      <p class="me-tag"><i class="ico-coin" aria-hidden="true"></i><b>보유 ${THEME.token}</b><small>쓰면 줄어요</small><em>${tokenCount(p)}/10개</em></p>
+      <div class="me-gems">${coins}<span class="mine g5">${coinStack(GOLD, p.tokens[GOLD])}</span></div>
+    </div>
+    <div class="me-block me-shops">
+      <p class="me-tag"><i class="ico-shop" aria-hidden="true"></i><b>내 점포</b><small>계속 할인돼요</small><em>${p.cards.length}곳</em></p>
+      <div class="me-gems">${shops}</div>
+    </div>
+    <div class="me-block me-power">
+      <p class="me-tag"><i class="ico-sum" aria-hidden="true">=</i><b>쓸 힘</b><small>${THEME.token}+점포</small></p>
+      <div class="me-gems">${power}<span class="pw g5" aria-label="${esc(THEME.gold)} ${p.tokens[GOLD]}개, 아무 색 대신"><b>+${p.tokens[GOLD]}</b><small>${esc(THEME.gold)}</small></span></div>
+    </div>
     ${myNobles(state, me)}
     <div class="me-reserved">${reserved}</div>
     ${myTurn ? takeBar(state, me, ui) : ''}

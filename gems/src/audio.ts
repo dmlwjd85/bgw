@@ -133,11 +133,49 @@ function context(): AudioContext | null {
   return ctx;
 }
 
+/** 화면이 안 보이는 중(잠금화면·앱 전환·탭 바꿈)인지 */
+let pageHidden = false;
+let unlocked = false;
+
+/** 소리가 멈춰 있으면 깨운다. 화면이 안 보이는 동안에는 깨우지 않는다 */
+function wake(c: AudioContext) {
+  if (c.state !== 'running' && !pageHidden) void c.resume();
+}
+
+/**
+ * 화면이 안 보이면 모든 소리(배경음악·효과음·음성)를 멈추고,
+ * 다시 보이면 (소리가 켜져 있을 때만) 멈춘 자리부터 이어서 튼다.
+ */
+export function setPageHidden(hidden: boolean) {
+  if (hidden === pageHidden) return;
+  pageHidden = hidden;
+  const c = ctx;
+  if (!c) return;
+  if (hidden) {
+    if (c.state === 'running') void c.suspend();
+  } else if (unlocked && soundOn()) {
+    void c.resume();
+  }
+}
+
+/** 화면 가림 감시를 건다 (한 번만) */
+let watching = false;
+export function watchPageVisibility() {
+  if (watching || typeof document === 'undefined') return;
+  watching = true;
+  const sync = () => setPageHidden(document.visibilityState === 'hidden');
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('pagehide', () => setPageHidden(true));
+  window.addEventListener('pageshow', sync);
+  sync();
+}
+
 /** 첫 터치 때 불러 소리를 풀어 둔다(아이폰 정책) */
 export function unlockAudio() {
   const c = context();
   if (!c) return;
-  if (c.state === 'suspended') void c.resume();
+  unlocked = true;
+  wake(c);
   // 빈 소리 한 번
   const b = c.createBuffer(1, 1, 22050);
   const s = c.createBufferSource();
@@ -167,16 +205,25 @@ function load(url: string): Promise<AudioBuffer | null> {
 let bgmSource: AudioBufferSourceNode | null = null;
 let bgmGain: GainNode | null = null;
 let bgmName = '';
+/** 불러오는 중인 곡 이름: 같은 곡을 또 부르면 두 번째는 그냥 넘긴다 */
+let bgmLoading = '';
+/** 곡을 바꾸거나 멈출 때마다 올라가는 번호: 늦게 도착한 옛 요청은 이 번호가 달라서 버려진다 */
+let bgmTicket = 0;
 const BGM_VOLUME = 0.32;
 
 export async function playBgm(name: string) {
-  if (bgmName === name && bgmSource) return;
+  // 이미 그 곡이 나오고 있거나 불러오는 중이면 또 틀지 않는다 (화면이 다시 그려질 때마다 불리기 때문)
+  if (bgmName === name && (bgmSource || bgmLoading === name)) return;
   bgmName = name;
   stopBgm(0.8);
   if (!soundOn()) return;
   const c = context();
   if (!c || !master) return;
+  const ticket = ++bgmTicket;
+  bgmLoading = name;
   const buf = await load(`${BASE}bgm/${name}.mp3`);
+  if (ticket !== bgmTicket) return; // 그 사이 다른 곡·정지 요청이 왔다
+  bgmLoading = '';
   if (!buf || bgmName !== name || !soundOn()) return;
   const src = c.createBufferSource();
   const g = c.createGain();
@@ -191,6 +238,8 @@ export async function playBgm(name: string) {
 }
 
 export function stopBgm(fade = 0.6) {
+  bgmTicket += 1; // 불러오는 중이던 곡도 취소
+  bgmLoading = '';
   const c = ctx;
   const src = bgmSource;
   const g = bgmGain;
@@ -213,10 +262,10 @@ let stingGain: GainNode | null = null;
 const STING_VOLUME = 0.55;
 
 export async function sting(name: string): Promise<number> {
-  if (!soundOn()) return 0;
+  if (!soundOn() || pageHidden) return 0;
   const c = context();
   if (!c || !master) return 0;
-  if (c.state === 'suspended') void c.resume();
+  wake(c);
   const buf = await load(`${BASE}bgm/sting-${name}.mp3`);
   if (!buf) return 0;
   stopSting(0.2);
@@ -286,10 +335,10 @@ export function preloadSounds() {
 
 /** 효과음. 음성이 나오는 동안은 조금 낮춘다 */
 export async function sfx(name: Sfx, volume = 1, delay = 0) {
-  if (!soundOn()) return;
+  if (!soundOn() || pageHidden) return;
   const c = context();
   if (!c || !master) return;
-  if (c.state === 'suspended') void c.resume();
+  wake(c);
   const buf = await load(`${BASE}sfx/${name}.mp3`);
   if (!buf) return;
   const src = c.createBufferSource();
@@ -311,10 +360,10 @@ export function stopVoice() {
 
 /** 안내 음성(하나씩). 새 대사가 오면 앞 대사를 끊는다. 튼 길이(초)를 돌려준다(못 틀면 0) */
 export async function voice(name: Voice, delay = 0.15): Promise<number> {
-  if (!soundOn() || !voiceOn()) return 0;
+  if (!soundOn() || !voiceOn() || pageHidden) return 0;
   const c = context();
   if (!c || !master) return 0;
-  if (c.state === 'suspended') void c.resume();
+  wake(c);
   const buf = await load(`${BASE}voice/${name}.mp3`);
   if (!buf) return 0;
   stopVoice();
