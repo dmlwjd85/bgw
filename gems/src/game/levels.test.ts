@@ -96,3 +96,17 @@ describe('AI 수준 (보부상 < 객주 < 거상 < 대행수)', () => {
     }
   });
 });
+
+describe('귀인 위주로 둔다', () => {
+  it('객주 셋이 두면 판마다 귀인이 거의 다 모셔진다', () => {
+    let nob = 0;
+    const n = 20;
+    for (let s = 1; s <= n; s += 1) {
+      let g = createGame([0, 1, 2].map((i) => ({ id: `b${i}`, name: `b${i}`, bot: true, level: 2 as const })), s * 31 + 7);
+      while (g.phase !== 'over') g = act(g, g.turn, botAction(g)).state;
+      nob += g.players.reduce((a, p) => a + p.nobles.length, 0);
+    }
+    // 3명 판 귀인 4명 중 평균 3명 이상 (예전 2.7명)
+    expect(nob / n).toBeGreaterThanOrEqual(3);
+  });
+});

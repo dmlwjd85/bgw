@@ -25,15 +25,71 @@ function shortBy(p: Player, cardId: string): number {
   return Math.max(0, gap - p.tokens[GOLD]);
 }
 
-/** 귀족에 다가가는 정도: 이 색 보너스가 남은 귀족 요구에 얼마나 보탬이 되나 */
+/** 귀인 위주 판단 무게 (거상 판) */
+export const NOBLE_W = { focus: 4, other: 0.8, progress: 1.5, bias: 2.4 };
+
+/** 귀인까지 모자란 할인 합 */
+function nobleGap(p: Player, id: string): number {
+  const have = bonuses(p);
+  return noble(id).need.reduce((a, n, c) => a + Math.max(0, n - have[c]), 0);
+}
+
+/** 노리는 귀인: 가장 가까운 귀인 (같으면 남이 덜 가까운 쪽) */
+function focusNoble(state: GameState, p: Player): string | null {
+  let best: string | null = null;
+  let bestScore = Infinity;
+  for (const id of state.nobles) {
+    const mine = nobleGap(p, id);
+    const rival = Math.min(99, ...state.players.filter((o) => o !== p).map((o) => nobleGap(o, id)));
+    const score = mine * 10 - Math.min(rival, 9);
+    if (score < bestScore) {
+      bestScore = score;
+      best = id;
+    }
+  }
+  return best;
+}
+
+/** 귀인에 다가가는 정도: 노리는 귀인에 필요한 색이면 크게, 다른 귀인에도 보탬이면 조금 */
 function nobleHelp(state: GameState, p: Player, color: Color): number {
   const have = bonuses(p);
+  const focus = focusNoble(state, p);
   let help = 0;
   for (const id of state.nobles) {
-    const need = noble(id).need[color];
-    if (need > have[color]) help += 0.6;
+    if (noble(id).need[color] <= have[color]) continue;
+    if (id === focus) help += NOBLE_W.focus * (1 + 2 / Math.max(1, nobleGap(p, id)));
+    else help += NOBLE_W.other;
   }
   return help;
+}
+
+/** 수읽기에 얹는 귀인 쪽 덤: 노리는 귀인 색 가게를 들이는 수를 더 좋게 본다 */
+function nobleBias(state: GameState, a: Action): number {
+  if (isDhs(state) || !state.nobles.length) return 0;
+  const p = state.players[state.turn];
+  const id = a.type === 'buy' ? a.card : a.type === 'reserve' ? a.card : null;
+  if (!id) return 0;
+  const color = card(id).color;
+  const have = bonuses(p);
+  const focus = focusNoble(state, p);
+  let bias = 0;
+  for (const nid of state.nobles) {
+    if (noble(nid).need[color] <= have[color]) continue;
+    if (nid === focus) bias += 1 + (nobleGap(p, nid) <= 2 ? 0.5 : 0);
+    else bias += 0.25;
+  }
+  return bias * NOBLE_W.bias * (a.type === 'reserve' ? 0.4 : 1);
+}
+
+/** 형세 판단용: 귀인에 얼마나 다가갔나 (가장 가까운 귀인 기준, 다 채우면 곧 3점) */
+function nobleProgress(state: GameState, p: Player): number {
+  let best = 0;
+  for (const id of state.nobles) {
+    const need = noble(id).need.reduce((a, n) => a + n, 0);
+    const done = need - nobleGap(p, id);
+    best = Math.max(best, (done / need) ** 2 * 3);
+  }
+  return best * NOBLE_W.progress;
 }
 
 function value(state: GameState, p: Player, cardId: string): number {
@@ -389,11 +445,12 @@ function shuffleUnknown(state: GameState, rand: () => number): GameState {
 function evalFor(state: GameState, seat: number): number {
   const me = state.players[seat];
   if (state.phase === 'over') return state.winners.includes(seat) ? 100 : -100;
-  const mine = points(me) + bonuses(me).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(me) * 0.05;
+  const form = (p: Player) => points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05 + nobleProgress(state, p);
+  const mine = form(me);
   let best = -Infinity;
   state.players.forEach((p, i) => {
     if (i === seat) return;
-    best = Math.max(best, points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05);
+    best = Math.max(best, form(p));
   });
   return mine - best;
 }
@@ -436,7 +493,7 @@ function searchAction(state: GameState): Action {
       }
       total += evalFor(g, seat);
     }
-    const score = total / TYCOON.rollouts;
+    const score = total / TYCOON.rollouts + nobleBias(state, a);
     if (score > bestScore) {
       bestScore = score;
       best = a;
@@ -569,11 +626,7 @@ function chiefEval(state: GameState, seat: number): number {
   const score = (p: Player) => {
     const b = bonuses(p);
     // 귀인에 다가간 정도
-    let near = 0;
-    for (const id of state.nobles) {
-      const gap = noble(id).need.reduce((a, n, c) => a + Math.max(0, n - b[c]), 0);
-      if (gap <= 3) near = Math.max(near, (3 - gap + 1) * 0.5);
-    }
+    const near = nobleProgress(state, p);
     return points(p) + b.reduce((a, v) => a + v, 0) * 0.42 + tokenCount(p) * 0.06 + p.tokens[GOLD] * 0.06 + near;
   };
   const mine = score(state.players[seat]);
@@ -638,7 +691,7 @@ function chiefAction(state: GameState): Action {
   cands.forEach((a, i) => {
     const after = act(state, seat, a).state;
     const blocked = Math.max(0, before - threatLeft(after, seat));
-    const score = totals[i] / Math.max(1, counts[i]) + blocked * CHIEF.blockW;
+    const score = totals[i] / Math.max(1, counts[i]) + blocked * CHIEF.blockW + nobleBias(state, a);
     if (score > bestScore) {
       bestScore = score;
       best = a;
