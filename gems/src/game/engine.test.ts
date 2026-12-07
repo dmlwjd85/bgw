@@ -124,9 +124,9 @@ describe('첫 차례 제비뽑기', () => {
     let k = 0;
     while (g.phase !== 'over' && k < 3000) {
       const seat = g.turn;
-      const before = g.log.length;
+      // 차례의 본 행동만 센다 (버리기·귀인 고르기는 같은 차례의 뒷정리)
+      if (g.phase === 'play') turns[seat] += 1;
       g = act(g, seat, botAction(g)).state;
-      if (g.log.length > before && g.log.slice(before).some((e) => e.seat === seat && e.kind !== 'noble' && e.kind !== 'last')) turns[seat] += 1;
       k += 1;
     }
     expect(g.phase).toBe('over');
