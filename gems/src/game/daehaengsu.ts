@@ -1,0 +1,311 @@
+/**
+ * 조선 대행수: 거상 위에 얹는 규칙 데이터.
+ * 측근 12명 · 장날 카드 24장 · 특수 가게 24장 · 도(특산물).
+ * 엔진(engine.ts)이 이 표를 읽어 판을 굴린다.
+ */
+import { CARDS, card } from './cards';
+import { GOLD, type Color, type Five, type GameState, type Player, type Six } from './types';
+
+// ---------------- 도 ----------------
+export const PROVINCES: { name: string; town: string; color: Color }[] = [
+  { name: '경기', town: '개성', color: 1 },
+  { name: '전라', town: '강진', color: 0 },
+  { name: '평안', town: '납청', color: 2 },
+  { name: '강원', town: '원주', color: 3 },
+  { name: '황해', town: '해주', color: 4 },
+];
+
+export function provinceOf(color: Color) {
+  return PROVINCES.find((p) => p.color === color) ?? PROVINCES[0];
+}
+
+// ---------------- 특수 가게 ----------------
+export type SpecialKind = 'inn' | 'port' | 'pawn' | 'fair' | 'post' | 'academy';
+export const SPECIAL_INFO: Record<SpecialKind, { name: string; text: string }> = {
+  inn: { name: '객주', text: '물산 받기 때 1개 더' },
+  port: { name: '포구', text: '관아 세금 1개 면제' },
+  pawn: { name: '전당포', text: '물산 1개만 팔아도 엽전' },
+  fair: { name: '장시', text: '비싼 시세를 무시' },
+  post: { name: '역참', text: '계약증 3장까지' },
+  academy: { name: '서원', text: '줄대기 가게 수 1곳 덜' },
+};
+const KINDS: SpecialKind[] = ['inn', 'port', 'pawn', 'fair', 'post', 'academy'];
+
+/** 기존 90장 중 1·2단계 24장에 현판을 단다 (색마다 고르게) */
+function buildSpecials(): Map<string, SpecialKind> {
+  const picked: string[] = [];
+  for (let c = 0; c < 5; c += 1) {
+    picked.push(`t1-${c}-2`, `t1-${c}-5`, `t2-${c}-0`, `t2-${c}-2`);
+  }
+  for (let c = 0; c < 4; c += 1) picked.push(`t1-${c}-6`);
+  const map = new Map<string, SpecialKind>();
+  picked.forEach((id, i) => {
+    if (CARDS.some((x) => x.id === id)) map.set(id, KINDS[i % KINDS.length]);
+  });
+  return map;
+}
+export const SPECIALS = buildSpecials();
+
+export function specialOf(cardId: string): SpecialKind | null {
+  return SPECIALS.get(cardId) ?? null;
+}
+
+export function hasSpecial(p: Player, kind: SpecialKind): boolean {
+  return p.cards.some((id) => SPECIALS.get(id) === kind);
+}
+
+// ---------------- 장날 카드 ----------------
+export type RumorKind = 'har' | 'dro' | 'sink' | 'qing' | 'insp' | 'calm';
+export const RUMOR_INFO: Record<RumorKind, { name: string; art: number; text: (c: string) => string }> = {
+  har: { name: '풍년', art: 0, text: (c) => `${c} 값이 한 칸 내려가요` },
+  dro: { name: '가뭄', art: 1, text: (c) => `${c} 값이 한 칸 올라가요` },
+  sink: { name: '조운선 침몰', art: 2, text: (c) => `이번 바퀴엔 ${c}을 받을 수 없어요` },
+  qing: { name: '청나라 사신 행차', art: 3, text: (c) => `이번 바퀴엔 ${c} 1개만 팔아도 엽전` },
+  insp: { name: '암행어사 출두', art: 4, text: () => '이번 바퀴 세금 기준이 6개로 내려가요' },
+  calm: { name: '평온한 장날', art: -1, text: () => '오늘은 장이 평온해요' },
+};
+
+/** 장날 카드 id: `har-2` (풍년·유기), `insp-0`, `calm-1` */
+export function rumorIds(): string[] {
+  const out: string[] = [];
+  for (const k of ['har', 'dro', 'sink', 'qing'] as RumorKind[]) for (let c = 0; c < 5; c += 1) out.push(`${k}-${c}`);
+  out.push('insp-0', 'insp-1', 'calm-0', 'calm-1');
+  return out;
+}
+
+export function rumor(id: string): { kind: RumorKind; color: Color } {
+  const [k, c] = id.split('-');
+  return { kind: k as RumorKind, color: Number(c) as Color };
+}
+
+/** 지금 바퀴의 장날 효과 */
+export function eventIs(state: GameState, kind: RumorKind): Color | null {
+  if (!state.event) return null;
+  const r = rumor(state.event);
+  return r.kind === kind ? r.color : null;
+}
+
+/** 바퀴가 시작될 때: 3바퀴마다 시세가 보통 쪽으로 한 칸, 소문 실행, 새 소문 */
+export function startRound(state: GameState) {
+  if (!state.prices) return;
+  if (state.round > 1 && (state.round - 1) % 3 === 0) {
+    state.prices = state.prices.map((v) => (v > 0 ? v - 1 : v < 0 ? v + 1 : 0)) as Five;
+  }
+  const ev = state.rumor ?? null;
+  state.event = ev;
+  if (ev) {
+    const r = rumor(ev);
+    if (r.kind === 'har') state.prices[r.color] = Math.max(-1, state.prices[r.color] - 1);
+    if (r.kind === 'dro') state.prices[r.color] = Math.min(1, state.prices[r.color] + 1);
+    state.log.push({ seat: -1, kind: 'event', card: ev });
+  }
+  state.rumor = state.rumorDeck?.shift() ?? null;
+}
+
+// ---------------- 측근 ----------------
+export type CourtNeed =
+  | { kind: 'any'; n: number }
+  | { kind: 'color'; color: Color; n: number }
+  | { kind: 'tier'; tier: 1 | 2 | 3; n: number }
+  | { kind: 'distinct'; n: number }
+  | { kind: 'all5' };
+
+export type CourtPay = { goods?: Partial<Record<Color, number>>; coin?: number; anyGoods?: number; distinct5?: boolean };
+
+export interface Court {
+  id: string;
+  /** 측근 자리 이름 */
+  title: string;
+  /** 쓰는 초상(귀인 0~11) */
+  portrait: number;
+  need: CourtNeed;
+  pay: CourtPay | null;
+  /** 1·2·3번째 자리 명성 */
+  fame: [number, number, number];
+  /** 상선: 장날 2장을 미리 본다 */
+  peek?: boolean;
+}
+
+export const COURTS: Court[] = [
+  { id: 'seja', title: '세자', portrait: 9, need: { kind: 'distinct', n: 3 }, pay: { distinct5: true }, fame: [3, 2, 1] },
+  { id: 'jejo', title: '제조상궁', portrait: 6, need: { kind: 'tier', tier: 2, n: 1 }, pay: { goods: { 0: 1, 1: 1, 3: 1 }, coin: 1 }, fame: [3, 2, 1] },
+  { id: 'byeong', title: '병조판서', portrait: 8, need: { kind: 'color', color: 2, n: 1 }, pay: { goods: { 2: 3 } }, fame: [3, 2, 1] },
+  { id: 'daebi', title: '대비마마', portrait: 3, need: { kind: 'color', color: 1, n: 1 }, pay: { goods: { 1: 3 } }, fame: [3, 2, 1] },
+  { id: 'doseung', title: '도승지', portrait: 0, need: { kind: 'color', color: 3, n: 1 }, pay: { goods: { 3: 2, 4: 2 } }, fame: [3, 2, 1] },
+  { id: 'yejo', title: '예조판서', portrait: 4, need: { kind: 'color', color: 0, n: 1 }, pay: { goods: { 0: 2, 2: 2 } }, fame: [3, 2, 1] },
+  { id: 'hojo', title: '호조판서', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 2 }, fame: [3, 2, 1] },
+  { id: 'sangseon', title: '상선', portrait: 7, need: { kind: 'any', n: 2 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], peek: true },
+  { id: 'yeong', title: '영의정', portrait: 5, need: { kind: 'tier', tier: 3, n: 1 }, pay: null, fame: [3, 2, 1] },
+  { id: 'jwa', title: '좌의정', portrait: 1, need: { kind: 'any', n: 6 }, pay: null, fame: [3, 2, 1] },
+  { id: 'u', title: '우의정', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [3, 2, 1] },
+  { id: 'jungjeon', title: '중전', portrait: 11, need: { kind: 'all5' }, pay: null, fame: [3, 2, 1] },
+];
+
+export function court(id: string): Court {
+  const c = COURTS.find((x) => x.id === id);
+  if (!c) throw new Error(`unknown court ${id}`);
+  return c;
+}
+
+/** 줄대기 조건(가게) 설명 */
+export function needText(need: CourtNeed, colorName: (c: number) => string): string {
+  switch (need.kind) {
+    case 'any':
+      return `가게 ${need.n}곳`;
+    case 'color':
+      return `${colorName(need.color)} 가게 ${need.n}곳`;
+    case 'tier':
+      return `${need.tier}단계 가게 ${need.n}곳`;
+    case 'distinct':
+      return `서로 다른 색 가게 ${need.n}곳`;
+    case 'all5':
+      return '다섯 색 가게 1곳씩';
+  }
+}
+
+export function payText(pay: CourtPay | null, colorName: (c: number) => string): string {
+  if (!pay) return '보여 주기만';
+  const parts: string[] = [];
+  if (pay.distinct5) parts.push('서로 다른 물산 5개');
+  for (const [c, n] of Object.entries(pay.goods ?? {})) parts.push(`${colorName(Number(c))} ${n}`);
+  if (pay.anyGoods) parts.push(`아무 물산 ${pay.anyGoods}`);
+  if (pay.coin) parts.push(`엽전 ${pay.coin}`);
+  return parts.join(' · ');
+}
+
+/** 가게 조건을 채웠나 (서원은 '가게 수' 조건을 1곳 덜어 준다) */
+export function courtMet(p: Player, id: string): boolean {
+  const need = court(id).need;
+  const easy = hasSpecial(p, 'academy') ? 1 : 0;
+  const cards = p.cards.map((cid) => card(cid));
+  switch (need.kind) {
+    case 'any':
+      return cards.length >= need.n - easy;
+    case 'color':
+      return cards.filter((c) => c.color === need.color).length >= need.n;
+    case 'tier':
+      return cards.filter((c) => c.tier === need.tier).length >= Math.max(1, need.n - (need.n > 1 ? easy : 0));
+    case 'distinct':
+      return new Set(cards.map((c) => c.color)).size >= need.n - easy;
+    case 'all5':
+      return new Set(cards.map((c) => c.color)).size >= 5;
+  }
+}
+
+/** 바칠 것 (모자란 물산은 엽전이 대신). 못 바치면 null */
+export function courtPayment(p: Player, id: string): Six | null {
+  const pay = court(id).pay;
+  const out: Six = [0, 0, 0, 0, 0, 0];
+  if (!pay) return out;
+  const left = p.tokens.slice() as Six;
+  let gold = 0;
+  const takeGood = (c: number, n: number) => {
+    const use = Math.min(n, left[c]);
+    left[c] -= use;
+    out[c] += use;
+    gold += n - use;
+  };
+  if (pay.distinct5) for (let c = 0; c < 5; c += 1) takeGood(c, 1);
+  for (const [c, n] of Object.entries(pay.goods ?? {})) takeGood(Number(c), n ?? 0);
+  if (pay.anyGoods) {
+    for (let k = 0; k < pay.anyGoods; k += 1) {
+      const c = [0, 1, 2, 3, 4].sort((a, b) => left[b] - left[a])[0];
+      if (left[c] > 0) takeGood(c, 1);
+      else gold += 1;
+    }
+  }
+  gold += pay.coin ?? 0;
+  if (gold > left[GOLD]) return null;
+  out[GOLD] = gold;
+  return out;
+}
+
+/** 이 측근 줄대기가 지금 되나 */
+export function canLine(state: GameState, seat: number, id: string): string | null {
+  const p = state.players[seat];
+  const row = state.courts?.find((c) => c.id === id);
+  if (!row) return '그 측근은 지금 없어요.';
+  if (row.slots.includes(seat)) return '한 측근에게는 한 번만 줄을 댈 수 있어요.';
+  if (row.slots.length >= 3) return '그 측근은 자리가 다 찼어요.';
+  if (!courtMet(p, id)) return `조건이 모자라요: ${needText(court(id).need, (c) => ['청자', '홍삼', '유기', '한지', '먹'][c])}`;
+  if (!courtPayment(p, id)) return '바칠 물산·엽전이 모자라요.';
+  return null;
+}
+
+/** 다음 자리에서 받는 명성 */
+export function nextFame(state: GameState, id: string): number {
+  const row = state.courts?.find((c) => c.id === id);
+  if (!row || row.slots.length >= 3) return 0;
+  return court(id).fame[row.slots.length];
+}
+
+// ---------------- 값 계산 ----------------
+/** 대행수 판의 가게 비용(색별, 할인·시세·계약까지) */
+export function dhsNeed(state: GameState, p: Player, cardId: string, partner: Color | null): Five {
+  const c = card(cardId);
+  const fair = hasSpecial(p, 'fair');
+  const bonus: Five = [0, 0, 0, 0, 0];
+  for (const id of p.cards) bonus[card(id).color] += 1;
+  if (p.prov !== undefined) bonus[p.prov] += 1;
+  if (partner !== null) bonus[partner] += 1;
+  const need: Five = [0, 0, 0, 0, 0];
+  for (let k = 0; k < 5; k += 1) {
+    if (c.cost[k] <= 0) continue;
+    let price = state.prices?.[k] ?? 0;
+    if (fair && price > 0) price = 0;
+    need[k] = Math.max(0, c.cost[k] + price - bonus[k]);
+  }
+  if (p.reserved.includes(cardId)) {
+    // 계약 1개 깎기: 가진 물산으로 못 채우는 색부터
+    let at = -1;
+    for (let k = 0; k < 5; k += 1) {
+      if (need[k] <= 0) continue;
+      if (at < 0 || need[k] - p.tokens[k] > need[at] - p.tokens[at]) at = k;
+    }
+    if (at >= 0) need[at] -= 1;
+  }
+  return need;
+}
+
+/** 동업으로 빌릴 색: 옆자리(다음 차례)에 그 색 가게가 있고, 그 색이 필요한 곳 */
+export function partnerColor(state: GameState, seat: number, cardId: string): Color | null {
+  const p = state.players[seat];
+  if (p.partnerUsed) return null;
+  const n = state.players.length;
+  const friend = state.players[(seat + 1) % n];
+  const fb: Five = [0, 0, 0, 0, 0];
+  for (const id of friend.cards) fb[card(id).color] += 1;
+  const need = dhsNeed(state, p, cardId, null);
+  let best: Color | null = null;
+  for (let k = 0; k < 5; k += 1) {
+    if (need[k] <= 0 || fb[k] <= 0) continue;
+    if (best === null || need[k] - p.tokens[k] > need[best] - p.tokens[best]) best = k as Color;
+  }
+  return best;
+}
+
+/** 관아 세금 기준 */
+export function taxLimit(state: GameState): number {
+  return eventIs(state, 'insp') !== null ? 6 : 8;
+}
+
+export function goodsCount(p: Player): number {
+  return p.tokens[0] + p.tokens[1] + p.tokens[2] + p.tokens[3] + p.tokens[4];
+}
+
+/** 낼 세금(내려놓을 물산 수) */
+export function taxDue(state: GameState, seat: number): number {
+  const p = state.players[seat];
+  const over = goodsCount(p) - taxLimit(state);
+  if (over <= 0) return 0;
+  return over + (hasSpecial(p, 'port') ? 0 : 1);
+}
+
+/** 육의전 추천: 셋 중 하나 */
+export function recommended(state: GameState, p: Player, fame: number): boolean {
+  const n = state.goal;
+  if (fame >= n) return true;
+  if (fame >= n - 3 && p.cards.some((id) => card(id).tier === 3)) return true;
+  if (fame >= n - 5 && (p.lines?.length ?? 0) >= 3) return true;
+  return false;
+}

@@ -1,12 +1,21 @@
 import { card, noble } from './cards';
-import { act, bonuses, rng, hasMove, overflow, payment, points, RESERVE_LIMIT, tokenCount, TOKEN_LIMIT } from './engine';
+import { act, bonuses, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
+import { canLine, court, courtMet, dhsNeed, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
+/** 대행수 판인지: 봇 함수들이 state를 늘 받지 않아서 차례마다 기억해 둔다 */
+let CUR: GameState | null = null;
+
 function missing(p: Player, cardId: string): Five {
+  const out: Five = [0, 0, 0, 0, 0];
+  if (CUR && isDhs(CUR)) {
+    const need = dhsNeed(CUR, p, cardId, null);
+    for (let c = 0; c < 5; c += 1) out[c] = Math.max(0, need[c] - p.tokens[c]);
+    return out;
+  }
   const cost = card(cardId).cost;
   const bonus = bonuses(p);
-  const out: Five = [0, 0, 0, 0, 0];
   for (let c = 0; c < 5; c += 1) out[c] = Math.max(0, cost[c] - bonus[c] - p.tokens[c]);
   return out;
 }
@@ -95,9 +104,123 @@ function takeToward(state: GameState, p: Player, target: string | null): Color[]
   return ranked.slice(0, Math.min(3, ranked.length));
 }
 
+// ---------- 조선 대행수 전용 손 ----------
+function openColorsDhs(state: GameState): Color[] {
+  const sunk = eventIs(state, 'sink');
+  return ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0 && c !== sunk);
+}
+
+function takeCap(p: Player): number {
+  return hasSpecial(p, 'inn') ? 3 : 2;
+}
+
+function combos(list: Color[], k: number): Color[][] {
+  if (k <= 0) return [[]];
+  if (list.length < k) return [];
+  const [head, ...rest] = list;
+  return [...combos(rest, k - 1).map((c) => [head, ...c]), ...combos(rest, k)];
+}
+
+function takeOptionsDhs(state: GameState): Color[][] {
+  const p = state.players[state.turn];
+  const cap = takeCap(p);
+  const open = openColorsDhs(state);
+  const out = combos(open, Math.min(cap, open.length));
+  for (const c of open) {
+    if (state.bank[c] < 4) continue;
+    out.push([c, c]);
+    if (cap === 3) for (const d of open) if (d !== c) out.push([c, c, d]);
+  }
+  return out.filter((g) => g.length > 0);
+}
+
+/** 줄댈 측근(가장 큰 명성) */
+function lineAction(state: GameState, minFame: number): Action | null {
+  const seat = state.turn;
+  let best: string | null = null;
+  let bestFame = 0;
+  for (const row of state.courts ?? []) {
+    if (canLine(state, seat, row.id)) continue;
+    const f = nextFame(state, row.id);
+    if (f > bestFame) {
+      bestFame = f;
+      best = row.id;
+    }
+  }
+  return best && bestFame >= minFame ? { type: 'line', court: best } : null;
+}
+
+/** 가게 조건은 됐는데 바칠 물산이 모자란 측근: 모자란 물산 */
+function courtShort(state: GameState, p: Player): Five {
+  const out: Five = [0, 0, 0, 0, 0];
+  const seat = state.players.indexOf(p);
+  let best: Five | null = null;
+  let bestGap = 99;
+  for (const row of state.courts ?? []) {
+    if (row.slots.length >= 3 || row.slots.includes(seat) || nextFame(state, row.id) < 2) continue;
+    if (!courtMet(p, row.id)) continue;
+    const pay = court(row.id).pay;
+    if (!pay) continue;
+    const need: Five = [0, 0, 0, 0, 0];
+    if (pay.distinct5) for (let c = 0; c < 5; c += 1) need[c] += 1;
+    for (const [c, n] of Object.entries(pay.goods ?? {})) need[Number(c)] += n ?? 0;
+    const gap: Five = [0, 0, 0, 0, 0];
+    for (let c = 0; c < 5; c += 1) gap[c] = Math.max(0, need[c] - p.tokens[c]);
+    const total = gap.reduce((a, b) => a + b, 0) - p.tokens[GOLD];
+    if (total < bestGap) {
+      bestGap = total;
+      best = gap;
+    }
+  }
+  if (best && bestGap <= 3) return best;
+  return out;
+}
+
+/** 팔기: 목표에 엽전이 조금 모자라거나 세금이 걱정될 때, 안 쓰는 물산 2개(전당포 1개) */
+function sellAction(state: GameState, target: string | null): Action | null {
+  const p = state.players[state.turn];
+  if (state.bank[GOLD] <= 0 || goodsCount(p) < 1) return null;
+  const need: Five = target ? dhsNeed(state, p, target, null) : [0, 0, 0, 0, 0];
+  const short = need.reduce((a, n, c) => a + Math.max(0, n - p.tokens[c]), 0) - p.tokens[GOLD];
+  const spare = ([0, 1, 2, 3, 4] as Color[])
+    .flatMap((c) => Array.from({ length: Math.max(0, p.tokens[c] - need[c]) }, () => c))
+    .sort((a, b) => p.tokens[b] - p.tokens[a]);
+  const one = hasSpecial(p, 'pawn');
+  const qing = eventIs(state, 'qing');
+  if (qing !== null && spare.includes(qing) && short >= 1) return { type: 'sell', gems: [qing] };
+  const crowded = goodsCount(p) >= taxLimit(state);
+  if ((short >= 1 && short <= 2) || crowded) {
+    if (one && spare.length >= 1) return { type: 'sell', gems: [spare[0]] };
+    if (spare.length >= 2) return { type: 'sell', gems: [spare[0], spare[1]] };
+  }
+  return null;
+}
+
+function takeTowardDhs(state: GameState, p: Player, target: string | null): Color[] | null {
+  const open = openColorsDhs(state);
+  if (!open.length) return null;
+  const cap = takeCap(p);
+  const miss = target ? missing(p, target) : ([0, 0, 0, 0, 0] as Five);
+  const cs = courtShort(state, p);
+  for (let c = 0; c < 5; c += 1) miss[c] = Math.max(miss[c], cs[c]);
+  const ranked = open.slice().sort((a, b) => miss[b] - miss[a] || state.bank[b] - state.bank[a]);
+  const double = ranked.find((c) => miss[c] >= 2 && state.bank[c] >= 4);
+  if (double !== undefined) {
+    const extra = cap === 3 ? ranked.filter((c) => c !== double).slice(0, 1) : [];
+    return [double, double, ...extra];
+  }
+  return ranked.slice(0, Math.min(cap, ranked.length));
+}
+
 function merchantAction(state: GameState): Action {
+  CUR = state;
   const seat = state.turn;
   const p = state.players[seat];
+  const dhs = isDhs(state);
+  if (dhs && state.phase === 'play') {
+    const ln = lineAction(state, 2);
+    if (ln) return ln;
+  }
   if (state.phase === 'discard') return { type: 'discard', gems: chooseDiscard(state, p) };
   if (state.phase === 'noble') return { type: 'noble', noble: state.nobleChoices[0] };
 
@@ -105,7 +228,7 @@ function merchantAction(state: GameState): Action {
   let buy: string | null = null;
   let buyScore = -Infinity;
   for (const id of candidates(state, p)) {
-    if (!payment(p, id)) continue;
+    if (!payment(p, id, state)) continue;
     const score = value(state, p, id) - card(id).cost.reduce((a, b) => a + b, 0) * 0.05;
     if (score > buyScore) {
       buyScore = score;
@@ -115,17 +238,25 @@ function merchantAction(state: GameState): Action {
   const target = pickTarget(state, p);
   if (buy && (buy === target || buyScore >= 1)) return { type: 'buy', card: buy };
 
-  // 2) 토큰이 꽉 차 가면 목표 카드를 찜하고 황금을 받는다
-  if (tokenCount(p) >= TOKEN_LIMIT - 1 && p.reserved.length < RESERVE_LIMIT && target && !p.reserved.includes(target)) {
+  if (dhs) {
+    const sell = sellAction(state, target);
+    if (sell) return sell;
+    const ln = lineAction(state, 1);
+    if (ln && !buy) return ln;
+  }
+
+  // 2) 토큰이 꽉 차 가면 목표 카드를 찜하고 황금을 받는다 (대행수: 계약으로 1개 깎기)
+  const full = dhs ? goodsCount(p) >= taxLimit(state) - 1 : tokenCount(p) >= TOKEN_LIMIT - 1;
+  if (full && p.reserved.length < reserveLimit(state, p) && target && !p.reserved.includes(target) && state.market.flat().includes(target)) {
     return { type: 'reserve', card: target };
   }
 
   // 3) 목표 쪽으로 토큰 가져오기
-  const take = takeToward(state, p, target);
+  const take = dhs ? takeTowardDhs(state, p, target) : takeToward(state, p, target);
   if (take) return { type: 'take', gems: take };
 
   if (buy) return { type: 'buy', card: buy };
-  if (p.reserved.length < RESERVE_LIMIT) {
+  if (p.reserved.length < reserveLimit(state, p)) {
     const visible = state.market.flat().find((id): id is string => !!id);
     if (visible) return { type: 'reserve', card: visible };
     const tier = ([1, 2, 3] as const).find((t) => state.decks[t - 1].length > 0);
@@ -149,7 +280,7 @@ function chance(state: GameState, salt: number): number {
 /** 보부상(쉬움): 눈앞의 것만 본다. 살 수 있으면 대개 사고, 아니면 아무 물산이나 집는다 */
 function peddlerAction(state: GameState): Action {
   const p = state.players[state.turn];
-  const affordable = candidates(state, p).filter((id) => payment(p, id));
+  const affordable = candidates(state, p).filter((id) => payment(p, id, state));
   if (affordable.length && chance(state, 1) < 0.75) {
     // 점수 있는 걸 조금 더 좋아하지만 고르는 눈은 어둡다
     const pick = affordable.sort((a, b) => card(b).points - card(a).points)[Math.floor(chance(state, 2) * Math.min(3, affordable.length))];
@@ -163,7 +294,7 @@ function peddlerAction(state: GameState): Action {
     return { type: 'take', gems: shuffled.slice(0, Math.min(3, shuffled.length)) };
   }
   if (affordable.length) return { type: 'buy', card: affordable[0] };
-  if (p.reserved.length < RESERVE_LIMIT) {
+  if (p.reserved.length < reserveLimit(state, p)) {
     const visible = state.market.flat().find((id): id is string => !!id);
     if (visible) return { type: 'reserve', card: visible };
   }
@@ -172,7 +303,7 @@ function peddlerAction(state: GameState): Action {
 
 /** 이 사람이 다음 차례에 바로 살 수 있나 */
 function canBuyNext(p: Player, cardId: string): boolean {
-  return !!payment(p, cardId);
+  return !!payment(p, cardId, CUR ?? undefined);
 }
 
 /** 이 카드를 사면 찾아올 귀인 점수 */
@@ -190,6 +321,7 @@ export const TYCOON = { rollouts: 4, rounds: 5, bonusW: 0.45 };
 
 /** 가져오기 후보 전부 (서로 다른 3개, 같은 색 2개, 남은 색이 적을 때 1~2개) */
 function takeOptions(state: GameState): Color[][] {
+  if (isDhs(state)) return takeOptionsDhs(state);
   const open = ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0);
   const out: Color[][] = [];
   if (open.length >= 3) {
@@ -203,10 +335,11 @@ function takeOptions(state: GameState): Color[][] {
 
 /** 거상(어려움): 이기는 수를 먼저 찾고, 남이 가져갈 큰 카드는 찜으로 막고, 두 목표를 함께 노려 물산을 모은다 */
 function tycoonAction(state: GameState): Action {
+  CUR = state;
   const seat = state.turn;
   const p = state.players[seat];
   const mine = points(p);
-  const affordable = candidates(state, p).filter((id) => payment(p, id));
+  const affordable = candidates(state, p).filter((id) => payment(p, id, state));
 
   // 1) 이번에 사면 목표 점수에 닿는 카드
   const winning = affordable
@@ -216,7 +349,7 @@ function tycoonAction(state: GameState): Action {
   if (winning.length) return { type: 'buy', card: winning[0].id };
 
   // 2) 남이 다음 차례에 사서 크게 앞서거나 이길 카드 막기
-  if (p.reserved.length < RESERVE_LIMIT) {
+  if (p.reserved.length < reserveLimit(state, p)) {
     for (let k = 1; k < state.players.length; k += 1) {
       const other = state.players[(seat + k) % state.players.length];
       const op = points(other);
@@ -228,7 +361,7 @@ function tycoonAction(state: GameState): Action {
         .filter((x) => op + x.gain >= state.goal || (x.gain >= 4 && op >= state.goal - 6))
         .sort((a, b) => b.gain - a.gain)[0];
       if (danger) {
-        if (payment(p, danger.id)) return { type: 'buy', card: danger.id };
+        if (payment(p, danger.id, state)) return { type: 'buy', card: danger.id };
         return { type: 'reserve', card: danger.id };
       }
     }
@@ -268,11 +401,16 @@ function evalFor(state: GameState, seat: number): number {
 function candidateActions(state: GameState): Action[] {
   const p = state.players[state.turn];
   const out: Action[] = [];
-  for (const id of candidates(state, p)) if (payment(p, id)) out.push({ type: 'buy', card: id });
+  for (const id of candidates(state, p)) if (payment(p, id, state)) out.push({ type: 'buy', card: id });
   for (const gems of takeOptions(state)) out.push({ type: 'take', gems });
-  if (p.reserved.length < RESERVE_LIMIT) {
+  if (p.reserved.length < reserveLimit(state, p)) {
     const tgt = pickTarget(state, p);
     if (tgt && !p.reserved.includes(tgt)) out.push({ type: 'reserve', card: tgt });
+  }
+  if (isDhs(state)) {
+    for (const row of state.courts ?? []) if (!canLine(state, state.turn, row.id)) out.push({ type: 'line', court: row.id });
+    const sell = sellAction(state, pickTarget(state, p));
+    if (sell) out.push(sell);
   }
   out.push(merchantAction(state));
   return out;
@@ -343,6 +481,7 @@ export interface Plan {
 }
 
 export function readPlans(state: GameState, seat: number): Plan[] {
+  CUR = state;
   const out: Plan[] = [];
   const n = state.players.length;
   for (let k = 1; k < n; k += 1) {
@@ -376,8 +515,8 @@ function blockActions(state: GameState, plans: Plan[]): Action[] {
   const market = new Set(state.market.flat().filter((id): id is string => !!id));
   for (const plan of plans.slice(0, 3)) {
     if (market.has(plan.card)) {
-      if (payment(p, plan.card)) out.push({ type: 'buy', card: plan.card });
-      else if (p.reserved.length < RESERVE_LIMIT) out.push({ type: 'reserve', card: plan.card });
+      if (payment(p, plan.card, state)) out.push({ type: 'buy', card: plan.card });
+      else if (p.reserved.length < reserveLimit(state, p)) out.push({ type: 'reserve', card: plan.card });
     }
     // 찜한 카드는 못 뺏으니 그 색을 마르게 한다 (은행에 조금 남은 색)
     const dry = ([0, 1, 2, 3, 4] as Color[]).filter((c) => plan.need[c] > 0 && state.bank[c] > 0 && state.bank[c] <= 3);
@@ -405,7 +544,7 @@ function finisherAction(state: GameState): Action {
     let best: string | null = null;
     let bestPts = -1;
     for (const id of candidates(state, p)) {
-      if (!payment(p, id)) continue;
+      if (!payment(p, id, state)) continue;
       const pts = mine + card(id).points + nobleGain(state, p, id);
       if (pts >= state.goal && pts > bestPts) {
         bestPts = pts;
@@ -446,6 +585,7 @@ function chiefEval(state: GameState, seat: number): number {
 }
 
 function chiefAction(state: GameState): Action {
+  CUR = state;
   const seat = state.turn;
   const p = state.players[seat];
   const mine = points(p);
@@ -453,7 +593,7 @@ function chiefAction(state: GameState): Action {
 
   // 1) 이번에 이기는 수가 있으면 무조건 (가장 크게 이기는 쪽)
   const winning = candidates(state, p)
-    .filter((id) => payment(p, id))
+    .filter((id) => payment(p, id, state))
     .map((id) => ({ id, pts: mine + card(id).points + nobleGain(state, p, id) }))
     .filter((x) => x.pts >= state.goal)
     .sort((a, b) => b.pts - a.pts);
@@ -510,6 +650,7 @@ function chiefAction(state: GameState): Action {
 export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { 1: '보부상', 2: '객주', 3: '거상', 4: '대행수' };
 
 export function botAction(state: GameState, level?: BotLevel): Action {
+  CUR = state;
   const p = state.players[state.turn];
   const lv = level ?? p.level ?? 2;
   if (state.phase === 'discard') return { type: 'discard', gems: chooseDiscard(state, p) };
