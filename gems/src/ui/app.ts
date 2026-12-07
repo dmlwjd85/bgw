@@ -19,11 +19,11 @@ const BOTS_KEY = 'gems-bots';
 const LEVEL_KEY = 'gems-level';
 const GOAL_KEY = 'gems-goal';
 const GOAL_HINT: Record<number, string> = { 15: '기본 · 30분 안팎', 16: '조금 더 길게', 21: '큰 판 · 느긋한 장기전' };
-const LEVEL_HINT: Record<BotLevel, string> = { 1: '장터 봇짐장수 · 느긋하게', 2: '객주 주인 · 알뜰하게', 3: '팔도 거상 · 수를 읽는다' };
+const LEVEL_HINT: Record<BotLevel, string> = { 1: '장터 봇짐장수 · 느긋하게', 2: '객주 주인 · 알뜰하게', 3: '팔도 거상 · 수를 읽는다', 4: '육의전 대행수 · 내 수를 읽고 막는다' };
 
 function savedLevel(): BotLevel {
   const n = Number(load(LEVEL_KEY, '2'));
-  return (n === 1 || n === 3 ? n : 2) as BotLevel;
+  return (n === 1 || n === 3 || n === 4 ? n : 2) as BotLevel;
 }
 
 function savedGoal(): number {
@@ -36,7 +36,7 @@ function goalSegs(current: number): string {
 
 function levelSegs(): string {
   const lv = savedLevel();
-  return ([1, 2, 3] as BotLevel[])
+  return ([1, 2, 3, 4] as BotLevel[])
     .map((n) => `<button class="seg lv${n === lv ? ' on' : ''}" data-level="${n}">${BOT_LEVEL_NAMES[n]}</button>`)
     .join('');
 }

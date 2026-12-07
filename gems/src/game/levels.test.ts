@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { botAction } from './bots';
+import { botAction, readPlans } from './bots';
 import { act, createGame } from './engine';
 import type { BotLevel } from './types';
 
@@ -34,7 +34,7 @@ function duel(a: BotLevel, b: BotLevel, n: number) {
 // 거상 판은 무거워서 10판씩 나눠 돌린다 (한 테스트가 오래 붙잡으면 CI 일꾼이 끊김)
 const tycoon = [0, 0];
 
-describe('AI 수준 (보부상 < 객주 < 거상)', () => {
+describe('AI 수준 (보부상 < 객주 < 거상 < 대행수)', () => {
   it('객주는 보부상을 대부분 이긴다', () => {
     expect(duel(2, 1, 60)).toBeGreaterThan(0.8);
   });
@@ -49,6 +49,26 @@ describe('AI 수준 (보부상 < 객주 < 거상)', () => {
   }
   it.skipIf(heavy)('거상은 객주보다 자주 이긴다', () => {
     expect(tycoon[0] / (tycoon[0] + tycoon[1])).toBeGreaterThan(0.55);
+  });
+  const chief = [0, 0];
+  for (const from of [1, 11]) {
+    it.skipIf(heavy)(`대행수 대 거상 ${from}~${from + 9}판`, { timeout: 600000 }, () => {
+      const [wa, wb] = duelWins(4, 3, from, from + 9);
+      chief[0] += wa;
+      chief[1] += wb;
+    });
+  }
+  it.skipIf(heavy)('대행수는 거상보다 자주 이긴다', () => {
+    expect(chief[0] / (chief[0] + chief[1])).toBeGreaterThan(0.55);
+  });
+  it('대행수는 상대가 찜한 큰 카드를 노림수로 읽는다', () => {
+    const seats = [0, 1].map((i) => ({ id: `p${i}`, name: `p${i}`, bot: true, level: 4 as BotLevel }));
+    let g = createGame(seats, 42);
+    const big = g.market[2][0] as string;
+    g = act(g, 0, { type: 'take', gems: [0, 1, 2] }).state;
+    g = act(g, 1, { type: 'reserve', card: big }).state;
+    const plans = readPlans(g, 0);
+    expect(plans.some((p) => p.seat === 1 && p.card === big)).toBe(true);
   });
   it.each([1, 2, 3, 4, 5, 6])('3·4명 섞여도 막힘 없이 끝난다 (%i)', { timeout: 120000 }, (s) => {
     {
