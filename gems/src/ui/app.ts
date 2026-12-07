@@ -91,6 +91,7 @@ export function boot(root: HTMLElement) {
   let audioReady = false;
   let qr = { code: '', src: '' };
   let coach: Coach | DhsCoach | null = null;
+  let lastCoachKey = '';
   const params = new URLSearchParams(location.search);
   let joinCode = params.get('join') ?? '';
   if (joinCode) screen = 'join';
@@ -231,6 +232,15 @@ export function boot(root: HTMLElement) {
       const canRestart = !isRoom || !!room?.isHost;
       const coachView = coach && !room ? coach.view(state) : null;
       paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + toastHtml());
+      // 튜토리얼 걸음이 바뀌면 가리키는 곳을 화면 안으로 (가려진 곳을 손가락질하지 않게)
+      const stepKey = coachView ? `${coachView.step}:${coachView.title}` : '';
+      if (stepKey && stepKey !== lastCoachKey) {
+        const target = [...root.querySelectorAll<HTMLElement>('.coach-lit')].find((el) => el.offsetParent !== null);
+        // 가리킬 곳이 아직 없으면(남의 차례 등) 다음 그림 때 다시 찾는다
+        const wantsTarget = !!coachView && Object.values(coachView.focus).some((v) => (Array.isArray(v) ? v.length : !!v));
+        if (target || !wantsTarget) lastCoachKey = stepKey;
+        if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+      }
       return;
     }
     paint((screen === 'join' ? joinHtml() : homeHtml()) + toastHtml());
