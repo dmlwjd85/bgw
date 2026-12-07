@@ -307,21 +307,200 @@ function searchAction(state: GameState): Action {
   return best;
 }
 
-export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { 1: '보부상', 2: '객주', 3: '거상' };
+// ======================= 대행수(가장 어려움) =======================
+/** 대행수 판단 무게 */
+export const CHIEF = { rollouts: 24, rounds: 8, budgetMs: 1400, blockW: 0.35 };
+
+/** 상대가 노리는 것(테크): 찜한 카드, 곧 살 수 있는 값진 카드, 가까운 귀인 */
+export interface Plan {
+  seat: number;
+  card: string;
+  /** 사면 얻는 명성(카드 + 따라오는 귀인) */
+  gain: number;
+  /** 아직 모자란 물산 수 */
+  short: number;
+  /** 모자란 색 */
+  need: Five;
+  /** 얼마나 위험한가 */
+  threat: number;
+}
+
+export function readPlans(state: GameState, seat: number): Plan[] {
+  const out: Plan[] = [];
+  const n = state.players.length;
+  for (let k = 1; k < n; k += 1) {
+    const s = (seat + k) % n;
+    const p = state.players[s];
+    const pts = points(p);
+    const ids = [...state.market.flat().filter((id): id is string => !!id), ...p.reserved];
+    for (const id of ids) {
+      const short = shortBy(p, id);
+      const reserved = p.reserved.includes(id);
+      // 찜한 카드는 멀어도 확실한 노림수다
+      if (short > 4 && !reserved) continue;
+      const gain = card(id).points + nobleGain(state, p, id);
+      if (gain <= 0 && !reserved) continue;
+      // 목표 점수에 가까울수록, 곧 살수록, 순서가 빨리 올수록 위험하다
+      const closing = pts + gain >= state.goal ? 6 : 0;
+      const soon = 1 / (short + 1);
+      const order = 1 - (k - 1) * 0.15;
+      const threat = (gain * 1.4 + closing + (reserved ? 1 : 0) + pts * 0.15) * soon * order;
+      out.push({ seat: s, card: id, gain, short, need: missing(p, id), threat });
+    }
+  }
+  return out.sort((a, b) => b.threat - a.threat);
+}
+
+/** 막는 수: 상대의 큰 카드를 먼저 사거나 찜하고, 모자란 물산을 마르게 한다 */
+function blockActions(state: GameState, plans: Plan[]): Action[] {
+  const p = state.players[state.turn];
+  const out: Action[] = [];
+  const market = new Set(state.market.flat().filter((id): id is string => !!id));
+  for (const plan of plans.slice(0, 3)) {
+    if (market.has(plan.card)) {
+      if (payment(p, plan.card)) out.push({ type: 'buy', card: plan.card });
+      else if (p.reserved.length < RESERVE_LIMIT) out.push({ type: 'reserve', card: plan.card });
+    }
+    // 찜한 카드는 못 뺏으니 그 색을 마르게 한다 (은행에 조금 남은 색)
+    const dry = ([0, 1, 2, 3, 4] as Color[]).filter((c) => plan.need[c] > 0 && state.bank[c] > 0 && state.bank[c] <= 3);
+    if (dry.length) {
+      const extra = ([0, 1, 2, 3, 4] as Color[]).filter((c) => !dry.includes(c) && state.bank[c] > 0);
+      const gems = [...dry, ...extra].slice(0, 3);
+      if (gems.length === 3 || gems.length === extra.length + dry.length) out.push({ type: 'take', gems });
+    }
+  }
+  return out;
+}
+
+/** 줄여 준 위험: 이 수를 둔 뒤 상대 계획의 위험이 얼마나 줄었나 */
+function threatLeft(state: GameState, seat: number): number {
+  return readPlans(state, seat)
+    .slice(0, 4)
+    .reduce((a, b) => a + b.threat, 0);
+}
+
+/** 굴려 볼 때 쓰는 손: 이길 수가 있으면 반드시 두고, 아니면 객주 방식 */
+function finisherAction(state: GameState): Action {
+  const p = state.players[state.turn];
+  if (state.phase === 'play') {
+    const mine = points(p);
+    let best: string | null = null;
+    let bestPts = -1;
+    for (const id of candidates(state, p)) {
+      if (!payment(p, id)) continue;
+      const pts = mine + card(id).points + nobleGain(state, p, id);
+      if (pts >= state.goal && pts > bestPts) {
+        bestPts = pts;
+        best = id;
+      }
+    }
+    if (best) return { type: 'buy', card: best };
+    return merchantAction(state);
+  }
+  return botAction(state, 2);
+}
+
+function chiefEval(state: GameState, seat: number): number {
+  if (state.phase === 'over') {
+    if (!state.winners.includes(seat)) return -100;
+    return state.winners.length > 1 ? 40 : 100;
+  }
+  const score = (p: Player) => {
+    const b = bonuses(p);
+    // 귀인에 다가간 정도
+    let near = 0;
+    for (const id of state.nobles) {
+      const gap = noble(id).need.reduce((a, n, c) => a + Math.max(0, n - b[c]), 0);
+      if (gap <= 3) near = Math.max(near, (3 - gap + 1) * 0.5);
+    }
+    return points(p) + b.reduce((a, v) => a + v, 0) * 0.42 + tokenCount(p) * 0.06 + p.tokens[GOLD] * 0.06 + near;
+  };
+  const mine = score(state.players[seat]);
+  let best = -Infinity;
+  state.players.forEach((p, i) => {
+    if (i !== seat) best = Math.max(best, score(p));
+  });
+  return mine - best;
+}
+
+function chiefAction(state: GameState): Action {
+  const seat = state.turn;
+  const p = state.players[seat];
+  const mine = points(p);
+  const start = Date.now();
+
+  // 1) 이번에 이기는 수가 있으면 무조건 (가장 크게 이기는 쪽)
+  const winning = candidates(state, p)
+    .filter((id) => payment(p, id))
+    .map((id) => ({ id, pts: mine + card(id).points + nobleGain(state, p, id) }))
+    .filter((x) => x.pts >= state.goal)
+    .sort((a, b) => b.pts - a.pts);
+  if (winning.length) return { type: 'buy', card: winning[0].id };
+
+  // 2) 후보: 일반 수 + 상대 테크를 막는 수
+  const plans = readPlans(state, seat);
+  const seen = new Set<string>();
+  const cands: Action[] = [];
+  for (const a of [...blockActions(state, plans), ...candidateActions(state)]) {
+    const key = JSON.stringify(a);
+    if (seen.has(key) || !act(state, seat, a).ok) continue;
+    seen.add(key);
+    cands.push(a);
+  }
+  if (cands.length <= 1) return cands[0] ?? merchantAction(state);
+
+  // 3) 경우의 수: 같은 가정(섞인 더미)으로 모든 후보를 굴려 공정하게 비교한다
+  const rand = rng((state.seed ^ (state.log.length * 104729) ^ 0x5bd1e995) >>> 0);
+  const worlds = Array.from({ length: CHIEF.rollouts }, () => shuffleUnknown(state, rand));
+  const horizon = state.players.length * CHIEF.rounds;
+  const before = threatLeft(state, seat);
+  const totals = cands.map(() => 0);
+  const counts = cands.map(() => 0);
+  for (let r = 0; r < worlds.length; r += 1) {
+    if (r > 1 && Date.now() - start > CHIEF.budgetMs) break;
+    cands.forEach((a, i) => {
+      let g = act(worlds[r], seat, a).state;
+      let k = 0;
+      while (g.phase !== 'over' && k < horizon) {
+        const res = act(g, g.turn, finisherAction(g));
+        if (!res.ok) break;
+        g = res.state;
+        k += 1;
+      }
+      totals[i] += chiefEval(g, seat);
+      counts[i] += 1;
+    });
+  }
+  let best = cands[0];
+  let bestScore = -Infinity;
+  cands.forEach((a, i) => {
+    const after = act(state, seat, a).state;
+    const blocked = Math.max(0, before - threatLeft(after, seat));
+    const score = totals[i] / Math.max(1, counts[i]) + blocked * CHIEF.blockW;
+    if (score > bestScore) {
+      bestScore = score;
+      best = a;
+    }
+  });
+  return best;
+}
+
+export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { 1: '보부상', 2: '객주', 3: '거상', 4: '대행수' };
 
 export function botAction(state: GameState, level?: BotLevel): Action {
   const p = state.players[state.turn];
   const lv = level ?? p.level ?? 2;
   if (state.phase === 'discard') return { type: 'discard', gems: chooseDiscard(state, p) };
   if (state.phase === 'noble') {
-    if (lv === 3) {
+    if (lv >= 3) {
       // 거상은 점수가 같으면 아무나, 다르면 큰 쪽
       const best = state.nobleChoices.slice().sort((a, b) => noble(b).points - noble(a).points)[0];
       return { type: 'noble', noble: best };
     }
     return { type: 'noble', noble: state.nobleChoices[0] };
   }
-  const tries = lv === 1 ? [peddlerAction, merchantAction] : lv === 3 ? [tycoonAction, merchantAction] : [merchantAction];
+  const tries =
+    lv === 1 ? [peddlerAction, merchantAction] : lv === 3 ? [tycoonAction, merchantAction] : lv === 4 ? [chiefAction, tycoonAction, merchantAction] : [merchantAction];
   // 혹시 규칙에 안 맞는 수가 나오면 다음 방식으로(판이 멈추지 않게)
   for (const fn of tries) {
     const action = fn(state);
