@@ -291,6 +291,34 @@ export function boot(root: HTMLElement) {
     return v;
   }
 
+  /** 방금 한 일에 나온 물건 이름으로 외치는 대사 (없으면 null) */
+  function itemLine(state: GameState, from: number): Voice | null {
+    const e = [...state.log.slice(from)].reverse().find((x) => x.kind === 'take' || x.kind === 'buy' || x.kind === 'reserve');
+    if (!e) return null;
+    if (e.kind === 'take') {
+      const gems = e.gems.filter((g) => g < 5);
+      if (!gems.length) return null;
+      return `tk-${gems[Math.floor(Math.random() * gems.length)]}` as Voice;
+    }
+    if (e.kind === 'buy') {
+      const c = card(e.card);
+      return `${c.tier === 3 ? 'bb' : 'bs'}-${c.color}` as Voice;
+    }
+    // 찜(대행수는 계약이라 말이 달라 건너뛴다)
+    if (e.kind === 'reserve' && e.card && !isDhs(state)) return `rv-${card(e.card).color}` as Voice;
+    return null;
+  }
+
+  /** 차례가 넘어갈 때 외칠 말: 방금 나온 물건 이야기를 먼저(4번 중 3번), 아니면 장터 소리 */
+  function turnLine(state: GameState, from: number, mine: boolean): Voice {
+    const item = itemLine(state, from);
+    if (item && item !== lastLine && Math.random() < 0.75) {
+      lastLine = item;
+      return item;
+    }
+    return marketLine(mine);
+  }
+
   function playSounds(state: GameState) {
     const me = table?.me ?? null;
     const tv = me === null;
@@ -303,6 +331,7 @@ export function boot(root: HTMLElement) {
       return;
     }
     let spoke = false;
+    const heardLog = heard.log;
     for (const e of state.log.slice(heard.log)) {
       const mine = e.seat === me;
       const vol = mine || tv ? 1 : 0.55;
@@ -355,10 +384,10 @@ export function boot(root: HTMLElement) {
       void voice(isDhs(state) ? 'dh-tax' : 'heavy', 0.3);
     } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
       void sfx('turn', 0.8, 0.35);
-      if (!spoke) void voice(marketLine(true), 0.5, 0);
+      if (!spoke) void voice(turnLine(state, heardLog, true), 0.5, 0);
     } else if (state.phase === 'play' && heard.turn !== state.turn && heard.log < state.log.length && !spoke) {
       // 남의 차례로 넘어갈 때 장터 소리
-      void voice(marketLine(false), 0.4, 0);
+      void voice(turnLine(state, heardLog, false), 0.4, 0);
     }
     heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
   }

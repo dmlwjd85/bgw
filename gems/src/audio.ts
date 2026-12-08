@@ -6,7 +6,7 @@ const BASE = import.meta.env.BASE_URL ?? '/';
 const KEY = 'gems-sound';
 
 export type Sfx = 'pick' | 'take' | 'buy' | 'pay' | 'reserve' | 'discard' | 'noble' | 'turn' | 'last' | 'win' | 'error' | 'shuffle';
-export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}` | `jd-${number}` | `court-${string}` | 'dh-line' | 'dh-full' | 'dh-tax' | 'dh-pick' | 'dh-start' | 'dh-win' | 'dh-tv-end';
+export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}` | `${'tk' | 'rv' | 'bs' | 'bb'}-${number}` | `jd-${number}` | `court-${string}` | 'dh-line' | 'dh-full' | 'dh-tax' | 'dh-pick' | 'dh-start' | 'dh-win' | 'dh-tv-end';
 
 /** 장터 상인 대사 (일레븐랩스): mk-1~4·13~20 내 차례, 나머지 남의 차례 */
 export const MARKET_LINES: Record<number, string> = {
@@ -57,6 +57,33 @@ const mk = (ns: number[]): Voice[] => ns.map((n) => `mk-${n}` as Voice);
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 export const MARKET_MINE: Voice[] = mk([...range(1, 4), ...range(13, 20)]);
 export const MARKET_OTHER: Voice[] = mk([...range(5, 12), ...range(21, 42)]);
+
+/**
+ * 방금 한 일에 맞춘 물건 대사 (일레븐랩스). 색 번호 0~4 = 청자·홍삼·유기·한지·먹
+ * tk 물산 가져갈 때 · rv 찜할 때 · bs 장터·객주 가게 들일 때 · bb 육의전 가게 들일 때
+ */
+export const ITEM_LINES: Record<string, string> = {
+  'tk-0': '청자 챙기셨소? 눈이 높으시구려!',
+  'tk-1': '홍삼 들고 가시오? 기운이 펄펄 나겠소!',
+  'tk-2': '유기 챙기셨네~ 반짝반짝하오!',
+  'tk-3': '한지 한 묶음 가져가시오~ 가볍기도 하지!',
+  'tk-4': '먹 챙기셨소? 글 좀 쓰시는 양반이구려!',
+  'rv-0': '청자 가게에 찜하셨구려~ 임자 생겼소!',
+  'rv-1': '홍삼 가게에 찜하셨구려~ 딴 사람은 손대지 마시오!',
+  'rv-2': '유기 가게에 찜하셨구려~ 꼭 들이셔야 하오!',
+  'rv-3': '한지 가게에 찜하셨구려~ 약조는 지키셔야지!',
+  'rv-4': '먹 가게에 찜하셨구려~ 못 들이면 손해요!',
+  'bs-0': '청자 가게 문 열었소! 비췻빛이 곱구려!',
+  'bs-1': '홍삼 가게 문 열었소! 손님 줄 서겠소!',
+  'bs-2': '유기 가게 들이셨소! 놋그릇 소리 좋다~',
+  'bs-3': '한지 가게 들이셨소! 종이 냄새 좋구려!',
+  'bs-4': '먹 가게 들이셨소! 선비들 몰려오겠소!',
+  'bb-0': '육의전 청자전이오! 임금님 상에 오를 물건이오!',
+  'bb-1': '육의전 홍삼전이오! 팔도에서 으뜸이오!',
+  'bb-2': '육의전 유기전이오! 대궐 그릇이 다 여기서 나오오!',
+  'bb-3': '육의전 지전이오! 나랏일 문서가 다 이 종이요!',
+  'bb-4': '육의전 먹전이오! 명필들이 다 찾는 먹이오!',
+};
 
 export const VOICE_LINES: Record<Voice, string> = {
   start: '자, 장이 섰습니다. 팔도 제일의 거상이 되어 보시지요.',
