@@ -1,5 +1,5 @@
 import { botAction } from '../game/bots';
-import { act, createGame, DEFAULT_GOAL, type Seat } from '../game/engine';
+import { act, createGame, DEFAULT_GOAL, isDhs, type Seat } from '../game/engine';
 import type { Action, ActionResult, GameState } from '../game/types';
 import { VARIANT } from '../variant';
 
@@ -15,6 +15,11 @@ export interface Table {
   /** 방 코드 (혼자 대전은 없음) */
   readonly code?: string;
 }
+
+/** 사람 한 차례 시간 제한(ms): 거상 판만. 넘기면 자동으로 둔다 */
+export const TURN_LIMIT_MS = 30000;
+/** 버리기·귀인 고르기처럼 차례 안의 뒷정리는 시간이 지나도 이만큼은 준다 */
+const AFTER_LIMIT_MS = 10000;
 
 /** AI가 생각하는 시간(ms): 사람처럼 2~5초 사이에서 그때그때 */
 export type BotDelay = number | [number, number];
@@ -44,12 +49,19 @@ const AFTER_HOLD_MS = 900;
 /** 판을 쥐고 규칙대로 바꾸고, AI 차례면 알아서 둔다. 혼자 대전과 방장 기기가 같이 쓴다. */
 export class Referee {
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private clock: ReturnType<typeof setTimeout> | null = null;
+  /** 지금 사람 차례 (라운드:자리) — 바뀔 때만 시계를 새로 맞춘다 */
+  private turnKey = '';
 
   constructor(
     public state: GameState,
     private onChange: (state: GameState) => void,
     private delay: BotDelay = BOT_DELAY_MS,
+    /** 사람 차례 시간 제한(ms). 0이면 없음 (튜토리얼·대행수) */
+    private turnLimit = 0,
   ) {
+    if (isDhs(state)) this.turnLimit = 0;
+    this.state = this.stamp(state);
     this.schedule();
   }
 
@@ -61,23 +73,84 @@ export class Referee {
   }
 
   reset(state: GameState) {
+    this.turnKey = '';
+    this.state = { ...this.state, deadline: undefined };
     this.set(state);
   }
 
   stop() {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.clock) clearTimeout(this.clock);
+    this.clock = null;
   }
 
   private set(state: GameState) {
-    this.state = state;
-    this.onChange(state);
+    this.state = this.stamp(state);
+    this.onChange(this.state);
     this.schedule();
+  }
+
+  /** 사람 차례면 끝나야 할 시각을 판에 적는다 */
+  private stamp(state: GameState): GameState {
+    const p = state.players[state.turn];
+    if (!this.turnLimit || state.phase === 'over' || p.bot) {
+      this.turnKey = '';
+      if (state.deadline === undefined) return state;
+      const { deadline: _drop, ...rest } = state;
+      return rest;
+    }
+    const key = `${state.round}:${state.turn}`;
+    const now = Date.now();
+    let deadline = state.deadline ?? this.state?.deadline ?? now + this.turnLimit;
+    if (key !== this.turnKey) deadline = now + this.turnLimit;
+    else if (state.phase !== 'play') deadline = Math.max(deadline, now + AFTER_LIMIT_MS);
+    this.turnKey = key;
+    return deadline === state.deadline ? state : { ...state, deadline };
+  }
+
+  /** 사람 차례 시계: 장면이 나오는 동안은 멈추고, 다 되면 대신 둔다 */
+  private watch() {
+    let moved = false;
+    const tick = () => {
+      this.clock = null;
+      const s = this.state;
+      if (!s.deadline || s.phase === 'over' || s.players[s.turn].bot) return;
+      if (holdTurns()) {
+        // 장면이 끝날 때까지 시계를 미룬다
+        this.state = { ...s, deadline: s.deadline + 500 };
+        moved = true;
+        this.clock = setTimeout(tick, 500);
+        return;
+      }
+      if (moved) {
+        moved = false;
+        this.onChange(this.state);
+      }
+      const left = s.deadline - Date.now();
+      if (left > 0) {
+        this.clock = setTimeout(tick, Math.min(left, 500));
+        return;
+      }
+      this.timeOut();
+    };
+    this.clock = setTimeout(tick, 500);
+  }
+
+  /** 시간 초과: 기록을 남기고 가장 쉬운 수(보부상 수준)로 대신 둔다 */
+  private timeOut() {
+    const s = structuredClone(this.state);
+    const seat = s.turn;
+    s.log.push({ seat, kind: 'timeout' });
+    let res = act(s, seat, botAction(s, 1));
+    if (!res.ok) res = act(s, seat, botAction(s, 2));
+    if (res.ok) this.set(res.state);
   }
 
   private schedule() {
     this.stop();
     const s = this.state;
+    if (s.phase !== 'over' && !s.players[s.turn].bot && s.deadline) this.watch();
     if (s.phase === 'over' || !s.players[s.turn].bot) return;
     // 버리기·귀족 고르기는 짧게, 본 행동은 사람이 따라볼 수 있게 천천히
     const wait = s.phase === 'play' ? pickDelay(this.delay) : 600;
@@ -112,7 +185,7 @@ export class SoloTable implements Table {
     /** 튜토리얼은 늘 내가 먼저 */
     private randomFirst = true,
   ) {
-    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat(), VARIANT), (s) => this.listeners.forEach((fn) => fn(s)), delay);
+    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat(), VARIANT), (s) => this.listeners.forEach((fn) => fn(s)), delay, this.randomFirst ? TURN_LIMIT_MS : 0);
   }
 
   state() {
