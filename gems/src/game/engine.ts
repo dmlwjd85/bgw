@@ -5,12 +5,13 @@ import {
   court,
   courtPayment,
   dhsNeed,
+  eventFor,
   eventIs,
   goodsCount,
   hasSpecial,
   partnerColor,
   recommended,
-  rumorIds,
+  rumorDeckFor,
   startRound,
   taxDue,
 } from './daehaengsu';
@@ -132,8 +133,9 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
   if (dhs) {
     state.variant = 'daehaengsu';
     state.prices = [0, 0, 0, 0, 0];
-    state.rumorDeck = shuffle(rumorIds(), rand);
-    state.rumor = state.rumorDeck.shift() ?? null;
+    // 앉은 사람들의 도마다 장날 카드 1장, 섞어서 (언제 터질지는 예고 없음)
+    state.rumorDeck = shuffle(rumorDeckFor(provs.slice(0, seats.length), rand), rand);
+    state.rumor = null;
     state.event = null;
     state.courts = shuffle(COURTS.map((c) => c.id), rand)
       .slice(0, seats.length + 2)
@@ -182,6 +184,8 @@ export function payment(player: Player, cardId: string, state?: GameState, partn
     goldNeed += need - use;
   }
   if (goldNeed > player.tokens[GOLD]) return null;
+  // 청나라 사신 접대: 엽전을 물산 대신 쓸 수 없다
+  if (goldNeed > 0 && state && isDhs(state) && eventFor(state, player, 'qing') !== null) return null;
   pay[GOLD] = goldNeed;
   return pay;
 }
@@ -249,7 +253,7 @@ function checkTakeDhs(state: GameState, p: Player, gems: Color[]): string | null
   const cap = hasSpecial(p, 'inn') ? 3 : 2;
   if (!Array.isArray(gems) || gems.length < 1 || gems.length > cap) return `물산은 ${cap}개까지 받을 수 있어요.`;
   if (gems.some((g) => !Number.isInteger(g) || g < 0 || g > 4)) return '그 물산은 받을 수 없어요.';
-  const sunk = eventIs(state, 'sink');
+  const sunk = eventFor(state, p, 'sink');
   if (sunk !== null && gems.includes(sunk)) return '조운선이 가라앉아 이번 바퀴엔 그 물산을 받을 수 없어요.';
   const count = new Map<number, number>();
   for (const g of gems) count.set(g, (count.get(g) ?? 0) + 1);
@@ -259,10 +263,7 @@ function checkTakeDhs(state: GameState, p: Player, gems: Color[]): string | null
     if (state.bank[g] < n) return '다 떨어진 물산이 있어요.';
   }
   if ([...count.values()].filter((n) => n === 2).length > 1) return '같은 물산 2개는 한 가지만 돼요.';
-  const open = availableColors(state).filter((c) => c !== sunk);
-  if (gems.length < cap && open.length > gems.length && [...count.values()].every((n) => n === 1)) {
-    return `남은 물산이 있으면 ${cap}개를 골라야 해요.`;
-  }
+  // 서로 다른 물산은 1개만 받아도 된다
   return null;
 }
 
@@ -477,9 +478,11 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       if (!isDhs(state)) return fail(input, '지금은 그 행동을 할 수 없어요.');
       const gems = action.gems ?? [];
       if (gems.some((g) => !Number.isInteger(g) || g < 0 || g > 4)) return fail(input, '물산만 팔 수 있어요.');
-      const qing = eventIs(state, 'qing');
-      const one = hasSpecial(p, 'pawn') || (qing !== null && gems.length === 1 && gems[0] === qing);
+      const trade = eventIs(state, 'trade');
+      const one = hasSpecial(p, 'pawn') || (trade !== null && gems.length === 1 && gems[0] === trade);
       if (gems.length !== (one && gems.length === 1 ? 1 : 2)) return fail(input, one ? '물산 1개 또는 2개를 팔아요.' : '물산 2개를 팔아 엽전 1개를 받아요.');
+      const glut = eventFor(state, p, 'har');
+      if (glut !== null && gems.includes(glut)) return fail(input, '풍년으로 값이 폭락해서 이번 바퀴엔 그 물산을 팔 수 없어요.');
       const back: Six = [0, 0, 0, 0, 0, 0];
       for (const g of gems) back[g] += 1;
       if (back.some((n, g) => n > p.tokens[g])) return fail(input, '가진 물산보다 많이 팔 수 없어요.');
@@ -497,7 +500,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       if (!isDhs(state)) return fail(input, '지금은 그 행동을 할 수 없어요.');
       const err = canLine(state, seat, action.court);
       if (err) return fail(input, err);
-      const pay = courtPayment(p, action.court)!;
+      const pay = courtPayment(p, action.court, eventFor(state, p, 'qing') !== null)!;
       for (let g = 0; g < 6; g += 1) {
         p.tokens[g] -= pay[g];
         state.bank[g] += pay[g];

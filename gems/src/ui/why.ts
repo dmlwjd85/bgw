@@ -1,6 +1,6 @@
 import { card } from '../game/cards';
 import { act, bonuses, isDhs, overflow, payment, reserveLimit, tokenCount } from '../game/engine';
-import { dhsNeed, eventIs, goodsCount, hasSpecial, taxLimit } from '../game/daehaengsu';
+import { dhsNeed, eventFor, goodsCount, hasSpecial, taxLimit } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -33,7 +33,7 @@ export function whyNotNow(state: GameState, me: number | null): Why | null {
     };
   }
   if (state.phase === 'discard' && isDhs(state)) {
-    return { title: '세금부터 바쳐요', lines: [`물산이 ${taxLimit(state)}개를 넘었어요. 관아에 ${overflow(state, me)}개를 바쳐야 다음으로 넘어가요.`] };
+    return { title: '세금부터 바쳐요', lines: [`물산이 ${taxLimit(state, state.players[me])}개를 넘었어요. 관아에 ${overflow(state, me)}개를 바쳐야 다음으로 넘어가요.`] };
   }
   if (state.phase === 'discard') {
     return { title: '봇짐부터 정리해요', lines: [`물산이 10개를 넘었어요. ${overflow(state, me)}개를 내려놓아야 다음으로 넘어가요.`] };
@@ -62,7 +62,7 @@ export function whyNotBuy(state: GameState, me: number, id: string): Why | null 
     const lack = after - p.tokens[col];
     if (lack > 0) {
       missing += lack;
-      const price = dhs ? (state.prices?.[col] ?? 0) : 0;
+      const price = dhs && eventFor(state, p, 'dro') === col ? 1 : 0;
       const parts = [`필요 ${need}${price > 0 ? ` (시세 +${price})` : price < 0 ? ` (시세 ${price})` : ''}`];
       const disc = b[col] + (dhs && p.prov === col ? 1 : 0);
       if (disc) parts.push(`할인 ${disc}`);
@@ -111,7 +111,7 @@ export function whyNotPick(state: GameState, me: number | null, g: number, picks
   if (g === GOLD && isDhs(state)) {
     return { title: `${eun(THEME.gold)} 그냥 못 받아요`, lines: ['남는 물산 2개를 팔면 엽전 1개를 받아요 (내 칸 팔기).', '엽전은 아무 물산 대신 낼 수 있어요.'] };
   }
-  if (isDhs(state) && eventIs(state, 'sink') === g) {
+  if (isDhs(state) && me !== null && eventFor(state, state.players[me], 'sink') === g) {
     return { title: `조운선이 가라앉았어요`, lines: [`이번 바퀴엔 ${josa(gemName(g), '을', '를')} 받을 수 없어요.`], tip: '다음 바퀴엔 다시 들어와요.' };
   }
   if (g === GOLD) {
@@ -130,7 +130,7 @@ export function whyNotPick(state: GameState, me: number | null, g: number, picks
   }
   if (isDhs(state)) {
     const cap = hasSpecial(state.players[me!], 'inn') ? 3 : 2;
-    if (picks.length >= cap) return { title: `한 번에 ${cap}개까지예요`, lines: [cap === 3 ? '객주 현판 덕에 3개까지 받아요.' : '대행수 판에선 물산을 2개씩 받아요.'], tip: '고른 걸 다시 누르면 빠져요.' };
+    if (picks.length >= cap) return { title: `한 번에 ${cap}개까지예요`, lines: [cap === 3 ? '객주 현판 덕에 3개까지 받아요.' : '대행수 판에선 물산을 2개까지 받아요.'], tip: '고른 걸 다시 누르면 빠져요.' };
     return null;
   }
   if (picks.length >= 3) return { title: '한 번에 3개까지예요', lines: ['서로 다른 물산 3개를 이미 골랐어요.'], tip: '고른 걸 다시 누르면 빠져요.' };
@@ -142,7 +142,7 @@ export function whyNotTake(state: GameState, me: number, picks: Color[]): Why | 
   const now = whyNotNow(state, me);
   if (now) return now;
   if (isDhs(state)) {
-    if (!picks.length) return { title: '물산을 골라 주세요', lines: ['서로 다른 것 2개, 또는 같은 것 2개(4개 이상 남았을 때)를 받아요.'] };
+    if (!picks.length) return { title: '물산을 골라 주세요', lines: ['서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때)를 받아요.'] };
     const r = act(state, me, { type: 'take', gems: picks });
     return r.ok ? null : { title: '이렇게는 못 받아요', lines: [r.error ?? '규칙에 안 맞아요.'] };
   }

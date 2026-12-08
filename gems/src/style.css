@@ -3047,3 +3047,51 @@ button:focus-visible {
   border-radius: 8px;
   margin-left: 4px;
 }
+
+/* 장날 띠 (예고 없음 · 면역) */
+.fair {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'now me' 'left left';
+}
+.fair.on {
+  border-color: rgb(224 72 60 / 0.6);
+}
+.fair .jd.now.boon ~ .jd-left,
+.fair:has(.boon) {
+  border-color: rgb(143 214 160 / 0.6);
+}
+.jd.now.hit b {
+  color: #ffb4a8;
+}
+.jd.now.boon b {
+  color: #9fe0a8;
+}
+.jd em.immune {
+  color: var(--dim);
+  font-size: 0.58rem;
+}
+.jd-art.calm {
+  display: none;
+}
+.jd.me {
+  grid-area: me;
+  align-self: center;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 0.66rem;
+  white-space: nowrap;
+}
+.jd.me.safe {
+  color: #10331a;
+  background: #9fe0a8;
+}
+.jd.me.hurt {
+  color: #fff;
+  background: rgb(176 40 32 / 0.9);
+}
+.jd-left {
+  grid-area: left;
+  font-size: 0.58rem;
+  color: var(--dim);
+  text-align: right;
+}

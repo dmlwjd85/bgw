@@ -1,7 +1,7 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
 import { cleanGoal, GOALS, isDhs, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
-import { rumor, RUMOR_INFO } from '../game/daehaengsu';
+import { rumor, RUMOR_VOICE } from '../game/daehaengsu';
 import { isDhsApp } from '../variant';
 import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
 import { BOT_LEVEL_NAMES } from '../game/bots';
@@ -363,9 +363,7 @@ export function boot(root: HTMLElement) {
         }
       } else if (e.kind === 'event') {
         void sfx('shuffle', 0.6);
-        const r = rumor(e.card);
-        const art = RUMOR_INFO[r.kind].art;
-        void voice(`jd-${art < 0 ? 5 : art}`, 0.6);
+        void voice(`jd-${RUMOR_VOICE[rumor(e.card).kind]}`, 0.6);
         spoke = true;
       } else if (e.kind === 'line') {
         const row = state.courts?.find((c) => c.id === e.court);

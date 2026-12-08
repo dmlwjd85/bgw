@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
 import { act, bonuses, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { canLine, court, courtMet, dhsNeed, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
+import { canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -169,7 +169,7 @@ function takeToward(state: GameState, p: Player, target: string | null): Color[]
 
 // ---------- 조선 대행수 전용 손 ----------
 function openColorsDhs(state: GameState): Color[] {
-  const sunk = eventIs(state, 'sink');
+  const sunk = eventFor(state, state.players[state.turn], 'sink');
   return ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0 && c !== sunk);
 }
 
@@ -245,13 +245,16 @@ function sellAction(state: GameState, target: string | null): Action | null {
   if (state.bank[GOLD] <= 0 || goodsCount(p) < 1) return null;
   const need: Five = target ? dhsNeed(state, p, target, null) : [0, 0, 0, 0, 0];
   const short = need.reduce((a, n, c) => a + Math.max(0, n - p.tokens[c]), 0) - p.tokens[GOLD];
+  // 풍년 값 폭락에 걸리면 그 물산은 못 판다
+  const glut = eventFor(state, p, 'har');
   const spare = ([0, 1, 2, 3, 4] as Color[])
+    .filter((c) => c !== glut)
     .flatMap((c) => Array.from({ length: Math.max(0, p.tokens[c] - need[c]) }, () => c))
     .sort((a, b) => p.tokens[b] - p.tokens[a]);
   const one = hasSpecial(p, 'pawn');
-  const qing = eventIs(state, 'qing');
-  if (qing !== null && spare.includes(qing) && short >= 1) return { type: 'sell', gems: [qing] };
-  const crowded = goodsCount(p) >= taxLimit(state);
+  const trade = eventIs(state, 'trade');
+  if (trade !== null && spare.includes(trade) && short >= 1) return { type: 'sell', gems: [trade] };
+  const crowded = goodsCount(p) >= taxLimit(state, p);
   if ((short >= 1 && short <= 2) || crowded) {
     if (one && spare.length >= 1) return { type: 'sell', gems: [spare[0]] };
     if (spare.length >= 2) return { type: 'sell', gems: [spare[0], spare[1]] };
@@ -309,7 +312,7 @@ function merchantAction(state: GameState): Action {
   }
 
   // 2) 토큰이 꽉 차 가면 목표 카드를 찜하고 황금을 받는다 (대행수: 계약으로 1개 깎기)
-  const full = dhs ? goodsCount(p) >= taxLimit(state) - 1 : tokenCount(p) >= TOKEN_LIMIT - 1;
+  const full = dhs ? goodsCount(p) >= taxLimit(state, p) - 1 : tokenCount(p) >= TOKEN_LIMIT - 1;
   // 거상 판 마지막 바퀴엔 못 들일 찜(−1점)을 새로 만들지 않는다
   const lateGs = !dhs && !!state.lastRound;
   if (full && !lateGs && p.reserved.length < reserveLimit(state, p) && target && !p.reserved.includes(target) && state.market.flat().includes(target)) {

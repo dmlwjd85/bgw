@@ -1,5 +1,5 @@
 import { card } from '../game/cards';
-import { canLine, court, dhsNeed, eventIs, needText, payText, provinceOf, rumor, RUMOR_INFO, taxLimit } from '../game/daehaengsu';
+import { canLine, court, dhsNeed, eventFor, IMMUNE_TO, needText, payText, provinceOf, RUMOR_INFO, taxLimit } from '../game/daehaengsu';
 import { payment } from '../game/engine';
 import { GOLD, type Color, type GameState } from '../game/types';
 import { gemName } from '../theme';
@@ -36,7 +36,7 @@ export function dhsGoal(state: GameState): string | null {
 /** 받을 물산 추천: 2개 모자란 색이 4개 이상 남았으면 같은 것 2개, 아니면 서로 다른 2개 */
 export function dhsSuggest(state: GameState, goal: string | null): Color[] {
   const miss = goal ? lack(state, goal) : [0, 0, 0, 0, 0];
-  const sunk = eventIs(state, 'sink');
+  const sunk = eventFor(state, state.players[ME], 'sink');
   const open = ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0 && c !== sunk);
   const two = open.find((c) => miss[c] >= 2 && state.bank[c] >= 4);
   if (two !== undefined) return [two, two];
@@ -108,13 +108,12 @@ export class DhsCoach {
           focus: {},
         };
       case 'fair': {
-        const ev = state.event ? rumor(state.event) : null;
-        const now = ev ? `오늘은 '${RUMOR_INFO[ev.kind].name}' 장날이라 ${RUMOR_INFO[ev.kind].text(gemName(ev.color))}. ` : '';
-        const prov = p.prov !== undefined ? ` 그리고 나는 ${provinceOf(p.prov).name} 상인이에요(내 이름 앞 꼬리표). ${eul(gemName(p.prov))} 늘 1개 덜 내요.` : '';
+        const prov = p.prov !== undefined ? provinceOf(p.prov) : null;
+        const immune = p.prov !== undefined ? RUMOR_INFO[IMMUNE_TO[p.prov]].name : '';
         return {
           ...base,
-          title: '장날과 시세',
-          text: `모두가 한 번씩 두면 한 바퀴. 바퀴마다 장날 소문이 하나 터져요. ${now}▲1이 붙은 물산은 가게 값이 1개씩 비싸지고, ▼1은 싸져요. 오른쪽 '다음 바퀴 소문'으로 미리 대비해요.${prov}`,
+          title: '장날 카드와 내 도',
+          text: `모두가 한 번씩 두면 한 바퀴. 바퀴가 시작될 때 장날 카드가 예고 없이 터질 수 있고, 그 바퀴 동안만 적용돼요(카드마다 한 판에 한 번). 나쁜 일은 도마다 면역이 하나씩 있어요.${prov ? ` 나는 ${prov.name} 상인(이름 앞 꼬리표): ${eul(gemName(p.prov!))} 늘 1개 덜 내고, '${immune}'에 면역이에요.` : ''} 좋은 일 카드 2장(대풍년·청나라 교역)은 모두가 받아요.`,
           next: '다음',
           focus: { fair: true },
         };
@@ -128,7 +127,7 @@ export class DhsCoach {
           title: '물산 받기',
           text: same
             ? `아래 공용 창고에서 물산을 2개 받아요. 같은 물산 2개는 그 더미가 4개 이상일 때만 돼요. 반짝이는 ${eul(gemName(s[0]))} 두 번 누르고, 아래에 뜨는 '가져오기'를 눌러요.`
-            : `아래 공용 창고에서 물산을 2개 받아요(서로 다른 것 2개). 반짝이는 ${eul(s.map(gemName).join('·'))} 하나씩 누르고, 아래에 뜨는 '가져오기'를 눌러요.`,
+            : `아래 공용 창고에서 물산을 2개 받아요(서로 다른 것 1~2개). 반짝이는 ${eul(s.map(gemName).join('·'))} 하나씩 누르고, 아래에 뜨는 '가져오기'를 눌러요.`,
           focus: { piles: [...new Set(s)] },
         };
       }
@@ -214,7 +213,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '관아 세금 조심',
-          text: `물산을 너무 쌓아 두면 안 돼요. 차례가 끝날 때 물산이 ${taxLimit(state)}개를 넘으면 넘친 만큼에 1개를 더 세금으로 걷어 가요(엽전은 안 걷어요). 암행어사 장날엔 6개가 기준! 내 칸 '물산 ○/8'을 늘 보세요.`,
+          text: `물산을 너무 쌓아 두면 안 돼요. 차례가 끝날 때 물산이 ${taxLimit(state, p)}개를 넘으면 넘친 만큼에 1개를 더 세금으로 걷어 가요(엽전은 안 걷어요). 암행어사 장날엔 6개가 기준! 내 칸 '물산 ○/8'을 늘 보세요.`,
           next: '다음',
           focus: { me: true },
         };

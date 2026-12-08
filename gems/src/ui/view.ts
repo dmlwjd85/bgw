@@ -250,7 +250,7 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
     ? p.reserved.map((id) => cardHtml(id, { mine: p, small: true })).join('')
     : `<span class="empty">${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${reserveLimit(state, p)})</span>`;
   const load = dhs()
-    ? `<em class="${goodsCount(p) > taxLimit(state) ? 'warn' : ''}">물산 ${goodsCount(p)}/${taxLimit(state)}</em>`
+    ? `<em class="${goodsCount(p) > taxLimit(state, p) ? 'warn' : ''}">물산 ${goodsCount(p)}/${taxLimit(state, p)}</em>`
     : `<em>${tokenCount(p)}/10개</em>`;
   return `<section class="me-panel${lit(focus.me)}">
     <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span></div>
