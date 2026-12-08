@@ -2852,3 +2852,162 @@ button:focus-visible {
   flex: none;
   margin-left: 0;
 }
+
+/* ===== 차례 시계: 카드 테두리를 도는 불빛 ===== */
+.pchip.timed {
+  border-color: transparent;
+}
+.turn-ring {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+.turn-ring rect {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.tr-track {
+  stroke: rgb(201 165 92 / 0.28);
+  stroke-width: 1.5;
+}
+/* 지나간 길: 불빛이 지나간 만큼 테두리가 꺼진다 */
+.tr-trail {
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-dasharray: 100 100;
+  animation: tr-trail var(--lap) linear forwards, tr-hot var(--lap) step-end forwards;
+}
+.tr-head {
+  stroke: #fff6da;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 5 95;
+  filter: drop-shadow(0 0 3px #ffd77a) drop-shadow(0 0 7px #ffb347);
+  animation: tr-head var(--lap) linear forwards, tr-hot-head var(--lap) step-end forwards;
+}
+.turn-ring.mine .tr-head {
+  stroke-width: 5;
+}
+@keyframes tr-head {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes tr-trail {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+/* 마지막 10초(⅔ 지점부터)는 붉게 */
+@keyframes tr-hot {
+  0% {
+    stroke: var(--gold);
+  }
+  66.7% {
+    stroke: #e0483c;
+  }
+}
+@keyframes tr-hot-head {
+  0% {
+    stroke: #fff6da;
+  }
+  66.7% {
+    stroke: #ffd0c8;
+    filter: drop-shadow(0 0 3px #ff6a5a) drop-shadow(0 0 8px #e0483c);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tr-head {
+    animation-timing-function: steps(30);
+  }
+}
+/* 남은 초: 10초부터 카드 모서리에 */
+.pchip .clock {
+  display: none;
+}
+.pchip .clock.low {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  top: -10px;
+  right: 6px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: #c0392b;
+}
+
+/* ===== 내 차례 알림 ===== */
+.game.my-turn::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  box-shadow: inset 0 0 0 2px rgb(236 211 152 / 0.55), inset 0 0 34px rgb(236 211 152 / 0.28);
+}
+.turn-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.turn-pop b {
+  font-family: var(--serif);
+  font-size: clamp(2.2rem, 11vw, 3.6rem);
+  letter-spacing: 0.08em;
+  color: var(--gold-hi);
+  padding: 0.3em 1.2em;
+  background: radial-gradient(closest-side, rgb(20 14 10 / 0.92), rgb(20 14 10 / 0.6) 70%, transparent);
+  text-shadow: 0 0 18px rgb(255 205 120 / 0.8), 0 2px 0 #000;
+  animation: turn-pop 1.5s ease-out forwards;
+}
+@keyframes turn-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  25% {
+    transform: scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-pop b {
+    animation: turn-pop-fade 1.5s linear forwards;
+  }
+  @keyframes turn-pop-fade {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

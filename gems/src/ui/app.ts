@@ -263,8 +263,11 @@ export function boot(root: HTMLElement) {
   }
 
   let toastText = '';
+  /** 내 차례 알림 (잠깐 크게) */
+  let turnPop = 0;
   function toastHtml() {
-    return toastText ? `<div class="toast err">${esc(toastText)}</div>` : '';
+    const pop = turnPop > Date.now() ? '<div class="turn-pop" role="status"><b>내 차례!</b></div>' : '';
+    return pop + (toastText ? `<div class="toast err">${esc(toastText)}</div>` : '');
   }
   function toast(msg: string) {
     toastText = msg;
@@ -327,6 +330,10 @@ export function boot(root: HTMLElement) {
       if (state.log.length <= 1) {
         void sfx('shuffle', 0.9);
         void voice(isDhs(state) ? 'dh-start' : 'start', 0.4);
+        if (me !== null && state.turn === me) {
+          turnPop = Date.now() + 1500;
+          setTimeout(() => render(), 1550);
+        }
       }
       return;
     }
@@ -384,6 +391,14 @@ export function boot(root: HTMLElement) {
       void voice(isDhs(state) ? 'dh-tax' : 'heavy', 0.3);
     } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
       void sfx('turn', 0.8, 0.35);
+      // 화면 가운데 '내 차례!' + 폰은 짧게 떨림
+      turnPop = Date.now() + 1500;
+      setTimeout(() => render(), 1550);
+      try {
+        navigator.vibrate?.([60, 40, 60]);
+      } catch {
+        /* 진동 없는 기기 */
+      }
       if (!spoke) void voice(turnLine(state, heardLog, true), 0.5, 0);
     } else if (state.phase === 'play' && heard.turn !== state.turn && heard.log < state.log.length && !spoke) {
       // 남의 차례로 넘어갈 때 장터 소리

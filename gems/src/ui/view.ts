@@ -7,6 +7,7 @@ import { THEME, gemName } from '../theme';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { cardLabel, logText } from './text';
+import { TURN_LIMIT_MS } from '../sync/table';
 const courtTitle = (id: string) => court(id).title;
 import type { Why } from './why';
 import type { CoachFocus, CoachView } from './tutorial';
@@ -151,7 +152,8 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
   const gems = [0, 1, 2, 3, 4]
     .map((c) => `<span class="pc g${c}" aria-label="${esc(gemName(c))} 점포 ${b[c]}, ${THEME.token} ${p.tokens[c]}"><b>${b[c]}</b><i>${p.tokens[c]}</i></span>`)
     .join('');
-  return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}" data-player="${seat}">
+  return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}${turn && state.deadline ? ' timed' : ''}" data-player="${seat}">
+    ${turn && state.deadline ? turnRing(state.deadline, seat === me) : ''}
     <span class="pc-name">${dhs() ? provBadge(p) : ''}${esc(p.name)}${p.bot ? `<small>${BOT_LEVEL_NAMES[p.level ?? 2]}</small>` : ''}</span>
     <span class="pc-line"><span class="pc-pts">${points(p)}<small>점</small></span><span class="pc-legend" aria-hidden="true"><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
@@ -253,6 +255,18 @@ function marketHtml(state: GameState, me: number | null, ui: Ui): string {
     .join('');
 }
 
+/**
+ * 차례 시계: 차례인 사람 카드 테두리를 불빛 하나가 한 바퀴 돈다 (다 돌면 시간 끝).
+ * 남은 시간에 맞춰 애니메이션을 앞당겨 시작하므로 다시 그려도 위치가 이어진다.
+ */
+function turnRing(deadline: number, mine: boolean): string {
+  const lap = TURN_LIMIT_MS;
+  const left = Math.max(0, Math.min(lap, deadline - Date.now()));
+  const t = `--lap:${lap}ms;animation-delay:${-(lap - left)}ms`;
+  return `<svg class="turn-ring${mine ? ' mine' : ''}" aria-hidden="true" preserveAspectRatio="none"><rect class="tr-track" x="0" y="0" width="100%" height="100%" rx="5" pathLength="100"/><rect class="tr-trail" x="0" y="0" width="100%" height="100%" rx="5" pathLength="100" style="${t}"/><rect class="tr-head" x="0" y="0" width="100%" height="100%" rx="5" pathLength="100" style="${t}"/></svg>
+    <span class="clock${mine ? ' mine' : ''}" data-deadline="${deadline}" aria-label="남은 시간">${clockText(deadline)}</span>`;
+}
+
 /** 남은 초 (차례 시계) */
 export function clockText(deadline: number): string {
   return `${Math.max(0, Math.ceil((deadline - Date.now()) / 1000))}초`;
@@ -265,8 +279,7 @@ function turnBanner(state: GameState, me: number | null): string {
   const last = state.lastRound ? '<em>마지막 바퀴</em>' : '';
   const thinking = p.bot && state.phase === 'play';
   const text = mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
-  const clock = state.deadline ? `<span class="clock${mine ? ' mine' : ''}" data-deadline="${state.deadline}" aria-label="남은 시간">${clockText(state.deadline)}</span>` : '';
-  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${clock}${last}<span class="round">${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
+  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round">${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
 }
 
 function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
@@ -474,7 +487,8 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
     modal = ui.discardAway ? sheetHtml(state, me, ui) + discardBarHtml(state, me, ui) : discardHtml(state, me, ui);
   } else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);
   else modal = sheetHtml(state, me, ui);
-  return `<div class="game${dhs() ? ' dhs' : ''}${me === null ? ' tv' : ''}${opts.coach ? ' coached' : ''}${ui.discardAway && state.phase === 'discard' ? ' discard-away' : ''}">
+  const myTurnNow = me !== null && state.turn === me && state.phase !== 'over';
+  return `<div class="game${dhs() ? ' dhs' : ''}${myTurnNow ? ' my-turn' : ''}${me === null ? ' tv' : ''}${opts.coach ? ' coached' : ''}${ui.discardAway && state.phase === 'discard' ? ' discard-away' : ''}">
     <header class="topbar">
       <button class="icon-btn leave-btn" data-act="leave" aria-label="나가기"><span aria-hidden="true">✕</span><b>나가기</b></button>
       ${turnBanner(state, me)}
