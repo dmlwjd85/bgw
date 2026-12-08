@@ -10,7 +10,7 @@ import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, ty
 import { setTurnHold, SoloTable, type Table } from '../sync/table';
 import { THEME } from '../theme';
 import { card } from '../game/cards';
-import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, sfx, soundOn, unlockAudio, voice, voiceOn, watchPageVisibility, type Voice } from '../audio';
+import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp } from './dhsView';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
@@ -119,6 +119,32 @@ export function boot(root: HTMLElement) {
   };
 
   // ---------- 화면 ----------
+  /** 보드게임월드 첫 화면(게임 목록) 주소: /bgw/gems/ → /bgw/ */
+  const HUB_URL = import.meta.env.BASE_URL.replace(/gems\/?$/, '');
+  let volOpen = false;
+
+  function volRow(kind: VolKind, label: string, off: boolean): string {
+    const pct = Math.round(volume(kind) * 100);
+    return `<label class="vol-row${off ? ' off' : ''}"><span>${label}</span><input type="range" min="0" max="100" step="5" value="${pct}" data-vol="${kind}" aria-label="${label} 크기"${off ? ' disabled' : ''} /><output data-vol-out="${kind}">${pct}</output></label>`;
+  }
+
+  /** 소리 설정: 전체 켬/끔, 배경 음악·말소리·효과음 크기를 따로 */
+  function volSheetHtml(): string {
+    if (!volOpen) return '';
+    const on = soundOn();
+    return `<div class="veil" data-act="vol-close"></div><div class="sheet vol-sheet" role="dialog" aria-label="소리 설정">
+      <h2>소리 설정</h2>
+      <div class="two">
+        <button class="btn${on ? ' go' : ''}" data-act="sound">소리 ${on ? '켬' : '끔'}</button>
+        <button class="btn${on && voiceOn() ? ' go' : ''}" data-act="voice"${on ? '' : ' disabled'}>말소리 ${voiceOn() ? '켬' : '끔'}</button>
+      </div>
+      ${volRow('bgm', '배경 음악', !on)}
+      ${volRow('voice', '말소리', !on || !voiceOn())}
+      ${volRow('sfx', '효과음', !on)}
+      <button class="btn ghost" data-act="vol-close">닫기</button>
+    </div>`;
+  }
+
   function nameField(): string {
     const name = load(NAME_KEY, '');
     return `<label class="field"><span>내 이름</span><input id="name" maxlength="${NAME_MAX}" value="${esc(name)}" placeholder="${NAME_MAX}글자까지" autocomplete="off" /></label>`;
@@ -129,6 +155,7 @@ export function boot(root: HTMLElement) {
     const botBtns = [1, 2, 3].map((n) => `<button class="seg${n === bots ? ' on' : ''}" data-bots="${n}">${n}명</button>`).join('');
     return `<div class="lobby">
       <div class="lobby-card">
+        <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 보드게임월드</a>
         <h1>${THEME.title}</h1>
         <p class="tag">${THEME.tagline}</p>
         ${nameField()}
@@ -145,8 +172,7 @@ export function boot(root: HTMLElement) {
         <button class="btn" data-act="to-join">번호로 참가하기</button>
         <div class="two">
           <button class="btn ghost" data-act="home-help">규칙 보기</button>
-          <button class="btn ghost" data-act="sound">소리 ${soundOn() ? '켬' : '끔'}</button>
-          <button class="btn ghost" data-act="voice">말소리 ${voiceOn() ? '켬' : '끔'}</button>
+          <button class="btn ghost" data-act="vol">소리 설정<small>${soundOn() ? `음악 ${Math.round(volume('bgm') * 100)} · 말 ${voiceOn() ? Math.round(volume('voice') * 100) : '끔'}` : '꺼짐'}</small></button>
         </div>
       </div>
       ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : ''}
@@ -155,6 +181,7 @@ export function boot(root: HTMLElement) {
 
   function joinHtml(): string {
     return `<div class="lobby"><div class="lobby-card">
+      <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 보드게임월드</a>
       <h1>${THEME.title}</h1>
       <p class="tag">방 번호 다섯 자리를 넣어 주세요</p>
       <label class="field"><span>방 번호</span><input id="code" inputmode="numeric" maxlength="5" value="${esc(joinCode)}" placeholder="예) 48213" autocomplete="off" /></label>
@@ -247,7 +274,7 @@ export function boot(root: HTMLElement) {
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
       const coachView = coach && !room ? coach.view(state) : null;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + toastHtml());
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + volSheetHtml() + toastHtml());
       // 튜토리얼 걸음이 바뀌면 가리키는 곳을 화면 안으로 (가려진 곳을 손가락질하지 않게)
       const stepKey = coachView ? `${coachView.step}:${coachView.title}` : '';
       if (stepKey && stepKey !== lastCoachKey) {
@@ -259,7 +286,7 @@ export function boot(root: HTMLElement) {
       }
       return;
     }
-    paint((screen === 'join' ? joinHtml() : homeHtml()) + toastHtml());
+    paint((screen === 'join' ? joinHtml() : homeHtml()) + volSheetHtml() + toastHtml());
   }
 
   let toastText = '';
@@ -530,6 +557,10 @@ export function boot(root: HTMLElement) {
     );
     if (!el) return;
     const d = el.dataset;
+    if (d.act === 'vol' || d.act === 'vol-close') {
+      volOpen = d.act === 'vol';
+      return render();
+    }
     if (d.act === 'voice') {
       setVoiceOn(!voiceOn());
       if (soundOn()) void sfx('pick');
@@ -763,6 +794,21 @@ export function boot(root: HTMLElement) {
     audioReady = true;
     music();
   };
+  // 소리 크기 막대: 끄는 동안 바로 반영하고, 손을 떼면 효과음/말소리로 들려준다
+  root.addEventListener('input', (ev) => {
+    const el = ev.target as HTMLInputElement;
+    const kind = el.dataset?.vol as VolKind | undefined;
+    if (!kind) return;
+    setVolume(kind, Number(el.value) / 100);
+    const out = root.querySelector<HTMLOutputElement>(`[data-vol-out="${kind}"]`);
+    if (out) out.textContent = el.value;
+  });
+  root.addEventListener('change', (ev) => {
+    const kind = (ev.target as HTMLElement).dataset?.vol as VolKind | undefined;
+    if (!kind || !soundOn()) return;
+    if (kind === 'voice') void voice(isDhsApp() ? 'dh-line' : 'my_turn', 0.05);
+    else if (kind === 'sfx') void sfx('pick');
+  });
   root.addEventListener('pointerdown', unlock, { once: true });
   root.addEventListener('keydown', unlock, { once: true });
 

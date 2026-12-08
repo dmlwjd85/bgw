@@ -528,7 +528,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
       <button class="icon-btn leave-btn" data-act="leave" aria-label="나가기"><span aria-hidden="true">✕</span><b>나가기</b></button>
       ${turnBanner(state, me)}
       ${opts.code ? `<span class="room-code">방 ${opts.code}</span>` : ''}
-      <button class="icon-btn${opts.sound ? '' : ' off'}" data-act="sound" aria-label="소리 ${opts.sound ? '끄기' : '켜기'}">♪</button>
+      <button class="icon-btn${opts.sound ? '' : ' off'}" data-act="vol" aria-label="소리 설정">♪</button>
       <button class="icon-btn${opts.voice ? '' : ' off'}" data-act="voice" aria-label="말소리 ${opts.voice ? '끄기' : '켜기'}">말</button>
       <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
     </header>
