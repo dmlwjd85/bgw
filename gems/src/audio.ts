@@ -109,6 +109,35 @@ export const VOICE_LINES: Record<Voice, string> = {
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+
+/** 소리 갈래별 크기: 배경 음악 · 말소리 · 효과음 (0~1, 기기에 저장) */
+export type VolKind = 'bgm' | 'voice' | 'sfx';
+const VOL_KEY: Record<VolKind, string> = { bgm: 'gems-vol-bgm', voice: 'gems-vol-voice', sfx: 'gems-vol-sfx' };
+const buses: Partial<Record<VolKind, GainNode>> = {};
+
+export function volume(kind: VolKind): number {
+  try {
+    const v = Number(localStorage.getItem(VOL_KEY[kind]));
+    return localStorage.getItem(VOL_KEY[kind]) === null || !Number.isFinite(v) ? 1 : Math.min(1, Math.max(0, v));
+  } catch {
+    return 1;
+  }
+}
+
+export function setVolume(kind: VolKind, v: number) {
+  const val = Math.min(1, Math.max(0, v));
+  try {
+    localStorage.setItem(VOL_KEY[kind], String(val));
+  } catch {
+    /* 사생활 보호 모드 */
+  }
+  const g = buses[kind];
+  if (g && ctx) g.gain.setTargetAtTime(val, ctx.currentTime, 0.03);
+}
+
+function bus(kind: VolKind): GainNode | null {
+  return buses[kind] ?? null;
+}
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 let duckUntil = 0;
 
@@ -164,6 +193,12 @@ function context(): AudioContext | null {
   master = ctx.createGain();
   master.gain.value = 0.9;
   master.connect(ctx.destination);
+  for (const k of ['bgm', 'voice', 'sfx'] as VolKind[]) {
+    const g = ctx.createGain();
+    g.gain.value = volume(k);
+    g.connect(master);
+    buses[k] = g;
+  }
   return ctx;
 }
 
@@ -265,7 +300,7 @@ export async function playBgm(name: string) {
   src.loop = name !== 'finale'; // 끝 음악은 한 번만
   g.gain.setValueAtTime(0, c.currentTime);
   g.gain.linearRampToValueAtTime(BGM_VOLUME, c.currentTime + 1.5);
-  src.connect(g).connect(master);
+  src.connect(g).connect(bus('bgm') ?? master);
   src.start();
   bgmSource = src;
   bgmGain = g;
@@ -307,7 +342,7 @@ export async function sting(name: string): Promise<number> {
   const g = c.createGain();
   g.gain.value = STING_VOLUME;
   src.buffer = buf;
-  src.connect(g).connect(master);
+  src.connect(g).connect(bus('bgm') ?? master);
   src.start();
   stingSource = src;
   stingGain = g;
@@ -379,7 +414,7 @@ export async function sfx(name: Sfx, volume = 1, delay = 0) {
   const g = c.createGain();
   g.gain.value = volume * (performance.now() < duckUntil ? 0.45 : 1);
   src.buffer = buf;
-  src.connect(g).connect(master);
+  src.connect(g).connect(bus('sfx') ?? master);
   src.start(c.currentTime + delay);
 }
 
@@ -424,7 +459,7 @@ export async function speak(name: Voice, delay = 0.15, prio: VoicePrio = 1): Pro
   const gain = c.createGain();
   gain.gain.value = 1;
   src.buffer = buf;
-  src.connect(gain).connect(master);
+  src.connect(gain).connect(bus('voice') ?? master);
   src.start(at);
   const item: Spoken = { src, gain, prio, end: at + buf.duration };
   spoken.push(item);
