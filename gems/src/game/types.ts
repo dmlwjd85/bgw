@@ -67,11 +67,15 @@ export type LogEntry =
   | { seat: number; kind: 'discard'; gems: Gem[] }
   | { seat: number; kind: 'noble'; noble: string }
   | { seat: number; kind: 'pass' }
-  | { seat: number; kind: 'last' };
+  | { seat: number; kind: 'last' }
+  /** 시간이 다 돼 자동으로 둠 */
+  | { seat: number; kind: 'timeout' };
 
 export interface GameState {
   version: 1;
   seed: number;
+  /** 사람 차례가 끝나야 하는 시각 (판을 쥔 기기가 정함, ms). 시간 제한이 없으면 없음 */
+  deadline?: number;
   players: Player[];
   bank: Six;
   decks: [string[], string[], string[]];

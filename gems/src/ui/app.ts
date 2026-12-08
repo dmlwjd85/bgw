@@ -82,6 +82,20 @@ type Screen = 'home' | 'join' | 'busy';
 export function boot(root: HTMLElement) {
   // 귀인·측근 장면이 나오는 동안은 AI가 다음 수를 두지 않는다
   setTurnHold(scenePlaying);
+  // 차례 시계: 숫자만 1초마다 고친다 (판 전체를 다시 그리지 않게). 내 차례 마지막 5초는 째깍 소리
+  let lastTick = -1;
+  setInterval(() => {
+    root.querySelectorAll<HTMLElement>('.clock[data-deadline]').forEach((el) => {
+      const left = Math.max(0, Math.ceil((Number(el.dataset.deadline) - Date.now()) / 1000));
+      const text = `${left}초`;
+      if (el.textContent !== text) el.textContent = text;
+      el.classList.toggle('low', left <= 10);
+      if (el.classList.contains('mine') && left <= 5 && left > 0 && left !== lastTick) {
+        lastTick = left;
+        void sfx('pick', 0.5);
+      }
+    });
+  }, 250);
   let table: Table | null = null;
   let room: Room | null = null;
   let screen: Screen = 'home';

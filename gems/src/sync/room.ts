@@ -2,7 +2,7 @@ import { act, cleanGoal, createGame, MAX_PLAYERS, MIN_PLAYERS, type Seat } from 
 import { card } from '../game/cards';
 import type { Action, ActionResult, BotLevel, GameState } from '../game/types';
 import type { Net } from './net';
-import { newSeed, pickFirst, Referee, type Table } from './table';
+import { newSeed, pickFirst, Referee, TURN_LIMIT_MS, type Table } from './table';
 import { VARIANT } from '../variant';
 
 /**
@@ -129,7 +129,7 @@ export class HostRoom implements Room {
     state: GameState | null,
   ) {
     this.pub = pub;
-    if (state) this.ref = new Referee(state, (s) => this.onGame(s));
+    if (state) this.ref = new Referee(state, (s) => this.onGame(s), undefined, TURN_LIMIT_MS);
     this.stops.push(net.on(`${roomPath(code)}/joinRequests`, (v) => this.onRequests(v)));
     this.stops.push(net.on(`${roomPath(code)}/actions`, (v) => this.onActions(v)));
   }
@@ -242,7 +242,7 @@ export class HostRoom implements Room {
     const state = createGame(seats, newSeed(), this.goal(), pickFirst(seats.length), VARIANT);
     this.pub.status = 'play';
     if (this.ref) this.ref.reset(state);
-    else this.ref = new Referee(state, (s) => this.onGame(s));
+    else this.ref = new Referee(state, (s) => this.onGame(s), undefined, TURN_LIMIT_MS);
     this.onGame(state);
     return { ok: true };
   }

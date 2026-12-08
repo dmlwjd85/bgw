@@ -156,6 +156,14 @@ export function points(player: Player): number {
   return sum + (player.extra ?? 0);
 }
 
+/** 거상 판: 끝날 때 못 들인 찜 한 장마다 −1점 */
+export const RESERVE_PENALTY = 1;
+
+/** 최종 점수 (거상 판은 남은 찜만큼 깎는다) */
+export function finalPoints(state: GameState, player: Player): number {
+  return points(player) - (isDhs(state) ? 0 : player.reserved.length * RESERVE_PENALTY);
+}
+
 export function tokenCount(player: Player): number {
   return player.tokens.reduce((a, b) => a + b, 0);
 }
@@ -321,7 +329,7 @@ function advance(state: GameState) {
   state.phase = 'play';
 }
 
-/** 점수 최고 → 같으면 산 카드가 적은 사람 */
+/** 점수 최고(남은 찜 −1점씩) → 같으면 산 카드가 적은 사람 */
 export function winnersOf(state: GameState): number[] {
   if (isDhs(state)) {
     // 명성 → 남은 물산+엽전이 많은 사람
@@ -331,7 +339,7 @@ export function winnersOf(state: GameState): number[] {
     const most = Math.max(...top.map((r) => r.left));
     return top.filter((r) => r.left === most).map((r) => r.seat);
   }
-  const rows = state.players.map((p, seat) => ({ seat, pts: points(p), cards: p.cards.length }));
+  const rows = state.players.map((p, seat) => ({ seat, pts: finalPoints(state, p), cards: p.cards.length }));
   const best = Math.max(...rows.map((r) => r.pts));
   const top = rows.filter((r) => r.pts === best);
   const fewest = Math.min(...top.map((r) => r.cards));

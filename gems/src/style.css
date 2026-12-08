@@ -2805,3 +2805,50 @@ button:focus-visible {
     margin-bottom: 6px;
   }
 }
+
+/* 차례 시계 (거상 30초) */
+.banner .clock {
+  display: inline-block;
+  min-width: 3.2em;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ivory);
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.banner .clock.low {
+  color: #fff;
+  background: var(--ju);
+  box-shadow: none;
+}
+.banner .clock.mine.low {
+  animation: clock-pulse 1s ease-in-out infinite;
+}
+@keyframes clock-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner .clock.mine.low {
+    animation: none;
+  }
+}
+.res-warn {
+  margin: 2px 0 0;
+  font-size: 0.66rem;
+  color: #ffb4a8;
+}
+.banner .who {
+  white-space: nowrap;
+}
+.banner .who .thinking {
+  white-space: normal;
+}
+.banner .clock {
+  flex: none;
+  margin-left: 0;
+}

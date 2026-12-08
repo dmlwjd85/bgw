@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, NOBLES } from './cards';
 import { botAction } from './bots';
-import { act, createGame, payment, points, tokenCount, type Seat } from './engine';
+import { act, createGame, finalPoints, payment, points, tokenCount, winnersOf, type Seat } from './engine';
 import type { GameState } from './types';
 
 const seats = (n: number): Seat[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, bot: false }));
@@ -131,5 +131,24 @@ describe('첫 차례 제비뽑기', () => {
     }
     expect(g.phase).toBe('over');
     expect(Math.max(...turns) - Math.min(...turns)).toBe(0);
+  });
+});
+
+describe('못 들인 찜 −1점', () => {
+  it('거상 판은 끝날 때 남은 찜 한 장마다 1점을 깎아 승자를 정한다', () => {
+    const seats = [0, 1].map((i) => ({ id: `p${i}`, name: `p${i}`, bot: true, level: 2 as const }));
+    const g = createGame(seats, 3);
+    g.players[0].extra = 15;
+    g.players[1].extra = 15;
+    g.players[0].reserved = ['t1-0-0', 't1-0-1'];
+    expect(finalPoints(g, g.players[0])).toBe(13);
+    expect(winnersOf(g)).toEqual([1]);
+  });
+
+  it('대행수 판은 깎지 않는다', () => {
+    const seats = [0, 1].map((i) => ({ id: `p${i}`, name: `p${i}`, bot: true, level: 2 as const }));
+    const g = createGame(seats, 3, undefined, 0, 'daehaengsu');
+    g.players[0].reserved = ['t1-0-0'];
+    expect(finalPoints(g, g.players[0])).toBe(points(g.players[0]));
   });
 });

@@ -1,5 +1,5 @@
 import { card, noble } from '../game/cards';
-import { act, bonuses, isDhs, overflow, payment, points, reserveLimit, tokenCount } from '../game/engine';
+import { act, bonuses, finalPoints, isDhs, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
 import { court, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
@@ -232,6 +232,7 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
     </div>
     ${dhs() ? mySpecials(p) : myNobles(state, me)}
     <div class="me-reserved">${reserved}</div>
+    ${!dhs() && p.reserved.length ? `<p class="res-warn">끝날 때 못 들인 찜은 한 장에 −1점 (지금 −${p.reserved.length * RESERVE_PENALTY})</p>` : ''}
     ${myTurn ? takeBar(state, me, ui) : ''}
   </section>`;
 }
@@ -252,6 +253,11 @@ function marketHtml(state: GameState, me: number | null, ui: Ui): string {
     .join('');
 }
 
+/** 남은 초 (차례 시계) */
+export function clockText(deadline: number): string {
+  return `${Math.max(0, Math.ceil((deadline - Date.now()) / 1000))}초`;
+}
+
 function turnBanner(state: GameState, me: number | null): string {
   if (state.phase === 'over') return '';
   const p = state.players[state.turn];
@@ -259,7 +265,8 @@ function turnBanner(state: GameState, me: number | null): string {
   const last = state.lastRound ? '<em>마지막 바퀴</em>' : '';
   const thinking = p.bot && state.phase === 'play';
   const text = mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
-  return `<div class="banner${mine ? ' my-turn' : ''}">${text} ${last}<span class="round">${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
+  const clock = state.deadline ? `<span class="clock${mine ? ' mine' : ''}" data-deadline="${state.deadline}" aria-label="남은 시간">${clockText(state.deadline)}</span>` : '';
+  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${clock}${last}<span class="round">${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
 }
 
 function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
@@ -334,7 +341,8 @@ export function helpHtml(goal = 15): string {
       <li>내 차례엔 셋 중 하나: <b>물산 가져오기</b> · <b>가게 들이기</b> · <b>가게 찜하기</b></li>
       <li>물산은 서로 다른 것 3개, 또는 같은 것 2개(그 물산이 4개 이상 남았을 때). 봇짐에는 10개까지.</li>
       <li>들인 가게는 그 물산 1개 몫을 계속 깎아 줘요(할인).</li>
-      <li>찜은 3곳까지, 찜하면 엽전(아무 물산이나 대신)을 1개 받아요.</li>
+      <li>찜은 3곳까지, 찜하면 엽전(아무 물산이나 대신)을 1개 받아요. 끝날 때까지 못 들인 찜은 한 장에 −1점.</li>
+      <li>한 차례는 30초. 시간이 다 되면 자동으로 아무 물산이나 가져와요.</li>
       <li>할인이 귀인의 조건에 닿으면 차례 끝에 귀인이 찾아와 명성 3.</li>
       <li>누가 명성 ${goal}에 닿으면 그 바퀴까지 하고 끝. 같으면 가게를 덜 들인 사람이 이겨요.</li>
     </ol>
@@ -418,11 +426,11 @@ function coachHtml(c: CoachView): string {
 
 function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
   const rows = state.players
-    .map((p, seat) => ({ p, seat, pts: points(p) }))
+    .map((p, seat) => ({ p, seat, pts: finalPoints(state, p) }))
     .sort((a, b) => b.pts - a.pts || (dhs() ? tokenCount(b.p) - tokenCount(a.p) : a.p.cards.length - b.p.cards.length))
     .map(
       (r, i) => `<li class="${state.winners.includes(r.seat) ? 'win' : ''}${r.seat === me ? ' me' : ''}">
-        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${BOT_LEVEL_NAMES[r.p.level ?? 2]}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}`}</small></li>`,
+        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${BOT_LEVEL_NAMES[r.p.level ?? 2]}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}${r.p.reserved.length ? ` · 못 들인 찜 −${r.p.reserved.length * RESERVE_PENALTY}` : ''}`}</small></li>`,
     )
     .join('');
   const iWon = me !== null && state.winners.includes(me);

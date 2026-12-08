@@ -81,6 +81,12 @@ function nobleBias(state: GameState, a: Action): number {
   return bias * NOBLE_W.bias * (a.type === 'reserve' ? 0.4 : 1);
 }
 
+/** 거상 판: 남은 찜은 끝나면 −1점. 마지막 바퀴엔 거의 그대로 깎인다고 본다 */
+function reservePenalty(state: GameState, p: Player): number {
+  if (isDhs(state)) return 0;
+  return p.reserved.length * (state.lastRound ? 1 : 0.35);
+}
+
 /** 형세 판단용: 귀인에 얼마나 다가갔나 (가장 가까운 귀인 기준, 다 채우면 곧 3점) */
 function nobleProgress(state: GameState, p: Player): number {
   let best = 0;
@@ -303,7 +309,9 @@ function merchantAction(state: GameState): Action {
 
   // 2) 토큰이 꽉 차 가면 목표 카드를 찜하고 황금을 받는다 (대행수: 계약으로 1개 깎기)
   const full = dhs ? goodsCount(p) >= taxLimit(state) - 1 : tokenCount(p) >= TOKEN_LIMIT - 1;
-  if (full && p.reserved.length < reserveLimit(state, p) && target && !p.reserved.includes(target) && state.market.flat().includes(target)) {
+  // 거상 판 마지막 바퀴엔 못 들일 찜(−1점)을 새로 만들지 않는다
+  const lateGs = !dhs && !!state.lastRound;
+  if (full && !lateGs && p.reserved.length < reserveLimit(state, p) && target && !p.reserved.includes(target) && state.market.flat().includes(target)) {
     return { type: 'reserve', card: target };
   }
 
@@ -445,7 +453,8 @@ function shuffleUnknown(state: GameState, rand: () => number): GameState {
 function evalFor(state: GameState, seat: number): number {
   const me = state.players[seat];
   if (state.phase === 'over') return state.winners.includes(seat) ? 100 : -100;
-  const form = (p: Player) => points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05 + nobleProgress(state, p);
+  const form = (p: Player) =>
+    points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05 + nobleProgress(state, p) - reservePenalty(state, p);
   const mine = form(me);
   let best = -Infinity;
   state.players.forEach((p, i) => {
@@ -627,7 +636,7 @@ function chiefEval(state: GameState, seat: number): number {
     const b = bonuses(p);
     // 귀인에 다가간 정도
     const near = nobleProgress(state, p);
-    return points(p) + b.reduce((a, v) => a + v, 0) * 0.42 + tokenCount(p) * 0.06 + p.tokens[GOLD] * 0.06 + near;
+    return points(p) + b.reduce((a, v) => a + v, 0) * 0.42 + tokenCount(p) * 0.06 + p.tokens[GOLD] * 0.06 + near - reservePenalty(state, p);
   };
   const mine = score(state.players[seat]);
   let best = -Infinity;

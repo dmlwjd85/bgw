@@ -53,5 +53,7 @@ export function logText(state: GameState, entry: LogEntry): string {
       return state.variant === 'daehaengsu'
         ? `${who}${josaIGa(who)} 육의전 추천을 받았어요! 이번 바퀴가 마지막이에요`
         : `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
+    case 'timeout':
+      return `${who}의 시간이 다 돼서 자동으로 뒀어요`;
   }
 }
