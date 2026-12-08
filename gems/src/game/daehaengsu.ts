@@ -55,21 +55,72 @@ export function hasSpecial(p: Player, kind: SpecialKind): boolean {
 }
 
 // ---------------- 장날 카드 ----------------
-export type RumorKind = 'har' | 'dro' | 'sink' | 'qing' | 'insp' | 'calm';
+/**
+ * 장날 카드: 모두 나쁜 일. 도마다 짝이 되는 카드 하나에 내성(면역)이 있다.
+ * 판에 앉은 사람들의 도 수만큼만 카드를 만들고(1대1), 한 판에 한 번씩만, 한 바퀴 동안 적용.
+ * 언제 터질지는 미리 알 수 없다(예고 없음).
+ */
+export type RumorKind = 'har' | 'dro' | 'sink' | 'qing' | 'insp' | 'fest' | 'trade' | 'calm';
 export const RUMOR_INFO: Record<RumorKind, { name: string; art: number; text: (c: string) => string }> = {
-  har: { name: '풍년', art: 0, text: (c) => `${c} 값이 한 칸 내려가요` },
-  dro: { name: '가뭄', art: 1, text: (c) => `${c} 값이 한 칸 올라가요` },
+  har: { name: '풍년 값 폭락', art: 0, text: (c) => `이번 바퀴엔 ${c}을 팔 수 없어요` },
+  dro: { name: '가뭄', art: 1, text: (c) => `이번 바퀴엔 ${c}이 드는 가게가 1개씩 비싸요` },
   sink: { name: '조운선 침몰', art: 2, text: (c) => `이번 바퀴엔 ${c}을 받을 수 없어요` },
-  qing: { name: '청나라 사신 행차', art: 3, text: (c) => `이번 바퀴엔 ${c} 1개만 팔아도 엽전` },
+  qing: { name: '청나라 사신 접대', art: 3, text: () => '이번 바퀴엔 엽전을 물산 대신 쓸 수 없어요' },
   insp: { name: '암행어사 출두', art: 4, text: () => '이번 바퀴 세금 기준이 6개로 내려가요' },
+  // 좋은 일 카드 2장 (모두에게, 면역 없음)
+  fest: { name: '대풍년', art: 0, text: (c) => `이번 바퀴엔 ${c}이 드는 가게가 1개씩 싸요` },
+  trade: { name: '청나라 교역', art: 3, text: (c) => `이번 바퀴엔 ${c} 1개만 팔아도 엽전` },
   calm: { name: '평온한 장날', art: -1, text: () => '오늘은 장이 평온해요' },
 };
 
-/** 장날 카드 id: `har-2` (풍년·유기), `insp-0`, `calm-1` */
+/** 장날 카드마다 해설 음성 (일레븐랩스 도윤) */
+export const RUMOR_VOICE: Record<RumorKind, number> = { fest: 0, dro: 1, sink: 2, trade: 3, insp: 4, calm: 5, har: 6, qing: 7 };
+
+/** 좋은 일 카드인가 */
+export const isBoon = (kind: RumorKind) => kind === 'fest' || kind === 'trade';
+
+/** 도(특산물 색) ↔ 면역인 장날 카드 */
+export const IMMUNE_TO: Record<number, RumorKind> = {
+  1: 'insp', // 경기: 한양 코앞이라 장부가 늘 깨끗
+  0: 'dro', // 전라: 벽골제 저수지
+  2: 'qing', // 평안: 의주 만상, 청 사신을 다뤄 봄
+  3: 'sink', // 강원: 뱃길 대신 산길로 나름
+  4: 'har', // 황해: 해주 먹은 풍년에도 값이 안 떨어짐
+};
+export const IMMUNE_WHY: Record<RumorKind, string> = {
+  insp: '한양 코앞이라 장부가 늘 깨끗',
+  dro: '벽골제 저수지가 있어 끄떡없음',
+  qing: '의주 상인이라 사신 접대에 익숙',
+  sink: '뱃길 대신 산길로 물산을 나름',
+  har: '먹은 풍년에도 값이 안 떨어짐',
+  fest: '',
+  trade: '',
+  calm: '',
+};
+
+/** 이 장날 카드에 면역인 도 (특산물 색) */
+export function immuneProv(kind: RumorKind): Color | null {
+  const hit = Object.entries(IMMUNE_TO).find(([, k]) => k === kind);
+  return hit ? (Number(hit[0]) as Color) : null;
+}
+
+/** 판에 앉은 도마다 나쁜 일 카드 1장 + 좋은 일 카드 2장 (색이 붙는 카드는 색을 무작위로) */
+export function rumorDeckFor(provs: Color[], rand: () => number): string[] {
+  const bad = provs.map((prov) => {
+    const kind = IMMUNE_TO[prov];
+    const color = kind === 'insp' || kind === 'qing' ? 0 : Math.floor(rand() * 5);
+    return `${kind}-${color}`;
+  });
+  const good = [`fest-${Math.floor(rand() * 5)}`, `trade-${Math.floor(rand() * 5)}`];
+  return [...bad, ...good];
+}
+
+/** (예전 판과 시험용) 모든 장날 카드 */
 export function rumorIds(): string[] {
   const out: string[] = [];
-  for (const k of ['har', 'dro', 'sink', 'qing'] as RumorKind[]) for (let c = 0; c < 5; c += 1) out.push(`${k}-${c}`);
-  out.push('insp-0', 'insp-1', 'calm-0', 'calm-1');
+  for (const k of ['har', 'dro', 'sink'] as RumorKind[]) for (let c = 0; c < 5; c += 1) out.push(`${k}-${c}`);
+  out.push('qing-0', 'insp-0');
+  for (let c = 0; c < 5; c += 1) out.push(`fest-${c}`, `trade-${c}`);
   return out;
 }
 
@@ -78,28 +129,55 @@ export function rumor(id: string): { kind: RumorKind; color: Color } {
   return { kind: k as RumorKind, color: Number(c) as Color };
 }
 
-/** 지금 바퀴의 장날 효과 */
+/** 지금 바퀴의 장날 효과 (판 전체 기준) */
 export function eventIs(state: GameState, kind: RumorKind): Color | null {
   if (!state.event) return null;
   const r = rumor(state.event);
   return r.kind === kind ? r.color : null;
 }
 
-/** 바퀴가 시작될 때: 3바퀴마다 시세가 보통 쪽으로 한 칸, 소문 실행, 새 소문 */
+/** 이 사람이 지금 장날 카드에 면역인가: 짝이 되는 도이거나, 상선에게 줄을 댔거나 */
+export function isImmune(state: GameState, p: Player): boolean {
+  if (!state.event) return true;
+  const kind = rumor(state.event).kind;
+  if (isBoon(kind)) return false; // 좋은 일은 모두 받는다
+  if (p.prov !== undefined && IMMUNE_TO[p.prov] === kind) return true;
+  const seat = state.players.indexOf(p);
+  return !!state.courts?.some((r) => r.id === 'sangseon' && r.slots.includes(seat));
+}
+
+/** 이 사람에게 걸리는 장날 효과 (면역이면 없음) */
+export function eventFor(state: GameState, p: Player, kind: RumorKind): Color | null {
+  const c = eventIs(state, kind);
+  return c !== null && !isImmune(state, p) ? c : null;
+}
+
+/** 장날 카드가 터질 확률 (남은 카드가 있을 때, 바퀴마다) */
+export const EVENT_CHANCE = 0.4;
+
+/** 판마다 같은 결과가 나오는 바퀴별 주사위 */
+function roundRoll(state: GameState): number {
+  let x = (state.seed ^ Math.imul(state.round + 1, 0x9e3779b1)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+
+/** 바퀴가 시작될 때: 지난 장날은 끝나고, 남은 카드 중 하나가 무작위로 터질 수 있다 */
 export function startRound(state: GameState) {
   if (!state.prices) return;
-  if (state.round > 1 && (state.round - 1) % 3 === 0) {
-    state.prices = state.prices.map((v) => (v > 0 ? v - 1 : v < 0 ? v + 1 : 0)) as Five;
-  }
-  const ev = state.rumor ?? null;
-  state.event = ev;
-  if (ev) {
+  state.event = null;
+  state.prices = [0, 0, 0, 0, 0];
+  state.rumor = null;
+  const deck = state.rumorDeck ?? [];
+  if (state.round > 1 && deck.length && roundRoll(state) < EVENT_CHANCE) {
+    const ev = deck.shift()!;
+    state.event = ev;
     const r = rumor(ev);
-    if (r.kind === 'har') state.prices[r.color] = Math.max(-1, state.prices[r.color] - 1);
-    if (r.kind === 'dro') state.prices[r.color] = Math.min(1, state.prices[r.color] + 1);
+    if (r.kind === 'dro') state.prices[r.color] = 1;
+    if (r.kind === 'fest') state.prices[r.color] = -1;
     state.log.push({ seat: -1, kind: 'event', card: ev });
   }
-  state.rumor = state.rumorDeck?.shift() ?? null;
 }
 
 // ---------------- 측근 ----------------
@@ -123,7 +201,8 @@ export interface Court {
   /** 1·2·3번째 자리 명성 */
   fame: [number, number, number];
   /** 상선: 장날 2장을 미리 본다 */
-  peek?: boolean;
+  /** 상선: 줄을 대면 장날 카드에 면역 */
+  shield?: boolean;
 }
 
 export const COURTS: Court[] = [
@@ -134,7 +213,7 @@ export const COURTS: Court[] = [
   { id: 'doseung', title: '도승지', portrait: 0, need: { kind: 'color', color: 3, n: 1 }, pay: { goods: { 3: 2, 4: 2 } }, fame: [3, 2, 1] },
   { id: 'yejo', title: '예조판서', portrait: 4, need: { kind: 'color', color: 0, n: 1 }, pay: { goods: { 0: 2, 2: 2 } }, fame: [3, 2, 1] },
   { id: 'hojo', title: '호조판서', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 2 }, fame: [3, 2, 1] },
-  { id: 'sangseon', title: '상선', portrait: 7, need: { kind: 'any', n: 2 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], peek: true },
+  { id: 'sangseon', title: '상선', portrait: 7, need: { kind: 'any', n: 2 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], shield: true },
   { id: 'yeong', title: '영의정', portrait: 5, need: { kind: 'tier', tier: 3, n: 1 }, pay: null, fame: [3, 2, 1] },
   { id: 'jwa', title: '좌의정', portrait: 1, need: { kind: 'any', n: 6 }, pay: null, fame: [3, 2, 1] },
   { id: 'u', title: '우의정', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [3, 2, 1] },
@@ -193,7 +272,7 @@ export function courtMet(p: Player, id: string): boolean {
 }
 
 /** 바칠 것 (모자란 물산은 엽전이 대신). 못 바치면 null */
-export function courtPayment(p: Player, id: string): Six | null {
+export function courtPayment(p: Player, id: string, noSubst = false): Six | null {
   const pay = court(id).pay;
   const out: Six = [0, 0, 0, 0, 0, 0];
   if (!pay) return out;
@@ -214,6 +293,8 @@ export function courtPayment(p: Player, id: string): Six | null {
       else gold += 1;
     }
   }
+  // 청나라 사신 접대: 모자란 물산을 엽전으로 메울 수 없다
+  if (noSubst && gold > 0) return null;
   gold += pay.coin ?? 0;
   if (gold > left[GOLD]) return null;
   out[GOLD] = gold;
@@ -228,7 +309,7 @@ export function canLine(state: GameState, seat: number, id: string): string | nu
   if (row.slots.includes(seat)) return '한 측근에게는 한 번만 줄을 댈 수 있어요.';
   if (row.slots.length >= 3) return '그 측근은 자리가 다 찼어요.';
   if (!courtMet(p, id)) return `조건이 모자라요: ${needText(court(id).need, (c) => ['청자', '홍삼', '유기', '한지', '먹'][c])}`;
-  if (!courtPayment(p, id)) return '바칠 물산·엽전이 모자라요.';
+  if (!courtPayment(p, id, eventFor(state, p, 'qing') !== null)) return eventFor(state, p, 'qing') !== null ? '청나라 사신 접대로 이번 바퀴엔 엽전을 물산 대신 못 써요.' : '바칠 물산·엽전이 모자라요.';
   return null;
 }
 
@@ -251,7 +332,7 @@ export function dhsNeed(state: GameState, p: Player, cardId: string, partner: Co
   const need: Five = [0, 0, 0, 0, 0];
   for (let k = 0; k < 5; k += 1) {
     if (c.cost[k] <= 0) continue;
-    let price = state.prices?.[k] ?? 0;
+    let price = (eventFor(state, p, 'dro') === k ? 1 : 0) - (eventIs(state, 'fest') === k ? 1 : 0);
     if (fair && price > 0) price = 0;
     need[k] = Math.max(0, c.cost[k] + price - bonus[k]);
   }
@@ -285,8 +366,9 @@ export function partnerColor(state: GameState, seat: number, cardId: string): Co
 }
 
 /** 관아 세금 기준 */
-export function taxLimit(state: GameState): number {
-  return eventIs(state, 'insp') !== null ? 6 : 8;
+export function taxLimit(state: GameState, p?: Player): number {
+  if (eventIs(state, 'insp') === null) return 8;
+  return p && isImmune(state, p) ? 8 : 6;
 }
 
 export function goodsCount(p: Player): number {
@@ -296,7 +378,7 @@ export function goodsCount(p: Player): number {
 /** 낼 세금(내려놓을 물산 수) */
 export function taxDue(state: GameState, seat: number): number {
   const p = state.players[seat];
-  const over = goodsCount(p) - taxLimit(state);
+  const over = goodsCount(p) - taxLimit(state, p);
   if (over <= 0) return 0;
   return over + (hasSpecial(p, 'port') ? 0 : 1);
 }
