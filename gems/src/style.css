@@ -3011,3 +3011,39 @@ button:focus-visible {
     }
   }
 }
+
+/* 모자람 꼬리표: 엽전까지 다 써도 모자라면 빨강, 엽전을 써야 들일 수 있으면 금색 */
+.cd-lack {
+  position: absolute;
+  z-index: 3;
+  right: 6%;
+  top: 26%;
+  padding: 1px 5px;
+  border-radius: 8px;
+  font-size: max(9px, calc(var(--cw) * 0.105));
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: #fff;
+  background: rgb(176 40 32 / 0.92);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+.cd-lack.gold {
+  color: #2a1a00;
+  background: linear-gradient(180deg, #f6dc8a, #d9a521);
+}
+.card.small .cd-lack {
+  font-size: 9px;
+  top: 22%;
+}
+.lack-line {
+  color: #ffb4a8;
+}
+.lack-line b {
+  color: #fff;
+  background: rgb(176 40 32 / 0.9);
+  padding: 0 6px;
+  border-radius: 8px;
+  margin-left: 4px;
+}

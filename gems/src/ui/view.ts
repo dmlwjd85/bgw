@@ -1,6 +1,6 @@
 import { card, noble } from '../game/cards';
 import { act, bonuses, finalPoints, isDhs, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
-import { court, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
+import { court, dhsNeed, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
@@ -84,16 +84,49 @@ export function nameLen(name: string): number {
   return Array.from(name).reduce((n, ch) => n + (ch === ' ' ? 0.4 : ch === '·' ? 0.5 : 1), 0);
 }
 
+/**
+ * 이 가게를 들이려면: 색마다 모자란 물산(점포·지방 할인 뒤, 엽전 빼고), 엽전으로 메울 수 있는 만큼, 그래도 모자란 개수.
+ * 엽전은 아무 색이나 대신하지만 한 개는 한 번만 쓰이므로 '색마다 엽전을 더해' 보면 착각하기 쉽다.
+ */
+export function lackOf(p: Player, id: string): { short: number[]; gold: number; missing: number } {
+  const need = dhs() && CUR ? dhsNeed(CUR, p, id, null) : card(id).cost.map((n, c) => Math.max(0, n - bonuses(p)[c]));
+  const short = need.map((n, c) => Math.max(0, n - p.tokens[c]));
+  const total = short.reduce((a, b) => a + b, 0);
+  const gold = Math.min(total, p.tokens[GOLD]);
+  return { short, gold, missing: total - gold };
+}
+
+/** 가게 창: 무엇이 얼마나 모자란지 한 줄로 */
+function lackLine(p: Player, id: string): string {
+  const { short, gold, missing } = lackOf(p, id);
+  const parts = short.map((n, c) => (n ? `${gemName(c)} ${n}` : '')).filter(Boolean).join(', ');
+  const g = gold ? ` → ${THEME.gold} ${gold}개로 메워도` : p.tokens[GOLD] === 0 ? ` (${THEME.gold} 없음)` : '';
+  return `<p class="sheet-sub lack-line">모자람: ${parts}${g} <b>${missing}개 더 필요</b></p>`;
+}
+
+/** 카드 위 꼬리표: 모자란 개수(빨강) 또는 엽전을 몇 개 써야 하는지(금색) */
+function lackTag(p: Player, id: string): string {
+  if (payment(p, id, CUR ?? undefined)) {
+    const { gold } = lackOf(p, id);
+    return gold ? `<span class="cd-lack gold" title="엽전 ${gold}개를 써야 해요">엽전 ${gold}</span>` : '';
+  }
+  const { missing } = lackOf(p, id);
+  return missing > 0 ? `<span class="cd-lack" title="엽전까지 다 써도 ${missing}개 모자라요">${missing}개 모자람</span>` : '';
+}
+
 function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: boolean; lit?: boolean } = {}): string {
   const c = card(id);
   const p = opts.mine;
   let can = '';
   let have: number[] | undefined;
+  let tag = '';
   if (p) {
+    // 값 동그라미는 엽전을 빼고 본다: 그 색 물산·점포로 모자라면 빨갛게 (엽전으로 메울지는 꼬리표가 알려 준다)
     const b = bonuses(p);
-    have = b.map((n, i) => n + p.tokens[i] + p.tokens[GOLD]);
+    have = b.map((n, i) => n + p.tokens[i]);
     can = payment(p, id, CUR ?? undefined) ? ' can' : '';
     if (dhs() && p.prov !== undefined) have[p.prov] += 1;
+    tag = lackTag(p, id);
   }
   const cost = dhs() && CUR ? priced(CUR, id) : c.cost;
   return `<button class="card t${c.tier} c${c.color}${can}${opts.flash ? ' flash' : ''}${opts.small ? ' small' : ''}${lit(opts.lit)}" data-card="${id}" aria-label="${esc(cardLabel(id))}${cardItemName(id) ? ` · ${esc(cardItemName(id))}` : ''}">
@@ -101,6 +134,7 @@ function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: bo
     <span class="cd-art" aria-hidden="true"${cardArt(id) ? ` style="--art:url('${cardArt(id)}')"` : ''}></span>
     <span class="cd-cost">${costHtml(cost, have)}</span>
     ${dhs() ? specialTag(id) : ''}
+    ${tag}
     ${cardItemName(id) ? `<span class="cd-name" style="--len:${nameLen(cardItemName(id))}">${cardItemName(id)}</span>` : ''}
   </button>`;
 }
@@ -303,6 +337,7 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     body = `<div class="sheet-card">${cardHtml(id)}</div>
       <p class="sheet-title">${esc(cardLabel(id))}</p>
       ${pay && myTurn ? `<p class="sheet-sub">낼 ${THEME.token}: ${payText}</p>` : ''}
+      ${p && !pay && (inMarket || inHand) ? lackLine(p, id) : ''}
       ${dhs() && specialOf(id) ? `<p class="sheet-sub sp-line">현판 <b>${SPECIAL_INFO[specialOf(id)!].name}</b> · 들이면 ${SPECIAL_INFO[specialOf(id)!].text}</p>` : ''}
       <div class="sheet-btns">
         ${seated && (inMarket || inHand) ? `<button class="btn go" data-act="buy" data-id="${id}"${off(!canBuy)}>${THEME.buyWord}</button>` : ''}
