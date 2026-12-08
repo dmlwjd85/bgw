@@ -34,12 +34,15 @@ describe('준비', () => {
 });
 
 describe('토큰 가져오기', () => {
-  it('다른 색 3개 / 같은 색 2개', () => {
+  it('다른 색 1~3개 / 같은 색 2개', () => {
     const g = createGame(seats(2), 2);
     expect(act(g, 0, { type: 'take', gems: [0, 1, 2] }).ok).toBe(true);
     expect(act(g, 0, { type: 'take', gems: [0, 0] }).ok).toBe(true);
     expect(act(g, 0, { type: 'take', gems: [0, 0, 1] }).ok).toBe(false);
-    expect(act(g, 0, { type: 'take', gems: [0, 1] }).ok).toBe(false);
+    // 서로 다른 색은 1개·2개만 가져와도 된다
+    expect(act(g, 0, { type: 'take', gems: [0, 1] }).ok).toBe(true);
+    expect(act(g, 0, { type: 'take', gems: [3] }).ok).toBe(true);
+    expect(act(g, 0, { type: 'take', gems: [0, 1, 1] }).ok).toBe(false);
     expect(act(g, 1, { type: 'take', gems: [0, 1, 2] }).ok).toBe(false);
   });
   it('4개 미만이면 같은 색 2개 불가', () => {

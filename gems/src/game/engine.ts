@@ -274,9 +274,9 @@ function checkTake(state: GameState, gems: Color[]): string | null {
     if (state.bank[gems[0]] < 4) return '같은 색 2개는 그 색이 4개 이상 남았을 때만 돼요.';
     return null;
   }
-  if (unique.size !== gems.length) return '서로 다른 색 3개, 또는 같은 색 2개만 돼요.';
+  if (unique.size !== gems.length) return '서로 다른 색 1~3개, 또는 같은 색 2개만 돼요.';
   if (gems.some((g) => state.bank[g] < 1)) return '다 떨어진 색이 있어요.';
-  if (gems.length < 3 && availableColors(state).length > gems.length) return '남은 색이 있으면 서로 다른 색 3개를 골라야 해요.';
+  // 서로 다른 색은 1~3개 어느 쪽이든 된다 (봇짐을 아끼고 싶을 때)
   return null;
 }
 

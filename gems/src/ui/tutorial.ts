@@ -149,7 +149,7 @@ export class Coach {
         return {
           ...base,
           title: '물산 가져오기 ① 서로 다른 3개',
-          text: `아래 물산 더미에서 서로 다른 것 3개를 눌러 고르고 '가져오기'. 반짝이는 ${eul(s.map(gemName).join('·'))} 추천해요.`,
+          text: `아래 물산 더미에서 서로 다른 것을 3개까지(1·2개도 돼요) 눌러 고르고 '가져오기'. 반짝이는 ${eul(s.map(gemName).join('·'))} 추천해요.`,
           focus: { piles: s },
         };
       }

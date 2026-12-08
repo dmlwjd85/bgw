@@ -146,7 +146,7 @@ export function whyNotTake(state: GameState, me: number, picks: Color[]): Why | 
     const r = act(state, me, { type: 'take', gems: picks });
     return r.ok ? null : { title: '이렇게는 못 받아요', lines: [r.error ?? '규칙에 안 맞아요.'] };
   }
-  const rule = '물산은 서로 다른 것 3개, 또는 같은 것 2개를 가져와요.';
+  const rule = '물산은 서로 다른 것 1~3개, 또는 같은 것 2개를 가져와요.';
   if (!picks.length) return { title: '물산을 골라 주세요', lines: [rule] };
   const kinds = new Set(picks);
   if (picks.length === 2 && kinds.size === 1) {
@@ -155,18 +155,10 @@ export function whyNotTake(state: GameState, me: number, picks: Color[]): Why | 
       return {
         title: `${gemName(g)} 2개는 못 가져와요`,
         lines: [`같은 물산 2개는 그 물산이 4개 이상 남았을 때만 돼요.`, `지금 ${eun(gemName(g))} ${state.bank[g]}개 남았어요.`],
-        tip: '서로 다른 물산 3개로 바꿔 골라 보세요.',
+        tip: '서로 다른 물산으로 바꿔 골라 보세요(1~3개).',
       };
     }
     return null;
-  }
-  const avail = ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0).length;
-  if (picks.length < 3 && avail > picks.length) {
-    return {
-      title: `${3 - picks.length}개 더 골라 주세요`,
-      lines: [rule, `아직 남은 물산이 ${avail}가지라 서로 다른 것 3개를 채워야 해요.`],
-      tip: picks.length === 1 ? '같은 걸 한 번 더 누르면 같은 것 2개가 돼요.' : undefined,
-    };
   }
   return null;
 }

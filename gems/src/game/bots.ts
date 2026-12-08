@@ -163,7 +163,8 @@ function takeToward(state: GameState, p: Player, target: string | null): Color[]
   const room = TOKEN_LIMIT - tokenCount(p);
   if (double !== undefined && (room >= 2 || open.length < 3)) return [double, double];
   const ranked = open.slice().sort((a, b) => miss[b] - miss[a] || state.bank[b] - state.bank[a]);
-  return ranked.slice(0, Math.min(3, ranked.length));
+  // 봇짐(10개)이 넘치지 않게 서로 다른 것은 1~3개까지만 (버리기를 피한다)
+  return ranked.slice(0, Math.max(1, Math.min(3, room, ranked.length)));
 }
 
 // ---------- 조선 대행수 전용 손 ----------
@@ -393,6 +394,14 @@ function takeOptions(state: GameState): Color[][] {
       for (let b = a + 1; b < open.length; b += 1) for (let c = b + 1; c < open.length; c += 1) out.push([open[a], open[b], open[c]]);
   } else if (open.length) out.push(open.slice());
   for (const c of open) if (state.bank[c] >= 4) out.push([c, c]);
+  // 봇짐이 거의 찼으면 서로 다른 것 1·2개만 가져오는 수도 따져 본다
+  const room = TOKEN_LIMIT - tokenCount(state.players[state.turn]);
+  if (room < 3) {
+    for (let a = 0; a < open.length; a += 1) {
+      out.push([open[a]]);
+      for (let b = a + 1; b < open.length; b += 1) out.push([open[a], open[b]]);
+    }
+  }
   return out;
 }
 
