@@ -521,6 +521,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function resultCard(): string {
+    if (pub?.phase === 'ended' && pub.firing && priv) {
+      // 판이 끝나면 마지막 행동 문장 대신 우리 자리 결과를 보여 준다.
+      const out = pub.firing.eliminated.includes(priv.seat);
+      const art = out
+        ? `<img class="result-mark" src="${ASSET.markOut}" alt="아웃">`
+        : `<img class="result-mark" src="${ASSET.markSurvive}" alt="생존">`;
+      const text = out ? '아웃! 우리 자리 약실에 탄환이 있었습니다.' : '생존! 우리 자리 약실은 빈칸이었습니다.';
+      return `<article class="result" data-last-result>${art}<p>${text}</p></article>`;
+    }
     if (!priv?.lastResult) return '';
     const result = priv.lastResult;
     const art =
