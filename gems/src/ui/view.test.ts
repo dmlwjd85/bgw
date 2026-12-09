@@ -152,3 +152,42 @@ describe('토큰·점포 구분과 카드 이름', () => {
     expect(cardItemName('t2-2-0')).toBe('놋그릇 세 벌');
   });
 });
+
+describe('카드 값 표시', () => {
+  /** 시장 첫 장(1단계)을 노리게 판을 만든다 */
+  function costState(tokens: [number, number, number, number, number, number]) {
+    const g = createGame(seats, 7);
+    g.players[0].tokens = tokens;
+    g.turn = 0;
+    return g;
+  }
+
+  it('모자란 개수 꼬리표는 없고, 가진 색만 켜진다', () => {
+    const g = costState([1, 1, 1, 1, 1, 0]);
+    const html = gameHtml(g, 0, emptyUi(), opts);
+    expect(html).not.toContain('모자람');
+    expect(html).toContain('class="cost g');
+    expect(html).toMatch(/class="cost g\d on"/);
+    expect(html).toMatch(/class="cost g\d off"/);
+  });
+
+  it('엽전을 써야만 들일 수 있는 가게에만 엽전 몇 개인지 보인다', () => {
+    const g = costState([0, 0, 0, 0, 0, 5]);
+    const html = gameHtml(g, 0, emptyUi(), opts);
+    expect(html).toMatch(/엽전 [1-5]개로 구매/);
+    const none = gameHtml(costState([0, 0, 0, 0, 0, 0]), 0, emptyUi(), opts);
+    expect(none).not.toContain('cd-lack');
+  });
+
+  it('방 판이 끝나면 모두가 한 판 더를 누를 수 있고, 누른 사람이 보인다', () => {
+    const g = costState([0, 0, 0, 0, 0, 0]);
+    g.phase = 'over';
+    g.winners = [0];
+    const html = gameHtml(g, 0, emptyUi(), { canRestart: false, code: '12345', rematch: { ready: ['모모'], waiting: ['나나'], mine: false } });
+    expect(html).toContain('data-act="again"');
+    expect(html).toContain('✓ 모모');
+    const waiting = gameHtml(g, 0, emptyUi(), { canRestart: true, code: '12345', host: true, rematch: { ready: ['나나'], waiting: ['모모'], mine: true } });
+    expect(waiting).not.toContain('data-act="again"');
+    expect(waiting).toContain('기다리지 않고 시작');
+  });
+});

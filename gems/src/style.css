@@ -869,8 +869,13 @@ button:focus-visible {
   box-shadow: 0 0 0 1px var(--gold-lo);
 }
 
-.cost.short {
-  opacity: 0.55;
+.cost.off {
+  opacity: 0.32;
+  filter: grayscale(0.85);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15);
+}
+.cost.on {
+  box-shadow: 0 0 0 1.5px var(--gold-hi), 0 0 6px rgb(255 220 140 / 0.55);
 }
 
 .card.c0 { --c: #3f8f86; }
@@ -3036,16 +3041,6 @@ button:focus-visible {
 .card.small .cd-lack {
   font-size: 9px;
   top: 22%;
-}
-.lack-line {
-  color: #ffb4a8;
-}
-.lack-line b {
-  color: #fff;
-  background: rgb(176 40 32 / 0.9);
-  padding: 0 6px;
-  border-radius: 8px;
-  margin-left: 4px;
 }
 
 /* 장날 띠 (예고 없음 · 면역) */

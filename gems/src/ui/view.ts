@@ -73,8 +73,9 @@ function costHtml(cost: number[], afford?: number[]): string {
   return cost
     .map((n, c) => {
       if (!n) return '';
-      const short = afford && afford[c] < n ? ' short' : '';
-      return `<span class="cost g${c}${short}">${n}</span>`;
+      // 내가 실제로 가진 것(물산+점포)으로 채워지는 색만 켜고, 나머지는 꺼 둔다
+      const lit = afford ? (afford[c] >= n ? ' on' : ' off') : '';
+      return `<span class="cost g${c}${lit}">${n}</span>`;
     })
     .join('');
 }
@@ -96,22 +97,11 @@ export function lackOf(p: Player, id: string): { short: number[]; gold: number; 
   return { short, gold, missing: total - gold };
 }
 
-/** 가게 창: 무엇이 얼마나 모자란지 한 줄로 */
-function lackLine(p: Player, id: string): string {
-  const { short, gold, missing } = lackOf(p, id);
-  const parts = short.map((n, c) => (n ? `${gemName(c)} ${n}` : '')).filter(Boolean).join(', ');
-  const g = gold ? ` → ${THEME.gold} ${gold}개로 메워도` : p.tokens[GOLD] === 0 ? ` (${THEME.gold} 없음)` : '';
-  return `<p class="sheet-sub lack-line">모자람: ${parts}${g} <b>${missing}개 더 필요</b></p>`;
-}
-
-/** 카드 위 꼬리표: 모자란 개수(빨강) 또는 엽전을 몇 개 써야 하는지(금색) */
+/** 카드 위 꼬리표: 엽전을 써야만 들일 수 있을 때, 엽전 몇 개면 되는지(금색). 모자란 개수는 보이지 않는다. */
 function lackTag(p: Player, id: string): string {
-  if (payment(p, id, CUR ?? undefined)) {
-    const { gold } = lackOf(p, id);
-    return gold ? `<span class="cd-lack gold" title="엽전 ${gold}개를 써야 해요">엽전 ${gold}</span>` : '';
-  }
-  const { missing } = lackOf(p, id);
-  return missing > 0 ? `<span class="cd-lack" title="엽전까지 다 써도 ${missing}개 모자라요">${missing}개 모자람</span>` : '';
+  if (!payment(p, id, CUR ?? undefined)) return '';
+  const { gold } = lackOf(p, id);
+  return gold ? `<span class="cd-lack gold" title="${THEME.gold} ${gold}개를 쓰면 들일 수 있어요">${THEME.gold} ${gold}개로 구매</span>` : '';
 }
 
 function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: boolean; lit?: boolean } = {}): string {
@@ -121,7 +111,7 @@ function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: bo
   let have: number[] | undefined;
   let tag = '';
   if (p) {
-    // 값 동그라미는 엽전을 빼고 본다: 그 색 물산·점포로 모자라면 빨갛게 (엽전으로 메울지는 꼬리표가 알려 준다)
+    // 값 동그라미는 엽전을 빼고 본다: 그 색 물산·점포로 채워지는 색만 켜진다 (엽전으로 들일 수 있으면 꼬리표가 알려 준다)
     const b = bonuses(p);
     have = b.map((n, i) => n + p.tokens[i]);
     can = payment(p, id, CUR ?? undefined) ? ' can' : '';
@@ -337,7 +327,6 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     body = `<div class="sheet-card">${cardHtml(id)}</div>
       <p class="sheet-title">${esc(cardLabel(id))}</p>
       ${pay && myTurn ? `<p class="sheet-sub">낼 ${THEME.token}: ${payText}</p>` : ''}
-      ${p && !pay && (inMarket || inHand) ? lackLine(p, id) : ''}
       ${dhs() && specialOf(id) ? `<p class="sheet-sub sp-line">현판 <b>${SPECIAL_INFO[specialOf(id)!].name}</b> · 들이면 ${SPECIAL_INFO[specialOf(id)!].text}</p>` : ''}
       <div class="sheet-btns">
         ${seated && (inMarket || inHand) ? `<button class="btn go" data-act="buy" data-id="${id}"${off(!canBuy)}>${THEME.buyWord}</button>` : ''}
@@ -438,6 +427,10 @@ function nobleChoiceHtml(state: GameState): string {
 export interface GameOpts {
   canRestart: boolean;
   code?: string;
+  /** 방 판: 끝난 뒤 '한 판 더' 준비 상황 (방이 아니면 없음) */
+  rematch?: { ready: string[]; waiting: string[]; mine: boolean } | null;
+  /** 방장인가 (기다리지 않고 시작할 수 있다) */
+  host?: boolean;
   backToLobby?: boolean;
   sound?: boolean;
   voice?: boolean;
@@ -499,10 +492,21 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     ${beatLine}
     <ol class="rank">${rows}</ol>
     <div class="sheet-btns">
-      ${opts.canRestart ? '<button class="btn go" data-act="restart">한 판 더</button>' : '<p class="sheet-sub wide">방장이 다음 판을 준비하고 있어요</p>'}
+      ${againHtml(opts)}
       ${opts.backToLobby ? '<button class="btn" data-act="to-lobby">대기실로</button>' : ''}
       <button class="btn ghost" data-act="leave">나가기</button>
     </div></div>`;
+}
+
+/** 끝난 판의 '한 판 더': 혼자 판은 바로, 방 판은 모두 누르면 같은 방·같은 자리로 시작 */
+function againHtml(opts: GameOpts): string {
+  const r = opts.rematch;
+  if (!opts.code) return opts.canRestart ? '<button class="btn go" data-act="restart">한 판 더</button>' : '';
+  if (!r) return '<button class="btn go" data-act="again">한 판 더</button>';
+  const names = (list: string[]) => list.map(esc).join(', ');
+  const status = `<p class="sheet-sub wide again-line">${r.ready.length ? `<b>✓ ${names(r.ready)}</b>` : ''}${r.waiting.length ? `${r.ready.length ? ' · ' : ''}기다리는 중: ${names(r.waiting)}` : ''}</p>`;
+  if (!r.mine) return `<button class="btn go" data-act="again">한 판 더<small>모두 누르면 바로 시작</small></button>${status}`;
+  return `${status}${opts.host ? '<button class="btn go" data-act="restart">기다리지 않고 시작<small>나간 사람 자리는 빼요</small></button>' : ''}`;
 }
 
 export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: GameOpts): string {

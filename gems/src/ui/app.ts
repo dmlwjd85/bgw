@@ -274,7 +274,7 @@ export function boot(root: HTMLElement) {
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
       const coachView = coach && !room ? coach.view(state) : null;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + volSheetHtml() + toastHtml());
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, rematch: room?.rematch?.() ?? null, host: !!room?.isHost, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + volSheetHtml() + toastHtml());
       // 튜토리얼 걸음이 바뀌면 가리키는 곳을 화면 안으로 (가려진 곳을 손가락질하지 않게)
       const stepKey = coachView ? `${coachView.step}:${coachView.title}` : '';
       if (stepKey && stepKey !== lastCoachKey) {
@@ -772,6 +772,10 @@ export function boot(root: HTMLElement) {
         ui = emptyUi();
         if (coach) endTutorial();
         return table.restart?.();
+      case 'again':
+        ui = emptyUi();
+        room?.again?.();
+        return render();
       case 'to-lobby':
         if (room instanceof HostRoom) {
           ui = emptyUi();
