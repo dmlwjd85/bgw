@@ -239,11 +239,14 @@ img { max-width: 100%; }
 .lobby-code strong { font-size: clamp(1.8rem, 6cqh, 3.6rem); letter-spacing: 0.06em; line-height: 1.05; white-space: nowrap; }
 .join-url { color: var(--muted); font-size: 0.68em; overflow-wrap: anywhere; line-height: 1.2; word-break: break-all; }
 .name-grid, .status-list { display: grid; gap: 0.28rem; min-height: 0; }
+.name-grid { gap: 0.7rem; }
 .seat-edit {
   display: grid;
   grid-template-columns: 1.7rem minmax(0, 1fr);
   grid-template-rows: auto auto;
   column-gap: 0.35rem;
+  /* 비우기 버튼 테두리가 아이콘 선택 칸에 겹치지 않게 줄 사이를 띄운다. */
+  row-gap: 0.45rem;
   align-items: center;
 }
 .seat-edit img { grid-row: 1 / span 3; width: 1.85rem; height: 1.85rem; object-fit: contain; }
@@ -569,7 +572,8 @@ img { max-width: 100%; }
 .mansion { z-index: 0; }
 .dawn { z-index: 1; opacity: 0; }
 .stage.is-ended .dawn { opacity: 1; }
-.stage.is-ended .board-slot { opacity: 0.42; }
+/* 결과 때도 누가 아웃인지 TV에서 보이게 아침 그림 위에 보드를 얹는다. */
+.stage.is-ended .board-slot { z-index: 2; opacity: 0.9; }
 .night { z-index: 3; opacity: 0.22; }
 .stage.is-lobby .board-slot { top: 7%; right: 10%; bottom: 0; left: 10%; }
 .rain { z-index: 5; }

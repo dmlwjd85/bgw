@@ -46,6 +46,8 @@ export function seatLabelOffset(index: number): PctPoint {
   const dx = seat.x - TABLE_CENTER.x;
   const dy = seat.y - TABLE_CENTER.y;
   const len = Math.hypot(dx, dy) || 1;
+  // 맨 위·맨 아래 자리는 바깥으로 빼면 화면 끝에 걸려 잘리므로 오른쪽 모서리에 붙인다.
+  if (Math.abs(dx) < 1) return { x: 80, y: dy < 0 ? -46 : 46 };
   return { x: (dx / len) * 92, y: (dy / len) * 92 };
 }
 
