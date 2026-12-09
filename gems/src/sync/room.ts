@@ -12,7 +12,7 @@ import { VARIANT } from '../variant';
  *  public                { game, status, mode, seats, view(JSON), at }  모두가 읽는다
  *  secret                판 전체(JSON) — 방장만, 새로고침 복구용
  *  private/{uid}         { reserved(JSON) } — 그 사람 것만, 더미에서 몰래 찜한 카드
- *  joinRequests/{uid}    { name, at } — 참가 신청, 지우면 나감
+ *  joinRequests/{uid}    { name, at, again? } — 참가 신청, 지우면 나감. again=판 번호(round)면 '한 판 더' 준비
  *  actions/{uid}         { n, a(JSON), at } — 내 차례 행동
  *  notices/{uid}         { n, error } — 안 된 행동 알림
  */
@@ -35,6 +35,20 @@ export interface RoomPublic {
   at: number;
   /** 목표 명성 (15·16·21) */
   goal?: number;
+  /** 몇 번째 판인지 (한 판 더 준비 표시에 쓴다) */
+  round?: number;
+  /** 판이 끝난 뒤 '한 판 더'를 누른 사람 uid */
+  ready?: string[];
+}
+
+/** 판이 끝난 뒤 다음 판 준비 상황 */
+export interface Rematch {
+  /** 한 판 더를 누른 사람 이름 */
+  ready: string[];
+  /** 아직 안 누른 사람 이름 */
+  waiting: string[];
+  /** 나는 눌렀나 */
+  mine: boolean;
 }
 
 export interface Room extends Table {
@@ -52,6 +66,21 @@ export interface Room extends Table {
   addBot?(level?: BotLevel): void;
   removeSeat?(uid: string): void;
   start?(): ActionResult;
+  /** 판이 끝난 뒤 '한 판 더' (모두 누르면 같은 방·같은 자리로 바로 시작) */
+  again?(): void;
+  rematch?(): Rematch | null;
+}
+
+/** 사람 자리 중 누가 준비했고 누가 아직인지 */
+function rematchOf(pub: RoomPublic | null, myUid: string): Rematch | null {
+  if (!pub || pub.status !== 'play') return null;
+  const ready = new Set(pub.ready ?? []);
+  const humans = pub.seats.filter((s) => !s.bot);
+  return {
+    ready: humans.filter((s) => ready.has(s.uid)).map((s) => s.name),
+    waiting: humans.filter((s) => !ready.has(s.uid)).map((s) => s.name),
+    mine: ready.has(myUid),
+  };
 }
 
 const BOT_NAMES = ['토리', '모모', '루루', '바바'];
@@ -118,8 +147,9 @@ export class HostRoom implements Room {
   private watchers = new Set<() => void>();
   private stops: (() => void)[] = [];
   private seen = new Map<string, number>();
-  private requests: Record<string, { name: string; at: number }> = {};
+  private requests: Record<string, { name: string; at: number; again?: number }> = {};
   private closed = false;
+  private hostReady = false;
 
   private constructor(
     private net: Net,
@@ -241,14 +271,59 @@ export class HostRoom implements Room {
     const seats: Seat[] = this.pub.seats.map((s) => ({ id: s.uid, name: s.name, bot: s.bot, level: s.level }));
     const state = createGame(seats, newSeed(), this.goal(), pickFirst(seats.length), VARIANT);
     this.pub.status = 'play';
+    this.pub.round = (this.pub.round ?? 0) + 1;
+    this.pub.ready = [];
+    this.hostReady = false;
     if (this.ref) this.ref.reset(state);
     else this.ref = new Referee(state, (s) => this.onGame(s), undefined, TURN_LIMIT_MS);
     this.onGame(state);
     return { ok: true };
   }
 
+  /** 기다리지 않고 바로 다음 판 (나간 사람 자리는 비운다) */
   restart() {
+    const seats = this.pub.seats.filter((s) => s.bot || s.uid === this.net.uid || this.requests[s.uid]);
+    if (seats.length < MIN_PLAYERS) {
+      this.pub.seats = seats;
+      this.backToLobby();
+      return;
+    }
+    this.pub.seats = seats;
     this.start();
+  }
+
+  /** 방장도 '한 판 더'. TV 판은 방장이 자리에 없으니 바로 시작 */
+  again() {
+    if (!this.over()) return;
+    if (this.mode === 'tv') return this.restart();
+    this.hostReady = true;
+    this.checkRematch();
+  }
+
+  rematch(): Rematch | null {
+    return this.over() ? rematchOf(this.pub, this.net.uid) : null;
+  }
+
+  private over(): boolean {
+    return this.pub.status === 'play' && this.ref?.state.phase === 'over';
+  }
+
+  /** 판이 끝났으면 누가 준비했는지 모으고, 남은 사람이 모두 누르면 같은 자리로 다음 판 */
+  private checkRematch() {
+    if (!this.over()) return;
+    const round = this.pub.round ?? 0;
+    const humans = this.pub.seats.filter((s) => !s.bot);
+    const isReady = (uid: string) => (uid === this.net.uid ? this.hostReady : this.requests[uid]?.again === round);
+    const present = humans.filter((s) => s.uid === this.net.uid || this.requests[s.uid]);
+    const ready = humans.filter((s) => isReady(s.uid)).map((s) => s.uid);
+    if (present.length && present.every((s) => isReady(s.uid))) {
+      this.restart();
+      return;
+    }
+    if (JSON.stringify(ready) !== JSON.stringify(this.pub.ready ?? [])) {
+      this.pub.ready = ready;
+      void this.publish();
+    }
   }
 
   /** 다시 대기실로 (한 판 끝나고 사람 바꾸기) */
@@ -257,6 +332,8 @@ export class HostRoom implements Room {
     this.ref = null;
     this.pub.status = 'lobby';
     this.pub.view = null;
+    this.pub.ready = [];
+    this.hostReady = false;
     void this.publish();
   }
 
@@ -292,6 +369,7 @@ export class HostRoom implements Room {
     }
     this.stateListeners.forEach((fn) => fn(state));
     this.watchers.forEach((fn) => fn());
+    if (state.phase === 'over') this.checkRematch();
   }
 
   private async publish() {
@@ -301,8 +379,8 @@ export class HostRoom implements Room {
   }
 
   private onRequests(raw: unknown) {
-    this.requests = (raw && typeof raw === 'object' ? raw : {}) as Record<string, { name: string; at: number }>;
-    if (this.pub.status !== 'lobby') return;
+    this.requests = (raw && typeof raw === 'object' ? raw : {}) as Record<string, { name: string; at: number; again?: number }>;
+    if (this.pub.status !== 'lobby') return this.checkRematch();
     let seats = this.pub.seats.filter((s) => s.bot || s.uid === this.net.uid || this.requests[s.uid]);
     const waiting = Object.entries(this.requests)
       .filter(([uid]) => !seats.some((s) => s.uid === uid))
@@ -445,13 +523,23 @@ export class GuestRoom implements Room {
     return { ok: true };
   }
 
+  again() {
+    if (this.view?.phase !== 'over' || this.me === null) return;
+    void this.net.set(`${roomPath(this.code)}/joinRequests/${this.net.uid}/again`, this.pub?.round ?? 0);
+  }
+
+  rematch(): Rematch | null {
+    return this.view?.phase === 'over' ? rematchOf(this.pub, this.net.uid) : null;
+  }
+
   rename(name: string) {
     void this.net.set(`${roomPath(this.code)}/joinRequests/${this.net.uid}`, { name: cleanName(name), at: Date.now() });
   }
 
   leave() {
     this.stops.forEach((s) => s());
-    if (this.status() === 'lobby') void this.net.remove(`${roomPath(this.code)}/joinRequests/${this.net.uid}`).catch(() => {});
+    // 대기실이나 판이 끝난 뒤 나가면 자리를 비운다 (다음 판에 빠진다)
+    if (this.status() === 'lobby' || this.view?.phase === 'over') void this.net.remove(`${roomPath(this.code)}/joinRequests/${this.net.uid}`).catch(() => {});
     try {
       localStorage.removeItem('gems-guest');
     } catch {
