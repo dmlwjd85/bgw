@@ -13,6 +13,7 @@ import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp } from './dhsView';
+import { closeTip, openTip, tipHtml } from './tips';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
 import { clearScenes, courtScene, nobleScene, scenePlaying } from './cutscene';
 import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY as GS_DONE_KEY, TUTORIAL_SEED as GS_SEED } from './tutorial';
@@ -274,7 +275,7 @@ export function boot(root: HTMLElement) {
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
       const coachView = coach && !room ? coach.view(state) : null;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, rematch: room?.rematch?.() ?? null, host: !!room?.isHost, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + volSheetHtml() + toastHtml());
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, rematch: room?.rematch?.() ?? null, host: !!room?.isHost, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + volSheetHtml() + tipHtml() + toastHtml());
       // 튜토리얼 걸음이 바뀌면 가리키는 곳을 화면 안으로 (가려진 곳을 손가락질하지 않게)
       const stepKey = coachView ? `${coachView.step}:${coachView.title}` : '';
       if (stepKey && stepKey !== lastCoachKey) {
@@ -286,7 +287,7 @@ export function boot(root: HTMLElement) {
       }
       return;
     }
-    paint((screen === 'join' ? joinHtml() : homeHtml()) + volSheetHtml() + toastHtml());
+    paint((screen === 'join' ? joinHtml() : homeHtml()) + volSheetHtml() + tipHtml() + toastHtml());
   }
 
   let toastText = '';
@@ -552,6 +553,15 @@ export function boot(root: HTMLElement) {
   }
 
   root.addEventListener('click', (ev) => {
+    // 대행수: 설명 글을 누르면 풍선. 풍선이 떠 있으면 아무 데나 눌러 닫는다
+    const tipEl = (ev.target as HTMLElement).closest<HTMLElement>('[data-tip]');
+    if (tipEl) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openTip(tipEl);
+      return render();
+    }
+    if (closeTip()) return render(); // 풍선을 닫는 손짓은 다른 동작으로 넘기지 않는다
     const el = (ev.target as HTMLElement).closest<HTMLElement>(
       '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick]',
     );
@@ -813,6 +823,8 @@ export function boot(root: HTMLElement) {
     if (kind === 'voice') void voice(isDhsApp() ? 'dh-line' : 'my_turn', 0.05);
     else if (kind === 'sfx') void sfx('pick');
   });
+  addEventListener('scroll', () => closeTip() && render(), { passive: true, capture: true });
+  addEventListener('resize', () => closeTip() && render());
   root.addEventListener('pointerdown', unlock, { once: true });
   root.addEventListener('keydown', unlock, { once: true });
 
