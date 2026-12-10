@@ -2,7 +2,7 @@ import { card, noble } from '../game/cards';
 import { act, bonuses, canDrop, finalPoints, holding, isDhs, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
 import { court, dhsNeed, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { tip } from './tips';
-import { chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
+import { provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
@@ -526,6 +526,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
     .join('');
   let modal = '';
   if (state.phase === 'over') modal = overHtml(state, me, opts);
+  else if (state.phase === 'prov') modal = provPickHtml(state, me);
   else if (me !== null && state.turn === me && state.phase === 'discard') {
     modal = ui.discardAway ? sheetHtml(state, me, ui) + discardBarHtml(state, me, ui) : discardHtml(state, me, ui);
   } else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);

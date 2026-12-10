@@ -2,7 +2,7 @@ import { card, noble } from '../game/cards';
 import type { GameState, LogEntry } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { nobleName } from '../art';
-import { court, rumor, RUMOR_INFO } from '../game/daehaengsu';
+import { court, provinceOf, rumor, RUMOR_INFO } from '../game/daehaengsu';
 
 function josaIGa(word: string): string {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
@@ -53,6 +53,12 @@ export function logText(state: GameState, entry: LogEntry): string {
       return state.variant === 'daehaengsu'
         ? `${who}${josaIGa(who)} 육의전 추천을 받았어요! 이번 바퀴가 마지막이에요`
         : `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
+    case 'prov': {
+      const pv = provinceOf(entry.color);
+      return `${who}: ${pv.name}(${pv.town}) 상인으로 시작 · ${gemName(entry.color)} 1개 덜 내요`;
+    }
+    case 'closing':
+      return `${entry.round}바퀴째, 해가 저물어 장이 파해요! 이번 바퀴가 마지막이에요`;
     case 'hold':
       return `${who}${josaIGa(who)} 찜한 ${state.variant === 'daehaengsu' ? '계약' : '카드'} ${entry.left}장을 아직 들고 있어요. 다 처리할 때까지 한 바퀴 더!`;
     case 'drop':

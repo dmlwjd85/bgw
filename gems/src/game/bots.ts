@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
-import { act, bonuses, canDrop, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
+import { act, bonuses, canDrop, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
+import { BALANCE_LINES, canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -730,6 +730,11 @@ export function botAction(state: GameState, level?: BotLevel): Action {
   CUR = state;
   const p = state.players[state.turn];
   const lv = level ?? p.level ?? 2;
+  if (state.phase === 'prov') {
+    // 출신 도: 남은 도 중 판마다·자리마다 다르게
+    const free = freeProvs(state);
+    return { type: 'prov', color: free[(state.seed + state.turn * 7) % free.length] };
+  }
   if (state.phase === 'discard') return { type: 'discard', gems: chooseDiscard(state, p) };
   if (state.phase === 'noble') {
     if (lv >= 3) {
@@ -745,6 +750,11 @@ export function botAction(state: GameState, level?: BotLevel): Action {
     const buyable = p.reserved.filter((id) => payment(p, id, state)).sort((a, b) => card(b).points - card(a).points);
     if (buyable.length) return { type: 'buy', card: buyable[0] };
     if (state.log.some((e) => e.kind === 'hold')) return { type: 'drop', card: p.reserved[0] };
+  }
+  // 대행수: 두 길(측근 2명)을 아직 못 갖췄으면, 줄을 댈 수 있을 때 바로 댄다
+  if (isDhs(state) && state.phase === 'play' && (p.lines?.length ?? 0) < BALANCE_LINES) {
+    const ln = lineAction(state, 1);
+    if (ln && (lv >= 2 || chance(state, 4) < 0.6)) return ln;
   }
   const tries =
     lv === 1 ? [peddlerAction, merchantAction] : lv === 3 ? [tycoonAction, merchantAction] : lv === 4 ? [chiefAction, tycoonAction, merchantAction] : [merchantAction];

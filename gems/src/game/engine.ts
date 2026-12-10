@@ -11,6 +11,7 @@ import {
   hasSpecial,
   partnerColor,
   recommended,
+  balanced,
   rumorDeckFor,
   startRound,
   taxDue,
@@ -88,7 +89,10 @@ export interface Seat {
   level?: BotLevel;
 }
 
-export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, first = 0, variant: Variant = 'geosang'): GameState {
+/**
+ * pickProv: 조선 대행수에서 도를 무작위로 주지 않고, 선 차례부터 한 명씩 고르게 한다 (튜토리얼·시험은 무작위)
+ */
+export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, first = 0, variant: Variant = 'geosang', pickProv = false): GameState {
   if (seats.length < MIN_PLAYERS || seats.length > MAX_PLAYERS) throw new Error('players');
   const rand = rng(seed);
   const each = tokensFor(seats.length);
@@ -114,7 +118,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
       reserved: [],
       hidden: [],
       nobles: [],
-      ...(dhs ? { prov: provs[i], extra: 0, lines: [], partnerUsed: false } : {}),
+      ...(dhs ? { ...(pickProv ? {} : { prov: provs[i] }), extra: 0, lines: [], partnerUsed: false } : {}),
     })),
     bank: [each, each, each, each, each, 5],
     decks,
@@ -133,16 +137,32 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
   if (dhs) {
     state.variant = 'daehaengsu';
     state.prices = [0, 0, 0, 0, 0];
-    // 앉은 사람들의 도마다 장날 카드 1장, 섞어서 (언제 터질지는 예고 없음)
-    state.rumorDeck = shuffle(rumorDeckFor(provs.slice(0, seats.length), rand), rand);
+    // 도가 정해져 있으면 바로 장날 카드를 만든다 (예전 판과 같은 순서로 섞이게 여기서)
+    if (!pickProv) state.rumorDeck = shuffle(rumorDeckFor(provs.slice(0, seats.length), rand), rand);
     state.rumor = null;
     state.event = null;
     state.courts = shuffle(COURTS.map((c) => c.id), rand)
       .slice(0, seats.length + 2)
       .map((id) => ({ id, slots: [] }));
-    startRound(state);
+    if (pickProv) {
+      state.phase = 'prov';
+      state.rumorDeck = [];
+    } else startRound(state);
   }
   return state;
+}
+
+/** 앉은 사람들의 도마다 장날 카드 1장 + 좋은 일 2장, 섞어서 (언제 터질지는 예고 없음) */
+function dealRumors(state: GameState) {
+  const rand = rng((state.seed ^ 0x5bd1e995) >>> 0);
+  const provs = state.players.map((p) => p.prov).filter((c): c is Color => c !== undefined);
+  state.rumorDeck = shuffle(rumorDeckFor(provs, rand), rand);
+}
+
+/** 아직 아무도 고르지 않은 도 */
+export function freeProvs(state: GameState): Color[] {
+  const taken = new Set(state.players.map((p) => p.prov));
+  return ([0, 1, 2, 3, 4] as Color[]).filter((c) => !taken.has(c));
 }
 
 export function bonuses(player: Player): Five {
@@ -332,10 +352,18 @@ function advance(state: GameState) {
   if (next === first) {
     state.round += 1;
     if (isDhs(state)) startRound(state);
+    // 아무도 추천을 못 받고 판이 늘어지면, 정해진 바퀴에서 장이 파한다
+    if (isDhs(state) && !state.lastRound && state.round >= DHS_ROUND_CAP) {
+      state.lastRound = true;
+      state.log.push({ seat: -1, kind: 'closing', round: state.round });
+    }
   }
   state.turn = next;
   state.phase = 'play';
 }
+
+/** 조선 대행수: 이 바퀴가 되면 마지막 바퀴 (판이 끝없이 늘어지지 않게) */
+export const DHS_ROUND_CAP = 25;
 
 /** 먼저 닿은 사람이 아직 들고 있는 찜 장수 (0이면 판을 끝낼 수 있다) */
 export function holding(state: GameState): number {
@@ -351,8 +379,9 @@ export function canDrop(state: GameState, seat: number): boolean {
 /** 점수 최고(남은 찜 −1점씩) → 같으면 산 카드가 적은 사람 */
 export function winnersOf(state: GameState): number[] {
   if (isDhs(state)) {
-    // 명성 → 남은 물산+엽전이 많은 사람
-    const rows = state.players.map((p, seat) => ({ seat, pts: points(p), left: tokenCount(p) }));
+    // 두 길(가게·측근)을 갖춘 사람이 먼저 → 명성 → 남은 물산+엽전이 많은 사람
+    const all = state.players.map((p, seat) => ({ seat, pts: points(p), left: tokenCount(p), ok: balanced(state, p) }));
+    const rows = all.some((r) => r.ok) ? all.filter((r) => r.ok) : all;
     const best = Math.max(...rows.map((r) => r.pts));
     const top = rows.filter((r) => r.pts === best);
     const most = Math.max(...top.map((r) => r.left));
@@ -370,6 +399,23 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
   if (seat !== input.turn) return fail(input, '내 차례가 아니에요.');
   const state = clone(input);
   const p = state.players[seat];
+
+  if (state.phase === 'prov') {
+    if (action.type !== 'prov') return fail(input, '먼저 출신 도를 골라 주세요.');
+    if (!freeProvs(state).includes(action.color)) return fail(input, '이미 누가 고른 도예요.');
+    p.prov = action.color;
+    state.log.push({ seat, kind: 'prov', color: action.color });
+    const next = (seat + 1) % state.players.length;
+    if (state.players.every((x) => x.prov !== undefined)) {
+      // 모두 골랐으면 장날 카드를 만들고 선 차례부터 시작
+      dealRumors(state);
+      state.turn = state.first ?? 0;
+      state.phase = 'play';
+      startRound(state);
+    } else state.turn = next;
+    return { ok: true, state };
+  }
+  if (action.type === 'prov') return fail(input, '도는 판을 시작할 때만 골라요.');
 
   if (state.phase === 'discard' && isDhs(state)) {
     const due = taxDue(state, seat);

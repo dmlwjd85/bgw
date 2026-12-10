@@ -53,7 +53,8 @@ export interface Player {
 /** geosang: 조선의 거상 · daehaengsu: 조선 대행수 */
 export type Variant = 'geosang' | 'daehaengsu';
 
-export type Phase = 'play' | 'discard' | 'noble' | 'over';
+/** prov: 조선 대행수 시작 때 선 차례부터 출신 도 고르기 */
+export type Phase = 'prov' | 'play' | 'discard' | 'noble' | 'over';
 
 /** 세계관과 무관하게 남기고, 글은 화면이 테마 이름으로 만든다 */
 export type LogEntry =
@@ -68,6 +69,9 @@ export type LogEntry =
   | { seat: number; kind: 'noble'; noble: string }
   | { seat: number; kind: 'pass' }
   | { seat: number; kind: 'last' }
+  | { seat: number; kind: 'prov'; color: Color }
+  /** 조선 대행수: 바퀴가 너무 길어지면 장이 파한다 (마지막 바퀴) */
+  | { seat: number; kind: 'closing'; round: number }
   /** 마지막 바퀴가 끝났지만 먼저 닿은 사람이 찜을 들고 있어 한 바퀴 더 */
   | { seat: number; kind: 'hold'; left: number }
   /** 먼저 닿은 사람이 찜한 카드를 더미 밑으로 내려놓음 */
@@ -109,6 +113,8 @@ export interface GameState {
   /** 이번 바퀴 장날 */
   event?: string | null;
   rumorDeck?: string[];
+  /** 장날 카드 없이 지나간 바퀴 수 (연달아 조용하지 않게) */
+  quiet?: number;
   /** 펼친 측근과 자리(먼저 온 순서대로 자리 번호) */
   courts?: { id: string; slots: number[] }[];
 }
@@ -122,6 +128,8 @@ export type Action =
   | { type: 'discard'; gems: Gem[] }
   | { type: 'noble'; noble: string }
   | { type: 'pass' }
+  /** 조선 대행수: 출신 도 고르기 (특산물 색) */
+  | { type: 'prov'; color: Color }
   /** 먼저 닿은 사람만: 찜한 카드를 내려놓기(더미 맨 밑으로) */
   | { type: 'drop'; card: string };
 

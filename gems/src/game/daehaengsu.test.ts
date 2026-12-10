@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { botAction } from './bots';
 import { act, createGame, tokenCount } from './engine';
-import { COURTS, eventFor, IMMUNE_TO, isBoon, rumor, startRound } from './daehaengsu';
+import { canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, recommended, rumor, startRound } from './daehaengsu';
+import { CARDS } from './cards';
 import type { BotLevel, GameState } from './types';
 
 function bots(levels: BotLevel[]) {
@@ -91,5 +92,93 @@ describe('조선 대행수 규칙', () => {
       if (g.winners.some((w) => g.players[w].level === 3)) win += 1;
     }
     expect(win).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe('대행수 손보기', () => {
+  const two = () => [0, 1].map((i) => ({ id: `p${i}`, name: `p${i}`, bot: false }));
+
+  it('시작하면 선 차례부터 한 명씩 도를 고르고, 남이 고른 도는 못 고른다', () => {
+    let g = createGame(two(), 5, undefined, 1, 'daehaengsu', true);
+    expect(g.phase).toBe('prov');
+    expect(g.turn).toBe(1);
+    expect(act(g, 1, { type: 'take', gems: [0, 1] }).ok).toBe(false);
+    g = act(g, 1, { type: 'prov', color: 2 }).state;
+    expect(g.turn).toBe(0);
+    expect(act(g, 0, { type: 'prov', color: 2 }).ok).toBe(false);
+    g = act(g, 0, { type: 'prov', color: 4 }).state;
+    expect(g.phase).toBe('play');
+    expect(g.turn).toBe(1);
+    expect(g.players.map((p) => p.prov)).toEqual([4, 2]);
+    // 장날 카드: 고른 도마다 1장 + 좋은 일 2장
+    expect(g.rumorDeck).toHaveLength(4);
+    expect(act(g, 1, { type: 'prov', color: 0 }).ok).toBe(false);
+  });
+
+  it('AI도 도를 고른다', () => {
+    const g = createGame(bots([2, 2, 2]), 8, undefined, 0, 'daehaengsu', true);
+    let s = g;
+    for (let k = 0; k < 3; k += 1) s = act(s, s.turn, botAction(s)).state;
+    expect(s.phase).toBe('play');
+    expect(new Set(s.players.map((p) => p.prov)).size).toBe(3);
+  });
+
+  it('측근 조건: 종류마다 가진 수/필요한 수가 맞게 세진다', () => {
+    const g = createGame(two(), 3, undefined, 0, 'daehaengsu');
+    const p = g.players[0];
+    const pick = (tier: number, color: number, k = 0) => CARDS.filter((c) => c.tier === tier && c.color === color)[k].id;
+    p.cards = [pick(1, 0), pick(1, 1), pick(1, 1, 1), pick(2, 3), pick(3, 4)];
+    expect(courtProgress(p, 'hojo')).toEqual({ have: 5, need: 3 }); // 가게 3곳
+    expect(courtProgress(p, 'daebi')).toEqual({ have: 2, need: 1 }); // 홍삼 가게
+    expect(courtProgress(p, 'byeong')).toEqual({ have: 0, need: 1 }); // 유기 가게
+    expect(courtProgress(p, 'u')).toEqual({ have: 3, need: 4 }); // 1단계 4곳
+    expect(courtProgress(p, 'yeong')).toEqual({ have: 1, need: 1 }); // 3단계 1곳
+    expect(courtProgress(p, 'seja')).toEqual({ have: 4, need: 3 }); // 서로 다른 색 3
+    expect(courtProgress(p, 'jungjeon')).toEqual({ have: 4, need: 5 }); // 다섯 색
+    expect(courtMet(p, 'byeong')).toBe(false);
+    expect(courtMet(p, 'jungjeon')).toBe(false);
+    p.cards.push(pick(1, 2));
+    expect(courtMet(p, 'jungjeon')).toBe(true);
+    expect(courtMet(p, 'u')).toBe(true);
+  });
+
+  it('줄대기: 조건을 채우고 바칠 것이 있어야 되고, 명성은 3·2·1', () => {
+    let g = createGame(two(), 3, undefined, 0, 'daehaengsu');
+    g.courts = [{ id: 'daebi', slots: [] }];
+    const hong = CARDS.find((c) => c.tier === 1 && c.color === 1)!.id;
+    g.players[0].cards = [hong];
+    expect(canLine(g, 0, 'daebi')).toContain('바칠');
+    g.players[0].tokens = [0, 3, 0, 0, 0, 0];
+    g.bank[1] -= 3;
+    expect(canLine(g, 0, 'daebi')).toBeNull();
+    g = act(g, 0, { type: 'line', court: 'daebi' }).state;
+    expect(g.players[0].extra).toBe(3);
+    expect(g.players[0].tokens[1]).toBe(0);
+    expect(canLine(g, 1, 'daebi')).toContain('조건');
+  });
+
+  it('한 길만 파서는 추천을 못 받는다: 측근 2명 + 가게 명성 5', () => {
+    const g = createGame(two(), 3, undefined, 0, 'daehaengsu');
+    const p = g.players[0];
+    const big = CARDS.filter((c) => c.tier === 3).slice(0, 4).map((c) => c.id);
+    p.cards = big; // 가게만 잔뜩
+    expect(recommended(g, p, 20)).toBe(false);
+    p.lines = ['a', 'b'];
+    expect(recommended(g, p, 20)).toBe(true);
+    p.cards = [CARDS.find((c) => c.tier === 1 && c.points === 0)!.id]; // 측근만
+    p.lines = ['a', 'b', 'c', 'd', 'e'];
+    expect(recommended(g, p, 20)).toBe(false);
+  });
+
+  it('장날 카드: 둘째 바퀴부터 두 바퀴 내리 조용하지 않는다', () => {
+    const g = createGame(bots([1, 1]), 21, undefined, 0, 'daehaengsu');
+    let quiet = 0;
+    for (let r = 2; r <= 8 && g.rumorDeck!.length; r += 1) {
+      g.round = r;
+      startRound(g);
+      if (g.event) quiet = 0;
+      else quiet += 1;
+      expect(quiet).toBeLessThanOrEqual(1);
+    }
   });
 });

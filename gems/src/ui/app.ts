@@ -753,6 +753,8 @@ export function boot(root: HTMLElement) {
       case 'buy':
         if (d.id) send({ type: 'buy', card: d.id });
         return;
+      case 'prov':
+        return send({ type: 'prov', color: Number(d.color) as Color });
       case 'drop':
         if (d.id) send({ type: 'drop', card: d.id });
         return;
