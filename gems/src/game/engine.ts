@@ -363,7 +363,7 @@ function advance(state: GameState) {
 }
 
 /** 조선 대행수: 이 바퀴가 되면 마지막 바퀴 (판이 끝없이 늘어지지 않게) */
-export const DHS_ROUND_CAP = 25;
+export const DHS_ROUND_CAP = 40;
 
 /** 먼저 닿은 사람이 아직 들고 있는 찜 장수 (0이면 판을 끝낼 수 있다) */
 export function holding(state: GameState): number {
@@ -379,7 +379,7 @@ export function canDrop(state: GameState, seat: number): boolean {
 /** 점수 최고(남은 찜 −1점씩) → 같으면 산 카드가 적은 사람 */
 export function winnersOf(state: GameState): number[] {
   if (isDhs(state)) {
-    // 두 길(가게·측근)을 갖춘 사람이 먼저 → 명성 → 남은 물산+엽전이 많은 사람
+    // 대행수 자격(육의전 가게·측근 2명)을 갖춘 사람이 먼저 → 명성 → 남은 물산+엽전이 많은 사람
     const all = state.players.map((p, seat) => ({ seat, pts: points(p), left: tokenCount(p), ok: balanced(state, p) }));
     const rows = all.some((r) => r.ok) ? all.filter((r) => r.ok) : all;
     const best = Math.max(...rows.map((r) => r.pts));

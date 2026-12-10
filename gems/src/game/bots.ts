@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
 import { act, bonuses, canDrop, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { BALANCE_LINES, canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
+import { BALANCE_LINES, topShops, canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -141,10 +141,23 @@ function chooseDiscard(state: GameState, p: Player): Gem[] {
   return out;
 }
 
+/** 대행수: 자격(육의전 가게·측근 2명)에 다가간 만큼 형세 점수 */
+function dhsReady(state: GameState, p: Player): number {
+  if (!isDhs(state)) return 0;
+  return (topShops(p) >= 1 ? 3 : 0) + Math.min(p.lines?.length ?? 0, BALANCE_LINES) * 1.5;
+}
+
+/** 대행수: 육의전 가게가 없고 판이 무르익었으면 육의전 가게만 노린다 */
+function needsTop(state: GameState, p: Player): boolean {
+  return isDhs(state) && topShops(p) === 0 && (p.cards.length >= 4 || points(p) >= state.goal - 8);
+}
+
 function pickTarget(state: GameState, p: Player): string | null {
   let best: string | null = null;
   let bestScore = -Infinity;
-  for (const id of candidates(state, p)) {
+  const all = candidates(state, p);
+  const tops = needsTop(state, p) ? all.filter((id) => card(id).tier === 3) : [];
+  for (const id of tops.length ? tops : all) {
     const score = value(state, p, id) / (shortBy(p, id) + 1);
     if (score > bestScore) {
       bestScore = score;
@@ -469,7 +482,7 @@ function evalFor(state: GameState, seat: number): number {
   const me = state.players[seat];
   if (state.phase === 'over') return state.winners.includes(seat) ? 100 : -100;
   const form = (p: Player) =>
-    points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05 + nobleProgress(state, p) - reservePenalty(state, p);
+    points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05 + nobleProgress(state, p) - reservePenalty(state, p) + dhsReady(state, p);
   const mine = form(me);
   let best = -Infinity;
   state.players.forEach((p, i) => {
@@ -751,7 +764,12 @@ export function botAction(state: GameState, level?: BotLevel): Action {
     if (buyable.length) return { type: 'buy', card: buyable[0] };
     if (state.log.some((e) => e.kind === 'hold')) return { type: 'drop', card: p.reserved[0] };
   }
-  // 대행수: 두 길(측근 2명)을 아직 못 갖췄으면, 줄을 댈 수 있을 때 바로 댄다
+  // 대행수: 육의전 가게가 없으면, 살 수 있는 육의전 가게부터 들인다
+  if (isDhs(state) && state.phase === 'play' && topShops(p) === 0) {
+    const top = [...state.market[2], ...p.reserved].filter((id): id is string => !!id && card(id).tier === 3 && !!payment(p, id, state));
+    if (top.length && (lv >= 2 || chance(state, 5) < 0.6)) return { type: 'buy', card: top.sort((a, b) => card(b).points - card(a).points)[0] };
+  }
+  // 대행수: 측근 2명을 아직 못 갖췄으면, 줄을 댈 수 있을 때 바로 댄다
   if (isDhs(state) && state.phase === 'play' && (p.lines?.length ?? 0) < BALANCE_LINES) {
     const ln = lineAction(state, 1);
     if (ln && (lv >= 2 || chance(state, 4) < 0.6)) return ln;
