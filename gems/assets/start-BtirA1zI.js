@@ -198,11 +198,11 @@ ${d}
     </header>
     <div class="players${ut(Oe.players)}">${o}</div>
     <main class="board">
-      ${K()?`<div class="dhs-top">${Ks(e,t,Oe.fair)}<div class="nobles courts">${i}</div></div>`:`<div class="nobles${ut(Oe.nobles)}">${i}</div>`}
+      ${K()?`<div class="dhs-top"><div class="dhs-fair-top">${Ks(e,t,Oe.fair)}</div><div class="nobles courts">${i}</div></div>`:`<div class="nobles${ut(Oe.nobles)}">${i}</div>`}
       <div class="market">${Oa(e,t,n)}</div>
     </main>
     <aside class="side">
-      ${K()?`<div class="dhs-side">${Ks(e,t,Oe.fair)}<div class="nobles courts">${i}</div></div>`:""}
+      ${K()?`<div class="dhs-side">${Ks(e,t,Oe.fair)}</div>`:""}
       ${Ba(e,n,s)}
       ${t!==null?_a(e,t,n):""}
       <ul class="log">${l}</ul>
