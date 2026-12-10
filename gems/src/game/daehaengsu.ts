@@ -392,18 +392,17 @@ export function taxDue(state: GameState, seat: number): number {
   return over + (hasSpecial(p, 'port') ? 0 : 1);
 }
 
-/** 한 길만 파서는 못 이긴다: 측근 줄 2명 + 가게에서 얻은 명성(목표의 1/3)을 둘 다 갖춰야 추천을 받는다 */
+/** 한 길만 파서는 못 이긴다: 육의전 가게 1곳 + 측근 줄 2명을 둘 다 갖춰야 추천을 받는다 */
 export const BALANCE_LINES = 2;
-export const balanceShopFame = (goal: number) => Math.round(goal / 3);
 
-/** 가게(점포)에서 얻은 명성 */
-export function shopFame(p: Player): number {
-  return p.cards.reduce((s, id) => s + card(id).points, 0);
+/** 육의전(3단계) 가게 수 */
+export function topShops(p: Player): number {
+  return p.cards.filter((id) => card(id).tier === 3).length;
 }
 
-/** 두 길(가게·측근)을 다 갖췄나 */
-export function balanced(state: GameState, p: Player): boolean {
-  return (p.lines?.length ?? 0) >= BALANCE_LINES && shopFame(p) >= balanceShopFame(state.goal);
+/** 대행수 자격(육의전 가게 + 측근 2명)을 갖췄나 */
+export function balanced(_state: GameState, p: Player): boolean {
+  return (p.lines?.length ?? 0) >= BALANCE_LINES && topShops(p) >= 1;
 }
 
 /** 끝까지 가기 판의 안전장치: 이 바퀴가 되면 마지막 바퀴 */
@@ -438,13 +437,13 @@ export function courtSeatsLeft(state: GameState): number {
   return (state.courts ?? []).reduce((n, r) => n + Math.max(0, seatsPer(state) - r.slots.length), 0);
 }
 
-/** 육의전 추천: 두 길을 갖추고, 셋 중 하나 (끝까지 가기 판엔 추천이 없음) */
+/** 육의전 추천: 자격(육의전 가게·측근 2명)을 갖추고 명성 목표−3, 또는 측근 3명 + 목표−5 (끝까지 가기 판엔 추천이 없음) */
 export function recommended(state: GameState, p: Player, fame: number): boolean {
   const n = state.goal;
   if (!n) return false;
   if (!balanced(state, p)) return false;
   if (fame >= n) return true;
-  if (fame >= n - 3 && p.cards.some((id) => card(id).tier === 3)) return true;
+  if (fame >= n - 3 && topShops(p) >= 1) return true;
   if (fame >= n - 5 && (p.lines?.length ?? 0) >= 3) return true;
   return false;
 }

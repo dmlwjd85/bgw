@@ -157,7 +157,17 @@ describe('대행수 손보기', () => {
     expect(canLine(g, 1, 'daebi')).toContain('조건');
   });
 
-  it('한 길만 파서는 추천을 못 받는다: 측근 2명 + 가게 명성 5', () => {
+  it('육의전 가게가 없으면 명성이 넘쳐도 추천을 못 받는다', () => {
+    const g = createGame(two(), 3, undefined, 0, 'daehaengsu');
+    const p = g.players[0];
+    p.cards = CARDS.filter((c) => c.tier === 2).slice(0, 6).map((c) => c.id);
+    p.lines = ['a', 'b', 'c'];
+    expect(recommended(g, p, 30)).toBe(false);
+    p.cards.push(CARDS.find((c) => c.tier === 3)!.id);
+    expect(recommended(g, p, 30)).toBe(true);
+  });
+
+  it('한 길만 파서는 추천을 못 받는다: 육의전 가게 + 측근 2명', () => {
     const g = createGame(two(), 3, undefined, 0, 'daehaengsu');
     const p = g.players[0];
     const big = CARDS.filter((c) => c.tier === 3).slice(0, 4).map((c) => c.id);
