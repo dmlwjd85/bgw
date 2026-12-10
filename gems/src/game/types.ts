@@ -68,6 +68,10 @@ export type LogEntry =
   | { seat: number; kind: 'noble'; noble: string }
   | { seat: number; kind: 'pass' }
   | { seat: number; kind: 'last' }
+  /** 마지막 바퀴가 끝났지만 먼저 닿은 사람이 찜을 들고 있어 한 바퀴 더 */
+  | { seat: number; kind: 'hold'; left: number }
+  /** 먼저 닿은 사람이 찜한 카드를 더미 밑으로 내려놓음 */
+  | { seat: number; kind: 'drop'; card: string }
   /** 시간이 다 돼 자동으로 둠 */
   | { seat: number; kind: 'timeout' };
 
@@ -89,6 +93,8 @@ export interface GameState {
   phase: Phase;
   /** 누군가 목표 점수에 닿으면 그 바퀴 끝에 끝난다 */
   lastRound: boolean;
+  /** 목표에 먼저 닿은 자리. 이 사람이 찜한 카드를 다 처리(들이기·내려놓기)해야 판이 끝난다 */
+  closer?: number;
   /** noble 단계에서 고를 수 있는 귀족 */
   nobleChoices: string[];
   winners: number[];
@@ -115,7 +121,9 @@ export type Action =
   | { type: 'line'; court: string }
   | { type: 'discard'; gems: Gem[] }
   | { type: 'noble'; noble: string }
-  | { type: 'pass' };
+  | { type: 'pass' }
+  /** 먼저 닿은 사람만: 찜한 카드를 내려놓기(더미 맨 밑으로) */
+  | { type: 'drop'; card: string };
 
 export interface ActionResult {
   ok: boolean;

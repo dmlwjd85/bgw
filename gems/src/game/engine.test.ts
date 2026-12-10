@@ -155,3 +155,65 @@ describe('못 들인 찜 −1점', () => {
     expect(finalPoints(g, g.players[0])).toBe(points(g.players[0]));
   });
 });
+
+describe('먼저 닿은 사람의 찜', () => {
+  /** P0이 목표 점수를 넘긴 상태 + 찜 1장 */
+  function reached(): GameState {
+    const g = createGame(seats(2), 3);
+    const big = CARDS.filter((c) => c.tier === 3 && !g.market.flat().includes(c.id)).slice(0, 4);
+    g.players[0].cards = big.map((c) => c.id);
+    g.decks[2] = g.decks[2].filter((id) => !big.some((c) => c.id === id));
+    const held = g.market[0][0]!;
+    g.market[0][0] = null;
+    g.players[0].reserved = [held];
+    expect(points(g.players[0])).toBeGreaterThanOrEqual(g.goal);
+    return g;
+  }
+  const take = (g: GameState, seat: number) => {
+    const colors = [0, 1, 2, 3, 4].filter((c) => g.bank[c] > 0).slice(0, 3) as (0 | 1 | 2 | 3 | 4)[];
+    const r = act(g, seat, { type: 'take', gems: colors });
+    expect(r.ok).toBe(true);
+    return r.state;
+  };
+
+  it('찜을 들고 있으면 바퀴가 끝나도 판이 끝나지 않고, 내려놓으면 그 바퀴 끝에 끝난다', () => {
+    let g = reached();
+    g = take(g, 0);
+    expect(g.lastRound).toBe(true);
+    expect(g.closer).toBe(0);
+    g = take(g, 1);
+    expect(g.phase).toBe('play');
+    expect(g.turn).toBe(0);
+    expect(g.log.at(-1)).toMatchObject({ kind: 'hold', left: 1 });
+    // 더 찜할 수는 없다
+    expect(act(g, 0, { type: 'reserve', tier: 1 }).ok).toBe(false);
+    // 찜은 내려놓을 수 있다
+    const held = g.players[0].reserved[0];
+    const r = act(g, 0, { type: 'drop', card: held });
+    expect(r.ok).toBe(true);
+    g = r.state;
+    expect(g.players[0].reserved).toEqual([]);
+    expect(g.decks[0].at(-1)).toBe(held);
+    g = take(g, 1);
+    expect(g.phase).toBe('over');
+  });
+
+  it('남(먼저 닿지 않은 사람)은 내려놓기를 못 하고, 남의 찜은 판 끝을 막지 않는다', () => {
+    let g = reached();
+    g.players[0].reserved = [];
+    const other = g.market[1][0]!;
+    g.players[1].reserved = [other];
+    g = take(g, 0);
+    expect(act(g, 1, { type: 'drop', card: other }).ok).toBe(false);
+    g = take(g, 1);
+    expect(g.phase).toBe('over');
+  });
+
+  it('AI가 먼저 닿았으면 찜을 들이거나 내려놓아 판을 끝낸다', () => {
+    let g = reached();
+    g = take(g, 0);
+    g = take(g, 1);
+    const a = botAction(g, 2);
+    expect(['buy', 'drop']).toContain(a.type);
+  });
+});

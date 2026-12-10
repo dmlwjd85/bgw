@@ -753,6 +753,9 @@ export function boot(root: HTMLElement) {
       case 'buy':
         if (d.id) send({ type: 'buy', card: d.id });
         return;
+      case 'drop':
+        if (d.id) send({ type: 'drop', card: d.id });
+        return;
       case 'reserve':
         if (d.id) send({ type: 'reserve', card: d.id });
         return;

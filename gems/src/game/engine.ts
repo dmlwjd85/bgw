@@ -236,7 +236,8 @@ export function hasMove(state: GameState, seat: number): boolean {
     if (goodsCount(p) >= 1 && state.bank[GOLD] > 0) return true;
     if (state.courts?.some((c) => !canLine(state, seat, c.id))) return true;
   }
-  if (p.reserved.length < reserveLimit(state, p)) {
+  if (canDrop(state, seat)) return true;
+  if (p.reserved.length < reserveLimit(state, p) && !(state.lastRound && state.closer === seat)) {
     if (state.market.some((row) => row.some((id) => id))) return true;
     if (state.decks.some((d) => d.length > 0)) return true;
   }
@@ -313,14 +314,20 @@ function advance(state: GameState) {
     : points(state.players[seat]) >= state.goal;
   if (!state.lastRound && reached) {
     state.lastRound = true;
+    state.closer = seat;
     state.log.push({ seat, kind: 'last' });
   }
   const next = (seat + 1) % state.players.length;
   const first = state.first ?? 0;
   if (next === first && state.lastRound) {
-    state.phase = 'over';
-    state.winners = winnersOf(state);
-    return;
+    // 먼저 닿은 사람이 찜을 들고 있으면, 그걸 다 처리할 때까지 한 바퀴씩 더
+    const left = holding(state);
+    if (!left) {
+      state.phase = 'over';
+      state.winners = winnersOf(state);
+      return;
+    }
+    state.log.push({ seat: state.closer ?? seat, kind: 'hold', left });
   }
   if (next === first) {
     state.round += 1;
@@ -328,6 +335,17 @@ function advance(state: GameState) {
   }
   state.turn = next;
   state.phase = 'play';
+}
+
+/** 먼저 닿은 사람이 아직 들고 있는 찜 장수 (0이면 판을 끝낼 수 있다) */
+export function holding(state: GameState): number {
+  if (!state.lastRound || state.closer === undefined) return 0;
+  return state.players[state.closer]?.reserved.length ?? 0;
+}
+
+/** 이 자리가 지금 찜을 내려놓을 수 있나 (마지막 바퀴, 먼저 닿은 사람) */
+export function canDrop(state: GameState, seat: number): boolean {
+  return state.lastRound && state.closer === seat && state.players[seat].reserved.length > 0;
 }
 
 /** 점수 최고(남은 찜 −1점씩) → 같으면 산 카드가 적은 사람 */
@@ -412,6 +430,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
     }
     case 'reserve': {
       const limit = reserveLimit(state, p);
+      if (state.lastRound && state.closer === seat) return fail(input, '목표에 먼저 닿았으니 더 찜할 수 없어요. 찜한 카드를 처리해 주세요.');
       if (p.reserved.length >= limit) return fail(input, isDhs(state) ? `계약증은 ${limit}장까지예요.` : `찜은 ${limit}장까지예요.`);
       if (isDhs(state) && !action.card) return fail(input, '계약은 펼쳐진 가게로만 맺어요.');
       let id: string | null = null;
@@ -511,6 +530,16 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       p.extra = (p.extra ?? 0) + fame;
       p.lines = [...(p.lines ?? []), action.court];
       state.log.push({ seat, kind: 'line', court: action.court, fame });
+      break;
+    }
+    case 'drop': {
+      if (!canDrop(state, seat)) return fail(input, '목표에 먼저 닿은 사람만 마지막 바퀴에 찜을 내려놓을 수 있어요.');
+      const at = p.reserved.indexOf(action.card);
+      if (at < 0) return fail(input, '내가 찜한 카드가 아니에요.');
+      p.reserved.splice(at, 1);
+      p.hidden = p.hidden.filter((id) => id !== action.card);
+      state.decks[card(action.card).tier - 1].push(action.card);
+      state.log.push({ seat, kind: 'drop', card: action.card });
       break;
     }
     case 'pass': {

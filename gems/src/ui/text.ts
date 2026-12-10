@@ -53,6 +53,10 @@ export function logText(state: GameState, entry: LogEntry): string {
       return state.variant === 'daehaengsu'
         ? `${who}${josaIGa(who)} 육의전 추천을 받았어요! 이번 바퀴가 마지막이에요`
         : `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
+    case 'hold':
+      return `${who}${josaIGa(who)} 찜한 ${state.variant === 'daehaengsu' ? '계약' : '카드'} ${entry.left}장을 아직 들고 있어요. 다 처리할 때까지 한 바퀴 더!`;
+    case 'drop':
+      return `${who}: 찜한 ${cardLabel(entry.card)} 내려놓음`;
     case 'timeout':
       return `${who}의 시간이 다 돼서 자동으로 뒀어요`;
   }
