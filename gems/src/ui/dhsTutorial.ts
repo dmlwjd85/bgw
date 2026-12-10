@@ -221,7 +221,7 @@ export class DhsCoach {
         return {
           ...base,
           title: state.phase === 'over' ? '첫 판 끝!' : '이제 혼자 해 봐요',
-          text: `누가 '육의전 추천'을 받으면 그 바퀴까지 하고 끝나요. 추천 조건은 셋 중 하나: 명성 ${state.goal} · 육의전(맨 위 줄) 가게 1곳 + 명성 ${state.goal - 3} · 측근 3명 + 명성 ${state.goal - 5}. 안 되는 버튼을 누르면 까닭을 알려 주고, 오른쪽 위 ?에서 규칙을 다시 볼 수 있어요.`,
+          text: `누가 '육의전 추천'을 받으면 그 바퀴까지 하고 끝나요. 먼저 측근 2명과 가게 명성 ${Math.round(state.goal / 3)}을 둘 다 갖춰야 하고(한 길만 파면 못 이겨요), 그다음 셋 중 하나: 명성 ${state.goal} · 육의전(맨 위 줄) 가게 1곳 + 명성 ${state.goal - 3} · 측근 3명 + 명성 ${state.goal - 5}. 안 되는 버튼을 누르면 까닭을 알려 주고, 오른쪽 위 ?에서 규칙을 다시 볼 수 있어요.`,
           next: state.phase === 'over' ? '닫기' : '혼자 해 보기',
           focus: {},
         };

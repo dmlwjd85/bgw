@@ -185,7 +185,7 @@ export class SoloTable implements Table {
     /** 튜토리얼은 늘 내가 먼저 */
     private randomFirst = true,
   ) {
-    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat(), VARIANT), (s) => this.listeners.forEach((fn) => fn(s)), delay, this.randomFirst ? TURN_LIMIT_MS : 0);
+    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat(), VARIANT, this.randomFirst), (s) => this.listeners.forEach((fn) => fn(s)), delay, this.randomFirst ? TURN_LIMIT_MS : 0);
   }
 
   state() {
@@ -202,7 +202,7 @@ export class SoloTable implements Table {
   }
 
   restart() {
-    this.ref.reset(createGame(this.seats, newSeed(), this.goal, this.firstSeat(), VARIANT));
+    this.ref.reset(createGame(this.seats, newSeed(), this.goal, this.firstSeat(), VARIANT, this.randomFirst));
   }
 
   private firstSeat() {

@@ -1,15 +1,21 @@
 import { card } from '../game/cards';
 import {
+  BALANCE_LINES,
+  balanceShopFame,
+  balanced,
+  shopFame,
   canLine,
   court,
   courtMet,
   courtPayment,
+  courtProgress,
   goodsCount,
   hasSpecial,
   needText,
   nextFame,
   partnerColor,
   payText,
+  PROVINCES,
   provinceOf,
   rumor,
   eventFor,
@@ -79,11 +85,18 @@ export function courtsHtml(state: GameState, me: number | null, lit: string[] = 
       const met = p ? courtMet(p, row.id) : false;
       const ready = me !== null && !canLine(state, me, row.id);
       const full = row.slots.length >= 3;
-      return `<button class="court${ready ? ' ready' : ''}${full ? ' full' : ''}${lit.includes(row.id) ? ' coach-lit' : ''}" data-court="${row.id}" aria-label="${esc(c.title)}: ${esc(needText(c.need, gemName))}, 바칠 것 ${esc(payText(c.pay, gemName))}">
+      const mine = me !== null && row.slots.includes(me);
+      // 조건(가게)과 바칠 것을 따로 ✓/✗로: 무엇이 모자란지 한눈에
+      const prog = p ? courtProgress(p, row.id) : null;
+      const canPay = p ? !!courtPayment(p, row.id, eventFor(state, p, 'qing') !== null) : false;
+      const needCls = p && !mine ? (met ? ' met' : ' unmet') : '';
+      const payCls = p && !mine && c.pay ? (canPay ? ' met' : ' unmet') : '';
+      const count = prog && !mine ? ` <b class="ct-count">${Math.min(prog.have, prog.need)}/${prog.need}</b>` : '';
+      return `<button class="court${ready ? ' ready' : ''}${full ? ' full' : ''}${mine ? ' lined' : ''}${lit.includes(row.id) ? ' coach-lit' : ''}" data-court="${row.id}" aria-label="${esc(c.title)}: ${esc(needText(c.need, gemName))}, 바칠 것 ${esc(payText(c.pay, gemName))}">
         <span class="medal" style="--art:url('${courtArt(row.id)}')"></span>
         <b class="ct-title">${esc(c.title)}</b>
-        <span class="ct-need${met ? ' met' : ''}">${esc(needText(c.need, gemName))}</span>
-        <span class="ct-pay">${esc(payText(c.pay, gemName))}</span>
+        <span class="ct-need${needCls}">${esc(needText(c.need, gemName))}${count}</span>
+        <span class="ct-pay${payCls}">${esc(payText(c.pay, gemName))}</span>
         <span class="ct-slots">${slotsHtml(state, row.id, me)}</span>
       </button>`;
     })
@@ -116,8 +129,31 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
         const who = isBoon(r.kind) ? '좋은 일이라 모두가 받아요.' : prov !== null ? `${provinceOf(prov).name} 상인과 상선에게 줄을 댄 사람은 면역이라 안 걸려요.` : '';
         return `${rumorName(ev)}\n${rumorText(ev)}.\n${who}\n이 바퀴가 끝나면 사라지고, 같은 카드는 다시 안 나와요.`;
       })()
-    : '장날 카드는 바퀴가 시작될 때 예고 없이 터져요(둘째 바퀴부터, 바퀴마다 10번에 4번꼴).\n한 장은 한 판에 한 번만, 그 바퀴 동안만 적용돼요.\n내 도와 짝인 나쁜 카드에는 면역이에요.';
+    : '장날 카드는 바퀴가 시작될 때 예고 없이 터져요(둘째 바퀴부터, 바퀴마다 10번에 7번꼴, 두 바퀴 내리 조용하진 않아요).\n한 장은 한 판에 한 번만, 그 바퀴 동안만 적용돼요.\n내 도와 짝인 나쁜 카드에는 면역이에요.';
   return `<div class="fair${ev ? ' on' : ''}${lit ? ' coach-lit' : ''}"${tip(why)}>${body}<div class="jd-left" aria-label="남은 장날 카드 ${left}장">남은 장날 카드 ${left}장</div></div>`;
+}
+
+/** 시작: 출신 도 고르기 (선 차례부터 한 명씩, 남이 고른 도는 못 고른다) */
+export function provPickHtml(state: GameState, me: number | null): string {
+  const mine = me !== null && state.turn === me;
+  const who = state.players[state.turn];
+  const rows = PROVINCES.map((pv) => {
+    const owner = state.players.find((x) => x.prov === pv.color);
+    const imm = RUMOR_INFO[IMMUNE_TO[pv.color]].name;
+    const body = `<span class="pv-dot g${pv.color}"></span><span class="pv-txt"><b>${pv.name} <small>${pv.town}</small></b><em>${esc(gemName(pv.color))} 1개 늘 덜 내요</em><em>'${esc(imm)}' 면역 · ${esc(IMMUNE_WHY[IMMUNE_TO[pv.color]])}</em></span>${owner ? `<i class="pv-owner">${esc(owner.name)}</i>` : ''}`;
+    return mine && !owner
+      ? `<button class="pv-row" data-act="prov" data-color="${pv.color}">${body}</button>`
+      : `<div class="pv-row${owner ? ' taken' : ''}">${body}</div>`;
+  }).join('');
+  const order = state.players
+    .map((_, k) => state.players[((state.first ?? 0) + k) % state.players.length])
+    .map((x) => `<span class="${x === who ? 'now' : x.prov !== undefined ? 'done' : ''}">${esc(x.name)}</span>`)
+    .join(' → ');
+  return `<div class="veil"></div><div class="sheet prov-pick" role="dialog">
+    <p class="sheet-title">${mine ? '출신 도를 골라 주세요' : `${esc(who.name)}${who.bot ? '(AI)' : ''}가 도를 고르는 중…`}</p>
+    <p class="sheet-sub">선 차례부터 한 명씩 골라요 · ${order}</p>
+    <div class="pv-list">${rows}</div>
+  </div>`;
 }
 
 /** 지방 꼬리표 */
@@ -160,7 +196,16 @@ export function priced(state: GameState, id: string): number[] {
 
 export function chipMeta(state: GameState, p: Player): string {
   const lim = taxLimit(state, p);
-  return `<span${tip(`계약 ${p.reserved.length}: 계약증으로 잡아 둔 가게 수\n줄 ${p.lines?.length ?? 0}: 줄을 댄 측근 수\n짐 ${goodsCount(p)}/${lim}: 가진 물산 / 세금 한도\n차례가 끝날 때 물산이 ${lim}개를 넘으면 넘친 만큼 + 1개를 세금으로 내요. 엽전은 세지 않아요.`)}>${THEME.reserveWord} ${p.reserved.length} · 줄 ${p.lines?.length ?? 0} · 짐 ${goodsCount(p)}/${lim}</span>`;
+  return `<span${tip(`계약 ${p.reserved.length}: 계약증으로 잡아 둔 가게 수\n줄 ${p.lines?.length ?? 0}: 줄을 댄 측근 수\n짐 ${goodsCount(p)}/${lim}: 가진 물산 / 세금 한도\n차례가 끝날 때 물산이 ${lim}개를 넘으면 넘친 만큼 + 1개를 세금으로 내요. 엽전은 세지 않아요.`)}>${THEME.reserveWord} ${p.reserved.length} · 줄 ${p.lines?.length ?? 0} · 짐 ${goodsCount(p)}/${lim}</span>${balanceHtml(state, p)}`;
+}
+
+/** 추천 자격(두 길): 측근 줄 n/2 · 가게 명성 n/5 */
+export function balanceHtml(state: GameState, p: Player): string {
+  const lines = p.lines?.length ?? 0;
+  const shop = shopFame(p);
+  const need = balanceShopFame(state.goal);
+  const ok = balanced(state, p);
+  return `<span class="balance${ok ? ' ok' : ''}"${tip(`한 길만 파서는 못 이겨요.\n측근 ${BALANCE_LINES}명에게 줄을 대고, 가게 카드 점수로 명성 ${need}을 모아야 육의전 추천을 받을 수 있어요.`)}>${ok ? '✓ 두 길' : `줄 ${Math.min(lines, BALANCE_LINES)}/${BALANCE_LINES} · 가게 ${Math.min(shop, need)}/${need}점`}</span>`;
 }
 
 /** 가게 창: 동업 들이기 단추 */
@@ -245,7 +290,9 @@ export function dhsHelp(goal: number): string {
       <li>측근 조건(가게)을 채우고 물산을 바치면 줄대기: 먼저 온 순서로 명성 3·2·1.</li>
       <li>차례가 끝날 때 물산이 8개(암행어사 땐 6개)를 넘으면 넘친 만큼 + 1개를 세금으로.</li>
       <li>동업패 한 장: 다음 차례 사람의 가게 할인 1개를 빌려 들이고, 그 사람은 명성 +1.</li>
-      <li>육의전 추천: 명성 ${goal}, 또는 육의전 가게 + 명성 ${goal - 3}, 또는 측근 3명 + 명성 ${goal - 5}. 그 바퀴까지 하고 끝. 같으면 남은 물산이 많은 사람.</li>
+      <li>시작할 때 선 차례부터 한 명씩 출신 도를 골라요.</li>
+      <li>한 길만 파서는 못 이겨요: <b>측근 ${BALANCE_LINES}명</b>과 <b>가게 명성 ${balanceShopFame(goal)}</b>(가게 카드 점수)을 둘 다 갖춰야 추천을 받아요.</li>
+      <li>육의전 추천: 위 두 길을 갖추고, 명성 ${goal}, 또는 육의전 가게 + 명성 ${goal - 3}, 또는 측근 3명 + 명성 ${goal - 5}. 그 바퀴까지 하고 끝(추천받은 사람이 계약을 들고 있으면 처리할 때까지 더). 두 길을 갖춘 사람 중 명성이 높은 사람이 이기고, 같으면 남은 물산이 많은 사람.</li>
     </ol>
     <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
 }

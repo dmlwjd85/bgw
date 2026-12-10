@@ -2582,8 +2582,47 @@ button:focus-visible {
 .court .ct-need.met {
   color: #9fe0a8;
 }
-.court .ct-need.met::before {
+.court .ct-need.met::before,
+.court .ct-pay.met::before {
   content: '✓ ';
+  font-weight: 800;
+}
+.court .ct-pay.met {
+  color: #9fe0a8;
+}
+.court .ct-need.unmet,
+.court .ct-pay.unmet {
+  color: #ffb4a8;
+}
+.court .ct-need.unmet::before,
+.court .ct-pay.unmet::before {
+  content: '✗ ';
+  font-weight: 800;
+}
+.court .ct-need small,
+.court .ct-pay small {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+.court .ct-count {
+  font-weight: 800;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.08);
+}
+.court.lined::after {
+  content: '줄 댐';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.54rem;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--ju);
+  border-radius: 8px;
+  padding: 1px 6px;
 }
 .court .ct-slots {
   display: flex;
@@ -3240,4 +3279,103 @@ button:focus-visible {
   .game.dhs .court .ct-need {
     text-align: left;
   }
+}
+
+/* 조선 대행수: 시작 때 출신 도 고르기 */
+.prov-pick .pv-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pv-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--gold-lo);
+  background: linear-gradient(170deg, #241f27, #121013);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.pv-row {
+  cursor: pointer;
+  border-color: var(--gold);
+}
+button.pv-row:hover,
+button.pv-row:focus-visible {
+  border-color: var(--gold-hi);
+  box-shadow: 0 0 0 1px var(--gold-hi), 0 0 12px rgb(236 211 152 / 0.3);
+}
+.pv-row.taken {
+  opacity: 0.45;
+}
+.pv-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--gc, #888);
+  box-shadow: 0 0 0 1.5px var(--gold-lo);
+}
+.pv-dot.g0 { --gc: #4f9a94; }
+.pv-dot.g1 { --gc: #b8322c; }
+.pv-dot.g2 { --gc: #d9a521; }
+.pv-dot.g3 { --gc: #efe6d2; }
+.pv-dot.g4 { --gc: #2b2a30; }
+.pv-txt {
+  display: grid;
+  gap: 1px;
+}
+.pv-txt b {
+  font-family: var(--serif);
+  color: var(--gold-hi);
+}
+.pv-txt b small {
+  color: var(--dim);
+  font-weight: 400;
+  margin-left: 4px;
+}
+.pv-txt em {
+  font-style: normal;
+  font-size: 0.74rem;
+  color: var(--ivory2);
+}
+.pv-owner {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--ju);
+  color: #fff;
+}
+.prov-pick .sheet-sub .now {
+  color: var(--gold-hi);
+  font-weight: 800;
+}
+.prov-pick .sheet-sub .done {
+  opacity: 0.6;
+}
+
+/* 추천 자격(두 길) 꼬리표 */
+.balance {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 5px;
+  border-radius: 7px;
+  font-size: 0.92em;
+  color: #ffd2c8;
+  background: rgb(176 40 32 / 0.35);
+}
+.balance.ok {
+  color: #1b2a12;
+  background: #9fe0a8;
+  font-weight: 800;
 }

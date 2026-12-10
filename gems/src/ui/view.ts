@@ -1,8 +1,8 @@
 import { card, noble } from '../game/cards';
-import { act, bonuses, finalPoints, isDhs, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
+import { act, bonuses, canDrop, finalPoints, holding, isDhs, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
 import { court, dhsNeed, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { tip } from './tips';
-import { chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
+import { provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
@@ -301,7 +301,9 @@ function turnBanner(state: GameState, me: number | null): string {
   if (state.phase === 'over') return '';
   const p = state.players[state.turn];
   const mine = state.turn === me;
-  const last = state.lastRound ? '<em>마지막 바퀴</em>' : '';
+  const held = holding(state);
+  const closer = state.closer !== undefined ? state.players[state.closer] : null;
+  const last = state.lastRound ? `<em${held && closer ? ` title="${esc(closer.name)}의 찜 ${held}장을 처리해야 끝나요"` : ''}>마지막 바퀴${held && closer ? ` · ${esc(closer.name)} 찜 ${held}장 남음` : ''}</em>` : '';
   const thinking = p.bot && state.phase === 'play';
   const text = mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
   return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round"${isDhs(state) ? tip(`${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.\n명성 ${state.goal}점(육의전 가게가 있으면 ${state.goal - 3}점, 측근 3명이면 ${state.goal - 5}점)에 누군가 닿으면 그 바퀴까지 하고 끝나요.`) : ''}>${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
@@ -332,6 +334,7 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
       <div class="sheet-btns">
         ${seated && (inMarket || inHand) ? `<button class="btn go" data-act="buy" data-id="${id}"${off(!canBuy)}>${THEME.buyWord}</button>` : ''}
         ${seated && dhs() && me !== null && (inMarket || inHand) ? partnerBtn(state, me, id, myTurn) : ''}
+        ${seated && inHand && me !== null && canDrop(state, me) ? `<button class="btn" data-act="drop" data-id="${id}"${off(!myTurn || state.phase !== 'play')}>내려놓기<small>판을 끝내려면 찜을 처리해요</small></button>` : ''}
         ${seated && inMarket ? `<button class="btn" data-act="reserve" data-id="${id}"${off(!canReserve)}>${THEME.reserveWord}${dhs() ? '<small>들일 때 1개 깎기</small>' : state.bank[GOLD] ? ` (+${THEME.gold})` : ''}</button>` : ''}
         <button class="btn ghost" data-act="close">닫기</button>
       </div>`;
@@ -523,6 +526,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
     .join('');
   let modal = '';
   if (state.phase === 'over') modal = overHtml(state, me, opts);
+  else if (state.phase === 'prov') modal = provPickHtml(state, me);
   else if (me !== null && state.turn === me && state.phase === 'discard') {
     modal = ui.discardAway ? sheetHtml(state, me, ui) + discardBarHtml(state, me, ui) : discardHtml(state, me, ui);
   } else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);

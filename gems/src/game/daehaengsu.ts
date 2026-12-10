@@ -152,8 +152,9 @@ export function eventFor(state: GameState, p: Player, kind: RumorKind): Color | 
   return c !== null && !isImmune(state, p) ? c : null;
 }
 
-/** 장날 카드가 터질 확률 (남은 카드가 있을 때, 바퀴마다) */
-export const EVENT_CHANCE = 0.4;
+/** 장날 카드가 터질 확률 (남은 카드가 있을 때, 바퀴마다). 조용한 바퀴가 연달아 QUIET_MAX번이면 꼭 터진다 */
+export const EVENT_CHANCE = 0.7;
+export const QUIET_MAX = 1;
 
 /** 판마다 같은 결과가 나오는 바퀴별 주사위 */
 function roundRoll(state: GameState): number {
@@ -170,14 +171,15 @@ export function startRound(state: GameState) {
   state.prices = [0, 0, 0, 0, 0];
   state.rumor = null;
   const deck = state.rumorDeck ?? [];
-  if (state.round > 1 && deck.length && roundRoll(state) < EVENT_CHANCE) {
+  if (state.round > 1 && deck.length && ((state.quiet ?? 0) >= QUIET_MAX || roundRoll(state) < EVENT_CHANCE)) {
+    state.quiet = 0;
     const ev = deck.shift()!;
     state.event = ev;
     const r = rumor(ev);
     if (r.kind === 'dro') state.prices[r.color] = 1;
     if (r.kind === 'fest') state.prices[r.color] = -1;
     state.log.push({ seat: -1, kind: 'event', card: ev });
-  }
+  } else if (state.round > 1) state.quiet = (state.quiet ?? 0) + 1;
 }
 
 // ---------------- 측근 ----------------
@@ -252,23 +254,30 @@ export function payText(pay: CourtPay | null, colorName: (c: number) => string):
   return parts.join(' · ');
 }
 
-/** 가게 조건을 채웠나 (서원은 '가게 수' 조건을 1곳 덜어 준다) */
-export function courtMet(p: Player, id: string): boolean {
+/** 가게 조건을 얼마나 채웠나: 가진 수 / 필요한 수 (서원은 '가게 수' 조건을 1곳 덜어 준다) */
+export function courtProgress(p: Player, id: string): { have: number; need: number } {
   const need = court(id).need;
   const easy = hasSpecial(p, 'academy') ? 1 : 0;
   const cards = p.cards.map((cid) => card(cid));
+  const colors = new Set(cards.map((c) => c.color)).size;
   switch (need.kind) {
     case 'any':
-      return cards.length >= need.n - easy;
+      return { have: cards.length, need: need.n - easy };
     case 'color':
-      return cards.filter((c) => c.color === need.color).length >= need.n;
+      return { have: cards.filter((c) => c.color === need.color).length, need: need.n };
     case 'tier':
-      return cards.filter((c) => c.tier === need.tier).length >= Math.max(1, need.n - (need.n > 1 ? easy : 0));
+      return { have: cards.filter((c) => c.tier === need.tier).length, need: Math.max(1, need.n - (need.n > 1 ? easy : 0)) };
     case 'distinct':
-      return new Set(cards.map((c) => c.color)).size >= need.n - easy;
+      return { have: colors, need: need.n - easy };
     case 'all5':
-      return new Set(cards.map((c) => c.color)).size >= 5;
+      return { have: colors, need: 5 };
   }
+}
+
+/** 가게 조건을 채웠나 */
+export function courtMet(p: Player, id: string): boolean {
+  const { have, need } = courtProgress(p, id);
+  return have >= need;
 }
 
 /** 바칠 것 (모자란 물산은 엽전이 대신). 못 바치면 null */
@@ -383,9 +392,24 @@ export function taxDue(state: GameState, seat: number): number {
   return over + (hasSpecial(p, 'port') ? 0 : 1);
 }
 
-/** 육의전 추천: 셋 중 하나 */
+/** 한 길만 파서는 못 이긴다: 측근 줄 2명 + 가게에서 얻은 명성(목표의 1/3)을 둘 다 갖춰야 추천을 받는다 */
+export const BALANCE_LINES = 2;
+export const balanceShopFame = (goal: number) => Math.round(goal / 3);
+
+/** 가게(점포)에서 얻은 명성 */
+export function shopFame(p: Player): number {
+  return p.cards.reduce((s, id) => s + card(id).points, 0);
+}
+
+/** 두 길(가게·측근)을 다 갖췄나 */
+export function balanced(state: GameState, p: Player): boolean {
+  return (p.lines?.length ?? 0) >= BALANCE_LINES && shopFame(p) >= balanceShopFame(state.goal);
+}
+
+/** 육의전 추천: 두 길을 갖추고, 셋 중 하나 */
 export function recommended(state: GameState, p: Player, fame: number): boolean {
   const n = state.goal;
+  if (!balanced(state, p)) return false;
   if (fame >= n) return true;
   if (fame >= n - 3 && p.cards.some((id) => card(id).tier === 3)) return true;
   if (fame >= n - 5 && (p.lines?.length ?? 0) >= 3) return true;

@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
-import { act, bonuses, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
+import { act, bonuses, canDrop, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
+import { BALANCE_LINES, canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -421,7 +421,8 @@ function tycoonAction(state: GameState): Action {
   const winning = affordable
     .map((id) => ({ id, pts: mine + card(id).points + nobleGain(state, p, id) }))
     .filter((x) => x.pts >= state.goal)
-    .sort((a, b) => b.pts - a.pts || card(a.id).cost.reduce((s, v) => s + v, 0) - card(b.id).cost.reduce((s, v) => s + v, 0));
+    // 찜한 카드로 닿으면 그게 먼저: 들고 있는 찜이 줄어야 판이 빨리 끝난다
+    .sort((a, b) => Number(p.reserved.includes(b.id)) - Number(p.reserved.includes(a.id)) || b.pts - a.pts || card(a.id).cost.reduce((s, v) => s + v, 0) - card(b.id).cost.reduce((s, v) => s + v, 0));
   if (winning.length) return { type: 'buy', card: winning[0].id };
 
   // 2) 남이 다음 차례에 사서 크게 앞서거나 이길 카드 막기
@@ -438,7 +439,9 @@ function tycoonAction(state: GameState): Action {
         .sort((a, b) => b.gain - a.gain)[0];
       if (danger) {
         if (payment(p, danger.id, state)) return { type: 'buy', card: danger.id };
-        return { type: 'reserve', card: danger.id };
+        // 나도 목표가 코앞이면 막으려고 찜하지 않는다 (먼저 닿으면 찜을 처리해야 끝나니까)
+        const wins = points(other) + danger.gain >= state.goal;
+        if (wins || mine < state.goal - 5) return { type: 'reserve', card: danger.id };
       }
     }
   }
@@ -727,6 +730,11 @@ export function botAction(state: GameState, level?: BotLevel): Action {
   CUR = state;
   const p = state.players[state.turn];
   const lv = level ?? p.level ?? 2;
+  if (state.phase === 'prov') {
+    // 출신 도: 남은 도 중 판마다·자리마다 다르게
+    const free = freeProvs(state);
+    return { type: 'prov', color: free[(state.seed + state.turn * 7) % free.length] };
+  }
   if (state.phase === 'discard') return { type: 'discard', gems: chooseDiscard(state, p) };
   if (state.phase === 'noble') {
     if (lv >= 3) {
@@ -735,6 +743,18 @@ export function botAction(state: GameState, level?: BotLevel): Action {
       return { type: 'noble', noble: best };
     }
     return { type: 'noble', noble: state.nobleChoices[0] };
+  }
+  // 목표에 먼저 닿았는데 찜이 남았으면: 들일 수 있는 건 들이고, 못 들이면 내려놓아 판을 끝낸다
+  // (마지막 바퀴 안에서는 평소처럼 점수를 내고, 한 바퀴 더 붙은 뒤에만 찜부터 처리)
+  if (state.phase === 'play' && canDrop(state, state.turn)) {
+    const buyable = p.reserved.filter((id) => payment(p, id, state)).sort((a, b) => card(b).points - card(a).points);
+    if (buyable.length) return { type: 'buy', card: buyable[0] };
+    if (state.log.some((e) => e.kind === 'hold')) return { type: 'drop', card: p.reserved[0] };
+  }
+  // 대행수: 두 길(측근 2명)을 아직 못 갖췄으면, 줄을 댈 수 있을 때 바로 댄다
+  if (isDhs(state) && state.phase === 'play' && (p.lines?.length ?? 0) < BALANCE_LINES) {
+    const ln = lineAction(state, 1);
+    if (ln && (lv >= 2 || chance(state, 4) < 0.6)) return ln;
   }
   const tries =
     lv === 1 ? [peddlerAction, merchantAction] : lv === 3 ? [tycoonAction, merchantAction] : lv === 4 ? [chiefAction, tycoonAction, merchantAction] : [merchantAction];

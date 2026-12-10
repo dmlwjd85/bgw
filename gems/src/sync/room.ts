@@ -269,7 +269,7 @@ export class HostRoom implements Room {
   start(): ActionResult {
     if (this.pub.seats.length < MIN_PLAYERS) return { ok: false, error: `${MIN_PLAYERS}명 이상 모여야 시작해요. AI를 넣어 보세요.` };
     const seats: Seat[] = this.pub.seats.map((s) => ({ id: s.uid, name: s.name, bot: s.bot, level: s.level }));
-    const state = createGame(seats, newSeed(), this.goal(), pickFirst(seats.length), VARIANT);
+    const state = createGame(seats, newSeed(), this.goal(), pickFirst(seats.length), VARIANT, true);
     this.pub.status = 'play';
     this.pub.round = (this.pub.round ?? 0) + 1;
     this.pub.ready = [];
