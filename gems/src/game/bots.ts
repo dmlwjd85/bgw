@@ -1,5 +1,5 @@
 import { card, noble } from './cards';
-import { act, bonuses, canDrop, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
+import { act, bonuses, canDrop, goalTarget, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
 import { BALANCE_LINES, canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
@@ -420,7 +420,7 @@ function tycoonAction(state: GameState): Action {
   // 1) 이번에 사면 목표 점수에 닿는 카드
   const winning = affordable
     .map((id) => ({ id, pts: mine + card(id).points + nobleGain(state, p, id) }))
-    .filter((x) => x.pts >= state.goal)
+    .filter((x) => x.pts >= goalTarget(state))
     // 찜한 카드로 닿으면 그게 먼저: 들고 있는 찜이 줄어야 판이 빨리 끝난다
     .sort((a, b) => Number(p.reserved.includes(b.id)) - Number(p.reserved.includes(a.id)) || b.pts - a.pts || card(a.id).cost.reduce((s, v) => s + v, 0) - card(b.id).cost.reduce((s, v) => s + v, 0));
   if (winning.length) return { type: 'buy', card: winning[0].id };
@@ -435,13 +435,13 @@ function tycoonAction(state: GameState): Action {
         .filter((id): id is string => !!id)
         .filter((id) => canBuyNext(other, id))
         .map((id) => ({ id, gain: card(id).points + nobleGain(state, other, id) }))
-        .filter((x) => op + x.gain >= state.goal || (x.gain >= 4 && op >= state.goal - 6))
+        .filter((x) => op + x.gain >= goalTarget(state) || (x.gain >= 4 && op >= goalTarget(state) - 6))
         .sort((a, b) => b.gain - a.gain)[0];
       if (danger) {
         if (payment(p, danger.id, state)) return { type: 'buy', card: danger.id };
         // 나도 목표가 코앞이면 막으려고 찜하지 않는다 (먼저 닿으면 찜을 처리해야 끝나니까)
-        const wins = points(other) + danger.gain >= state.goal;
-        if (wins || mine < state.goal - 5) return { type: 'reserve', card: danger.id };
+        const wins = points(other) + danger.gain >= goalTarget(state);
+        if (wins || mine < goalTarget(state) - 5) return { type: 'reserve', card: danger.id };
       }
     }
   }
@@ -578,7 +578,7 @@ export function readPlans(state: GameState, seat: number): Plan[] {
       const gain = card(id).points + nobleGain(state, p, id);
       if (gain <= 0 && !reserved) continue;
       // 목표 점수에 가까울수록, 곧 살수록, 순서가 빨리 올수록 위험하다
-      const closing = pts + gain >= state.goal ? 6 : 0;
+      const closing = pts + gain >= goalTarget(state) ? 6 : 0;
       const soon = 1 / (short + 1);
       const order = 1 - (k - 1) * 0.15;
       const human = !p.bot && teamUp(state) ? CHIEF.humanThreat : 1;
@@ -627,7 +627,7 @@ function finisherAction(state: GameState): Action {
     for (const id of candidates(state, p)) {
       if (!payment(p, id, state)) continue;
       const pts = mine + card(id).points + nobleGain(state, p, id);
-      if (pts >= state.goal && pts > bestPts) {
+      if (pts >= goalTarget(state) && pts > bestPts) {
         bestPts = pts;
         best = id;
       }
@@ -672,7 +672,7 @@ function chiefAction(state: GameState): Action {
   const winning = candidates(state, p)
     .filter((id) => payment(p, id, state))
     .map((id) => ({ id, pts: mine + card(id).points + nobleGain(state, p, id) }))
-    .filter((x) => x.pts >= state.goal)
+    .filter((x) => x.pts >= goalTarget(state))
     .sort((a, b) => b.pts - a.pts);
   if (winning.length) return { type: 'buy', card: winning[0].id };
 

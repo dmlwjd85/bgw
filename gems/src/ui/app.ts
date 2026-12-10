@@ -1,8 +1,8 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
-import { cleanGoal, GOALS, isDhs, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
+import { cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
 import { rumor, RUMOR_VOICE } from '../game/daehaengsu';
-import { isDhsApp } from '../variant';
+import { isDhsApp, VARIANT } from '../variant';
 import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { getNet } from '../sync/net';
@@ -19,6 +19,9 @@ import { clearScenes, courtScene, nobleScene, scenePlaying } from './cutscene';
 import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY as GS_DONE_KEY, TUTORIAL_SEED as GS_SEED } from './tutorial';
 import { DhsCoach, DHS_TUTORIAL_DONE_KEY, DHS_TUTORIAL_SEED } from './dhsTutorial';
 
+/** 판 길이 줄 이름 (대행수는 '끝까지'가 있어서 '판 길이') */
+const goalTitle = () => (isDhsApp() ? '판 길이' : '목표 명성');
+
 /** 거상·대행수 튜토리얼 열쇠 (판마다 따로) */
 const tutorialKey = () => (isDhsApp() ? DHS_TUTORIAL_DONE_KEY : GS_DONE_KEY);
 const tutorialSeed = () => (isDhsApp() ? DHS_TUTORIAL_SEED : GS_SEED);
@@ -27,7 +30,9 @@ const NAME_KEY = 'gems-name';
 const BOTS_KEY = 'gems-bots';
 const LEVEL_KEY = 'gems-level';
 const GOAL_KEY = 'gems-goal';
-const GOAL_HINT: Record<number, string> = { 15: '기본 · 30분 안팎', 16: '조금 더 길게', 21: '큰 판 · 느긋한 장기전' };
+const GOAL_HINT: Record<number, string> = { 15: '기본 · 30분 안팎', 16: '조금 더 길게', 21: '큰 판 · 느긋한 장기전', 0: '추천 없이 35바퀴까지 · 가장 긴 판' };
+/** 목표 이름: 끝까지(0)는 점수 대신 */
+const goalLabel = (g: number) => (g === 0 ? '끝까지' : `${g}점`);
 const LEVEL_HINT: Record<BotLevel, string> = { 1: '장터 봇짐장수 · 느긋하게', 2: '객주 주인 · 알뜰하게', 3: '팔도 거상 · 수를 읽는다', 4: '육의전 대행수 · 내 수를 읽고 막는다' };
 
 function savedLevel(): BotLevel {
@@ -36,11 +41,11 @@ function savedLevel(): BotLevel {
 }
 
 function savedGoal(): number {
-  return cleanGoal(load(GOAL_KEY, '15'));
+  return cleanGoal(load(GOAL_KEY, '15'), VARIANT);
 }
 
 function goalSegs(current: number): string {
-  return GOALS.map((g) => `<button class="seg${g === current ? ' on' : ''}" data-goal="${g}">${g}점</button>`).join('');
+  return goalsFor(VARIANT).map((g) => `<button class="seg${g === current ? ' on' : ''}" data-goal="${g}">${goalLabel(g)}</button>`).join('');
 }
 
 function levelSegs(): string {
@@ -162,7 +167,7 @@ export function boot(root: HTMLElement) {
         ${nameField()}
         <div class="field"><span>혼자 하기 · AI 상대</span><div class="segs">${botBtns}</div></div>
         <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
-        <div class="field"><span>목표 명성 · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
+        <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         <button class="btn go big" data-act="solo">AI와 시작</button>
         <button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>
         <div class="split"><span>여럿이 하기</span></div>
@@ -218,8 +223,8 @@ export function boot(root: HTMLElement) {
     }
     const count = r.seats().length;
     const goalRow = r.isHost
-      ? `<div class="field"><span>목표 명성 · ${GOAL_HINT[r.goal()]}</span><div class="segs">${goalSegs(r.goal())}</div></div>`
-      : `<p class="tag">목표 명성 ${r.goal()}점</p>`;
+      ? `<div class="field"><span>${goalTitle()} · ${GOAL_HINT[r.goal()]}</span><div class="segs">${goalSegs(r.goal())}</div></div>`
+      : `<p class="tag">${goalTitle()} ${goalLabel(r.goal())}</p>`;
     const hostBtns = r.isHost
       ? `<div class="field"><span>넣을 AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
         <div class="two">
@@ -403,9 +408,11 @@ export function boot(root: HTMLElement) {
         // 귀인 등장 장면 (효과음·대사 포함)
         nobleScene({ noble: e.noble, owner: state.players[e.seat]?.name ?? '', mine });
         spoke = true;
+      } else if (e.kind === 'closing') {
+        void sfx('last', 1, 0.3);
       } else if (e.kind === 'last') {
         void sfx('last', 1, 0.3);
-        void voice(isDhs(state) ? 'dh-pick' : state.goal === 16 ? 'last_16' : state.goal === 21 ? 'last_21' : 'last', 0.9);
+        if (!isEndless(state)) void voice(isDhs(state) ? 'dh-pick' : state.goal === 16 ? 'last_16' : state.goal === 21 ? 'last_21' : 'last', 0.9);
         spoke = true;
       }
     }
