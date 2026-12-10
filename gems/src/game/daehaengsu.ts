@@ -405,9 +405,42 @@ export function balanced(_state: GameState, p: Player): boolean {
   return (p.lines?.length ?? 0) >= BALANCE_LINES && topShops(p) >= 1;
 }
 
-/** 육의전 추천: 자격을 갖추고, 셋 중 하나 (육의전 가게는 이미 있으니 사실상 명성 목표−3, 또는 측근 3명 + 목표−5) */
+/** 끝까지 가기 판의 안전장치: 이 바퀴가 되면 마지막 바퀴 */
+export const ENDLESS_CAP = 35;
+
+/** 측근 한 명당 찰 수 있는 자리 (2명 판이면 2자리) */
+const seatsPer = (state: GameState) => Math.min(3, state.players.length);
+
+/** 한 단계 가게가 시장·더미 모두 바닥남 */
+function shopsGone(state: GameState): boolean {
+  return state.market.some((row, t) => row.every((id) => !id) && state.decks[t].length === 0);
+}
+
+function courtsDone(state: GameState): boolean {
+  return !!state.courts?.length && state.courts.every((r) => r.slots.length >= seatsPer(state));
+}
+
+/** 끝까지 가기 판: 측근 자리가 모두 찼거나 한 단계 가게가 바닥나면 장이 파함 (바퀴 한도는 engine) */
+export function fairClosed(state: GameState): boolean {
+  return courtsDone(state) || shopsGone(state);
+}
+
+/** 끝까지 가기 판에서 장이 파하는 까닭 (안내 글) */
+export function closedWhy(state: GameState): string {
+  if (shopsGone(state)) return '가게 한 단계가 바닥났어요';
+  if (courtsDone(state)) return '측근 자리가 모두 찼어요';
+  return `${state.round}바퀴째, 해가 저물어 장이 파해요`;
+}
+
+/** 끝까지 가기 판: 아직 남은 측근 자리 수 */
+export function courtSeatsLeft(state: GameState): number {
+  return (state.courts ?? []).reduce((n, r) => n + Math.max(0, seatsPer(state) - r.slots.length), 0);
+}
+
+/** 육의전 추천: 자격(육의전 가게·측근 2명)을 갖추고 명성 목표−3, 또는 측근 3명 + 목표−5 (끝까지 가기 판엔 추천이 없음) */
 export function recommended(state: GameState, p: Player, fame: number): boolean {
   const n = state.goal;
+  if (!n) return false;
   if (!balanced(state, p)) return false;
   if (fame >= n) return true;
   if (fame >= n - 3 && topShops(p) >= 1) return true;

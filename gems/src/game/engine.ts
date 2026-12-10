@@ -11,6 +11,8 @@ import {
   hasSpecial,
   partnerColor,
   recommended,
+  fairClosed,
+  ENDLESS_CAP,
   balanced,
   rumorDeckFor,
   startRound,
@@ -48,10 +50,26 @@ export const MARKET_SLOTS = 4;
 export const DEFAULT_GOAL = 15;
 /** 고를 수 있는 목표 명성 */
 export const GOALS = [15, 16, 21] as const;
+/** 대행수에서 고를 수 있는 판 길이: 15점 · 21점 · 끝까지(0 = 목표 점수 없음) */
+export const DHS_GOALS = [15, 21, 0] as const;
 
-export function cleanGoal(n: unknown): number {
-  const v = Number(n);
-  return (GOALS as readonly number[]).includes(v) ? v : DEFAULT_GOAL;
+export function goalsFor(variant: Variant = 'geosang'): readonly number[] {
+  return variant === 'daehaengsu' ? DHS_GOALS : GOALS;
+}
+
+export function cleanGoal(n: unknown, variant: Variant = 'geosang'): number {
+  const v = n === '' || n === null || n === undefined ? NaN : Number(n);
+  return goalsFor(variant).includes(v) ? v : DEFAULT_GOAL;
+}
+
+/** 끝까지 가기 판인가 (대행수 전용) */
+export function isEndless(state: GameState): boolean {
+  return isDhs(state) && state.goal === 0;
+}
+
+/** AI가 '이기는 점수'로 보는 값 (끝까지 판엔 없음) */
+export function goalTarget(state: GameState): number {
+  return isEndless(state) ? Infinity : state.goal;
 }
 
 /** 인원별 색 토큰 수 (황금은 언제나 5개) */
@@ -337,6 +355,11 @@ function advance(state: GameState) {
     state.closer = seat;
     state.log.push({ seat, kind: 'last' });
   }
+  // 끝까지 가기: 측근 자리가 다 차거나 가게 한 단계가 바닥나면 장이 파한다
+  if (isEndless(state) && !state.lastRound && fairClosed(state)) {
+    state.lastRound = true;
+    state.log.push({ seat: -1, kind: 'closing', round: state.round });
+  }
   const next = (seat + 1) % state.players.length;
   const first = state.first ?? 0;
   if (next === first && state.lastRound) {
@@ -353,7 +376,7 @@ function advance(state: GameState) {
     state.round += 1;
     if (isDhs(state)) startRound(state);
     // 아무도 추천을 못 받고 판이 늘어지면, 정해진 바퀴에서 장이 파한다
-    if (isDhs(state) && !state.lastRound && state.round >= DHS_ROUND_CAP) {
+    if (isDhs(state) && !state.lastRound && state.round >= (isEndless(state) ? ENDLESS_CAP : DHS_ROUND_CAP)) {
       state.lastRound = true;
       state.log.push({ seat: -1, kind: 'closing', round: state.round });
     }
@@ -363,7 +386,7 @@ function advance(state: GameState) {
 }
 
 /** 조선 대행수: 이 바퀴가 되면 마지막 바퀴 (판이 끝없이 늘어지지 않게) */
-export const DHS_ROUND_CAP = 40;
+export const DHS_ROUND_CAP = 30;
 
 /** 먼저 닿은 사람이 아직 들고 있는 찜 장수 (0이면 판을 끝낼 수 있다) */
 export function holding(state: GameState): number {
@@ -380,7 +403,8 @@ export function canDrop(state: GameState, seat: number): boolean {
 export function winnersOf(state: GameState): number[] {
   if (isDhs(state)) {
     // 대행수 자격(육의전 가게·측근 2명)을 갖춘 사람이 먼저 → 명성 → 남은 물산+엽전이 많은 사람
-    const all = state.players.map((p, seat) => ({ seat, pts: points(p), left: tokenCount(p), ok: balanced(state, p) }));
+    // 끝까지 가기 판은 자격 조건 없이 명성으로만
+    const all = state.players.map((p, seat) => ({ seat, pts: points(p), left: tokenCount(p), ok: isEndless(state) || balanced(state, p) }));
     const rows = all.some((r) => r.ok) ? all.filter((r) => r.ok) : all;
     const best = Math.max(...rows.map((r) => r.pts));
     const top = rows.filter((r) => r.pts === best);
