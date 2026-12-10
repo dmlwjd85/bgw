@@ -14,6 +14,7 @@ import {
   rumor,
   eventFor,
   immuneProv,
+  IMMUNE_TO,
   isImmune,
   IMMUNE_WHY,
   isBoon,
@@ -27,6 +28,7 @@ import {
 import { payment, points } from '../game/engine';
 import { GOLD, type Color, type GameState, type Gem, type Player } from '../game/types';
 import { THEME, gemName } from '../theme';
+import { tip } from './tips';
 
 /** 조선 대행수 화면 조각: 측근 줄 · 장날 · 시세 · 지방 · 팔기 · 세금 */
 
@@ -107,28 +109,47 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
   } else {
     body = `<div class="jd now"><span class="jd-art calm"></span><span class="jd-txt"><small>이번 바퀴 장날</small><b>평온한 장</b><em>장날 카드는 아무 때나 터져요 (예고 없음)</em></span></div>`;
   }
-  return `<div class="fair${ev ? ' on' : ''}${lit ? ' coach-lit' : ''}">${body}<div class="jd-left" aria-label="남은 장날 카드 ${left}장">남은 장날 카드 ${left}장</div></div>`;
+  const why = ev
+    ? (() => {
+        const r = rumor(ev);
+        const prov = immuneProv(r.kind);
+        const who = isBoon(r.kind) ? '좋은 일이라 모두가 받아요.' : prov !== null ? `${provinceOf(prov).name} 상인과 상선에게 줄을 댄 사람은 면역이라 안 걸려요.` : '';
+        return `${rumorName(ev)}\n${rumorText(ev)}.\n${who}\n이 바퀴가 끝나면 사라지고, 같은 카드는 다시 안 나와요.`;
+      })()
+    : '장날 카드는 바퀴가 시작될 때 예고 없이 터져요(둘째 바퀴부터, 바퀴마다 10번에 4번꼴).\n한 장은 한 판에 한 번만, 그 바퀴 동안만 적용돼요.\n내 도와 짝인 나쁜 카드에는 면역이에요.';
+  return `<div class="fair${ev ? ' on' : ''}${lit ? ' coach-lit' : ''}"${tip(why)}>${body}<div class="jd-left" aria-label="남은 장날 카드 ${left}장">남은 장날 카드 ${left}장</div></div>`;
 }
 
 /** 지방 꼬리표 */
 export function provBadge(p: Player): string {
   if (p.prov === undefined) return '';
   const pv = provinceOf(p.prov);
-  return `<span class="prov g${p.prov}" title="${pv.name} ${pv.town} · ${gemName(p.prov)} 1개 늘 할인">${pv.name}</span>`;
+  const imm = RUMOR_INFO[IMMUNE_TO[p.prov]].name;
+  return `<span class="prov g${p.prov}"${tip(`${pv.name} 상인 (${pv.town})\n· 가게 값에서 ${gemName(p.prov)} 1개가 늘 깎여요.\n· 장날 카드 '${imm}'에 면역이에요.`)}>${pv.name}</span>`;
 }
 
 /** 내가 가진 특수 가게 현판 */
 export function mySpecials(p: Player): string {
   const kinds = [...new Set(p.cards.map(specialOf).filter((k): k is SpecialKind => !!k))];
   if (!kinds.length && p.prov === undefined) return '';
-  const prov = p.prov !== undefined ? `<span class="sp prov-sp g${p.prov}">${provinceOf(p.prov).name} 특산 · ${gemName(p.prov)} −1</span>` : '';
-  const sps = kinds.map((k) => `<span class="sp" title="${SPECIAL_INFO[k].text}"><b>${SPECIAL_INFO[k].name}</b> ${SPECIAL_INFO[k].text}</span>`).join('');
-  return `<div class="me-sp">${prov}${sps}${p.partnerUsed === false ? '<span class="sp pt">동업패 1장</span>' : ''}</div>`;
+  const prov = p.prov !== undefined ? `<span class="sp prov-sp g${p.prov}"${tip(`${provinceOf(p.prov).name} 특산물은 ${gemName(p.prov)}이에요.\n어느 가게를 들이든 ${gemName(p.prov)} 값이 1개 깎여요.`)}>${provinceOf(p.prov).name} 특산 · ${gemName(p.prov)} −1</span>` : '';
+  const sps = kinds.map((k) => `<span class="sp"${tip(SPECIAL_TIP[k])}><b>${SPECIAL_INFO[k].name}</b> ${SPECIAL_INFO[k].text}</span>`).join('');
+  return `<div class="me-sp">${prov}${sps}${p.partnerUsed === false ? `<span class="sp pt"${tip('동업패 (한 판에 한 번)\n가게를 들일 때 다음 차례 사람의 점포 할인 1개를 빌려 써요.\n빌려 준 사람은 명성 +1을 받아요.\n가게 창에서 \'동업으로 들이기\'를 누르면 써요.')}>동업패 1장</span>` : ''}</div>`;
 }
+
+/** 현판 설명 (풍선용, 자세히) */
+export const SPECIAL_TIP: Record<SpecialKind, string> = {
+  inn: '객주 현판\n이 가게를 들이면, 물산 받기 때마다 1개를 더 받아요.',
+  port: '포구 현판\n이 가게를 들이면, 관아 세금을 낼 때 1개를 덜 내요.',
+  pawn: '전당포 현판\n이 가게를 들이면, 물산 1개만 팔아도 엽전 1개를 받아요. (원래는 2개)',
+  fair: '장시 현판\n이 가게를 들이면, 가뭄처럼 값이 오르는 장날에도 원래 값으로 들여요.',
+  post: '역참 현판\n이 가게를 들이면, 계약증을 3장까지 가질 수 있어요. (원래는 2장)',
+  academy: '서원 현판\n이 가게를 들이면, 측근 줄대기 조건의 가게 수가 1곳 줄어요.',
+};
 
 export function specialTag(id: string): string {
   const k = specialOf(id);
-  return k ? `<span class="cd-sp" title="${SPECIAL_INFO[k].text}">${SPECIAL_INFO[k].name}</span>` : '';
+  return k ? `<span class="cd-sp"${tip(SPECIAL_TIP[k])}>${SPECIAL_INFO[k].name}</span>` : '';
 }
 
 /** 시세까지 붙인 가게 값 (카드에 그대로 쓰는 값) */
@@ -138,7 +159,8 @@ export function priced(state: GameState, id: string): number[] {
 }
 
 export function chipMeta(state: GameState, p: Player): string {
-  return `${THEME.reserveWord} ${p.reserved.length} · 줄 ${p.lines?.length ?? 0} · 짐 ${goodsCount(p)}/${taxLimit(state, p)}`;
+  const lim = taxLimit(state, p);
+  return `<span${tip(`계약 ${p.reserved.length}: 계약증으로 잡아 둔 가게 수\n줄 ${p.lines?.length ?? 0}: 줄을 댄 측근 수\n짐 ${goodsCount(p)}/${lim}: 가진 물산 / 세금 한도\n차례가 끝날 때 물산이 ${lim}개를 넘으면 넘친 만큼 + 1개를 세금으로 내요. 엽전은 세지 않아요.`)}>${THEME.reserveWord} ${p.reserved.length} · 줄 ${p.lines?.length ?? 0} · 짐 ${goodsCount(p)}/${lim}</span>`;
 }
 
 /** 가게 창: 동업 들이기 단추 */
@@ -167,9 +189,9 @@ export function courtSheet(state: GameState, me: number | null, id: string, seat
   const fame = nextFame(state, id);
   return `<div class="court-hero"><img src="${courtFull(id)}" alt="" /></div>
     <p class="sheet-title">${esc(c.title)}</p>
-    <p class="sheet-sub">조건 · ${esc(needText(c.need, gemName))}${p && courtMet(p, id) ? ' ✓' : ''}</p>
-    <p class="sheet-sub">바칠 것 · ${esc(payText(c.pay, gemName))}${c.shield ? ' · 줄을 대면 그 뒤로 장날 카드에 면역' : ''}</p>
-    <p class="sheet-sub">명성 ${c.fame.join(' / ')} (먼저 줄 댄 순서) · ${who}</p>
+    <p class="sheet-sub"${tip('조건: 이만큼 가게(점포)를 갖고 있어야 줄을 댈 수 있어요.\n가게는 내지 않아요. 보여 주기만 하면 돼요.\n서원 현판이 있으면 가게 수가 1곳 줄어요.')}>조건 · ${esc(needText(c.need, gemName))}${p && courtMet(p, id) ? ' ✓' : ''}</p>
+    <p class="sheet-sub"${tip(`바칠 것: 줄을 대면 이 물산을 내요.\n모자라면 엽전으로 대신할 수 있어요(청나라 사신 접대 장날만 빼고).${c.shield ? '\n상선에게 줄을 대면 그 뒤로 나쁜 장날 카드에 모두 면역이에요.' : ''}`)}>바칠 것 · ${esc(payText(c.pay, gemName))}${c.shield ? ' · 줄을 대면 그 뒤로 장날 카드에 면역' : ''}</p>
+    <p class="sheet-sub"${tip(`명성: 먼저 줄 댄 사람이 ${c.fame[0]}, 다음이 ${c.fame[1]}, 마지막이 ${c.fame[2]}.\n세 자리가 다 차면 더는 못 대요.\n측근 3명에게 줄을 대면 명성 조건이 낮아져요.`)}>명성 ${c.fame.join(' / ')} (먼저 줄 댄 순서) · ${who}</p>
     ${pay && myTurn && !why ? `<p class="sheet-sub">낼 것: ${payNow}</p>` : ''}
     <div class="sheet-btns">
       ${seated ? `<button class="btn go" data-act="line" data-id="${id}"${off(!myTurn || !!why || !fame)}>줄대기${fame ? ` (명성 +${fame})` : ''}</button>` : ''}

@@ -1,6 +1,7 @@
 import { card, noble } from '../game/cards';
 import { act, bonuses, finalPoints, isDhs, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
 import { court, dhsNeed, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
+import { tip } from './tips';
 import { chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
@@ -179,7 +180,7 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
   return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}${turn && state.deadline ? ' timed' : ''}" data-player="${seat}">
     ${turn && state.deadline ? turnRing(state.deadline, seat === me) : ''}
     <span class="pc-name">${dhs() ? provBadge(p) : ''}${esc(p.name)}${p.bot ? `<small>${BOT_LEVEL_NAMES[p.level ?? 2]}</small>` : ''}</span>
-    <span class="pc-line"><span class="pc-pts">${points(p)}<small>점</small></span><span class="pc-legend" aria-hidden="true"><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
+    <span class="pc-line"><span class="pc-pts"${dhs() ? tip(`명성 ${points(p)}점\n가게 왼쪽 위 숫자와 측근 줄대기로 얻어요. 목표 ${state.goal}점.`) : ''}>${points(p)}<small>점</small></span><span class="pc-legend"${dhs() ? tip(`네모 숫자 = 그 색 점포 수 (가게 값이 늘 깎여요)\n동그라미 숫자 = 가진 물산 수\n맨 끝 동그라미 = 엽전 (아무 물산 대신)`) : ' aria-hidden="true"'}><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
     <span class="pc-meta">${dhs() && CUR ? chipMeta(CUR, p) : `${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}`}</span>
     ${p.nobles.length ? `<span class="pc-nobles" aria-label="${p.nobles.map(nobleName).join(', ')}">${p.nobles.map((id) => `<i style="--art:url('${nobleArt(id)}')" title="${nobleName(id)}"></i>`).join('')}</span>` : ''}
@@ -196,13 +197,13 @@ function bankHtml(state: GameState, ui: Ui, myTurn: boolean): string {
       return `<button class="pile g${g}${sel}${lit(focus.piles?.includes(g))}" data-gem="${g}"${off(blocked)}>${coinStack(g, left)}${picked(g) ? `<em>+${picked(g)}</em>` : ''}</button>`;
     })
     .join('');
-  return `<div class="bank-wrap"><p class="bank-tag"><i class="ico-coin" aria-hidden="true"></i><b>공용 물산 창고</b><small>${myTurn ? '눌러서 가져오기' : '모두가 같이 써요'}</small></p><div class="bank">${piles}</div></div>`;
+  return `<div class="bank-wrap"><p class="bank-tag"${dhs() ? tip('공용 물산 창고\n내 차례에 서로 다른 물산 1~2개, 또는 같은 물산 2개(그 더미가 4개 이상 남았을 때)를 가져와요.\n엽전은 여기서 못 가져와요. 물산을 팔아서 얻어요.') : ''}><i class="ico-coin" aria-hidden="true"></i><b>공용 물산 창고</b><small>${myTurn ? '눌러서 가져오기' : '모두가 같이 써요'}</small></p><div class="bank">${piles}</div></div>`;
 }
 
 function takeBar(state: GameState, me: number, ui: Ui): string {
   if (!ui.picks.length) {
     if (dhs()) {
-      return `<div class="takebar dhs"><span class="hint">물산을 고르거나, 가게·측근을 눌러 보세요</span><button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
+      return `<div class="takebar dhs"><span class="hint"${tip('내 차례엔 하나만 해요.\n· 물산 받기: 창고 동전을 눌러 고르기\n· 가게 들이기 · 계약: 가게 카드를 눌러서\n· 줄대기: 측근을 눌러서\n· 팔기: 물산 2개 → 엽전 1개')}>물산을 고르거나, 가게·측근을 눌러 보세요</span><button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
     }
     return `<p class="hint">물산을 눌러 고르거나, 가게를 눌러 들이거나 찜하기</p>`;
   }
@@ -238,22 +239,22 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
     .join('');
   const reserved = p.reserved.length
     ? p.reserved.map((id) => cardHtml(id, { mine: p, small: true })).join('')
-    : `<span class="empty">${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${reserveLimit(state, p)})</span>`;
+    : `<span class="empty"${tip(`계약: 시장 가게를 눌러 '계약'하면 계약증으로 잡아 둬요.\n남이 못 들이고, 나중에 들일 때 1개 깎아 줘요.\n최대 ${reserveLimit(state, p)}장. 엽전은 안 줘요.`)}>${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${reserveLimit(state, p)})</span>`;
   const load = dhs()
     ? `<em class="${goodsCount(p) > taxLimit(state, p) ? 'warn' : ''}">물산 ${goodsCount(p)}/${taxLimit(state, p)}</em>`
     : `<em>${tokenCount(p)}/10개</em>`;
   return `<section class="me-panel${lit(focus.me)}">
     <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span></div>
     <div class="me-block me-tokens">
-      <p class="me-tag"><i class="ico-coin" aria-hidden="true"></i><b>보유 ${THEME.token}</b><small>${dhs() ? '넘치면 세금' : '쓰면 줄어요'}</small>${load}</p>
+      <p class="me-tag"${dhs() ? tip(`보유 물산 ${goodsCount(p)}/${taxLimit(state, p)}\n차례가 끝날 때 ${taxLimit(state, p)}개를 넘으면 넘친 만큼 + 1개를 세금으로 내요.\n엽전은 세지 않고 세금으로 걷지도 않아요.`) : ''}><i class="ico-coin" aria-hidden="true"></i><b>보유 ${THEME.token}</b><small>${dhs() ? '넘치면 세금' : '쓰면 줄어요'}</small>${load}</p>
       <div class="me-gems">${coins}<span class="mine g5">${coinStack(GOLD, p.tokens[GOLD])}</span></div>
     </div>
     <div class="me-block me-shops">
-      <p class="me-tag"><i class="ico-shop" aria-hidden="true"></i><b>내 점포</b><small>계속 할인돼요</small><em>${p.cards.length}곳</em></p>
+      <p class="me-tag"${tip('내 점포 = 들인 가게\n가게마다 그 색 값이 1개씩, 판이 끝날 때까지 계속 깎여요.\n가게 왼쪽 위 숫자는 명성이에요.')}><i class="ico-shop" aria-hidden="true"></i><b>내 점포</b><small>계속 할인돼요</small><em>${p.cards.length}곳</em></p>
       <div class="me-gems">${shops}</div>
     </div>
     <div class="me-block me-power">
-      <p class="me-tag"><i class="ico-sum" aria-hidden="true">=</i><b>쓸 힘</b><small>${THEME.token}+점포</small></p>
+      <p class="me-tag"${tip('쓸 힘 = 가게 값을 낼 때 쓸 수 있는 양\n큰 숫자 = 물산 + 할인(점포·특산)\n작은 숫자 = 물산+할인 따로\n엽전은 아무 색 1개를 대신해요.')}><i class="ico-sum" aria-hidden="true">=</i><b>쓸 힘</b><small>${THEME.token}+점포</small></p>
       <div class="me-gems">${power}<span class="pw g5" aria-label="${esc(THEME.gold)} ${p.tokens[GOLD]}개, 아무 색 대신"><b>+${p.tokens[GOLD]}</b><small>${esc(THEME.gold)}</small></span></div>
     </div>
     ${dhs() ? mySpecials(p) : myNobles(state, me)}
@@ -303,7 +304,7 @@ function turnBanner(state: GameState, me: number | null): string {
   const last = state.lastRound ? '<em>마지막 바퀴</em>' : '';
   const thinking = p.bot && state.phase === 'play';
   const text = mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
-  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round">${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
+  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round"${isDhs(state) ? tip(`${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.\n명성 ${state.goal}점(육의전 가게가 있으면 ${state.goal - 3}점, 측근 3명이면 ${state.goal - 5}점)에 누군가 닿으면 그 바퀴까지 하고 끝나요.`) : ''}>${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
 }
 
 function sheetHtml(state: GameState, me: number | null, ui: Ui): string {

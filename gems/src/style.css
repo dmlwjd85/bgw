@@ -870,9 +870,19 @@ button:focus-visible {
 }
 
 .cost.off {
-  opacity: 0.32;
-  filter: grayscale(0.85);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15);
+  /* 아직 못 채운 값: 색은 그대로 두고 속을 비워(테두리만) 흐리게. 어떤 색인지 구별된다 */
+  background: rgb(250 246 236 / 0.9);
+  color: var(--c);
+  box-shadow: inset 0 0 0 0.22em var(--c);
+  opacity: 0.85;
+}
+.cost.off.g3 {
+  background: #6f6553;
+  color: #fff8e6;
+  box-shadow: inset 0 0 0 0.22em #f3ede0;
+}
+.cost.off.g4 {
+  color: #34313a;
 }
 .cost.on {
   box-shadow: 0 0 0 1.5px var(--gold-hi), 0 0 6px rgb(255 220 140 / 0.55);
@@ -3144,4 +3154,57 @@ button:focus-visible {
 }
 .vol-row.off {
   opacity: 0.45;
+}
+
+/* ---------- 대행수: 눌러서 보는 설명 ---------- */
+[data-tip] {
+  cursor: help;
+}
+.round[data-tip],
+.pc-meta [data-tip],
+.pc-legend[data-tip],
+.me-tag[data-tip] small,
+.bank-tag[data-tip] small,
+.hint[data-tip],
+.sheet-sub[data-tip],
+.me-reserved .empty[data-tip],
+.jd-left {
+  text-decoration: underline dotted rgb(201 165 92 / 0.6);
+  text-underline-offset: 3px;
+}
+.tip-pop {
+  position: fixed;
+  z-index: 90;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--text);
+  background: #2a2530;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.55);
+  pointer-events: auto;
+  animation: tip-in 0.14s ease-out;
+}
+.tip-pop::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--ax) - 6px);
+  top: -7px;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom: 7px solid var(--gold);
+}
+.tip-pop.up::before {
+  top: auto;
+  bottom: -7px;
+  border-bottom: 0;
+  border-top: 7px solid var(--gold);
+}
+@keyframes tip-in {
+  from { opacity: 0; translate: 0 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip-pop { animation: none; }
 }
