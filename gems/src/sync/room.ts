@@ -180,7 +180,7 @@ export class HostRoom implements Room {
     if (!code) throw new Error('방 번호를 못 정했어요. 다시 해 주세요.');
     await net.set(`${roomPath(code)}/config`, { game: 'gems', at: Date.now() });
     const seats: RoomSeat[] = mode === 'phones' ? [{ uid: net.uid, name: cleanName(hostName), bot: false }] : [];
-    const pub: RoomPublic = { game: 'gems', status: 'lobby', mode, seats, view: null, at: Date.now(), goal: cleanGoal(goal) };
+    const pub: RoomPublic = { game: 'gems', status: 'lobby', mode, seats, view: null, at: Date.now(), goal: cleanGoal(goal, VARIANT) };
     const room = new HostRoom(net, code, mode, pub, null);
     await room.publish();
     saveHost(code);
@@ -221,12 +221,12 @@ export class HostRoom implements Room {
   }
 
   goal() {
-    return cleanGoal(this.pub.goal);
+    return cleanGoal(this.pub.goal, VARIANT);
   }
 
   setGoal(goal: number) {
     if (this.pub.status !== 'lobby') return;
-    this.pub.goal = cleanGoal(goal);
+    this.pub.goal = cleanGoal(goal, VARIANT);
     void this.publish();
   }
 
@@ -485,7 +485,7 @@ export class GuestRoom implements Room {
   }
 
   goal() {
-    return cleanGoal(this.pub?.goal);
+    return cleanGoal(this.pub?.goal, VARIANT);
   }
 
   state(): GameState {

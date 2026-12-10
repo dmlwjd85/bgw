@@ -1,6 +1,6 @@
 import { card, noble } from '../game/cards';
-import { act, bonuses, canDrop, finalPoints, holding, isDhs, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
-import { court, dhsNeed, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
+import { act, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
+import { court, courtSeatsLeft, dhsNeed, ENDLESS_CAP, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { tip } from './tips';
 import { provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
@@ -180,7 +180,7 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
   return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}${turn && state.deadline ? ' timed' : ''}" data-player="${seat}">
     ${turn && state.deadline ? turnRing(state.deadline, seat === me) : ''}
     <span class="pc-name">${dhs() ? provBadge(p) : ''}${esc(p.name)}${p.bot ? `<small>${BOT_LEVEL_NAMES[p.level ?? 2]}</small>` : ''}</span>
-    <span class="pc-line"><span class="pc-pts"${dhs() ? tip(`명성 ${points(p)}점\n가게 왼쪽 위 숫자와 측근 줄대기로 얻어요. 목표 ${state.goal}점.`) : ''}>${points(p)}<small>점</small></span><span class="pc-legend"${dhs() ? tip(`네모 숫자 = 그 색 점포 수 (가게 값이 늘 깎여요)\n동그라미 숫자 = 가진 물산 수\n맨 끝 동그라미 = 엽전 (아무 물산 대신)`) : ' aria-hidden="true"'}><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
+    <span class="pc-line"><span class="pc-pts"${dhs() ? tip(`명성 ${points(p)}점\n가게 왼쪽 위 숫자와 측근 줄대기로 얻어요. ${state.goal ? `목표 ${state.goal}점.` : '끝까지 가기 판: 장이 파할 때 가장 높은 사람이 이겨요.'}`) : ''}>${points(p)}<small>점</small></span><span class="pc-legend"${dhs() ? tip(`네모 숫자 = 그 색 점포 수 (가게 값이 늘 깎여요)\n동그라미 숫자 = 가진 물산 수\n맨 끝 동그라미 = 엽전 (아무 물산 대신)`) : ' aria-hidden="true"'}><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
     <span class="pc-meta">${dhs() && CUR ? chipMeta(CUR, p) : `${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}`}</span>
     ${p.nobles.length ? `<span class="pc-nobles" aria-label="${p.nobles.map(nobleName).join(', ')}">${p.nobles.map((id) => `<i style="--art:url('${nobleArt(id)}')" title="${nobleName(id)}"></i>`).join('')}</span>` : ''}
@@ -297,6 +297,14 @@ export function clockText(deadline: number): string {
   return `${Math.max(0, Math.ceil((deadline - Date.now()) / 1000))}초`;
 }
 
+/** 바퀴 칸 설명: 언제 끝나는지 */
+function roundTip(state: GameState): string {
+  const head = `${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.`;
+  if (isEndless(state))
+    return `${head}\n끝까지 가기 판: ${ENDLESS_CAP}바퀴째가 되거나, 측근 자리가 모두 차거나(남은 자리 ${courtSeatsLeft(state)}개), 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝나요.`;
+  return `${head}\n명성 ${state.goal}점(육의전 가게가 있으면 ${state.goal - 3}점, 측근 3명이면 ${state.goal - 5}점)에 누군가 닿으면 그 바퀴까지 하고 끝나요.`;
+}
+
 function turnBanner(state: GameState, me: number | null): string {
   if (state.phase === 'over') return '';
   const p = state.players[state.turn];
@@ -306,7 +314,7 @@ function turnBanner(state: GameState, me: number | null): string {
   const last = state.lastRound ? `<em${held && closer ? ` title="${esc(closer.name)}의 찜 ${held}장을 처리해야 끝나요"` : ''}>마지막 바퀴${held && closer ? ` · ${esc(closer.name)} 찜 ${held}장 남음` : ''}</em>` : '';
   const thinking = p.bot && state.phase === 'play';
   const text = mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
-  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round"${isDhs(state) ? tip(`${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.\n명성 ${state.goal}점(육의전 가게가 있으면 ${state.goal - 3}점, 측근 3명이면 ${state.goal - 5}점)에 누군가 닿으면 그 바퀴까지 하고 끝나요.`) : ''}>${state.round}바퀴 · 목표 ${state.goal}</span></div>`;
+  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round"${isDhs(state) ? tip(roundTip(state)) : ''}>${isEndless(state) ? `${state.round}/${ENDLESS_CAP}바퀴` : `${state.round}바퀴 · 목표 ${state.goal}`}</span></div>`;
 }
 
 function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
