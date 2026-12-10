@@ -1,3 +1,4 @@
+import { forgetMafiaTicket } from '../ui/resume-card';
 const TOKEN = 'mafia-player-token';
 const KEY = 'mafia-player-key';
 const SAVED = 'mafia-player-saved';
@@ -74,6 +75,7 @@ export function rememberSeat(saved: SavedSeat) {
 export function forgetSeat() {
   try {
     localStorage.removeItem(SAVED);
+    forgetMafiaTicket(localStorage);
   } catch {
     /* 사생활 보호 모드 */
   }

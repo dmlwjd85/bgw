@@ -282,3 +282,18 @@
   border: 2px solid #fff0c0;
   cursor: pointer;
 }
+.hub-resume-list { display: grid; gap: 0.7rem; width: min(560px, 100%); margin: 0 auto; }
+.hub-resume { display: grid; gap: 0.45rem; padding: 0.85rem 1rem; box-sizing: border-box; text-align: center; background: #1a120e; color: var(--ink); box-shadow: 0 0 0 3px #1a100c, 0 0 0 5px #ffd36b; }
+.hub-resume-title { margin: 0; font-size: clamp(1.1rem, 4.2vw, 1.35rem); color: #ffd36b; line-height: 1.3; }
+.hub-resume-btn { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 0.4rem 1rem; font-size: clamp(1.3rem, 5.2vw, 1.7rem); color: #1a120c; background: #f0c060; text-decoration: none; box-shadow: 0 0 0 3px #1a100c, 0 0 0 5px #fff0c0; }
+.hub-resume-btn:focus-visible { outline: 4px solid #fff1c9; outline-offset: 4px; }
+.hub-resume-btn:active { transform: translateY(2px); }
+.hub-resume-detail { margin: 0; font-size: clamp(1rem, 3.8vw, 1.15rem); line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.hub-resume-hint { margin: 0; font-size: 1rem; color: #d8c6b0; line-height: 1.4; }
+.hub-resume.is-checking .hub-resume-title { color: #d8c6b0; }
+.hub-resume.tone-result { box-shadow: 0 0 0 3px #1a100c, 0 0 0 5px #9ff0b0; }
+.hub-resume.tone-result .hub-resume-title { color: #9ff0b0; }
+.hub-resume.tone-result .hub-resume-btn { background: #9ff0b0; }
+.hub-resume.tone-gone { box-shadow: 0 0 0 3px #1a100c, 0 0 0 5px #8a7a70; }
+.hub-resume.tone-gone .hub-resume-title { color: var(--ink); }
+@media (max-height: 520px) { .hub-resume { padding: 0.5rem 0.8rem; gap: 0.3rem; } .hub-resume-btn { min-height: 52px; font-size: 1.25rem; } .hub-resume-hint { display: none; } }

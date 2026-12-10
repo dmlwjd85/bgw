@@ -41,6 +41,8 @@ import { withGun } from './gun-icon';
 import { notebookHtml } from './notebook';
 import { clockLine, isFocusLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
 import { VoicePlayer } from '../voice/player';
+import { loadFirebaseSettings } from '../sync/config';
+import { rememberMafiaTicket } from './resume-card';
 
 /** 이 단계가 되면 폰을 깨운다. */
 const ALERT_PHASES = ['night', 'day', 'vote', 'ended'];
@@ -56,6 +58,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   const inHostSlot = el.hasAttribute('data-player-slot');
   const saved = loadSavedSeat();
   let code = (initialCode ?? saved?.code ?? '').replace(/\D/g, '').slice(0, 4);
+  /** 이어하기 표에 적을 서버 주소(첫 화면에서 방이 아직 있는지 확인할 때 쓴다). 로컬 모드면 없다. */
+  let resumeDbUrl: string | null = null;
+  void loadFirebaseSettings()
+    .then((settings) => {
+      resumeDbUrl = settings?.databaseURL ?? null;
+      remember();
+    })
+    .catch(() => undefined);
+  /** 인터넷 연결 상태. 끊기면 화면 위에 안내 띠를 띄우고, 다시 이어지면 내 자리를 확인한다. */
+  let online = true;
   let pub: PublicState | null = null;
   let self: PrivateState | null = null;
   let dossier: Dossier | null = null;
@@ -823,6 +835,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       player.chooseIcon(Number(target.dataset.icon));
       return;
     }
+    if (target.dataset.act === 'resume-seat') {
+      void connect(true);
+      return;
+    }
     if (target.dataset.act === 'enter-code') {
       const input = el.querySelector<HTMLInputElement>('#room-code-input');
       code = (input?.value ?? '').replace(/\D/g, '').slice(0, 4);
@@ -1067,6 +1083,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     newVersion = true;
     draw();
   });
+  const offConnection = player.onConnection?.((next) => setOnline(next)) ?? (() => {});
+  const onOnline = () => setOnline(true);
+  const onOffline = () => setOnline(false);
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') rejoinIfNeeded();
+  };
+  window.addEventListener('online', onOnline);
+  window.addEventListener('offline', onOffline);
+  document.addEventListener('visibilitychange', onVisible);
   draw();
   // Firebase 기기는 열쇠 없이 토큰만 있어 returning이 거짓으로 온다.
   // 이 방에 앉았던 기록이 있으면 새로고침·화면 잠금 뒤에도 그 자리로 되돌린다.
@@ -1076,6 +1101,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   return () => {
     window.clearInterval(clock);
     offVersion();
+    offConnection();
+    window.removeEventListener('online', onOnline);
+    window.removeEventListener('offline', onOffline);
+    document.removeEventListener('visibilitychange', onVisible);
     document.documentElement.classList.remove('has-popup');
     window.clearTimeout(holdTimer);
     el.removeEventListener('click', onClick);
@@ -1173,7 +1202,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
-    if (autoSeat) await sit(saved?.token === ident.token ? saved.seat : 0, saved?.name ?? '');
+    // 저장된 자리는 그때그때 다시 읽는다(첫 화면에서 '이어하기'로 왔거나, 게임 중 다시 연결된 경우).
+    const mine = loadSavedSeat() ?? saved;
+    if (autoSeat) await sit(mine?.token === ident.token ? mine.seat : 0, mine?.name ?? '');
     else draw();
   }
 
@@ -1189,13 +1220,36 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function remember() {
     if (!self?.joined || !code || !pub) return;
+    const name = pub.seats[self.seat]?.name ?? `${self.seat + 1}번`;
     rememberSeat({
       token: ident.token,
       key: ident.key,
       code,
       seat: self.seat,
-      name: pub.seats[self.seat]?.name ?? `${self.seat + 1}번`,
+      name,
     });
+    // 방장 참가 칸은 선생님 기기라 이어하기 표를 남기지 않는다(방장은 방 복원을 따로 쓴다).
+    if (!inHostSlot) rememberMafiaTicket({ code, seat: self.seat, name }, resumeDbUrl, location.pathname, localStore());
+  }
+
+  /** 다시 연결됐거나 화면이 다시 켜졌을 때, 이 방에 앉았던 기기인데 자리가 풀려 있으면 같은 자리로 되돌린다. */
+  function rejoinIfNeeded() {
+    if (busy || code.length !== 4 || self?.joined) return;
+    const mine = loadSavedSeat();
+    if (!mine || mine.code !== code || mine.token !== ident.token) return;
+    void connect(true);
+  }
+
+  function setOnline(next: boolean) {
+    if (next === online) return;
+    online = next;
+    if (next) rejoinIfNeeded();
+    draw();
+  }
+
+  function offlineBannerHtml(): string {
+    if (online) return '';
+    return '<div class="net-banner" role="status" aria-live="assertive"><b>📶 인터넷이 끊겼어요</b><span>다시 연결하는 중이에요. 화면을 닫지 말고 기다려 주세요.</span></div>';
   }
 
   function commitName() {
@@ -1266,7 +1320,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
     const { main, top } = frames();
-    patch(main, `${voiceToggleHtml()}${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
+    patch(main, `${voiceToggleHtml()}${split ? '' : backdropHtml(key)}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${offlineBannerHtml()}${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
     if (layer !== lastLayer) {
       lastLayer = layer;
       patch(top, layer);
@@ -1924,6 +1978,19 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub) return '';
     const seats = Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []);
     const free = seats.findIndex((seat) => !seat?.joined);
+    // 게임 중에 끊겼던 기기: 내 자리로 돌아가는 큰 단추. 자리는 서버가 이 기기의 입장 표(토큰)로만 돌려주므로 남의 자리를 빼앗지 않는다.
+    const mine = pub.phase !== 'lobby' ? loadSavedSeat() : null;
+    if (mine && mine.code === code && mine.token === ident.token) {
+      return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>내 자리로 돌아가요</h1></header>
+        <section class="resume-card tone-go seat-resume" aria-live="polite">
+          <p class="rc-title">${busy ? '내 자리를 찾는 중…' : '하던 게임이 있어요'}</p>
+          <button type="button" class="primary rc-go" data-act="resume-seat" ${busy ? 'disabled' : ''}>▶ 이어하기</button>
+          <p class="rc-detail">${mine.seat + 1}번 자리 · ${esc(mine.name)}</p>
+          <p class="rc-hint">선생님 화면(TV)이 켜져 있어야 돌아갈 수 있어요.</p>
+        </section>
+        ${notice ? `<p class="note" role="alert">${esc(notice)}</p>` : ''}
+        ${leaveButton()}`;
+    }
     if (free < 0) {
       return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>자리가 꽉 찼어요</h1></header>
         <p class="note">이 방은 ${seats.length}자리가 모두 찼어요. 누가 나가면 다시 들어올 수 있어요.</p>
@@ -2297,5 +2364,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const left = Math.max(0, pub.phaseEndsAt - Date.now());
     for (const one of nodes) one.textContent = String(Math.ceil(left / 1000));
     if (bar) bar.style.width = `${Math.min(100, (left / pub.phaseDurationMs) * 100)}%`;
+  }
+}
+
+/** 사생활 보호 모드 등에서 저장소를 못 쓰면 null. */
+function localStore(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
   }
 }
