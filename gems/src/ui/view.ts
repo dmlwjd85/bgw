@@ -539,11 +539,11 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
     </header>
     <div class="players${lit(focus.players)}">${chips}</div>
     <main class="board">
-      ${dhs() ? `<div class="dhs-top">${fairHtml(state, me, focus.fair)}<div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
+      ${dhs() ? `<div class="dhs-top"><div class="dhs-fair-top">${fairHtml(state, me, focus.fair)}</div><div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
       <div class="market">${marketHtml(state, me, ui)}</div>
     </main>
     <aside class="side">
-      ${dhs() ? `<div class="dhs-side">${fairHtml(state, me, focus.fair)}<div class="nobles courts">${nobles}</div></div>` : ''}
+      ${dhs() ? `<div class="dhs-side">${fairHtml(state, me, focus.fair)}</div>` : ''}
       ${bankHtml(state, ui, myTurn)}
       ${me !== null ? myPanel(state, me, ui) : ''}
       <ul class="log">${log}</ul>
