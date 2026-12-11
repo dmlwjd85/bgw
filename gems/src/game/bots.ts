@@ -101,7 +101,7 @@ function nobleProgress(state: GameState, p: Player): number {
 function value(state: GameState, p: Player, cardId: string): number {
   const c = card(cardId);
   let early = points(p) < 6 ? 1.2 : 0.4; // 초반엔 보너스(할인)가 귀하다
-  // 대행수: 거상(가게 4곳)이 되기 전엔 가게 수 자체가 값지다 (줄대기·육의전이 열린다)
+  // 대행수: 거상(가게 6곳 + 측근 1명)이 되기 전엔 가게 수 자체가 값지다 (줄대기·육의전이 열린다)
   if (isDhs(state) && rankOf(state, p) < 2 && p.cards.length < RANK_SHOPS[2]) early += c.tier === 1 ? 1.6 : 1.0;
   return c.points * 2.2 + early + nobleHelp(state, p, c.color);
 }

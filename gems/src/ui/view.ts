@@ -2,7 +2,7 @@ import { card, noble } from '../game/cards';
 import { act, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, roundCap, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
 import { court, courtSeatsLeft, rankOf, RANK_NAMES, dhsNeed, ENDLESS_CAP, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { tip } from './tips';
-import { chronicle, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
+import { chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
@@ -21,6 +21,7 @@ export interface Ui {
     | { kind: 'deck'; tier: Tier }
     | { kind: 'player'; seat: number }
     | { kind: 'help' }
+    | { kind: 'goal' }
     | { kind: 'court'; id: string }
     | { kind: 'sell' }
     | null;
@@ -380,6 +381,8 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     body = courtSheet(state, me, sheet.id, seated, myTurn);
   } else if (sheet.kind === 'sell') {
     body = me !== null ? sellSheet(state, me, ui.sell) : '';
+  } else if (sheet.kind === 'goal') {
+    body = goalSheet(state, me);
   } else {
     body = dhs() ? dhsHelp(state.goal) : helpHtml(state.goal);
   }
@@ -550,6 +553,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
       ${opts.code ? `<span class="room-code">방 ${opts.code}</span>` : ''}
       <button class="icon-btn${opts.sound ? '' : ' off'}" data-act="vol" aria-label="소리 설정">♪</button>
       <button class="icon-btn${opts.voice ? '' : ' off'}" data-act="voice" aria-label="말소리 ${opts.voice ? '끄기' : '켜기'}">말</button>
+      ${dhs() ? '<button class="icon-btn goal-btn" data-act="goal" aria-label="이 판의 목표" title="이 판의 목표">🎯</button>' : ''}
       <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
     </header>
     <div class="players${lit(focus.players)}">${chips}</div>

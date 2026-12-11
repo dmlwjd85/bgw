@@ -560,7 +560,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       if (!fromMarket && fromHand < 0) return fail(input, '살 수 있는 카드가 아니에요.');
       const partner: Color | null = null;
       if (action.partner) return fail(input, '동업패는 이제 쓰지 않아요.');
-      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, `육의전 가게는 거상부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳을 먼저 들이세요.`);
+      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, `육의전 가게는 거상부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳과 측근 1명을 먼저 갖추세요.`);
       const pay = payment(p, action.card, state, partner);
       if (!pay) return fail(input, '토큰이 모자라요.');
       for (let g = 0; g < 6; g += 1) {

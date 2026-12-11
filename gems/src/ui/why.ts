@@ -1,6 +1,6 @@
 import { card } from '../game/cards';
 import { act, bonuses, isDhs, overflow, payment, reserveLimit, tokenCount } from '../game/engine';
-import { dhsNeed, eventFor, goodsCount, hasSpecial, RANK_NAMES, RANK_SHOPS, rankOf, shopLocked, taxLimit } from '../game/daehaengsu';
+import { dhsNeed, eventFor, goodsCount, hasSpecial, RANK_LINES, RANK_NAMES, rankNext, RANK_SHOPS, rankOf, shopLocked, taxLimit } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -54,7 +54,7 @@ export function whyNotBuy(state: GameState, me: number, id: string): Why | null 
   if (dhs && shopLocked(state, p, id)) {
     return {
       title: '육의전 가게는 거상부터',
-      lines: [`지금은 ${RANK_NAMES[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[2]}곳을 들여 거상이 되면 육의전 가게를 들일 수 있어요.`, `지금 가게 ${p.cards.length}곳 · ${RANK_SHOPS[2] - p.cards.length}곳 더 필요해요.`],
+      lines: [`지금은 ${RANK_NAMES[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[2]}곳 + 측근 ${RANK_LINES}명을 갖춰 거상이 되면 육의전 가게를 들일 수 있어요.`, `지금 가게 ${p.cards.length}곳 · 줄 ${p.lines?.length ?? 0}명 → ${rankNext(state, p)}`],
       tip: '미리 계약해 두면 남이 못 가져가고, 거상이 된 뒤 1개 깎아서 들여요.',
     };
   }
