@@ -32,13 +32,21 @@ export function mountRain(canvas: HTMLCanvasElement | null): () => void {
       canvas.height = height;
     }
   };
-  const draw = () => {
+  // 휴대폰에서도 가볍게: 화면 전체 캔버스는 1초에 30번만 다시 그리고(빗줄기는 그만큼 더 멀리 움직인다),
+  // 크기 재기(배치 계산을 일으킨다)는 1초에 한 번쯤만 한다.
+  let last = 0;
+  let ticks = 0;
+  fit();
+  const draw = (now = 0) => {
     if (!running || !canvas.isConnected) return;
-    fit();
+    frame = requestAnimationFrame(draw);
+    if (now - last < 30) return;
+    last = now;
+    if (ticks++ % 30 === 0) fit();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = 'rgba(214, 222, 232, 0.55)';
     for (const drop of drops) {
-      drop.y += 0.012 * drop.z;
+      drop.y += 0.024 * drop.z;
       if (drop.y > 1.05) {
         drop.y = -0.05;
         drop.x = Math.random();
@@ -48,7 +56,6 @@ export function mountRain(canvas: HTMLCanvasElement | null): () => void {
       const len = Math.round(8 * drop.z);
       ctx.fillRect(x, y, 2, len);
     }
-    frame = requestAnimationFrame(draw);
   };
   frame = requestAnimationFrame(draw);
   return () => {
