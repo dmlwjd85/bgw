@@ -2327,3 +2327,19 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .pair-result .pair-verdict { display: inline-block; margin: 0.2rem auto 0.3rem; padding: 0.3rem 0.9rem; font-size: 1.3rem; color: #fff; }
 .pair-result.is-same .pair-verdict { background: #2f6b3a; }
 .pair-result.is-diff .pair-verdict { background: #a3261c; }
+
+/* ───────── 화면 가볍게(html.lite): 약한 그래픽·고해상도 기기 ─────────
+   화면 전체를 덮는 번짐·섞기(blend)·밝기 보정과, 큰 그림을 매 프레임 키우고 흔드는 연출을 끈다. 그림과 순서는 그대로다. */
+html.lite .scan, html.lite .glow, html.lite .bolt, html.lite .haunt, html.lite canvas.rain, html.lite .mosaic, html.lite .amb-ghost { display: none !important; }
+html.lite .backdrop-art { filter: none !important; animation: none !important; }
+html.lite .cut-frame::before { display: none; }
+html.lite .cut-night .cut-1, html.lite .cut-exile .cut-1 { animation: none; }
+html.lite .cut-night .cut-2 { animation: cut-show 0.01s 0.7s forwards; }
+html.lite .cut-night .cut-3 { animation: cut-show 0.01s 2.15s forwards; }
+html.lite .cut-exile .cut-2 { animation: cut-show 0.01s 2.8s forwards; }
+html.lite .cut-exile::before { animation: none; }
+html.lite .cut-scream { animation: cut-fade 2.6s steps(8, end) 0.2s forwards; }
+html.lite .night-reel .reel-a { animation: reel-door 10s steps(1) infinite; }
+html.lite .night-reel .reel-b { animation: reel-steps 10s steps(1) infinite; }
+html.lite.is-rattle .player-sheet, html.lite.is-rattle .stage, html.lite.is-crash .player-sheet, html.lite.is-crash .stage { animation: none; }
+html.lite .omen-night .omen-big { animation: none; }

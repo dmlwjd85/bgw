@@ -1,3 +1,5 @@
+import { isLite } from '../gfx';
+
 export type RainMode = 'on' | 'low' | 'off';
 
 const KEY = 'mafia-rain';
@@ -11,6 +13,8 @@ export function rainMode(): RainMode {
   } catch {
     /* 저장소를 못 열면 기본값 */
   }
+  // 화면 가볍게: 화면 전체 캔버스를 매 프레임 올리는 비는 끈다(직접 켠 경우는 위에서 이미 돌아갔다).
+  if (isLite()) return 'off';
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off';
   const cores = navigator.hardwareConcurrency || 8;
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
