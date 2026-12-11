@@ -1,7 +1,8 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
 import { cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
-import { rumor, RUMOR_VOICE } from '../game/daehaengsu';
+import { provinceOf, RANK_LORE, RANK_NAMES, rankOf, rumor, RUMOR_VOICE, START_LORE, START_VOW } from '../game/daehaengsu';
+import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
 import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
 import { BOT_LEVEL_NAMES } from '../game/bots';
@@ -12,10 +13,10 @@ import { THEME } from '../theme';
 import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
-import { dhsHelp } from './dhsView';
+import { dhsHelp, rankArt, recordsHtml } from './dhsView';
 import { closeTip, openTip, tipHtml } from './tips';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
-import { clearScenes, courtScene, nobleScene, scenePlaying } from './cutscene';
+import { clearScenes, courtScene, nobleScene, scenePlaying, storyScene } from './cutscene';
 import { Coach, TUTORIAL_BOT_DELAY, TUTORIAL_DONE_KEY as GS_DONE_KEY, TUTORIAL_SEED as GS_SEED } from './tutorial';
 import { DhsCoach, DHS_TUTORIAL_DONE_KEY, DHS_TUTORIAL_SEED } from './dhsTutorial';
 
@@ -168,6 +169,7 @@ export function boot(root: HTMLElement) {
         <div class="field"><span>혼자 하기 · AI 상대</span><div class="segs">${botBtns}</div></div>
         <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
         <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
+        ${isDhsApp() ? recordsHtml() : ''}
         <button class="btn go big" data-act="solo">AI와 시작</button>
         <button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>
         <div class="split"><span>여럿이 하기</span></div>
@@ -355,6 +357,15 @@ export function boot(root: HTMLElement) {
     return marketLine(mine);
   }
 
+  /** 판을 여는 첫 장면: 봇짐 하나 메고 한양으로 (내 자리가 있을 때만) */
+  function startScene(state: GameState, me: number | null): boolean {
+    const p = me !== null ? state.players[me] : null;
+    if (!p || p.prov === undefined || coach) return false;
+    const pv = provinceOf(p.prov);
+    storyScene({ img: rankArt(0), herald: '한양 가는 길', name: RANK_NAMES[0], seal: '負', title: `${pv.name} ${pv.town}에서 올라온 봇짐장수`, line: `${START_LORE[p.prov]} ${START_VOW}`, story: '보부상 → 객주 → 거상 → 대행수', voice: `dh-from-${p.prov}` });
+    return true;
+  }
+
   function playSounds(state: GameState) {
     const me = table?.me ?? null;
     const tv = me === null;
@@ -362,7 +373,7 @@ export function boot(root: HTMLElement) {
       heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
       if (state.log.length <= 1) {
         void sfx('shuffle', 0.9);
-        void voice(isDhs(state) ? 'dh-start' : 'start', 0.4);
+        if (!(state.log[0]?.kind === 'start' && startScene(state, me))) void voice(isDhs(state) ? 'dh-start' : 'start', 0.4);
         if (me !== null && state.turn === me) {
           turnPop = Date.now() + 1500;
           setTimeout(() => render(), 1550);
@@ -410,6 +421,18 @@ export function boot(root: HTMLElement) {
         spoke = true;
       } else if (e.kind === 'closing') {
         void sfx('last', 1, 0.3);
+        if (isDhs(state) && !isEndless(state)) {
+          void voice('dh-king', 0.9);
+          spoke = true;
+        }
+      } else if (e.kind === 'start') {
+        if (startScene(state, me)) spoke = true;
+      } else if (e.kind === 'rank') {
+        if (mine && !coach) {
+          const lore = RANK_LORE[e.rank];
+          storyScene({ img: rankArt(e.rank), herald: '신분이 올랐소', name: RANK_NAMES[e.rank], seal: lore.seal, title: lore.title, line: lore.line, story: lore.opens, voice: `dh-rank-${e.rank}` });
+          spoke = true;
+        } else void sfx('reserve', 0.5);
       } else if (e.kind === 'last') {
         void sfx('last', 1, 0.3);
         if (!isEndless(state)) void voice(isDhs(state) ? 'dh-pick' : state.goal === 16 ? 'last_16' : state.goal === 21 ? 'last_21' : 'last', 0.9);
@@ -419,6 +442,10 @@ export function boot(root: HTMLElement) {
     if (state.phase === 'over' && heard.phase !== 'over') {
       void sfx('win', 1, 0.6);
       const d = isDhs(state);
+      if (d && me !== null && !state.players[me].bot) {
+        const p = state.players[me];
+        addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) });
+      }
       void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : state.winners.includes(me ?? -1) ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
     } else if (me !== null && state.turn === me && state.phase === 'discard' && heard.phase !== 'discard') {
       void voice(isDhs(state) ? 'dh-tax' : 'heavy', 0.3);

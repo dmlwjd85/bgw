@@ -13,12 +13,20 @@ import {
   hasSpecial,
   needText,
   nextFame,
-  partnerColor,
   payText,
   PROVINCES,
   provinceOf,
   rumor,
   cardHits,
+  rankOf,
+  rankNext,
+  canCourt,
+  RANK_NAMES,
+  RANK_SHOPS,
+  DOOR_LINES,
+  RUMOR_PREP,
+  RUMOR_LESSON,
+  START_LORE,
   eventFor,
   immuneProv,
   IMMUNE_TO,
@@ -32,7 +40,8 @@ import {
   taxLimit,
   type SpecialKind,
 } from '../game/daehaengsu';
-import { payment, points } from '../game/engine';
+import { points } from '../game/engine';
+import { readRecords } from '../records';
 import { GOLD, type Color, type GameState, type Gem, type Player } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { tip } from './tips';
@@ -85,6 +94,7 @@ export function courtsHtml(state: GameState, me: number | null, lit: string[] = 
       const p = me !== null ? state.players[me] : null;
       const met = p ? courtMet(p, row.id) : false;
       const ready = me !== null && !canLine(state, me, row.id);
+      const shut = !!p && !canCourt(state, p) && !row.slots.includes(me!);
       const full = row.slots.length >= 3;
       const mine = me !== null && row.slots.includes(me);
       // 조건(가게)과 바칠 것을 따로 ✓/✗로: 무엇이 모자란지 한눈에
@@ -93,12 +103,13 @@ export function courtsHtml(state: GameState, me: number | null, lit: string[] = 
       const needCls = p && !mine ? (met ? ' met' : ' unmet') : '';
       const payCls = p && !mine && c.pay ? (canPay ? ' met' : ' unmet') : '';
       const count = prog && !mine ? ` <b class="ct-count">${Math.min(prog.have, prog.need)}/${prog.need}</b>` : '';
-      return `<button class="court${ready ? ' ready' : ''}${full ? ' full' : ''}${mine ? ' lined' : ''}${lit.includes(row.id) ? ' coach-lit' : ''}" data-court="${row.id}" aria-label="${esc(c.title)}: ${esc(needText(c.need, gemName))}, 바칠 것 ${esc(payText(c.pay, gemName))}">
+      return `<button class="court${ready ? ' ready' : ''}${full ? ' full' : ''}${mine ? ' lined' : ''}${shut ? ' shut' : ''}${lit.includes(row.id) ? ' coach-lit' : ''}" data-court="${row.id}" aria-label="${esc(c.title)}: ${esc(needText(c.need, gemName))}, 바칠 것 ${esc(payText(c.pay, gemName))}">
         <span class="medal" style="--art:url('${courtArt(row.id)}')"></span>
         <b class="ct-title">${esc(c.title)}</b>
         <span class="ct-need${needCls}">${esc(needText(c.need, gemName))}${count}</span>
         <span class="ct-pay${payCls}">${esc(payText(c.pay, gemName))}</span>
         <span class="ct-slots">${slotsHtml(state, row.id, me)}</span>
+        ${shut ? '<span class="ct-shut">객주부터</span>' : ''}
       </button>`;
     })
     .join('');
@@ -119,7 +130,8 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
     const boon = isBoon(r.kind);
     const who = boon ? '좋은 일 · 모두가 받아요' : prov !== null ? `${provinceOf(prov).name} 상인은 면역 · ${IMMUNE_WHY[r.kind]}` : '';
     body = `<div class="jd now ${boon ? 'boon' : 'hit'}"><span class="jd-art"${art ? ` style="--art:url('${art}')"` : ''}></span><span class="jd-txt"><small>이번 바퀴 장날</small><b>${esc(rumorName(ev))}</b><em>${esc(rumorText(ev))}</em><em class="immune">${esc(who)}</em></span></div>
-      ${p && !boon ? `<div class="jd me ${safe ? 'safe' : 'hurt'}"><b>${safe ? `나는 면역!${shield}` : '나도 걸려요'}</b></div>` : ''}`;
+      ${p && !boon ? `<div class="jd me ${safe ? 'safe' : 'hurt'}"><b>${safe ? `나는 면역!${shield}` : '나도 걸려요'}</b></div>` : ''}
+      ${p && !boon && !safe ? `<div class="jd lesson">${esc(RUMOR_LESSON[r.kind])}</div>` : ''}`;
   } else {
     body = `<div class="jd now"><span class="jd-art calm"></span><span class="jd-txt"><small>이번 바퀴 장날</small><b>평온한 장</b><em>오늘은 장이 평온해요</em></span></div>`;
   }
@@ -131,7 +143,7 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
     const p = me !== null ? state.players[me] : null;
     const hit = p ? cardHits(state, p, rm) : null;
     const mine = p && hit !== null ? `<i class="${boon ? 'good' : hit ? 'hurt' : 'safe'}">${boon ? '모두 받아요' : hit ? '나도 걸려요' : '나는 면역'}</i>` : '';
-    body += `<div class="jd soon ${boon ? 'boon' : 'hit'}"><small>소문 · 다음 바퀴 장날</small><b>${esc(rumorName(rm))}</b><em>${esc(rumorText(rm).replace(/^이번 바퀴/, '다음 바퀴'))}</em>${mine}</div>`;
+    body += `<div class="jd soon ${boon ? 'boon' : 'hit'}"><small>소문 · 다음 바퀴 장날</small><b>${esc(rumorName(rm))}</b><em>${esc(rumorText(rm).replace(/^이번 바퀴/, '다음 바퀴'))}</em>${mine}${hit !== false ? `<em class="prep">${esc(RUMOR_PREP[r.kind](gemName(r.color)))}</em>` : ''}</div>`;
   } else if (left > 0) {
     // 장날이 서는 바퀴는 미리 정해져 있어 다음 장날까지 몇 바퀴 남았는지 알려 준다 (카드 이름은 한 바퀴 전 소문으로)
     const nextAt = state.eventRounds?.find((r) => r > state.round + 1);
@@ -186,7 +198,7 @@ export function mySpecials(p: Player): string {
   if (!kinds.length && p.prov === undefined) return '';
   const prov = p.prov !== undefined ? `<span class="sp prov-sp g${p.prov}"${tip(`${provinceOf(p.prov).name} 특산물은 ${gemName(p.prov)}이에요.\n어느 가게를 들이든 ${gemName(p.prov)} 값이 1개 깎여요.`)}>${provinceOf(p.prov).name} 특산 · ${gemName(p.prov)} −1</span>` : '';
   const sps = kinds.map((k) => `<span class="sp"${tip(SPECIAL_TIP[k])}><b>${SPECIAL_INFO[k].name}</b> ${SPECIAL_INFO[k].text}</span>`).join('');
-  return `<div class="me-sp">${prov}${sps}${p.partnerUsed === false ? `<span class="sp pt"${tip('동업패 (한 판에 한 번)\n가게를 들일 때 다음 차례 사람의 점포 할인 1개를 빌려 써요.\n빌려 준 사람은 명성 +1을 받아요.\n가게 창에서 \'동업으로 들이기\'를 누르면 써요.')}>동업패 1장</span>` : ''}</div>`;
+  return `<div class="me-sp">${prov}${sps}</div>`;
 }
 
 /** 현판 설명 (풍선용, 자세히) */
@@ -225,17 +237,8 @@ export function balanceHtml(state: GameState, p: Player): string {
 }
 
 /** 가게 창: 동업 들이기 단추 */
-export function partnerBtn(state: GameState, me: number, id: string, myTurn: boolean): string {
-  const p = state.players[me];
-  if (p.partnerUsed) return '';
-  const color = partnerColor(state, me, id);
-  if (color === null) return '';
-  const friend = state.players[(me + 1) % state.players.length];
-  const plain = payment(p, id, state);
-  const withP = payment(p, id, state, color);
-  if (!withP) return '';
-  const saves = plain ? '' : ' 지금 들일 수 있어요';
-  return `<button class="btn" data-act="buy-partner" data-id="${id}"${off(!myTurn)}>동업으로 ${THEME.buyWord}<small>${esc(friend.name)}의 ${gemName(color)} 1개 빌림 · ${esc(friend.name)} 명성 +1 · 한 판 한 번${saves}</small></button>`;
+export function partnerBtn(_state: GameState, _me: number, _id: string, _myTurn: boolean): string {
+  return ''; // 동업패는 뺐다
 }
 
 /** 측근 창 */
@@ -250,7 +253,8 @@ export function courtSheet(state: GameState, me: number | null, id: string, seat
   const fame = nextFame(state, id);
   return `<div class="court-hero"><img src="${courtFull(id)}" alt="" /></div>
     <p class="sheet-title">${esc(c.title)}</p>
-    <p class="sheet-sub"${tip('조건: 이만큼 가게(점포)를 갖고 있어야 줄을 댈 수 있어요.\n가게는 내지 않아요. 보여 주기만 하면 돼요.\n서원 현판이 있으면 가게 수가 1곳 줄어요.')}>조건 · ${esc(needText(c.need, gemName))}${p && courtMet(p, id) ? ' ✓' : ''}</p>
+    ${p && !(row?.slots ?? []).includes(me!) ? `<p class="sheet-sub door r${rankOf(state, p)}">${esc(DOOR_LINES[rankOf(state, p)])}${canCourt(state, p) ? '' : ` <b>가게 ${RANK_SHOPS[1]}곳을 들여 객주가 되면 줄을 댈 수 있어요.</b>`}</p>` : ''}
+    <p class="sheet-sub"${tip('조건: 이만큼 가게(점포)를 갖고 있어야 줄을 댈 수 있어요.\n가게는 내지 않아요. 보여 주기만 하면 돼요.')}>조건 · ${esc(needText(c.need, gemName))}${p && courtMet(p, id) ? ' ✓' : ''}</p>
     <p class="sheet-sub"${tip(`바칠 것: 줄을 대면 이 물산을 내요.\n모자라면 엽전으로 대신할 수 있어요(청나라 사신 접대 장날만 빼고).${c.shield ? '\n상선에게 줄을 대면 그 뒤로 나쁜 장날 카드에 모두 면역이에요.' : ''}`)}>바칠 것 · ${esc(payText(c.pay, gemName))}${c.shield ? ' · 줄을 대면 그 뒤로 장날 카드에 면역' : ''}</p>
     <p class="sheet-sub"${tip(`명성: 먼저 줄 댄 사람이 ${c.fame[0]}, 다음이 ${c.fame[1]}, 마지막이 ${c.fame[2]}.\n세 자리가 다 차면 더는 못 대요.\n측근 3명에게 줄을 대면 명성 조건이 낮아져요.`)}>명성 ${c.fame.join(' / ')} (먼저 줄 댄 순서) · ${who}</p>
     ${pay && myTurn && !why ? `<p class="sheet-sub">낼 것: ${payNow}</p>` : ''}
@@ -290,7 +294,8 @@ export function taxHead(state: GameState, me: number): string {
   const lim = taxLimit(state, p);
   const port = hasSpecial(p, 'port');
   return `<p class="sheet-title">관아에서 세금을 걷어요</p>
-    <p class="sheet-sub">물산이 ${lim}개를 넘었어요(${goodsCount(p)}개). 넘친 만큼${port ? '' : ' + 1개'}, ${due}개를 바쳐 주세요.${port ? ' 포구 덕에 1개 면제!' : ''} 엽전은 안 걷어요.</p>`;
+    <p class="sheet-sub">물산이 ${lim}개를 넘었어요(${goodsCount(p)}개). 넘친 만큼${port ? '' : ' + 1개'}, ${due}개를 바쳐 주세요.${port ? ' 포구 덕에 1개 면제!' : ''} 엽전은 안 걷어요.</p>
+    <p class="sheet-sub lesson">다음엔 물산이 ${lim}개를 넘기 전에 가게를 들이거나, 남는 물산 2개를 팔아 엽전으로 바꿔 두면 세금을 안 내요.</p>`;
 }
 
 export function dhsHelp(goal: number): string {
@@ -300,16 +305,16 @@ export function dhsHelp(goal: number): string {
     : `<li>끝까지 가기: 육의전 추천 없이, ${ENDLESS_CAP}바퀴째가 되거나 측근 자리가 모두 차거나(2명이면 측근마다 2자리) 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝. 명성이 가장 높은 사람이 대행수, 같으면 남은 물산이 많은 사람.</li>`;
   return `<p class="sheet-title">조선 대행수 · 어떻게 해요?</p>
     <ol class="help">
+      <li><b>보부상 → 객주 → 거상 → 대행수 후보 → 대행수.</b> 봇짐 하나로 시작해요. 가게 2곳을 들이면 객주(측근 줄대기가 열림), 4곳이면 거상(육의전 가게가 열림), 육의전 가게 1곳 + 측근 2명이면 대행수 후보.</li>
       <li>내 차례엔 하나: <b>물산 받기</b> · <b>가게 들이기</b> · <b>계약</b> · <b>팔기</b> · <b>줄대기</b></li>
       <li>물산은 서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때). 객주 현판이 있으면 1개 더.</li>
       <li>내 지방 특산물은 늘 1개 할인.</li>
       <li>장날 카드: 앉은 도마다 1장 + 좋은 일 2장. 판 내내 서너 바퀴마다 고르게 서고(셋째~열일곱째 바퀴), 한 바퀴 전에 소문으로 미리 알려 줘요. 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. 도마다 면역 카드가 하나 있어요 — 경기 암행어사 · 전라 가뭄 · 평안 청 사신 접대 · 강원 조운선 · 황해 풍년 값 폭락. 상선에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
       <li>좋은 일 카드 2장도 섞여 있어요: 대풍년(그 물산 가게 1개씩 싸짐) · 청나라 교역(그 물산 1개만 팔아도 엽전). 모두가 받아요.</li>
-      <li>계약은 시장 가게만, 2장까지(역참 3장). 계약한 가게는 들일 때 1개 깎아 줘요. 엽전은 안 줘요.</li>
+      <li>계약은 시장 가게만, 2장까지. 계약한 가게는 들일 때 1개 깎아 줘요. 엽전은 안 줘요.</li>
       <li>물산 2개를 팔면 엽전 1개. 엽전은 아무 물산 대신.</li>
       <li>측근 조건(가게)을 채우고 물산을 바치면 줄대기: 먼저 온 순서로 명성 3·2·1.</li>
       <li>차례가 끝날 때 물산이 8개(암행어사 땐 6개)를 넘으면 넘친 만큼 + 1개를 세금으로.</li>
-      <li>동업패 한 장: 다음 차례 사람의 가게 할인 1개를 빌려 들이고, 그 사람은 명성 +1.</li>
       <li>시작할 때 선 차례부터 한 명씩 출신 도를 골라요.</li>
 ${end}
     </ol>
@@ -321,3 +326,60 @@ export function overSub(p: Player): string {
 }
 
 export const sellableGems = (p: Player): Gem[] => ([0, 1, 2, 3, 4] as Gem[]).filter((g) => p.tokens[g] > 0);
+
+/** 신분 꼬리표 (이름 옆) */
+export function rankBadge(state: GameState, p: Player): string {
+  const r = rankOf(state, p);
+  return `<i class="rk rk${r}"${tip(`신분: ${RANK_NAMES[r]}\n보부상 → 객주(가게 ${RANK_SHOPS[1]}곳) → 거상(가게 ${RANK_SHOPS[2]}곳) → 대행수 후보(육의전 가게 + 측근 2명)\n${rankNext(state, p)}`)}>${RANK_NAMES[r]}</i>`;
+}
+
+const BASE_URL = import.meta.env.BASE_URL ?? '/';
+export const rankArt = (r: number) => `${BASE_URL}art/dhs-rank-${r}.webp`;
+
+/** 내 칸 맨 위: 지금 신분 그림 · 이름 · 다음 신분까지 */
+export function rankPanel(state: GameState, p: Player): string {
+  const r = rankOf(state, p);
+  const steps = RANK_NAMES.map((n, i) => `<i class="${i < r ? 'done' : i === r ? 'now' : ''}">${n}</i>`).join('<s>›</s>');
+  return `<div class="me-rank rk${r}"><span class="mr-art" style="--art:url('${rankArt(r)}')"></span><span class="mr-txt"><b>${RANK_NAMES[r]}</b><span class="mr-steps">${steps}<s>›</s><i>대행수</i></span><em>${esc(rankNext(state, p))}</em></span></div>`;
+}
+
+/** 판이 끝난 뒤: 내가 걸어온 길 (바퀴 순서대로) */
+export function chronicle(state: GameState, me: number): string[] {
+  const p = state.players[me];
+  const out: string[] = [];
+  const at = (r?: number) => (r ? `${r}바퀴` : '');
+  if (p.prov !== undefined) out.push(`1바퀴 · ${provinceOf(p.prov).name} ${provinceOf(p.prov).town}에서 봇짐 하나로 시작`);
+  let top = false;
+  let taxN = 0;
+  let taxG = 0;
+  for (const e of state.log) {
+    if (e.kind === 'rank' && e.seat === me) out.push(`${at(e.round)} · ${RANK_NAMES[e.rank]}${e.rank === 3 ? '가' : '이'} 됨`);
+    else if (e.kind === 'event' && e.hit?.includes(me)) out.push(`${at(e.round)} · ${rumorName(e.card)}에 걸림`);
+    else if (e.kind === 'event' && e.hit && !isBoon(rumor(e.card).kind)) out.push(`${at(e.round)} · ${rumorName(e.card)}을(를) 면역으로 넘김`);
+    else if (e.kind === 'buy' && e.seat === me && !top && card(e.card).tier === 3) {
+      top = true;
+      out.push(`${at(e.round)} · 육의전에 첫 가게를 냄`);
+    } else if (e.kind === 'line' && e.seat === me) out.push(`${at(e.round)} · ${court(e.court).title}에게 줄을 댐 (명성 +${e.fame})`);
+    else if (e.kind === 'tax' && e.seat === me) {
+      taxN += 1;
+      taxG += e.gems.length;
+    } else if (e.kind === 'last' && e.seat === me) out.push(`${at(e.round)} · 육의전 추천을 받음`);
+  }
+  if (taxN) out.push(`관아 세금 ${taxN}번, 물산 ${taxG}개를 바침`);
+  out.push(state.winners.includes(me) ? `${state.round}바퀴 · 마침내 육의전 대행수에 오름` : `${state.round}바퀴 · ${RANK_NAMES[rankOf(state, p)]}에서 여정을 마침`);
+  return out;
+}
+
+/** 판을 여는 첫 장면 글 */
+export function startLine(p: Player): string {
+  return p.prov !== undefined ? START_LORE[p.prov] : '';
+}
+
+const TOP_NAMES = [...RANK_NAMES, '대행수'];
+/** 내 기록 한 줄 (첫 화면·끝난 판) */
+export function recordsHtml(): string {
+  const r = readRecords();
+  if (!r.plays) return '<p class="recs none">아직 기록이 없어요. 봇짐 하나로 첫 판을 시작해 보세요.</p>';
+  const provs = PROVINCES.filter((pv) => r.byProv[pv.color]).map((pv) => `${pv.name} ${r.byProv[pv.color]}`).join(' · ');
+  return `<p class="recs"><b>내 기록</b> ${r.plays}판 · 대행수 ${r.wins}번${provs ? ` (${provs})` : ''}${r.best ? ` · 가장 빨리 ${r.best}바퀴` : ''} · 가장 높이 오른 신분 <b>${TOP_NAMES[r.top]}</b></p>`;
+}

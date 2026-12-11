@@ -3407,3 +3407,176 @@ button.pv-row:focus-visible {
   background: #9fe0a8;
   font-weight: 800;
 }
+
+/* ---------- 조선 대행수: 여정 (신분) ---------- */
+.rk {
+  display: inline-block;
+  font-style: normal;
+  font-size: 0.56rem;
+  font-weight: 800;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 8px;
+  vertical-align: 1px;
+  color: #d8cdb8;
+  background: #4a4238;
+  box-shadow: 0 0 0 1px rgb(201 165 92 / 0.25);
+}
+.rk1 {
+  color: #1d2a1a;
+  background: #a9cf9a;
+}
+.rk2 {
+  color: #2a1d08;
+  background: #e6c36a;
+}
+.rk3 {
+  color: #fff;
+  background: linear-gradient(180deg, #c8402f, #8f2018);
+  box-shadow: 0 0 0 1px var(--gold-hi);
+}
+.me-rank {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  border: 1px solid var(--hair);
+  background: linear-gradient(90deg, rgb(201 165 92 / 0.14), rgb(17 16 19 / 0.3));
+}
+.mr-art {
+  flex: 0 0 auto;
+  width: 58px;
+  height: 58px;
+  border-radius: 4px;
+  background: var(--art) 50% 10% / 185% auto no-repeat, linear-gradient(150deg, #3b3222, #1a1612);
+  box-shadow: 0 0 0 1px var(--gold-lo);
+}
+.mr-txt {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.mr-txt > b {
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  color: var(--gold-hi);
+}
+.mr-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 3px;
+  font-size: 0.56rem;
+  color: var(--dim);
+}
+.mr-steps i {
+  font-style: normal;
+}
+.mr-steps i.done {
+  color: #9fe0a8;
+}
+.mr-steps i.now {
+  color: var(--gold-hi);
+  font-weight: 800;
+}
+.mr-steps s {
+  text-decoration: none;
+  opacity: 0.5;
+}
+.mr-txt em {
+  font-style: normal;
+  font-size: 0.64rem;
+  color: var(--ivory2);
+}
+/* 아직 안 열린 것: 육의전 줄(거상부터) · 측근(객주부터) */
+.mrow.shut .card:not(.blank) {
+  filter: saturate(0.35) brightness(0.72);
+}
+.deck-shut,
+.ct-shut {
+  display: block;
+  font-style: normal;
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #ffcf9a;
+}
+.court.shut .medal,
+.court.shut .ct-need,
+.court.shut .ct-pay {
+  filter: saturate(0.3) brightness(0.75);
+}
+.sheet-sub.door {
+  font-family: var(--serif);
+  color: var(--ivory);
+  border-left: 2px solid var(--gold-lo);
+  padding-left: 8px;
+  text-align: left;
+}
+.sheet-sub.door.r0 {
+  border-left-color: #c8402f;
+}
+.sheet-sub.door b {
+  display: block;
+  font-family: inherit;
+  color: #ffcf9a;
+  font-weight: 600;
+}
+.sheet-sub.lesson,
+.jd.lesson {
+  font-size: 0.62rem;
+  color: #ffcf9a;
+}
+.jd.lesson {
+  grid-column: 1 / -1;
+}
+.jd.soon em.prep {
+  flex-basis: 100%;
+  color: #ffcf9a;
+}
+/* 끝난 판: 내가 걸어온 길 · 기록 */
+.chron {
+  margin: 8px 0 4px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--hair);
+  background: rgb(17 16 19 / 0.35);
+  text-align: left;
+}
+.chron-t {
+  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-size: 0.8rem;
+  color: var(--gold-hi);
+}
+.chron ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 9.5em;
+  overflow: auto;
+  font-size: 0.7rem;
+  line-height: 1.55;
+  color: var(--ivory2);
+}
+.chron li:last-child {
+  color: var(--gold-hi);
+  font-weight: 700;
+}
+.recs {
+  margin: 6px 0;
+  font-size: 0.68rem;
+  color: var(--ivory2);
+  line-height: 1.5;
+}
+.recs b {
+  color: var(--gold-hi);
+}
+.recs.none {
+  color: var(--dim);
+}
+/* 여정 장면 */
+.ns.story .ns-story b {
+  font-size: 1.05em;
+  color: var(--gold-hi);
+}

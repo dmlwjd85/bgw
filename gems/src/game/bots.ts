@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
 import { act, bonuses, canDrop, goalTarget, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { BALANCE_LINES, topShops, canLine, cardHits, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, rumor, taxLimit } from './daehaengsu';
+import { BALANCE_LINES, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, rumor, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -100,13 +100,17 @@ function nobleProgress(state: GameState, p: Player): number {
 
 function value(state: GameState, p: Player, cardId: string): number {
   const c = card(cardId);
-  const early = points(p) < 6 ? 1.2 : 0.4; // 초반엔 보너스(할인)가 귀하다
+  let early = points(p) < 6 ? 1.2 : 0.4; // 초반엔 보너스(할인)가 귀하다
+  // 대행수: 거상(가게 4곳)이 되기 전엔 가게 수 자체가 값지다 (줄대기·육의전이 열린다)
+  if (isDhs(state) && rankOf(state, p) < 2 && p.cards.length < RANK_SHOPS[2]) early += c.tier === 1 ? 1.6 : 1.0;
   return c.points * 2.2 + early + nobleHelp(state, p, c.color);
 }
 
 function candidates(state: GameState, p: Player): string[] {
   const market = state.market.flat().filter((id): id is string => !!id);
-  return [...market, ...p.reserved];
+  const all = [...market, ...p.reserved];
+  // 대행수: 아직 못 들이는 육의전 가게(거상부터)는 노리지 않는다
+  return isDhs(state) ? all.filter((id) => !shopLocked(state, p, id)) : all;
 }
 
 function chooseDiscard(state: GameState, p: Player): Gem[] {

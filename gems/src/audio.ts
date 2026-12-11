@@ -6,7 +6,7 @@ const BASE = import.meta.env.BASE_URL ?? '/';
 const KEY = 'gems-sound';
 
 export type Sfx = 'pick' | 'take' | 'buy' | 'pay' | 'reserve' | 'discard' | 'noble' | 'turn' | 'last' | 'win' | 'error' | 'shuffle';
-export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}` | `${'tk' | 'rv' | 'bs' | 'bb'}-${number}` | `jd-${number}` | `court-${string}` | 'dh-line' | 'dh-full' | 'dh-tax' | 'dh-pick' | 'dh-start' | 'dh-win' | 'dh-tv-end';
+export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}` | `${'tk' | 'rv' | 'bs' | 'bb'}-${number}` | `jd-${number}` | `court-${string}` | `dh-rank-${number}` | `dh-from-${number}` | 'dh-king' | 'dh-line' | 'dh-full' | 'dh-tax' | 'dh-pick' | 'dh-start' | 'dh-win' | 'dh-tv-end';
 
 /** 장터 상인 대사 (일레븐랩스): mk-1~4·13~20 내 차례, 나머지 남의 차례 */
 export const MARKET_LINES: Record<number, string> = {
@@ -102,6 +102,7 @@ export const VOICE_LINES: Record<Voice, string> = {
   'dh-full': '그 자리는 이미 다 찼소.',
   'dh-tax': '관아에서 세금을 걷어 가오!',
   'dh-pick': '육의전 추천이오! 이번 바퀴가 마지막이오!',
+  'dh-king': '임금께서 부르시오! 이번 바퀴를 끝으로 대행수를 정하오!',
   'dh-start': '팔도 상인이 한양에 모였습니다. 육의전 대행수 자리를 노려 보시지요.',
   'dh-win': '경하드립니다! 육의전의 대행수가 되셨습니다.',
   'dh-tv-end': '장이 파했습니다. 오늘의 대행수를 모시겠습니다.',

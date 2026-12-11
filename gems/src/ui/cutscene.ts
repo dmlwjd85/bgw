@@ -27,6 +27,8 @@ interface Shot {
   fame: number;
   owner: string;
   mine: boolean;
+  /** 여정 장면(첫 장면·신분 오름): 방문 줄 대신 이 글 한 줄 */
+  story?: string;
 }
 
 const queue: Shot[] = [];
@@ -94,6 +96,12 @@ export function courtScene(id: string, owner: string, mine: boolean, fame: numbe
   if (!playing) next();
 }
 
+/** 여정 장면: 판을 여는 첫 장면, 신분이 오르는 장면 */
+export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice: Voice }) {
+  queue.push({ ...o, verb: '여정', fame: 0, owner: '', mine: true });
+  if (!playing) next();
+}
+
 /** 귀인·측근 장면이 나오는 중인지 (그동안 AI 차례를 멈춘다) */
 export function scenePlaying(): boolean {
   return playing || queue.length > 0;
@@ -150,7 +158,7 @@ function show(scene: Shot) {
   const court = scene.verb === '줄대기';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div');
-  el.className = `ns${scene.mine ? ' mine' : ''}`;
+  el.className = `ns${scene.mine ? ' mine' : ''}${scene.story ? ' story' : ''}`;
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', `${name} 등장`);
   el.innerHTML = `
@@ -163,7 +171,10 @@ function show(scene: Shot) {
       <p class="ns-herald">${scene.herald}</p>
       <div class="ns-namerow"><h2 class="ns-name">${esc(name)}</h2><span class="ns-seal" aria-hidden="true">${lore.seal}</span></div>
       <p class="ns-title">${esc(lore.title)}</p>
-      <div class="ns-visit" aria-label="${court ? `${scene.mine ? '내' : esc(scene.owner)}가 ${esc(name)}에게 줄을 댐` : `${esc(name)}이(가) ${scene.mine ? '나' : esc(scene.owner)}를 방문`}">
+      ${
+        scene.story
+          ? `<p class="ns-owner ns-story"><b>${esc(scene.story)}</b></p>`
+          : `      <div class="ns-visit" aria-label="${court ? `${scene.mine ? '내' : esc(scene.owner)}가 ${esc(name)}에게 줄을 댐` : `${esc(name)}이(가) ${scene.mine ? '나' : esc(scene.owner)}를 방문`}">
         <span class="ns-visit-label">${scene.verb}</span>
         ${
           court
@@ -171,7 +182,8 @@ function show(scene: Shot) {
             : `<span class="ns-from">${esc(name)}</span><span class="ns-arrow" aria-hidden="true">▶</span><span class="ns-to">${scene.mine ? '나의 상단' : `${esc(scene.owner)}의 상단`}</span>`
         }
       </div>
-      <p class="ns-owner">${court ? (scene.mine ? '내가 줄을 댄 측근이에요' : `${esc(scene.owner)}가 줄을 댔어요`) : scene.mine ? '내가 영입한 귀인이에요' : `${esc(scene.owner)}에게 찾아왔어요`} <b>명성 +${scene.fame}</b></p>
+      <p class="ns-owner">${court ? (scene.mine ? '내가 줄을 댄 측근이에요' : `${esc(scene.owner)}가 줄을 댔어요`) : scene.mine ? '내가 영입한 귀인이에요' : `${esc(scene.owner)}에게 찾아왔어요`} <b>명성 +${scene.fame}</b></p>`
+      }
     </div>
     <div class="ns-line"><p></p></div>
     <p class="ns-skip">눌러서 넘기기</p>`;
@@ -204,7 +216,7 @@ function show(scene: Shot) {
   void sting('noble');
   // 낙관이 찍히고 초상이 들어온 뒤 대사
   if (court) void voice('dh-line', 0.1, 2);
-  const lineAt = reduce ? 0 : court ? 2300 : 1300;
+  const lineAt = reduce ? 0 : court ? 2300 : scene.story ? 900 : 1300;
   setTimeout(async () => {
     if (done) return;
     // 앞 대사가 끝날 때까지 기다렸다면 그만큼 늦게 글자를 친다 (소리와 글자를 맞춘다)
