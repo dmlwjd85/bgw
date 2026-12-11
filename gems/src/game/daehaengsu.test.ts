@@ -180,8 +180,28 @@ describe('대행수 손보기', () => {
     expect(recommended(g, p, 20)).toBe(false);
   });
 
-  it('장날 카드: 둘째 바퀴부터 두 바퀴 내리 조용하지 않는다', () => {
+  it('장날 카드: 판 전체에 고르게 (셋째~열일곱째 바퀴, 2바퀴 이상 떨어져, 카드 수만큼)', () => {
+    for (const n of [2, 3, 4]) {
+      for (const seed of [1, 5, 21, 77, 300]) {
+        const g = createGame(bots(Array(n).fill(1) as BotLevel[]), seed, undefined, 0, 'daehaengsu');
+        const at = g.eventRounds!;
+        expect(at.length).toBe(g.rumorDeck!.length);
+        expect(at[0]).toBe(3);
+        expect(at[at.length - 1]).toBe(17);
+        for (let i = 1; i < at.length; i += 1) expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(2);
+        const fired: number[] = [];
+        for (let r = 2; r <= 30; r += 1) {
+          g.round = r;
+          startRound(g);
+          if (g.event) fired.push(r);
+        }
+        expect(fired).toEqual(at);
+      }
+    }
+  });
+  it('장날 카드(예전 판, 장날 바퀴를 안 정해 둔 판): 둘째 바퀴부터 두 바퀴 내리 조용하지 않는다', () => {
     const g = createGame(bots([1, 1]), 21, undefined, 0, 'daehaengsu');
+    delete g.eventRounds;
     let quiet = 0;
     for (let r = 2; r <= 8 && g.rumorDeck!.length; r += 1) {
       g.round = r;
