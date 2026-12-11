@@ -1,3 +1,4 @@
+import { steadyInterval } from './ticker';
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, type SayPick } from '../game/chat';
 import {
@@ -20,6 +21,7 @@ import {
   setConfig,
   setSeatReady,
   skipPhase,
+  revealStalled,
   startGame,
   tick,
   hydrateGameState,
@@ -42,9 +44,6 @@ function sessionStore(): Storage | null {
   }
 }
 
-function unref(timer: ReturnType<typeof setInterval>) {
-  (timer as { unref?: () => void }).unref?.();
-}
 
 export class LocalHost implements HostHandle {
   /** 사람이 마지막으로 무언가 누른 때. AI·자동 진행은 세지 않는다. */
@@ -60,7 +59,8 @@ export class LocalHost implements HostHandle {
   private channel: BroadcastChannel;
   private listeners = new Set<(state: GameState | null) => void>();
   private notices = new Set<(message: string) => void>();
-  private timer: ReturnType<typeof setInterval>;
+  private timer: () => void;
+  private movedAt = Date.now();
   private queue: Promise<void> = Promise.resolve();
   private parting: { token: string; key: string; seat: number }[] = [];
 
@@ -70,8 +70,7 @@ export class LocalHost implements HostHandle {
       void this.onMessage(event.data as LocalMessage);
     };
     this.restore();
-    this.timer = setInterval(() => this.tick(), 250);
-    unref(this.timer);
+    this.timer = steadyInterval(() => this.tick(), 250);
   }
 
   getState(): GameState | null {
@@ -202,7 +201,7 @@ export class LocalHost implements HostHandle {
   }
 
   destroy(): void {
-    clearInterval(this.timer);
+    this.timer();
     this.channel.close();
     this.listeners.clear();
     this.notices.clear();
@@ -286,9 +285,15 @@ export class LocalHost implements HostHandle {
       const now = Date.now();
       const next = runBots(tick(this.state, now, () => Math.random()), now);
       if (next === this.state) {
+        if (revealStalled(this.state, now, this.movedAt)) {
+          this.movedAt = now;
+          this.state = skipPhase(this.state, now, () => Math.random());
+          this.enqueue();
+        }
         this.ticking = false;
         return;
       }
+      this.movedAt = now;
       this.state = next;
       this.enqueue();
     } catch {

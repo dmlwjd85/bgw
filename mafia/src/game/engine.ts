@@ -1008,7 +1008,17 @@ function due(state: GameState, now: number): boolean {
   if (state.secret.beatAt != null && now >= state.secret.beatAt) {
     return state.public.phase === 'reveal' || state.public.phase === 'roulette';
   }
+  // 개표 박자가 사라졌으면(되살린 방에서 칸이 빠지는 등) 기다리지 말고 다음 표를 연다.
+  if (state.public.phase === 'reveal' && !Number.isFinite(state.secret.beatAt as number)) return true;
   return false;
+}
+
+/** 개표가 이만큼 아무 변화 없이 서 있으면 멈춘 것으로 본다(최후 변론 10초·복수 4초보다 넉넉히). */
+export const REVEAL_STALL_MS = 20000;
+
+/** 방장 시계가 보는 개표 멈춤: 개표 중인데 마지막 진행 뒤 20초가 지났다. */
+export function revealStalled(state: GameState, now: number, movedAt: number): boolean {
+  return state.public.phase === 'reveal' && now - movedAt > REVEAL_STALL_MS;
 }
 
 export function tick(state: GameState, now: number, rng: () => number): GameState {
