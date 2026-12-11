@@ -174,9 +174,9 @@ function roundRoll(state: GameState, round = state.round): number {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
-/** 장날이 서는 첫 바퀴와 마지막 바퀴: 판이 보통 20~27바퀴라, 막판 결판 무렵(18바퀴~)엔 장날을 다 치른 뒤가 되게 */
+/** 장날이 서는 첫 바퀴와 마지막 바퀴: 판이 보통 30바퀴 안팎이라, 막판 결판 무렵(25바퀴~)엔 장날을 다 치른 뒤가 되게 */
 export const EVENT_FIRST = 3;
-export const EVENT_LAST = 17;
+export const EVENT_LAST = 24;
 
 /**
  * 장날 카드 수만큼 장이 서는 바퀴를 판 전체에 고르게 정한다 (EVENT_FIRST~EVENT_LAST).
@@ -493,7 +493,7 @@ export function balanced(_state: GameState, p: Player): boolean {
 }
 
 /** 끝까지 가기 판의 안전장치: 이 바퀴가 되면 마지막 바퀴 */
-export const ENDLESS_CAP = 35;
+export const ENDLESS_CAP = 50;
 
 /** 측근 한 명당 찰 수 있는 자리 (2명 판이면 2자리) */
 const seatsPer = (state: GameState) => Math.min(3, state.players.length);
@@ -524,14 +524,12 @@ export function courtSeatsLeft(state: GameState): number {
   return (state.courts ?? []).reduce((n, r) => n + Math.max(0, seatsPer(state) - r.slots.length), 0);
 }
 
-/** 육의전 추천: 자격(육의전 가게·측근 2명)을 갖추고 명성 목표−3, 또는 측근 3명 + 목표−5 (끝까지 가기 판엔 추천이 없음) */
+/** 육의전 추천: 자격(육의전 가게·측근 2명)을 갖추고 명성이 목표에 닿아야 한다 (끝까지 가기 판엔 추천이 없음). 예전엔 목표−3·−5로 깎아 줬지만 판이 너무 빨리 끝나서 뺐다 */
 export function recommended(state: GameState, p: Player, fame: number): boolean {
   const n = state.goal;
   if (!n) return false;
   if (!balanced(state, p)) return false;
   if (fame >= n) return true;
-  if (fame >= n - 3 && topShops(p) >= 1) return true;
-  if (fame >= n - 5 && (p.lines?.length ?? 0) >= 3) return true;
   return false;
 }
 

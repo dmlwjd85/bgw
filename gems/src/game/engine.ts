@@ -395,7 +395,7 @@ function advance(state: GameState) {
     state.round += 1;
     if (isDhs(state)) startRound(state);
     // 아무도 추천을 못 받고 판이 늘어지면, 정해진 바퀴에서 장이 파한다
-    if (isDhs(state) && !state.lastRound && state.round >= (isEndless(state) ? ENDLESS_CAP : DHS_ROUND_CAP)) {
+    if (isDhs(state) && !state.lastRound && state.round >= roundCap(state)) {
       state.lastRound = true;
       state.log.push({ seat: -1, kind: 'closing', round: state.round });
     }
@@ -405,7 +405,13 @@ function advance(state: GameState) {
 }
 
 /** 조선 대행수: 이 바퀴가 되면 마지막 바퀴 (판이 끝없이 늘어지지 않게) */
-export const DHS_ROUND_CAP = 30;
+export const DHS_ROUND_CAP = 40;
+/** 큰 판(목표 21)의 바퀴 한도 */
+export const DHS_ROUND_CAP_BIG = 50;
+/** 이 판에서 임금이 부르는(장이 파하는) 바퀴 */
+export function roundCap(state: GameState): number {
+  return isEndless(state) ? ENDLESS_CAP : state.goal >= 21 ? DHS_ROUND_CAP_BIG : DHS_ROUND_CAP;
+}
 
 /** 먼저 닿은 사람이 아직 들고 있는 찜 장수 (0이면 판을 끝낼 수 있다) */
 export function holding(state: GameState): number {
