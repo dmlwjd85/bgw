@@ -193,8 +193,8 @@ button:focus-visible {
   gap: 14px;
   padding: 30px 22px 22px;
   position: relative;
-  background: linear-gradient(180deg, rgb(22 20 28 / 0.72), rgb(14 13 17 / 0.86));
-  backdrop-filter: blur(6px);
+  /* 뒤 배경을 흐리는 효과(backdrop-filter)는 휴대폰에서 무거워서 뺐다: 대신 바탕을 더 짙게 */
+  background: linear-gradient(180deg, rgb(22 20 28 / 0.88), rgb(14 13 17 / 0.94));
   border: 1px solid var(--hair);
   box-shadow: inset 0 0 0 5px var(--lacquer), inset 0 0 0 6px rgb(201 165 92 / 0.22);
 }
@@ -1173,8 +1173,7 @@ button:focus-visible {
 .veil {
   position: fixed;
   inset: 0;
-  background: rgb(6 5 8 / 0.7);
-  backdrop-filter: blur(2px);
+  background: rgb(6 5 8 / 0.78);
   z-index: 40;
 }
 
@@ -2070,7 +2069,7 @@ button:focus-visible {
   from { opacity: 0; transform: translateY(12px); }
 }
 @keyframes ns-name {
-  from { opacity: 0; letter-spacing: 0.6em; filter: blur(6px); }
+  from { opacity: 0; letter-spacing: 0.6em; }
 }
 @keyframes ns-seal {
   from { opacity: 0; transform: rotate(-24deg) scale(3.2); }

@@ -336,7 +336,8 @@ img { max-width: 100%; }
   inset: 0;
   background: #100c0b center / cover no-repeat;
 }
-.player-bg.is-phone { filter: blur(3px) brightness(0.45); transform: scale(1.06); }
+/* 화면 전체 흐림(blur)은 휴대폰에서 무거워서 뺐다: 어둡게만 한다 */
+.player-bg.is-phone { filter: brightness(0.38); }
 .player-bg.is-lobby, .player-bg.is-dawn { filter: brightness(0.72); }
 .player-sheet {
   position: relative;
@@ -705,7 +706,7 @@ input, textarea, select {
 .board-glow i {
   position: absolute; width: 9%; aspect-ratio: 1; transform: translate(-50%, -55%); border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 200, 110, 0.85), rgba(255, 140, 60, 0.25) 45%, transparent 70%);
-  mix-blend-mode: screen; animation: candle-sway 1.6s infinite;
+  animation: candle-sway 1.6s infinite;
 }
 @keyframes candle-sway {
   0%, 100% { opacity: 0.55; transform: translate(-50%, -55%) scale(0.95); }
