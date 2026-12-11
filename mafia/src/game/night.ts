@@ -134,11 +134,14 @@ export function nightCardDetailOf(args: {
   /** 탐정: 두 번째로 고른 자리와 같은 편 여부. */
   second?: number | null;
   same?: boolean;
+  /** 탐정: 고른 두 사람의 이름(없으면 자리 번호로 적는다). */
+  names?: [string, string] | null;
 }): string {
   if (args.role === 'mafia') return '지목 완료';
   if (args.role === 'detective') {
     if (args.targetSeat == null || args.second == null) return '조사 결과 없음';
-    return `${args.targetSeat + 1}번·${args.second + 1}번 · ${args.same ? '같은 편' : '다른 편'}`;
+    const [a, b] = args.names ?? [`${args.targetSeat + 1}번`, `${args.second + 1}번`];
+    return `${a} ${args.same ? '＝' : '≠'} ${b} · ${args.same ? '같은 편' : '다른 편'}`;
   }
   if (args.role === 'doctor') return '보호 완료';
   if (args.role === 'citizen' || args.role === 'lawyer' || args.role === 'avenger') return '의심 기록 완료';
@@ -159,6 +162,7 @@ export function nightCardOf(args: {
   mafia: boolean;
   second?: number | null;
   same?: boolean;
+  names?: [string, string] | null;
 }): MorningCard {
   return {
     title: NIGHT_CARD_TITLE,

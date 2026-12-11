@@ -701,7 +701,13 @@ export class FirebaseHost implements HostHandle {
         if (!this.state || this.state.public.roomCode !== code) return;
         if (this.seenActionAt.get(uid) === stamp) return;
         this.seenActionAt.set(uid, stamp);
-        void remove(ref(this.db, `mafiaRooms/${code}/actions/${uid}`));
+        // 방금 받은 그 행동일 때만 칸을 비운다. 예전에는 무조건 지워서, 그 사이 학생이 다시 고른 것(또는 확인)이
+        // 지우기에 묻혀 방장 기기에 닿지 않았고, 학생 화면의 선택이 몇 초 뒤 예전 것으로 되돌아갔다.
+        void runTransaction(
+          ref(this.db, `mafiaRooms/${code}/actions/${uid}`),
+          (cur: { at?: number } | null) => (cur && Number(cur.at) === stamp ? null : undefined),
+          { applyLocally: false },
+        ).catch(() => undefined);
         this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
         const seat = seatIndexOfUid(this.seatUids, uid);
         if (seat < 0) return;
