@@ -1756,7 +1756,8 @@ button:focus-visible {
   height: 120vmin;
   transform: translate(-50%, -50%);
   background: radial-gradient(circle, rgb(236 211 152 / 0.42) 0%, rgb(201 165 92 / 0.16) 32%, transparent 62%);
-  animation: ns-glow 1.2s 0.25s ease-out both, ns-breathe 3.2s 1.5s ease-in-out infinite;
+  /* 휴대폰에서도 가볍게: 큰 빛은 한 번 피어오른 뒤 가만히 둔다(계속 숨 쉬지 않는다) */
+  animation: ns-glow 1.2s 0.25s ease-out both;
 }
 .ns-rays {
   position: absolute;
@@ -1768,7 +1769,8 @@ button:focus-visible {
   background: repeating-conic-gradient(from 0deg, rgb(236 211 152 / 0.07) 0deg 4deg, transparent 4deg 15deg);
   -webkit-mask-image: radial-gradient(circle, #000 10%, transparent 55%);
   mask-image: radial-gradient(circle, #000 10%, transparent 55%);
-  animation: ns-fade 1s 0.3s both, ns-spin 40s linear infinite;
+  /* 화면보다 큰 빛살을 계속 돌리면 휴대폰에서 장면 전체가 끊긴다: 돌리지 않고 은은히 깔아 둔다 */
+  animation: ns-fade 1s 0.3s both;
 }
 
 /* 초상: 옆에서 밀려 들어와 번쩍, 그다음 천천히 다가온다 */
@@ -1784,7 +1786,7 @@ button:focus-visible {
   -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to bottom, #000 72%, transparent 99%), radial-gradient(ellipse 50% 56% at 50% 42%, #000 58%, transparent 100%);
   mask-composite: intersect;
-  animation: ns-fig 0.9s 0.45s cubic-bezier(0.16, 0.9, 0.2, 1) both, ns-drift 7s 1.35s ease-out forwards;
+  animation: ns-fig 0.9s 0.45s cubic-bezier(0.16, 0.9, 0.2, 1) both;
   z-index: 1;
 }
 
@@ -1803,7 +1805,6 @@ button:focus-visible {
   height: var(--s);
   background: var(--gold-hi);
   transform: rotate(45deg);
-  box-shadow: 0 0 6px 1px rgb(236 211 152 / 0.8);
   opacity: 0;
   animation: ns-dust 3.6s calc(0.6s + var(--d)) ease-out infinite;
 }
@@ -1843,7 +1844,7 @@ button:focus-visible {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.6)) drop-shadow(0 0 18px rgb(201 165 92 / 0.45));
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.6));
   animation: ns-name 0.7s 0.85s cubic-bezier(0.2, 0.9, 0.2, 1) both;
 }
 /* 주칠 낙관: 쾅 찍힌다 */
@@ -2053,9 +2054,9 @@ button:focus-visible {
   to { rotate: 360deg; }
 }
 @keyframes ns-fig {
-  from { opacity: 0; translate: 9vw 0; scale: 1.14; filter: brightness(2.6) saturate(0.6); }
-  55% { filter: brightness(1.35); }
-  to { opacity: 1; translate: 0 0; scale: 1; filter: none; }
+  /* 큰 초상에 밝기 필터를 걸고 크기까지 바꾸면 매 프레임 다시 그린다: 옆에서 밀려 들어오기만 한다 */
+  from { opacity: 0; translate: 9vw 0; }
+  to { opacity: 1; translate: 0 0; }
 }
 @keyframes ns-drift {
   to { scale: 1.045; }

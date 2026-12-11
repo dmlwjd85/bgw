@@ -53,6 +53,7 @@ export function nobleScene(scene: Scene) {
     owner: scene.owner,
     mine: scene.mine,
   });
+  void warm(queue[queue.length - 1].img);
   if (!playing) next();
 }
 
@@ -93,12 +94,14 @@ export function courtScene(id: string, owner: string, mine: boolean, fame: numbe
     owner,
     mine,
   });
+  void warm(queue[queue.length - 1].img);
   if (!playing) next();
 }
 
 /** 여정 장면: 판을 여는 첫 장면, 신분이 오르는 장면 */
 export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice: Voice }) {
   queue.push({ ...o, verb: '여정', fame: 0, owner: '', mine: true });
+  void warm(queue[queue.length - 1].img);
   if (!playing) next();
 }
 
@@ -115,6 +118,23 @@ export function clearScenes() {
   playing = false;
 }
 
+/**
+ * 장면 그림을 미리 받아서 풀어 둔다. 그림이 준비된 뒤에 장면을 열어야, 느린 기기에서
+ * 소리와 글만 지나가고 그림은 끝날 때쯤에야 뜨는 일이 없다. 너무 오래 걸리면(1.8초) 그냥 연다.
+ */
+const warmed = new Map<string, Promise<void>>();
+export function warm(src: string): Promise<void> {
+  let job = warmed.get(src);
+  if (!job) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    job = (typeof img.decode === 'function' ? img.decode() : Promise.resolve()).catch(() => undefined);
+    warmed.set(src, job);
+  }
+  return job;
+}
+
 function next() {
   const scene = queue.shift();
   if (!scene) {
@@ -122,11 +142,14 @@ function next() {
     return;
   }
   playing = true;
-  show(scene);
+  void Promise.race([warm(scene.img), new Promise((r) => setTimeout(r, 1800))]).then(() => {
+    // 기다리는 사이 판을 나갔으면(clearScenes) 열지 않는다
+    if (playing) show(scene);
+  });
 }
 
 function dust(): string {
-  return Array.from({ length: 16 }, (_, i) => {
+  return Array.from({ length: 8 }, (_, i) => {
     const x = (i * 37) % 100;
     const d = ((i * 53) % 30) / 10;
     const s = 3 + ((i * 7) % 5);
