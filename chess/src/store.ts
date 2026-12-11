@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
 const GAME_KEY = 'bgw-chess-game-v1';
 const SETTINGS_KEY = 'bgw-chess-settings-v1';
 const MODE_KEY = 'bgw-chess-nextmode-v1';
+const AI_KEY = 'bgw-chess-ai-v1';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -79,3 +80,6 @@ export const loadNextMode = (store?: Store | null): string => {
   return typeof v === 'string' ? v : 'none';
 };
 export const saveNextMode = (id: string, store?: Store | null): void => writeJson(MODE_KEY, id, store);
+/** 지금 두는 판의 AI 상대 (사람끼리면 null) — 다듬기는 ai.ts 의 sanitizeAiSeat */
+export const loadAiSeat = (store?: Store | null): unknown => readJson(AI_KEY, store);
+export const saveAiSeat = (a: unknown, store?: Store | null): void => writeJson(AI_KEY, a, store);
