@@ -148,7 +148,9 @@ describe('대행수 손보기', () => {
     const hong = CARDS.find((c) => c.tier === 1 && c.color === 1)!.id;
     g.players[0].cards = [hong];
     expect(canLine(g, 0, 'daebi')).toContain('문전박대'); // 보부상(가게 1곳)은 줄을 못 댄다
-    g.players[0].cards = [hong, CARDS.find((c) => c.tier === 1 && c.color === 0)!.id]; // 가게 2곳 = 객주
+    g.players[0].cards = [hong, CARDS.find((c) => c.tier === 1 && c.color === 0)!.id];
+    expect(canLine(g, 0, 'daebi')).toContain('문전박대'); // 가게 2곳은 아직 보부상
+    g.players[0].cards.push(CARDS.find((c) => c.tier === 1 && c.color === 2)!.id); // 가게 3곳 = 객주
     expect(canLine(g, 0, 'daebi')).toContain('바칠');
     g.players[0].tokens = [0, 3, 0, 0, 0, 0];
     g.bank[1] -= 3;
@@ -275,7 +277,7 @@ describe('대행수(4단계) 소문 대비', () => {
 });
 
 describe('신분: 보부상 → 객주 → 거상 → 대행수 후보', () => {
-  it('가게 수로 오르고, 육의전 가게는 거상부터 들일 수 있다', () => {
+  it('가게 3곳 객주, 가게 6곳 + 측근 1명 거상, 육의전 가게는 거상부터', () => {
     const g = createGame(bots([1, 1]), 3, undefined, 0, 'daehaengsu');
     const p = g.players[0];
     const t1 = CARDS.filter((c) => c.tier === 1).map((c) => c.id);
@@ -284,8 +286,13 @@ describe('신분: 보부상 → 객주 → 거상 → 대행수 후보', () => {
     expect(rankOf(g, p)).toBe(0);
     expect(act(g, 0, { type: 'buy', card: top }).error).toContain('거상');
     p.cards = t1.slice(0, 2);
+    expect(rankOf(g, p)).toBe(0);
+    p.cards = t1.slice(0, 3);
     expect(rankOf(g, p)).toBe(1);
-    p.cards = t1.slice(0, 4);
+    p.cards = t1.slice(0, 6);
+    expect(rankOf(g, p)).toBe(1); // 가게만 여섯이어도 측근 줄이 없으면 아직 객주
+    expect(act(g, 0, { type: 'buy', card: top }).error).toContain('거상');
+    p.lines = ['a'];
     expect(rankOf(g, p)).toBe(2);
     const r = act(g, 0, { type: 'buy', card: top });
     expect(r.ok).toBe(true);

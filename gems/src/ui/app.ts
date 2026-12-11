@@ -814,6 +814,9 @@ export function boot(root: HTMLElement) {
       case 'help':
         ui.sheet = { kind: 'help' };
         return render();
+      case 'goal':
+        ui.sheet = { kind: 'goal' };
+        return render();
       case 'close':
         ui.sheet = null;
         return render();

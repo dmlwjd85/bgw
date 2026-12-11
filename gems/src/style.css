@@ -3580,3 +3580,81 @@ button.pv-row:focus-visible {
   font-size: 1.05em;
   color: var(--gold-hi);
 }
+
+/* 대행수: 목표 단추와 목표 창 */
+.icon-btn.goal-btn {
+  font-size: 18px;
+  line-height: 1;
+  padding: 0;
+}
+.mr-goal {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--gold);
+  background: rgb(217 165 33 / 0.12);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+}
+.goal-ladder {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.goal-ladder li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  opacity: 0.75;
+}
+.goal-ladder li.done {
+  opacity: 0.55;
+}
+.goal-ladder li.next {
+  opacity: 1;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px rgb(217 165 33 / 0.35) inset;
+}
+.goal-ladder .gs-name {
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--gold);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.goal-ladder .gs-need {
+  font-size: 0.9em;
+}
+.goal-ladder small {
+  font-size: 0.82em;
+  color: #ffd98a;
+}
+.goal-ladder .gs-ok {
+  color: #8fd18a;
+  font-size: 0.85em;
+}
+.goal-ladder .gs-next {
+  font-size: 0.72em;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+.goal-ladder .gs-now {
+  font-size: 0.72em;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: #2a1a00;
+}
+.gs-end b {
+  color: var(--gold);
+  margin-right: 4px;
+}

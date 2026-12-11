@@ -445,13 +445,17 @@ export function taxDue(state: GameState, seat: number): number {
 export type Rank = 0 | 1 | 2 | 3;
 export const RANK_NAMES = ['보부상', '객주', '거상', '대행수 후보'] as const;
 /** 객주·거상이 되는 가게 수 */
-export const RANK_SHOPS = [0, 2, 4] as const;
+export const RANK_SHOPS = [0, 3, 6] as const;
+/** 거상이 되려면 가게와 함께 줄을 댄 측근도 있어야 */
+export const RANK_LINES = 1;
 
-/** 지금 신분: 가게 2곳이면 객주, 4곳이면 거상, 육의전 가게 + 측근 2명이면 대행수 후보 */
+/** 지금 신분: 가게 3곳이면 객주, 가게 6곳 + 측근 1명이면 거상, 거기에 육의전 가게 + 측근 2명이면 대행수 후보 */
 export function rankOf(_state: GameState, p: Player): Rank {
   const shops = p.cards.length;
-  if (shops >= RANK_SHOPS[2] && (p.lines?.length ?? 0) >= BALANCE_LINES && topShops(p) >= 1) return 3;
-  if (shops >= RANK_SHOPS[2]) return 2;
+  const lines = p.lines?.length ?? 0;
+  const geosang = shops >= RANK_SHOPS[2] && lines >= RANK_LINES;
+  if (geosang && lines >= BALANCE_LINES && topShops(p) >= 1) return 3;
+  if (geosang) return 2;
   if (shops >= RANK_SHOPS[1]) return 1;
   return 0;
 }
@@ -468,7 +472,12 @@ export function rankNext(state: GameState, p: Player): string {
   const r = rankOf(state, p);
   const shops = p.cards.length;
   if (r === 0) return `가게 ${RANK_SHOPS[1] - shops}곳 더 들이면 객주 (측근 줄대기가 열려요)`;
-  if (r === 1) return `가게 ${RANK_SHOPS[2] - shops}곳 더 들이면 거상 (육의전 가게가 열려요)`;
+  if (r === 1) {
+    const need: string[] = [];
+    if (shops < RANK_SHOPS[2]) need.push(`가게 ${RANK_SHOPS[2] - shops}곳`);
+    if ((p.lines?.length ?? 0) < RANK_LINES) need.push(`측근 ${RANK_LINES}명`);
+    return `${need.join(' · ')} 더 갖추면 거상 (육의전 가게가 열려요)`;
+  }
   if (r === 2) {
     const need: string[] = [];
     if (topShops(p) < 1) need.push('육의전 가게 1곳');
@@ -547,7 +556,7 @@ export const START_VOW = '가진 건 봇짐 하나. 언젠가 육의전 대행�
 /** 신분이 오를 때 (1 객주 · 2 거상 · 3 대행수 후보) */
 export const RANK_LORE: Record<number, { seal: string; title: string; line: string; opens: string }> = {
   1: { seal: '客', title: '장터에 내 가게를 낸 상인', line: '좌판을 걷고 가게 문을 열었다. 이제 궐 안 사람들도 내 이름을 듣기 시작한다.', opens: '측근 줄대기가 열렸어요' },
-  2: { seal: '巨', title: '팔도에 이름난 큰 상인', line: '기와 올린 점포가 넷. 육의전 어른들이 나를 눈여겨보기 시작했다.', opens: '육의전 가게를 들일 수 있어요' },
+  2: { seal: '巨', title: '팔도에 이름난 큰 상인', line: '기와 올린 점포가 여섯, 궐에도 줄이 닿았다. 육의전 어른들이 나를 눈여겨보기 시작했다.', opens: '육의전 가게를 들일 수 있어요' },
   3: { seal: '行', title: '육의전이 주목하는 이름', line: '육의전에 현판을 걸고, 궐에 줄도 닿았다. 이제 남은 건 이름값뿐이다.', opens: '명성을 채우면 육의전 추천!' },
 };
 

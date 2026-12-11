@@ -20,6 +20,7 @@ import {
   cardHits,
   rankOf,
   rankNext,
+  RANK_LINES,
   canCourt,
   RANK_NAMES,
   RANK_SHOPS,
@@ -40,7 +41,7 @@ import {
   taxLimit,
   type SpecialKind,
 } from '../game/daehaengsu';
-import { points } from '../game/engine';
+import { DHS_ROUND_CAP, points } from '../game/engine';
 import { readRecords } from '../records';
 import { GOLD, type Color, type GameState, type Gem, type Player } from '../game/types';
 import { THEME, gemName } from '../theme';
@@ -305,7 +306,7 @@ export function dhsHelp(goal: number): string {
     : `<li>끝까지 가기: 육의전 추천 없이, ${ENDLESS_CAP}바퀴째가 되거나 측근 자리가 모두 차거나(2명이면 측근마다 2자리) 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝. 명성이 가장 높은 사람이 대행수, 같으면 남은 물산이 많은 사람.</li>`;
   return `<p class="sheet-title">조선 대행수 · 어떻게 해요?</p>
     <ol class="help">
-      <li><b>보부상 → 객주 → 거상 → 대행수 후보 → 대행수.</b> 봇짐 하나로 시작해요. 가게 2곳을 들이면 객주(측근 줄대기가 열림), 4곳이면 거상(육의전 가게가 열림), 육의전 가게 1곳 + 측근 2명이면 대행수 후보.</li>
+      <li><b>보부상 → 객주 → 거상 → 대행수 후보 → 대행수.</b> 봇짐 하나로 시작해요. 가게 3곳을 들이면 객주(측근 줄대기가 열림), 6곳 + 측근 1명이면 거상(육의전 가게가 열림), 육의전 가게 1곳 + 측근 2명이면 대행수 후보.</li>
       <li>내 차례엔 하나: <b>물산 받기</b> · <b>가게 들이기</b> · <b>계약</b> · <b>팔기</b> · <b>줄대기</b></li>
       <li>물산은 서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때). 객주 현판이 있으면 1개 더.</li>
       <li>내 지방 특산물은 늘 1개 할인.</li>
@@ -330,17 +331,50 @@ export const sellableGems = (p: Player): Gem[] => ([0, 1, 2, 3, 4] as Gem[]).fil
 /** 신분 꼬리표 (이름 옆) */
 export function rankBadge(state: GameState, p: Player): string {
   const r = rankOf(state, p);
-  return `<i class="rk rk${r}"${tip(`신분: ${RANK_NAMES[r]}\n보부상 → 객주(가게 ${RANK_SHOPS[1]}곳) → 거상(가게 ${RANK_SHOPS[2]}곳) → 대행수 후보(육의전 가게 + 측근 2명)\n${rankNext(state, p)}`)}>${RANK_NAMES[r]}</i>`;
+  return `<i class="rk rk${r}"${tip(`신분: ${RANK_NAMES[r]}\n보부상 → 객주(가게 ${RANK_SHOPS[1]}곳) → 거상(가게 ${RANK_SHOPS[2]}곳 + 측근 ${RANK_LINES}명) → 대행수 후보(육의전 가게 + 측근 2명)\n${rankNext(state, p)}`)}>${RANK_NAMES[r]}</i>`;
 }
 
 const BASE_URL = import.meta.env.BASE_URL ?? '/';
 export const rankArt = (r: number) => `${BASE_URL}art/dhs-rank-${r}.webp`;
 
+/** 목표 창: 이 판에서 무엇을 하면 이기는지, 신분 사다리와 내 진행 */
+export function goalSheet(state: GameState, me: number | null): string {
+  const p = me !== null ? state.players[me] : null;
+  const r = p ? rankOf(state, p) : -1;
+  const shops = p?.cards.length ?? 0;
+  const lines = p?.lines?.length ?? 0;
+  const tops = p ? topShops(p) : 0;
+  const endless = !state.goal;
+  const cap = endless ? ENDLESS_CAP : DHS_ROUND_CAP;
+  const mark = (i: number) => (r < 0 ? '' : r >= i ? '<b class="gs-ok">✓</b>' : r === i - 1 ? '<b class="gs-next">다음 목표</b>' : '');
+  const prog = (t: string) => (p ? `<small>${t}</small>` : '');
+  const steps = [
+    { name: RANK_NAMES[1], need: `가게 ${RANK_SHOPS[1]}곳`, opens: '측근 줄대기가 열려요', now: `가게 ${Math.min(shops, RANK_SHOPS[1])}/${RANK_SHOPS[1]}` },
+    { name: RANK_NAMES[2], need: `가게 ${RANK_SHOPS[2]}곳 + 측근 ${RANK_LINES}명`, opens: '육의전(맨 윗줄) 가게가 열려요', now: `가게 ${Math.min(shops, RANK_SHOPS[2])}/${RANK_SHOPS[2]} · 측근 ${Math.min(lines, RANK_LINES)}/${RANK_LINES}` },
+    { name: RANK_NAMES[3], need: `육의전 가게 1곳 + 측근 ${BALANCE_LINES}명`, opens: endless ? '마지막까지 명성을 쌓아요' : '명성을 채우면 육의전 추천을 받을 수 있어요', now: `육의전 ${Math.min(tops, 1)}/1 · 측근 ${Math.min(lines, BALANCE_LINES)}/${BALANCE_LINES}` },
+  ];
+  const ladder = steps
+    .map((s, k) => `<li class="${r >= k + 1 ? 'done' : r === k ? 'next' : ''}"><span class="gs-name">${s.name}${mark(k + 1)}</span><span class="gs-need">${s.need} → ${s.opens}</span>${r >= k + 1 ? '' : prog(s.now)}</li>`)
+    .join('');
+  const fame = p ? points(p) : 0;
+  const last = endless
+    ? `<li class="${state.phase === 'over' && me !== null && state.winners.includes(me) ? 'done' : 'next'}"><span class="gs-name">대행수</span><span class="gs-need">장이 파할 때 명성이 가장 높은 사람</span>${prog(`내 명성 ${fame}점`)}</li>`
+    : `<li class="${r >= 3 ? 'next' : ''}"><span class="gs-name">대행수</span><span class="gs-need">대행수 후보가 명성 ${state.goal}점을 채우면 육의전 추천 → 그 바퀴까지 하고, 명성이 가장 높은 후보가 대행수</span>${prog(`내 명성 ${Math.min(fame, state.goal)}/${state.goal}점`)}</li>`;
+  const ends = endless
+    ? `측근 자리가 모두 차거나, 가게 한 단계가 바닥나거나, ${cap}바퀴째가 되면 그 바퀴까지 하고 끝나요.`
+    : `누가 육의전 추천을 받거나, 아무도 못 받고 ${cap}바퀴째가 되면 그 바퀴까지 하고 끝나요.`;
+  return `<p class="sheet-title">이 판의 목표 · 육의전 대행수</p>
+    <p class="sheet-sub">봇짐 하나 멘 보부상에서 시작해 신분을 올리고, 명성(점수)을 쌓아 육의전 대행수가 되면 이겨요. 명성은 가게 카드 점수와 측근 줄대기로 얻어요.</p>
+    <ol class="goal-ladder"><li class="${r >= 0 ? 'done' : ''}"><span class="gs-name">${RANK_NAMES[0]}${r === 0 ? '<b class="gs-now">지금 여기</b>' : r > 0 ? '<b class="gs-ok">✓</b>' : ''}</span><span class="gs-need">봇짐 하나로 시작</span></li>${ladder}${last}</ol>
+    <p class="sheet-sub gs-end"><b>판 길이 · ${endless ? '끝까지' : `${state.goal}점`}</b> ${ends} 지금 ${state.round}바퀴째.</p>
+    <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
+}
+
 /** 내 칸 맨 위: 지금 신분 그림 · 이름 · 다음 신분까지 */
 export function rankPanel(state: GameState, p: Player): string {
   const r = rankOf(state, p);
   const steps = RANK_NAMES.map((n, i) => `<i class="${i < r ? 'done' : i === r ? 'now' : ''}">${n}</i>`).join('<s>›</s>');
-  return `<div class="me-rank rk${r}"><span class="mr-art" style="--art:url('${rankArt(r)}')"></span><span class="mr-txt"><b>${RANK_NAMES[r]}</b><span class="mr-steps">${steps}<s>›</s><i>대행수</i></span><em>${esc(rankNext(state, p))}</em></span></div>`;
+  return `<div class="me-rank rk${r}"><span class="mr-art" style="--art:url('${rankArt(r)}')"></span><span class="mr-txt"><b>${RANK_NAMES[r]}</b><span class="mr-steps">${steps}<s>›</s><i>대행수</i></span><em>${esc(rankNext(state, p))}</em><button class="mr-goal" data-act="goal">🎯 목표 보기</button></span></div>`;
 }
 
 /** 판이 끝난 뒤: 내가 걸어온 길 (바퀴 순서대로) */
