@@ -107,11 +107,57 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const actual = field === 'vote' ? self?.vote : field === 'pick' ? self?.pick : self?.suspect;
     return (actual ?? null) !== optimistic.target && Date.now() - optimistic.at < 6000;
   }
+  function sendConfirm() {
+    if (!self) return;
+    confirmSentAt = Date.now();
+    player.submit({ type: 'night', seat: self.seat, target: NIGHT_CONFIRM_TARGET });
+  }
+  /**
+   * 밤 고르기·확인이 방장 기기에 닿지 않은 채 2초가 지나면 다시 보낸다(최대 2번).
+   * 예전에는 보낸 것이 묻히면 6초 뒤 화면의 선택이 예전 것으로 되돌아갔다.
+   */
+  const RESEND_MS = 2000;
+  const resendTimer = setInterval(() => {
+    if (!pub || !self || pub.phase !== 'night' || self.ack != null || !self.alive) return;
+    const now = Date.now();
+    if (optimistic && optimistic.field === 'pick' && optimistic.key === phaseKey() && optimistic.target != null && (self.pick ?? null) !== optimistic.target) {
+      if (resent < 2 && now - optimistic.at >= RESEND_MS * (resent + 1)) {
+        resent += 1;
+        player.submit({ type: 'night', seat: self.seat, target: optimistic.target });
+      }
+      return;
+    }
+    if (confirmAfterPick != null && (self.pick ?? null) !== confirmAfterPick) {
+      // 고르기가 끝내 닿지 않았다: 확인을 접고 단추를 풀어 다시 고르게 한다(예전 선택을 확정하지 않는다).
+      confirmAfterPick = null;
+      busy = false;
+      draw();
+      return;
+    }
+    if (confirmSentAt && now - confirmSentAt >= RESEND_MS) {
+      if (resent < 2) {
+        resent += 1;
+        sendConfirm();
+      } else {
+        // 두 번 다시 보내도 답이 없으면 단추를 풀어 직접 다시 누를 수 있게 한다.
+        confirmSentAt = 0;
+        busy = false;
+        draw();
+      }
+    }
+  }, 500);
+
   /** 기록창: 진행 해설·지난밤 일·내 조사 결과·AI 대화를 시간 순서로 모은다. */
   type FeedRow = { at: number; kind: 'sys' | 'me'; text: string };
   const feed: FeedRow[] = [];
   let lastFeedKey = '';
   let lastInvestigation = '';
+  let lastPair = '';
+  /** 고르자마자 확인을 누른 경우: 방장 기기가 내 고르기를 받은 뒤에 확인을 보낸다(순서가 뒤바뀌거나 묻히지 않게). */
+  let confirmAfterPick: number | null = null;
+  /** 방장 기기에 닿지 않은 밤 고르기·확인을 다시 보낸 횟수. */
+  let resent = 0;
+  let confirmSentAt = 0;
   let logHidden = (() => {
     try {
       return localStorage.getItem('mafia-log-hidden') === '1';
@@ -827,7 +873,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'night-confirm' && self) {
       busy = true;
-      player.submit({ type: 'night', seat: self.seat, target: NIGHT_CONFIRM_TARGET });
+      resent = 0;
+      // 방금 고른 사람이 아직 방장 기기에 닿지 않았으면, 닿은 뒤에 확인을 보낸다(예전 선택이 확정되는 일을 막는다).
+      if (inFlight('pick') && optimistic?.target != null) confirmAfterPick = optimistic.target;
+      else sendConfirm();
       draw();
       return;
     }
@@ -856,6 +905,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           ? { type: 'vote', seat: self.seat, target: Number(target.dataset.target) }
           : { type: 'night', seat: self.seat, target: Number(target.dataset.target) };
       if (kind === 'vote') optimistic = { key: phaseKey(), field: 'vote', target: action.target, at: Date.now() };
+      else if (pub?.phase === 'night' && self.role !== 'detective' && self.ack == null) {
+        optimistic = { key: phaseKey(), field: 'pick', target: action.target, at: Date.now() };
+        resent = 0;
+      }
       player.submit(action);
       tapFeedback();
       draw();
@@ -1040,6 +1093,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       lastInvestigation = foundKey;
       feed.push({ at: Date.now(), kind: 'me', text: `🔍 내 조사: ${found.name} 님은 ${found.mafia ? '마피아입니다!' : '마피아가 아닙니다.'}` });
     }
+    const pair = self?.pairCheck;
+    const pairKey = pair ? `${pair.day}:${pair.a}:${pair.b}` : '';
+    if (pair && pairKey !== lastPair) {
+      lastPair = pairKey;
+      feed.push({ at: Date.now(), kind: 'me', text: `🔎 내 조사: ${pair.aName} 님과 ${pair.bName} 님은 ${pair.same ? '같은 편입니다.' : '다른 편입니다. 둘 중 한 명은 마피아!'}` });
+    }
     const voters = self?.votedBy;
     const votersKey = voters ? `${voters.day}:${voters.names.join(',')}` : '';
     if (voters && votersKey !== lastVoters) {
@@ -1053,6 +1112,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       pushNotice({ key: `boss:${pub.day}:${self.directive.text}`, kind: 'boss' });
     }
     busy = false;
+    if (!self || self.ack != null || pub?.phase !== 'night') {
+      confirmAfterPick = null;
+      confirmSentAt = 0;
+    } else if (confirmAfterPick != null && self.pick === confirmAfterPick) {
+      // 내 고르기가 방장 기기에 닿았다: 이제 확인을 보낸다.
+      confirmAfterPick = null;
+      sendConfirm();
+      busy = true;
+    } else if (confirmAfterPick != null || confirmSentAt) busy = true;
     if (wasJoined && self && !self.joined) {
       forgetSeat();
       nameUi = emptyNameUi();
@@ -1066,6 +1134,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     nameUi = onNameNotice(nameUi, message, publicName);
     notice = nameUi.notice || message;
     busy = false;
+    confirmAfterPick = null;
+    confirmSentAt = 0;
     draw();
   });
   const onEsc = (event: KeyboardEvent) => {
@@ -1100,6 +1170,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   return () => {
     window.clearInterval(clock);
+    clearInterval(resendTimer);
     offVersion();
     offConnection();
     window.removeEventListener('online', onOnline);
@@ -1159,6 +1230,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (self.ack != null) return;
       // 탐정은 두 사람을 고르므로 미리 보여 주기를 쓰지 않는다(방장 기기의 답을 그대로 그린다).
       if (self.role !== 'detective') optimistic = { key: phaseKey(), field: 'pick', target: seat, at: Date.now() };
+      resent = 0;
+      confirmAfterPick = null;
       player.submit({ type: 'night', seat: self.seat, target: seat });
       tapFeedback();
       draw();
@@ -1712,14 +1785,23 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
           : role === 'doctor'
             ? '마피아가 노릴 것 같은 사람을 지키세요. 어젯밤 지킨 사람은 또 못 지켜요.'
             : role === 'detective'
-              ? '두 사람을 차례로 누르세요. 확인을 누르면 둘이 같은 편인지만 알려 줘요.'
+              ? '두 사람을 차례로 누르고 조사를 누르면, 둘이 같은 편인지 바로 알려 줘요.'
               : '맞히면 추리왕 점수! 끝까지 고개를 들지 마세요.';
     const order = role === 'mafia' ? bossLetter(false) : '';
+    const check = detective && done ? self.pairCheck ?? null : null;
+    const verdict = check
+      ? `<section class="morning-card pair-result ${check.same ? 'is-same' : 'is-diff'}" data-night-card data-pair-result>
+          <h2 class="ask">🔎 조사 결과</h2>
+          <p class="pair-line"><b>${esc(check.aName)}</b><i aria-hidden="true">${check.same ? '＝' : '≠'}</i><b>${esc(check.bName)}</b></p>
+          <p class="pair-verdict">${check.same ? '같은 편' : '다른 편'}</p>
+          <p class="morning-kicker">${check.same ? '둘 다 시민이거나, 둘 다 마피아예요.' : '둘 중 한 명은 마피아예요.'}</p>
+        </section>`
+      : '';
     const bottom = done
-      ? `${self.nightCard ? phaseCard(self.nightCard, 'night') : ''}
+      ? `${verdict || (self.nightCard ? phaseCard(self.nightCard, 'night') : '')}
          <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>고개를 들지 마세요. 누군가와 눈이 마주치면 의심 받을 수 있습니다….</p>`
       : detective
-        ? `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || pick2 == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '두 사람을 고르세요' : pick2 == null ? '한 사람 더 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · ${esc(pub.seats[pick2]?.name ?? '')} 대조`}</button>`
+        ? `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || pick2 == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '두 사람을 고르세요' : pick2 == null ? '한 사람 더 고르세요' : `🔎 ${esc(pub.seats[pick]?.name ?? '')} · ${esc(pub.seats[pick2]?.name ?? '')} 조사하기`}</button>`
         : `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '한 명을 고르세요' : `${esc(pub.seats[pick]?.name ?? '')} · 확인`}</button>`;
     return `<div id="pop-night-${pub.day}" class="night-veil ${pub.nightHush ? 'is-hush' : ''}" ${art} data-night-modal role="dialog" aria-modal="true">
       ${nightReelHtml()}

@@ -71,8 +71,18 @@ describe('탐정', () => {
     state = act(state, det, town[0]);
     expect(buildPrivate(state, det).pick).toBe(god);
     expect(buildPrivate(state, det).pick2).toBe(town[0]);
+    // 조사를 누르기 전에는 결과가 없다.
+    expect(buildPrivate(state, det).pairCheck).toBeNull();
     state = act(state, det, NIGHT_CONFIRM_TARGET);
     expect(buildPrivate(state, det).nightCard?.detail).toMatch(/다른 편/);
+    // 조사를 누른 그 자리에서(밤이 끝나기 전에) 결과와 수첩 기록을 받는다.
+    expect(state.public.phase).toBe('night');
+    const now = buildPrivate(state, det);
+    expect(now.pairCheck?.same).toBe(false);
+    expect([now.pairCheck?.a, now.pairCheck?.b].sort()).toEqual([god, town[0]].sort());
+    expect(now.pairChecks).toHaveLength(1);
+    // 다른 사람은 탐정의 결과를 보지 못한다.
+    expect(buildPrivate(state, town[1]).pairCheck ?? null).toBeNull();
     state = skipPhase(state, NOW, zero);
     const check = buildPrivate(state, det).pairCheck;
     expect(check?.same).toBe(false);
@@ -251,9 +261,16 @@ describe('마지막 밤 카운트다운 · 저택 이벤트', () => {
   it('폭풍·만찬', () => {
     let state = begin(8, { mafia: 2, police: 0, doctor: 0 }, 'day');
     expect(state.public.event).toBeNull();
-    // 둘째 날 이벤트를 차례로 시험한다.
+    // 둘째 날은 반드시 정전이라, 셋째 날 이벤트를 차례로 시험한다.
     const atDay2 = (kind: 'blackout' | 'storm' | 'feast') => {
       let s = structuredClone(state);
+      s = skipPhase(s, NOW, zero); // 투표
+      s = skipPhase(s, NOW, zero); // 표 없음 → 밤
+      expect(s.public.phase).toBe('night');
+      s = skipPhase(s, NOW, zero); // 둘째 날(정전)
+      expect(s.public.event?.kind).toBe('blackout');
+      s.public.blackout = null;
+      s.secret.blackout = null;
       s = skipPhase(s, NOW, zero); // 투표
       s = skipPhase(s, NOW, zero); // 표 없음 → 밤
       expect(s.public.phase).toBe('night');
@@ -270,6 +287,31 @@ describe('마지막 밤 카운트다운 · 저택 이벤트', () => {
     const human = feast.public.seats.findIndex((s) => s.alive);
     const voting = skipPhase(feast, NOW, zero);
     expect(voting.public.trust?.[human]).toBe(TRUST_START - FEAST_SILENT_PENALTY);
+  });
+});
+
+describe('둘째 날은 반드시 정전', () => {
+  it('판이 달라도(flavor) 둘째 날 낮에는 정전이 예고되고, 셋째 날부터는 섞여 나온다', () => {
+    let base = begin(8, { mafia: 2, police: 0, doctor: 0 }, 'day');
+    base = skipPhase(base, NOW, zero);
+    base = skipPhase(base, NOW, zero);
+    expect(base.public.phase).toBe('night');
+    const kinds3 = new Set<string>();
+    for (let f = 0; f < 200; f++) {
+      base.secret.flavor = f;
+      let day2 = skipPhase(structuredClone(base), NOW, zero);
+      expect(day2.public.day).toBe(2);
+      expect(day2.public.event?.kind).toBe('blackout');
+      expect(day2.secret.blackout?.at).toBeGreaterThan(NOW);
+      day2.public.blackout = null;
+      day2.secret.blackout = null;
+      day2 = skipPhase(day2, NOW, zero);
+      day2 = skipPhase(day2, NOW, zero);
+      const day3 = skipPhase(day2, NOW, zero);
+      expect(day3.public.day).toBe(3);
+      kinds3.add(day3.public.event?.kind ?? 'none');
+    }
+    expect(kinds3.size).toBeGreaterThan(1);
   });
 });
 

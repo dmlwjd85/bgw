@@ -880,6 +880,8 @@ function applyNight(state: GameState, seat: number, target: number, now: number)
     if (role === 'detective' && state.secret.pick2?.[seat] == null) return { state, error: '두 사람을 고르세요.' };
     const next = clone(state);
     next.secret.acks[seat] = now;
+    // 탐정은 조사를 누른 그 자리에서 결과를 받는다(수첩에도 바로 적힌다).
+    if (role === 'detective') recordPairCheck(next, seat, livingSetOf(next));
     refreshNightCast(next);
     return { state: next };
   }
@@ -1110,18 +1112,9 @@ function resolveNight(state: GameState, rng: () => number) {
   state.secret.resolvedTarget = chosen;
   const saved = doctorSavedTarget(state.secret.picks, doctorSeats, state.secret.doctorLast, chosen, alive);
   const found = policeInvestigations(state.secret.picks, policeSeats, state.secret.roles, alive, state.public.day, state.secret.godfather ?? null);
-  // 탐정: 두 사람이 같은 편인지. 대부도 진짜 편으로 나온다.
+  // 탐정: 두 사람이 같은 편인지. 조사를 누른 순간 이미 적혔고, 누르지 않고 밤이 끝난 탐정은 여기서 적는다.
   for (const seat of living(state)) {
-    if (state.secret.roles[seat] !== 'detective') continue;
-    const a = state.secret.picks[seat];
-    const b = state.secret.pick2?.[seat];
-    if (a == null || b == null || a === b || !alive.has(a) || !alive.has(b) || a === seat || b === seat) continue;
-    const checks = (state.secret.pairChecks ??= []);
-    const row = { seat, a, b, same: sameTeam(state.secret.roles, a, b), day: state.public.day };
-    const index = checks.findIndex((item) => item.seat === seat && item.day === row.day);
-    if (index >= 0) checks[index] = row;
-    else checks.push(row);
-    upsertLog(state, { day: state.public.day, actor: seat, role: 'detective', action: '대조', target: a, note: `${seatName(state, b)} 님과 ${row.same ? '같은 편' : '다른 편'}` });
+    if (state.secret.roles[seat] === 'detective') recordPairCheck(state, seat, alive);
   }
   for (const row of found) {
     const index = state.secret.investigations.findIndex((item) => item.seat === row.seat && item.day === row.day);
@@ -1157,6 +1150,19 @@ function resolveNight(state: GameState, rng: () => number) {
   state.public.outcome = state.public.morningText;
   state.secret.pendingWin = evaluateWinner(state);
   refreshRoster(state);
+}
+
+/** 탐정 조사 한 건을 적는다: 고른 두 사람이 같은 편인지. 대부도 진짜 편으로 나온다. 같은 밤에 다시 부르면 덮어쓴다. */
+function recordPairCheck(state: GameState, seat: number, alive: ReadonlySet<number>) {
+  const a = state.secret.picks[seat];
+  const b = state.secret.pick2?.[seat];
+  if (a == null || b == null || a === b || !alive.has(a) || !alive.has(b) || a === seat || b === seat) return;
+  const checks = (state.secret.pairChecks ??= []);
+  const row = { seat, a, b, same: sameTeam(state.secret.roles, a, b), day: state.public.day };
+  const index = checks.findIndex((item) => item.seat === seat && item.day === row.day);
+  if (index >= 0) checks[index] = row;
+  else checks.push(row);
+  upsertLog(state, { day: state.public.day, actor: seat, role: 'detective', action: '대조', target: a, note: `${seatName(state, b)} 님과 ${row.same ? '같은 편' : '다른 편'}` });
 }
 
 function writeNightLogs(state: GameState, alive: ReadonlySet<number>) {
@@ -1252,6 +1258,8 @@ export const MANSION_EVENTS: Record<MansionEvent['kind'], MansionEvent> = {
 function pickEvent(state: GameState): MansionEvent | null {
   const day = state.public.day;
   if (day < 2) return null;
+  // 첫 이벤트(둘째 날)는 반드시 정전. 그 뒤로는 아래 확률대로.
+  if (day === 2) return { ...MANSION_EVENTS.blackout };
   const seed = ((state.secret.flavor ?? 0) + day * 2654435761) >>> 0;
   const roll = ((seed ^ (seed >>> 13)) * 1103515245 + 12345) >>> 0;
   const r = (roll % 1000) / 1000;
@@ -2128,6 +2136,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
           // 대부는 경찰 조사에 시민으로 나온다.
           mafia: nightPick != null ? state.secret.roles[nightPick] === 'mafia' && state.secret.godfather !== nightPick : false,
           second: nightPick2,
+          names: nightPick != null && nightPick2 != null ? [seatName(state, nightPick), seatName(state, nightPick2)] : null,
           same: nightPick != null && nightPick2 != null ? sameTeam(state.secret.roles, nightPick, nightPick2) : false,
         })
       : null;
@@ -2138,7 +2147,13 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
           .filter((row) => row.seat === seat)
           .map((row) => ({ a: row.a, b: row.b, aName: seatName(state, row.a), bName: seatName(state, row.b), same: row.same, day: row.day }))
       : [];
-  const pairCheck = state.public.phase !== 'night' ? pairChecks.at(-1) ?? null : null;
+  // 밤에는 이번 밤 조사를 마친(조사를 누른) 뒤에만 가장 최근 결과를 보여 준다.
+  const pairCheck =
+    state.public.phase !== 'night'
+      ? pairChecks.at(-1) ?? null
+      : state.secret.acks[seat] != null
+        ? pairChecks.find((row) => row.day === state.public.day) ?? null
+        : null;
   const revenge = state.secret.revenge;
   const revengeAsk = !!revenge && revenge.seat === seat && revenge.target == null && !!state.public.revenge;
   const sb = state.secret.blackout;
