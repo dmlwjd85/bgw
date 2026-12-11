@@ -161,7 +161,7 @@ export function eventFor(state: GameState, p: Player, kind: RumorKind): Color | 
   return c !== null && !isImmune(state, p) ? c : null;
 }
 
-/** 장날 카드가 터질 확률 (남은 카드가 있을 때, 바퀴마다). 조용한 바퀴가 연달아 QUIET_MAX번이면 꼭 터진다 */
+/** (예전 판) 장날 카드가 터질 확률 (남은 카드가 있을 때, 바퀴마다). 조용한 바퀴가 연달아 QUIET_MAX번이면 꼭 터진다 */
 export const EVENT_CHANCE = 0.7;
 export const QUIET_MAX = 1;
 
@@ -173,9 +173,37 @@ function roundRoll(state: GameState, round = state.round): number {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
-/** 이 바퀴에 장날 카드가 터지는가 (판마다 같은 결과라 한 바퀴 앞을 미리 알 수 있다) */
+/** 장날이 서는 첫 바퀴와 마지막 바퀴: 판이 보통 20~27바퀴라, 막판 결판 무렵(18바퀴~)엔 장날을 다 치른 뒤가 되게 */
+export const EVENT_FIRST = 3;
+export const EVENT_LAST = 17;
+
+/**
+ * 장날 카드 수만큼 장이 서는 바퀴를 판 전체에 고르게 정한다 (EVENT_FIRST~EVENT_LAST).
+ * 간격은 고르되 판마다 ±1바퀴 흔들어 늘 같은 바퀴는 아니게. 이웃한 장날은 2바퀴 이상 떨어진다.
+ */
+export function planEvents(state: GameState) {
+  const n = state.rumorDeck?.length ?? 0;
+  if (!n) {
+    state.eventRounds = [];
+    return;
+  }
+  const step = n > 1 ? (EVENT_LAST - EVENT_FIRST) / (n - 1) : 0;
+  const out: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const base = Math.round(EVENT_FIRST + i * step);
+    const jit = i === 0 || i === n - 1 ? 0 : Math.floor(roundRoll(state, 1000 + i) * 3) - 1;
+    const prev = out.length ? out[out.length - 1] : EVENT_FIRST - 2;
+    out.push(Math.max(prev + 2, base + jit));
+  }
+  state.eventRounds = out;
+}
+
+/** 이 바퀴에 장날 카드가 터지는가 (미리 정해 둔 바퀴라 한 바퀴 앞을 미리 알 수 있다) */
 function firesAt(state: GameState, round: number, quiet: number, left: number): boolean {
-  return round > 1 && left > 0 && (quiet >= QUIET_MAX || roundRoll(state, round) < EVENT_CHANCE);
+  if (left <= 0) return false;
+  if (state.eventRounds) return state.eventRounds.includes(round);
+  // 예전 판(장날 바퀴를 안 정해 둔 판): 바퀴마다 확률로
+  return round > 1 && (quiet >= QUIET_MAX || roundRoll(state, round) < EVENT_CHANCE);
 }
 
 /** 바퀴가 시작될 때: 지난 장날은 끝나고, 남은 카드 중 하나가 무작위로 터질 수 있다. 다음 바퀴 소문도 정한다 */

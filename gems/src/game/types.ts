@@ -113,8 +113,10 @@ export interface GameState {
   /** 이번 바퀴 장날 */
   event?: string | null;
   rumorDeck?: string[];
-  /** 장날 카드 없이 지나간 바퀴 수 (연달아 조용하지 않게) */
+  /** 장날 카드 없이 지나간 바퀴 수 (연달아 조용하지 않게, 예전 판용) */
   quiet?: number;
+  /** 장날이 서는 바퀴들 (판 전체에 고르게 미리 정함) */
+  eventRounds?: number[];
   /** 펼친 측근과 자리(먼저 온 순서대로 자리 번호) */
   courts?: { id: string; slots: number[] }[];
 }

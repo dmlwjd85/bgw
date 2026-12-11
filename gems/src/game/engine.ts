@@ -15,6 +15,7 @@ import {
   ENDLESS_CAP,
   balanced,
   rumorDeckFor,
+  planEvents,
   startRound,
   taxDue,
 } from './daehaengsu';
@@ -156,7 +157,10 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
     state.variant = 'daehaengsu';
     state.prices = [0, 0, 0, 0, 0];
     // 도가 정해져 있으면 바로 장날 카드를 만든다 (예전 판과 같은 순서로 섞이게 여기서)
-    if (!pickProv) state.rumorDeck = shuffle(rumorDeckFor(provs.slice(0, seats.length), rand), rand);
+    if (!pickProv) {
+      state.rumorDeck = shuffle(rumorDeckFor(provs.slice(0, seats.length), rand), rand);
+      planEvents(state);
+    }
     state.rumor = null;
     state.event = null;
     state.courts = shuffle(COURTS.map((c) => c.id), rand)
@@ -175,6 +179,7 @@ function dealRumors(state: GameState) {
   const rand = rng((state.seed ^ 0x5bd1e995) >>> 0);
   const provs = state.players.map((p) => p.prov).filter((c): c is Color => c !== undefined);
   state.rumorDeck = shuffle(rumorDeckFor(provs, rand), rand);
+  planEvents(state);
 }
 
 /** 아직 아무도 고르지 않은 도 */

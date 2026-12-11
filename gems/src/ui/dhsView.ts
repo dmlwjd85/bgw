@@ -133,7 +133,10 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
     const mine = p && hit !== null ? `<i class="${boon ? 'good' : hit ? 'hurt' : 'safe'}">${boon ? '모두 받아요' : hit ? '나도 걸려요' : '나는 면역'}</i>` : '';
     body += `<div class="jd soon ${boon ? 'boon' : 'hit'}"><small>소문 · 다음 바퀴 장날</small><b>${esc(rumorName(rm))}</b><em>${esc(rumorText(rm).replace(/^이번 바퀴/, '다음 바퀴'))}</em>${mine}</div>`;
   } else if (left > 0) {
-    body += `<div class="jd soon calm"><small>소문 · 다음 바퀴</small><b>조용할 듯해요</b></div>`;
+    // 장날이 서는 바퀴는 미리 정해져 있어 다음 장날까지 몇 바퀴 남았는지 알려 준다 (카드 이름은 한 바퀴 전 소문으로)
+    const nextAt = state.eventRounds?.find((r) => r > state.round + 1);
+    const when = nextAt ? `다음 장날은 ${nextAt}바퀴째` : '';
+    body += `<div class="jd soon calm"><small>소문 · 다음 바퀴</small><b>조용할 듯해요</b>${when ? `<em>${when}</em>` : ''}</div>`;
   }
   const why = ev
     ? (() => {
@@ -142,7 +145,7 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
         const who = isBoon(r.kind) ? '좋은 일이라 모두가 받아요.' : prov !== null ? `${provinceOf(prov).name} 상인과 상선에게 줄을 댄 사람은 면역이라 안 걸려요.` : '';
         return `${rumorName(ev)}\n${rumorText(ev)}.\n${who}\n이 바퀴가 끝나면 사라지고, 같은 카드는 다시 안 나와요.`;
       })()
-    : '장날 카드는 바퀴가 시작될 때 터져요(둘째 바퀴부터, 바퀴마다 10번에 7번꼴, 두 바퀴 내리 조용하진 않아요).\n한 바퀴 전에 소문이 돌아서, 다음 바퀴에 무엇이 터질지 미리 알 수 있어요. 팔아 두거나 세금에 대비하세요.\n한 장은 한 판에 한 번만, 그 바퀴 동안만 적용돼요.\n내 도와 짝인 나쁜 카드에는 면역이에요.';
+    : '장날은 판 내내 고르게, 서너 바퀴마다 한 번씩 서요(셋째 바퀴부터 열일곱째 바퀴까지, 막판 결판 무렵엔 다 끝나요).\n한 바퀴 전에 소문이 돌아서, 다음 바퀴에 무엇이 터질지 미리 알 수 있어요. 팔아 두거나 세금에 대비하세요.\n한 장은 한 판에 한 번만, 그 바퀴 동안만 적용돼요.\n내 도와 짝인 나쁜 카드에는 면역이에요.';
   return `<div class="fair${ev ? ' on' : ''}${lit ? ' coach-lit' : ''}"${tip(why)}>${body}<div class="jd-left" aria-label="남은 장날 카드 ${left}장">남은 장날 카드 ${left}장</div></div>`;
 }
 
@@ -300,7 +303,7 @@ export function dhsHelp(goal: number): string {
       <li>내 차례엔 하나: <b>물산 받기</b> · <b>가게 들이기</b> · <b>계약</b> · <b>팔기</b> · <b>줄대기</b></li>
       <li>물산은 서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때). 객주 현판이 있으면 1개 더.</li>
       <li>내 지방 특산물은 늘 1개 할인.</li>
-      <li>장날 카드: 앉은 도마다 1장씩. 한 바퀴 전에 소문으로 미리 알려 주고, 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. 도마다 면역 카드가 하나 있어요 — 경기 암행어사 · 전라 가뭄 · 평안 청 사신 접대 · 강원 조운선 · 황해 풍년 값 폭락. 상선에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
+      <li>장날 카드: 앉은 도마다 1장 + 좋은 일 2장. 판 내내 서너 바퀴마다 고르게 서고(셋째~열일곱째 바퀴), 한 바퀴 전에 소문으로 미리 알려 줘요. 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. 도마다 면역 카드가 하나 있어요 — 경기 암행어사 · 전라 가뭄 · 평안 청 사신 접대 · 강원 조운선 · 황해 풍년 값 폭락. 상선에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
       <li>좋은 일 카드 2장도 섞여 있어요: 대풍년(그 물산 가게 1개씩 싸짐) · 청나라 교역(그 물산 1개만 팔아도 엽전). 모두가 받아요.</li>
       <li>계약은 시장 가게만, 2장까지(역참 3장). 계약한 가게는 들일 때 1개 깎아 줘요. 엽전은 안 줘요.</li>
       <li>물산 2개를 팔면 엽전 1개. 엽전은 아무 물산 대신.</li>
