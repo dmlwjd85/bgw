@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
 import { act, bonuses, canDrop, goalTarget, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { BALANCE_LINES, topShops, canLine, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, taxLimit } from './daehaengsu';
+import { BALANCE_LINES, topShops, canLine, cardHits, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, rumor, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -737,6 +737,75 @@ function chiefAction(state: GameState): Action {
   return best;
 }
 
+/**
+ * 대행수(4단계) 소문 대비: 다음 바퀴 장날 소문을 보고 이번 차례에 미리 손을 쓴다. 대비할 일이 없으면 null.
+ * - 풍년 값 폭락(그 물산 못 팖): 남는 그 물산을 지금 판다
+ * - 암행어사(세금 기준 6): 물산을 6개 아래로 — 살 수 있는 가게를 들이거나 남는 물산을 판다
+ * - 조운선 침몰(그 물산 못 받음): 목표에 모자란 그 물산을 지금 받아 둔다
+ * - 가뭄(그 물산 드는 가게 1개씩 비쌈): 그 물산이 드는 가게를 살 수 있으면 지금 산다
+ * - 청나라 사신(엽전을 물산 대신 못 씀): 엽전을 써서 살 수 있는 가게를 지금 산다
+ */
+export const BRACE = { on: true };
+export function braceAction(state: GameState): Action | null {
+  const rm = state.rumor;
+  if (!BRACE.on || !rm || !isDhs(state) || state.phase !== 'play') return null;
+  const p = state.players[state.turn];
+  if (!cardHits(state, p, rm)) return null;
+  const { kind, color } = rumor(rm);
+  const target = pickTarget(state, p);
+  const need: Five = target ? dhsNeed(state, p, target, null) : [0, 0, 0, 0, 0];
+  const spareOf = (c: Color) => Math.max(0, p.tokens[c] - need[c]);
+  const ok = (a: Action | null): Action | null => (a && act(state, state.turn, a).ok ? a : null);
+  const one = hasSpecial(p, 'pawn');
+  /** 살 수 있는 가게 중 가장 값진 것 (조건을 만족하는 것만) */
+  const bestBuy = (pick: (id: string, pay: number[]) => boolean): Action | null => {
+    let best: string | null = null;
+    let bestScore = -Infinity;
+    for (const id of candidates(state, p)) {
+      const pay = payment(p, id, state);
+      if (!pay || !pick(id, pay)) continue;
+      const score = value(state, p, id);
+      if (score > bestScore) {
+        bestScore = score;
+        best = id;
+      }
+    }
+    return best ? { type: 'buy', card: best } : null;
+  };
+  const sellSpare = (only?: Color): Action | null => {
+    if (state.bank[GOLD] <= 0) return null;
+    const spare = ([0, 1, 2, 3, 4] as Color[])
+      .filter((c) => only === undefined || c === only)
+      .filter((c) => c !== eventFor(state, p, 'har'))
+      .flatMap((c) => Array.from({ length: spareOf(c) }, () => c))
+      .sort((a, b) => p.tokens[b] - p.tokens[a]);
+    if (one && spare.length >= 1) return { type: 'sell', gems: [spare[0]] };
+    if (spare.length >= 2) return { type: 'sell', gems: [spare[0], spare[1]] };
+    return null;
+  };
+  switch (kind) {
+    case 'har':
+      return spareOf(color) >= (one ? 1 : 2) ? ok(sellSpare(color)) : null;
+    case 'insp': {
+      if (goodsCount(p) <= 6) return null;
+      return ok(bestBuy(() => true)) ?? ok(sellSpare());
+    }
+    case 'sink': {
+      const miss = target ? missing(p, target)[color] : 0;
+      if (miss <= 0 || !openColorsDhs(state).includes(color)) return null;
+      if (goodsCount(p) + 2 > taxLimit(state, p)) return null;
+      const gems: Color[] = miss >= 2 && state.bank[color] >= 4 ? [color, color] : [color, ...openColorsDhs(state).filter((c) => c !== color).sort((a, b) => (target ? missing(p, target)[b] - missing(p, target)[a] : 0)).slice(0, takeCap(p) - 1)];
+      return ok({ type: 'take', gems });
+    }
+    case 'dro':
+      return ok(bestBuy((id) => card(id).cost[color] > 0 && value(state, p, id) >= 1));
+    case 'qing':
+      return ok(bestBuy((id, pay) => pay[GOLD] > 0 && value(state, p, id) >= 1));
+    default:
+      return null;
+  }
+}
+
 export const BOT_LEVEL_NAMES: Record<BotLevel, string> = { 1: '보부상', 2: '객주', 3: '거상', 4: '대행수' };
 
 export function botAction(state: GameState, level?: BotLevel): Action {
@@ -773,6 +842,11 @@ export function botAction(state: GameState, level?: BotLevel): Action {
   if (isDhs(state) && state.phase === 'play' && (p.lines?.length ?? 0) < BALANCE_LINES) {
     const ln = lineAction(state, 1);
     if (ln && (lv >= 2 || chance(state, 4) < 0.6)) return ln;
+  }
+  // 대행수(4단계): 다음 바퀴 장날 소문에 미리 대비한다
+  if (lv === 4) {
+    const brace = braceAction(state);
+    if (brace) return brace;
   }
   const tries =
     lv === 1 ? [peddlerAction, merchantAction] : lv === 3 ? [tycoonAction, merchantAction] : lv === 4 ? [chiefAction, tycoonAction, merchantAction] : [merchantAction];

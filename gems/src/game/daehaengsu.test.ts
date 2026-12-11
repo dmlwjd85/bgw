@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { botAction } from './bots';
+import { botAction, braceAction } from './bots';
 import { act, createGame, tokenCount } from './engine';
 import { canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, recommended, rumor, startRound } from './daehaengsu';
 import { CARDS } from './cards';
@@ -233,5 +233,41 @@ describe('장날 소문', () => {
       }
     }
     expect(checked).toBeGreaterThan(5);
+  });
+});
+
+describe('대행수(4단계) 소문 대비', () => {
+  const setup = () => {
+    const g = createGame(bots([4, 1]), 3, undefined, 0, 'daehaengsu');
+    g.players[0].prov = 1; // 경기: 암행어사에만 면역
+    g.players[0].tokens = [0, 0, 0, 0, 0, 0];
+    return g;
+  };
+  it('풍년 값 폭락 소문: 남는 그 물산을 미리 판다', () => {
+    const g = setup();
+    g.players[0].tokens[2] = 4;
+    g.market = g.market.map((row) => row.map(() => null)) as typeof g.market; // 노리는 가게가 없어 전부 남는 물산
+    g.rumor = 'har-2';
+    const a = braceAction(g);
+    expect(a).toEqual({ type: 'sell', gems: [2, 2] });
+    expect(act(g, 0, a!).ok).toBe(true);
+  });
+  it('암행어사 소문: 물산이 6개를 넘으면 가게를 들이거나 판다', () => {
+    const g = setup();
+    g.players[0].prov = 0; // 전라: 암행어사에 걸린다
+    g.players[0].tokens = [2, 2, 2, 1, 1, 0];
+    g.rumor = 'insp-0';
+    const a = braceAction(g);
+    expect(a && (a.type === 'buy' || a.type === 'sell')).toBe(true);
+    const after = act(g, 0, a!).state.players[0];
+    expect(after.tokens.slice(0, 5).reduce((x, y) => x + y, 0)).toBeLessThan(8);
+  });
+  it('면역이거나 소문이 없으면 평소대로', () => {
+    const g = setup();
+    g.players[0].tokens = [2, 2, 2, 1, 1, 0];
+    g.rumor = 'insp-0'; // 경기는 면역
+    expect(braceAction(g)).toBeNull();
+    g.rumor = null;
+    expect(braceAction(g)).toBeNull();
   });
 });
