@@ -1,5 +1,5 @@
 import { card, noble } from '../game/cards';
-import { act, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
+import { act, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, roundCap, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
 import { court, courtSeatsLeft, rankOf, RANK_NAMES, dhsNeed, ENDLESS_CAP, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { tip } from './tips';
 import { chronicle, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
@@ -304,7 +304,7 @@ function roundTip(state: GameState): string {
   const head = `${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.`;
   if (isEndless(state))
     return `${head}\n끝까지 가기 판: ${ENDLESS_CAP}바퀴째가 되거나, 측근 자리가 모두 차거나(남은 자리 ${courtSeatsLeft(state)}개), 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝나요.`;
-  return `${head}\n명성 ${state.goal}점(육의전 가게가 있으면 ${state.goal - 3}점, 측근 3명이면 ${state.goal - 5}점)에 누군가 닿으면 그 바퀴까지 하고 끝나요.`;
+  return `${head}\n자격(육의전 가게 1곳 + 측근 2명)을 갖추고 명성 ${state.goal}점에 누군가 닿으면 그 바퀴까지 하고 끝나요. 아무도 못 닿으면 ${roundCap(state)}바퀴째에 임금이 불러요.`;
 }
 
 function turnBanner(state: GameState, me: number | null): string {

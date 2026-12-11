@@ -73,11 +73,11 @@ describe('조선 대행수 판 길이 (15점 · 21점 · 끝까지)', () => {
     });
   }
 
-  it('끝까지: 추천으로 끝나지 않고, 장이 파할 때(35바퀴·측근 자리·가게 바닥)까지 간다', () => {
+  it('끝까지: 추천으로 끝나지 않고, 장이 파할 때(50바퀴·측근 자리·가게 바닥)까지 간다', () => {
     for (let s = 1; s <= 4; s += 1) {
       const g = play(0, s);
       expect(g.goal).toBe(0);
-      // 추천으로 끝나지 않고, 장이 파한 기록(측근 자리·가게 바닥·35바퀴)이 있다
+      // 추천으로 끝나지 않고, 장이 파한 기록(측근 자리·가게 바닥·50바퀴)이 있다
       expect(g.log.some((e) => e.kind === 'last')).toBe(false);
       expect(g.log.some((e) => e.kind === 'closing')).toBe(true);
       expect(fairClosed(g) || g.round >= ENDLESS_CAP).toBe(true);

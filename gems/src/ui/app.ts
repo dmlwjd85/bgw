@@ -31,7 +31,7 @@ const NAME_KEY = 'gems-name';
 const BOTS_KEY = 'gems-bots';
 const LEVEL_KEY = 'gems-level';
 const GOAL_KEY = 'gems-goal';
-const GOAL_HINT: Record<number, string> = { 15: '기본 · 30분 안팎', 16: '조금 더 길게', 21: '큰 판 · 느긋한 장기전', 0: '추천 없이 35바퀴까지 · 가장 긴 판' };
+const GOAL_HINT: Record<number, string> = { 15: '기본 · 느긋한 한 판', 16: '조금 더 길게', 21: '큰 판 · 긴 장기전', 0: '추천 없이 50바퀴까지 · 가장 긴 판' };
 /** 목표 이름: 끝까지(0)는 점수 대신 */
 const goalLabel = (g: number) => (g === 0 ? '끝까지' : `${g}점`);
 const LEVEL_HINT: Record<BotLevel, string> = { 1: '장터 봇짐장수 · 느긋하게', 2: '객주 주인 · 알뜰하게', 3: '팔도 거상 · 수를 읽는다', 4: '육의전 대행수 · 내 수를 읽고 막는다' };
