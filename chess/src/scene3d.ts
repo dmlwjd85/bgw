@@ -17,6 +17,8 @@ interface Look {
   body: Material;
   trim: Material;
   gem: Material;
+  /** 꼭대기 문양 */
+  mark: Material;
   glow?: Material;
   blobColor: number;
   blobAdditive: boolean;
@@ -114,20 +116,23 @@ function buildLook(theme: Theme3DId, color: 'w' | 'b', shared: { marble: Texture
       body: white
         ? new MeshPhysicalMaterial({ color: 0xffffff, map: shared.marble, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, metalness: 0 })
         : new MeshPhysicalMaterial({ color: 0x0b0b10, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, metalness: 0.15 }),
-      trim: new MeshStandardMaterial({ color: 0xe6b84f, metalness: 1, roughness: 0.2 }),
+      trim: new MeshStandardMaterial({ color: 0xf0c45a, metalness: 1, roughness: 0.16 }),
       gem: new MeshStandardMaterial({ color: white ? 0x3a2a18 : 0xe6b84f, metalness: white ? 0.2 : 1, roughness: 0.3 }),
-      blobColor: 0x000000, blobAdditive: false, blobOpacity: 0.5,
+      // 문양: 백은 짙은 상아 위 금, 흑은 흑요석 위 금. 둘 다 밝게 빛나 또렷하다.
+      mark: new MeshStandardMaterial({ color: 0xffd36a, emissive: 0x8a5a10, emissiveIntensity: 0.35, metalness: 1, roughness: 0.14 }),
+      blobColor: 0x000000, blobAdditive: false, blobOpacity: 0.62,
     };
   }
   if (theme === 'neon') {
-    const c = color === 'w' ? { base: 0x22cfee, em: 0x007a99, glow: 0x20e0ff } : { base: 0xe42bd2, em: 0x9a0a8c, glow: 0xff3df0 };
+    const c = color === 'w' ? { base: 0x14b4d6, em: 0x00607e, glow: 0x20e0ff } : { base: 0xc41cb4, em: 0x7a0870, glow: 0xff3df0 };
     return {
       body: new MeshPhysicalMaterial({
         color: c.base, emissive: c.em, emissiveIntensity: 0.55, roughness: 0.05, metalness: 0.1, clearcoat: 1,
-        transparent: true, opacity: 0.74, flatShading: true, side: DoubleSide,
+        transparent: true, opacity: 0.82, flatShading: true, side: DoubleSide,
       }),
       trim: new MeshStandardMaterial({ color: c.glow, emissive: c.glow, emissiveIntensity: 0.9, roughness: 0.2, flatShading: true }),
       gem: new MeshBasicMaterial({ color: 0xffffff }),
+      mark: new MeshBasicMaterial({ color: 0xffffff }),
       glow: new MeshBasicMaterial({ color: c.glow, side: BackSide, transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false }),
       blobColor: c.em, blobAdditive: true, blobOpacity: 0.7,
     };
@@ -138,12 +143,15 @@ function buildLook(theme: Theme3DId, color: 'w' | 'b', shared: { marble: Texture
       ? new MeshStandardMaterial({ color: 0xd3dae6, metalness: 1, roughness: 0.3, bumpMap: shared.bump, bumpScale: 0.6 })
       : new MeshStandardMaterial({ color: 0x3a3c46, metalness: 1, roughness: 0.36, bumpMap: shared.bump, bumpScale: 0.8 }),
     trim: white
-      ? new MeshStandardMaterial({ color: 0x8590a3, metalness: 1, roughness: 0.4 })
-      : new MeshStandardMaterial({ color: 0x6a4630, metalness: 0.9, roughness: 0.42 }),
+      ? new MeshStandardMaterial({ color: 0xd9b25a, metalness: 1, roughness: 0.25 })
+      : new MeshStandardMaterial({ color: 0xb8733c, metalness: 1, roughness: 0.3 }),
     gem: white
       ? new MeshPhysicalMaterial({ color: 0x2f6bff, emissive: 0x1c4fe0, emissiveIntensity: 0.9, roughness: 0.08, clearcoat: 1 })
       : new MeshPhysicalMaterial({ color: 0xff2e3c, emissive: 0xd01020, emissiveIntensity: 0.9, roughness: 0.08, clearcoat: 1 }),
-    blobColor: 0x000000, blobAdditive: false, blobOpacity: 0.55,
+    mark: white
+      ? new MeshPhysicalMaterial({ color: 0x3d7bff, emissive: 0x2a5cff, emissiveIntensity: 1.1, roughness: 0.06, clearcoat: 1, metalness: 0.1 })
+      : new MeshPhysicalMaterial({ color: 0xff3a46, emissive: 0xe01828, emissiveIntensity: 1.1, roughness: 0.06, clearcoat: 1, metalness: 0.1 }),
+    blobColor: 0x000000, blobAdditive: false, blobOpacity: 0.66,
   };
 }
 
@@ -172,7 +180,9 @@ interface Piece {
   dragging: boolean;
 }
 
-const CAM_FOV = 36; // 클수록 가장자리 말이 바깥으로 더 기울어 입체감이 커진다
+export const CAM_FOV = 32; // 클수록 가장자리 말이 바깥으로 더 기울어 입체감이 커진다 // 클수록 가장자리 말이 바깥으로 더 기울어 입체감이 커진다
+
+export const PIECE_SCALE = 0.86; // 가장자리 말의 꼭대기가 판 밖으로 크게 벗어나지 않게 조금 줄인다
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
@@ -218,15 +228,24 @@ export class Scene3D {
     const half = 4 * 1.15; // 캔버스는 판보다 가로세로 15% 크다
     this.camera.position.set(0, half / Math.tan((CAM_FOV / 2 * Math.PI) / 180), 0);
     this.camera.lookAt(0, 0, 0);
-    this.light = new DirectionalLight(0xfff4e0, 3.2);
-    this.light.position.set(-7, 9, -5);
+    this.light = new DirectionalLight(0xfff4e0, 3.0);
+    // 그림자는 위아래 대칭이 되게 판 한가운데 바로 위에서 비춘다(마주 앉은 두 사람에게 똑같이 보인다)
+    this.light.position.set(-3.2, 13, -2.4);
+    // 테두리 빛: 말 옆선을 밝혀 판에서 떠 보이게 한다. 그림자는 만들지 않는다.
+    const rim1 = new DirectionalLight(0xffffff, 0.9);
+    rim1.position.set(-6, 4, -6);
+    const rim2 = new DirectionalLight(0xfff0d8, 0.7);
+    rim2.position.set(6, 4, 6);
+    this.scene.add(rim1, rim2);
     this.light.castShadow = true;
     const sc = this.light.shadow.camera;
     sc.left = -6.5; sc.right = 6.5; sc.top = 6.5; sc.bottom = -6.5; sc.near = 1; sc.far = 30;
+    this.light.shadow.radius = 3;
+    this.light.shadow.mapSize.set(1024, 1024);
     this.light.shadow.bias = -0.0004;
     this.light.shadow.normalBias = 0.02;
     this.scene.add(this.light, new AmbientLight(0xffffff, 0.12));
-    this.ground = new Mesh(new PlaneGeometry(14, 14).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.4 }));
+    this.ground = new Mesh(new PlaneGeometry(14, 14).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.55 }));
     this.ground.position.y = 0.002;
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
@@ -328,8 +347,10 @@ export class Scene3D {
     const body = new Mesh(parts.body, look.body);
     const trim = new Mesh(parts.trim, look.trim);
     const gem = new Mesh(parts.gem, look.gem);
+    const mark = new Mesh(parts.mark, look.mark);
+    mark.userData.part = 'mark';
     body.userData.part = 'body';
-    group.add(body, trim, gem);
+    group.add(body, trim, gem, mark);
     if (look.glow) {
       const glow = new Mesh(parts.body, look.glow);
       glow.scale.set(1.06, 1.03, 1.06);
@@ -352,7 +373,7 @@ export class Scene3D {
 
   private place(p: Piece): void {
     p.group.position.set(p.x, p.lift + p.drop, p.z);
-    p.group.scale.setScalar(p.scale);
+    p.group.scale.setScalar(p.scale * PIECE_SCALE);
     p.blob.position.x = p.x;
     p.blob.position.z = p.z;
     const lift = p.lift + p.drop;
@@ -523,7 +544,7 @@ export class Scene3D {
     const parts = pieceParts(type, this.theme.style);
     const look = (this.looks as Record<'w' | 'b', Look>)[color];
     const g = new Group();
-    g.add(new Mesh(parts.body, look.body), new Mesh(parts.trim, look.trim), new Mesh(parts.gem, look.gem));
+    g.add(new Mesh(parts.body, look.body), new Mesh(parts.trim, look.trim), new Mesh(parts.gem, look.gem), new Mesh(parts.mark, look.mark));
     if (look.glow) {
       const glow = new Mesh(parts.body, look.glow);
       glow.scale.set(1.06, 1.03, 1.06);
