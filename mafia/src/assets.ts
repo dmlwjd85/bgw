@@ -61,6 +61,7 @@ export function sceneSrc(key: SceneKey): string {
   return ART.scenes.lobby;
 }
 
+const held: HTMLImageElement[] = [];
 export function preloadArt() {
   // 밤 연출·유령 그림도 미리 받아 둔다. 처음 뜰 때 빈 화면이 보이지 않게.
   const cuts = [ART.cut.door, ART.cut.steps, ART.cut.reload, ...ART.cut.nightDeath, ...ART.cut.exile, ART.ghostSprite, ART.chandelier];
@@ -68,5 +69,11 @@ export function preloadArt() {
     const img = new Image();
     img.decoding = 'async';
     img.src = src;
+    // 받아 두기만 하면 처음 화면에 뜨는 순간에야 그림을 풀어서, 약한 기기에서는 컷신이 다 지나간 뒤에야 보였다.
+    // 미리 풀어 두고, 풀어 둔 그림이 버려지지 않게 붙잡아 둔다.
+    if (cuts.includes(src) || src === ART.omenNight) {
+      held.push(img);
+      void img.decode?.().catch(() => undefined);
+    }
   }
 }

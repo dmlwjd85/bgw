@@ -1,6 +1,7 @@
 import { sceneSrc, type SceneKey } from '../assets';
 import type { PublicState } from '../game/types';
 import { esc } from './text';
+import { isLite } from '../gfx';
 
 /** 화면 연출용 장면. 승패 규칙은 엔진이 이미 정한 winner만 본다. */
 export function sceneKey(pub: PublicState | null): SceneKey {
@@ -62,6 +63,7 @@ export function startAmbience() {
 }
 
 export function runMosaic(parent: HTMLElement) {
+  if (isLite()) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.createElement('canvas');
   canvas.className = 'mosaic';

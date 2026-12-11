@@ -17,6 +17,7 @@ import { announceOnce } from './narrate';
 import { captionHasVoice, clockLine, isFocusLine, lobbyBlockLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
 import { VoicePlayer } from '../voice/player';
 import { cycleRain, mountRain, rainLabel } from './rain';
+import { cycleGfx, gfxLabel } from '../gfx';
 import { runMosaic } from './scene';
 import { esc } from './text';
 import { patchHtml } from './patch';
@@ -220,6 +221,10 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     }
     if (act === 'rain') {
       cycleRain();
+      draw();
+    }
+    if (act === 'gfx') {
+      cycleGfx();
       draw();
     }
     if (target.dataset.release != null) host.release(Number(target.dataset.release));
@@ -502,6 +507,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
           <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
           <button type="button" class="tiny" data-act="voice" aria-pressed="${voiceOn}">${voiceOn ? '안내 음성 끄기' : '안내 음성 켜기'}</button>
           <button type="button" data-act="rain">${rainLabel()}</button>
+          <button type="button" data-act="gfx">${gfxLabel()}</button>
         </div>
         <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
       </div>
@@ -585,6 +591,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
       <button type="button" class="tiny" data-act="voice" aria-pressed="${voiceOn}">${voiceOn ? '안내 음성 끄기' : '안내 음성 켜기'}</button>
       <button type="button" data-act="rain">${rainLabel()}</button>
+          <button type="button" data-act="gfx">${gfxLabel()}</button>
       <label>TV 볼륨 <input data-volume type="range" min="0" max="100" value="${volume}"></label>
     </div>`;
   }

@@ -1,6 +1,7 @@
 import { ART } from '../assets';
 import type { MansionAudio } from '../audio/mansion';
 import { esc } from './text';
+import { isLite } from '../gfx';
 
 /**
  * 죽음·밤 습격 컷신과 토론 중 분위기 연출.
@@ -192,7 +193,8 @@ export class DayAmbience {
       transform: `translate(-50%, -50%) scale(${s}) scaleX(${fromLeft ? 1 : -1})`,
       filter: `blur(${blur}px)`,
     });
-    if (ghost && typeof ghost.animate === 'function') {
+    // 화면 가볍게: 번지며 커지는 유령 그림은 건너뛴다(웃음소리는 그대로).
+    if (ghost && typeof ghost.animate === 'function' && !isLite()) {
       ghost.animate(
         [
           { ...at(fromLeft ? -15 : 115, a.y, 0.8, 0), offset: 0 },

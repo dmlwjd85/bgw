@@ -24,6 +24,7 @@ import {
 import { EVENT_ICON, boardPocket, guessBoardHtml, replayHtml, rouletteSceneHtml, suspectMarksHtml, voteHtml } from './markup';
 import { roleName } from '../game/roles';
 import { cycleRain, mountRain, rainLabel } from './rain';
+import { cycleGfx, gfxLabel } from '../gfx';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { dayLabel, esc, nightNumber, phaseLabel } from './text';
 import { canAgreeNext, clockOf, HIDE_OPTIONS, RETIRED_ICONS, TALK_SPEEDS, talkSpeedOf, nextAgreeTally, NEXT_AGREE_RATIO, SAVED_MORNING_TEXT,
@@ -838,6 +839,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'rain') {
       cycleRain();
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'gfx') {
+      cycleGfx();
       draw();
       return;
     }
@@ -2042,6 +2048,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <button type="button" data-view="self" class="${face === 'self' ? 'is-on' : ''}" aria-pressed="${face === 'self'}">개인 화면${pip}</button>
       <button type="button" data-view="board" class="${face === 'board' ? 'is-on' : ''}" aria-pressed="${face === 'board'}">보드 화면</button>
       <button type="button" data-act="rain">${rainLabel()}</button>
+          <button type="button" data-act="gfx">${gfxLabel()}</button>
       ${manualButtonHtml()}
     </nav>`;
   }
