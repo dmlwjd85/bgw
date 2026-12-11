@@ -1,5 +1,5 @@
 # boardgameworld-web 폴더에서 빌드 후 gh-pages 브랜치로 배포합니다.
-# 우리 반 러시안 룰렛은 dist/rr/, 우리 반 마피아는 dist/mafia/ 로 넣습니다.
+# 우리 반 러시안 룰렛은 dist/rr/, 우리 반 마피아는 dist/mafia/, 체스는 dist/chess/ 로 넣습니다.
 # 저장소 Settings → Pages → Source: Deploy from branch → gh-pages / (root)
 
 name: Deploy GitHub Pages
@@ -91,6 +91,20 @@ jobs:
           test -f boardgameworld-web/dist/gems/art/card-t3-c4.webp
           test -f boardgameworld-web/dist/gems/art/noble-9.webp
           test -f boardgameworld-web/dist/gems/sfx/take.mp3
+
+      - name: Install, test, and build chess
+        working-directory: chess
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Merge chess into site
+        run: |
+          mkdir -p boardgameworld-web/dist/chess
+          cp -a chess/dist/. boardgameworld-web/dist/chess/
+          test -f boardgameworld-web/dist/chess/index.html
+          test -f boardgameworld-web/dist/chess/favicon.svg
 
       - name: Write version.json (설치판 업데이트 확인용)
         run: |

@@ -160,6 +160,12 @@
     radial-gradient(circle at 42px 34px, #e8b631 6px, transparent 7px),
     #1b1626;
 }
+.row-mark-chess {
+  background:
+    conic-gradient(#ecd5a8 0 25%, #a8733f 0 50%, #ecd5a8 0 75%, #a8733f 0) 0 0 / 28px 28px,
+    #a8733f;
+  box-shadow: 0 0 0 2px #1a100c, inset 0 0 0 3px #4a2c13;
+}
 .row-text {
   min-width: 0;
   display: grid;

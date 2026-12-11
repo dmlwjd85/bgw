@@ -7,6 +7,8 @@
     "test:rr": "npm --prefix rr test",
     "build:rr": "npm --prefix rr run build",
     "test:mafia": "npm --prefix mafia test",
-    "build:mafia": "npm --prefix mafia run build"
+    "build:mafia": "npm --prefix mafia run build",
+    "test:chess": "npm --prefix chess test",
+    "build:chess": "npm --prefix chess run build"
   }
 }
