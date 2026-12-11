@@ -3084,16 +3084,52 @@ button:focus-visible {
   top: 22%;
 }
 
-/* 장날 띠 (예고 없음 · 면역) */
+/* 장날 띠 (이번 장날 · 면역 · 다음 바퀴 소문) */
 .fair {
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'now me' 'left left';
+  grid-template-areas: 'now me' 'soon soon' 'left left';
+}
+.jd.soon {
+  grid-area: soon;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 6px 3px;
+  border-top: 1px dashed var(--hair);
+}
+.jd.soon b {
+  font-size: 0.74rem;
+  color: #ffcf9a;
+}
+.jd.soon.boon b {
+  color: #9fe0a8;
+}
+.jd.soon.calm b {
+  color: var(--ivory2);
+}
+.jd.soon i {
+  font-style: normal;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 9px;
+  font-size: 0.6rem;
+  white-space: nowrap;
+}
+.jd.soon i.hurt {
+  color: #fff;
+  background: rgb(176 40 32 / 0.85);
+}
+.jd.soon i.safe,
+.jd.soon i.good {
+  color: #10331a;
+  background: #9fe0a8;
 }
 .fair.on {
   border-color: rgb(224 72 60 / 0.6);
 }
 .fair .jd.now.boon ~ .jd-left,
-.fair:has(.boon) {
+.fair:has(.jd.now.boon) {
   border-color: rgb(143 214 160 / 0.6);
 }
 .jd.now.hit b {

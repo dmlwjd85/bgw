@@ -58,7 +58,7 @@ export function hasSpecial(p: Player, kind: SpecialKind): boolean {
 /**
  * 장날 카드: 모두 나쁜 일. 도마다 짝이 되는 카드 하나에 내성(면역)이 있다.
  * 판에 앉은 사람들의 도 수만큼만 카드를 만들고(1대1), 한 판에 한 번씩만, 한 바퀴 동안 적용.
- * 언제 터질지는 미리 알 수 없다(예고 없음).
+ * 한 바퀴 전에 소문이 돈다: 다음 바퀴에 터질 카드를 미리 보여 줘서 팔아 두거나 세금에 대비할 수 있게 한다.
  */
 export type RumorKind = 'har' | 'dro' | 'sink' | 'qing' | 'insp' | 'fest' | 'trade' | 'calm';
 export const RUMOR_INFO: Record<RumorKind, { name: string; art: number; text: (c: string) => string }> = {
@@ -146,6 +146,15 @@ export function isImmune(state: GameState, p: Player): boolean {
   return !!state.courts?.some((r) => r.id === 'sangseon' && r.slots.includes(seat));
 }
 
+/** 이 장날 카드가 터지면 이 사람도 걸리는가 (소문 미리 보기용: 좋은 일은 모두, 나쁜 일은 면역이면 안 걸림) */
+export function cardHits(state: GameState, p: Player, id: string): boolean {
+  const kind = rumor(id).kind;
+  if (isBoon(kind)) return true;
+  if (p.prov !== undefined && IMMUNE_TO[p.prov] === kind) return false;
+  const seat = state.players.indexOf(p);
+  return !state.courts?.some((r) => r.id === 'sangseon' && r.slots.includes(seat));
+}
+
 /** 이 사람에게 걸리는 장날 효과 (면역이면 없음) */
 export function eventFor(state: GameState, p: Player, kind: RumorKind): Color | null {
   const c = eventIs(state, kind);
@@ -157,21 +166,26 @@ export const EVENT_CHANCE = 0.7;
 export const QUIET_MAX = 1;
 
 /** 판마다 같은 결과가 나오는 바퀴별 주사위 */
-function roundRoll(state: GameState): number {
-  let x = (state.seed ^ Math.imul(state.round + 1, 0x9e3779b1)) >>> 0;
+function roundRoll(state: GameState, round = state.round): number {
+  let x = (state.seed ^ Math.imul(round + 1, 0x9e3779b1)) >>> 0;
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
-/** 바퀴가 시작될 때: 지난 장날은 끝나고, 남은 카드 중 하나가 무작위로 터질 수 있다 */
+/** 이 바퀴에 장날 카드가 터지는가 (판마다 같은 결과라 한 바퀴 앞을 미리 알 수 있다) */
+function firesAt(state: GameState, round: number, quiet: number, left: number): boolean {
+  return round > 1 && left > 0 && (quiet >= QUIET_MAX || roundRoll(state, round) < EVENT_CHANCE);
+}
+
+/** 바퀴가 시작될 때: 지난 장날은 끝나고, 남은 카드 중 하나가 무작위로 터질 수 있다. 다음 바퀴 소문도 정한다 */
 export function startRound(state: GameState) {
   if (!state.prices) return;
   state.event = null;
   state.prices = [0, 0, 0, 0, 0];
   state.rumor = null;
   const deck = state.rumorDeck ?? [];
-  if (state.round > 1 && deck.length && ((state.quiet ?? 0) >= QUIET_MAX || roundRoll(state) < EVENT_CHANCE)) {
+  if (firesAt(state, state.round, state.quiet ?? 0, deck.length)) {
     state.quiet = 0;
     const ev = deck.shift()!;
     state.event = ev;
@@ -180,6 +194,9 @@ export function startRound(state: GameState) {
     if (r.kind === 'fest') state.prices[r.color] = -1;
     state.log.push({ seat: -1, kind: 'event', card: ev });
   } else if (state.round > 1) state.quiet = (state.quiet ?? 0) + 1;
+  // 소문: 다음 바퀴에 터질 카드 (덱 맨 위). 안 터질 바퀴면 소문도 없다
+  const left = state.rumorDeck ?? [];
+  state.rumor = firesAt(state, state.round + 1, state.quiet ?? 0, left.length) ? left[0] : null;
 }
 
 // ---------------- 측근 ----------------

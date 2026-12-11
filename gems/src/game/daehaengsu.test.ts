@@ -37,7 +37,7 @@ describe('조선 대행수 규칙', () => {
     expect(g.courts?.length).toBe(5);
     expect(g.nobles.length).toBe(0);
     // 예고 없음: 다음 소문을 펼쳐 두지 않는다. 장날 카드는 앉은 도 수(3) + 좋은 일 2장
-    expect(g.rumor).toBeNull();
+    expect([null, g.rumorDeck![0]]).toContain(g.rumor ?? null); // 소문: 다음 바퀴에 터질 카드(덱 맨 위) 또는 조용함
     expect(g.rumorDeck?.length).toBe(5);
     expect(new Set(g.players.map((p) => p.prov)).size).toBe(3);
     // 나쁜 일 카드는 앉은 도와 1대1로 짝이 맞는다
@@ -190,5 +190,28 @@ describe('대행수 손보기', () => {
       else quiet += 1;
       expect(quiet).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('장날 소문', () => {
+  it('소문은 다음 바퀴에 실제로 터지는 카드와 늘 같다', () => {
+    let checked = 0;
+    for (const seed of [3, 11, 29, 47, 90]) {
+      let g = createGame(bots([1, 1, 1]), seed, undefined, 0, 'daehaengsu');
+      let round = g.round;
+      let said = g.rumor ?? null;
+      let k = 0;
+      while (g.phase !== 'over' && k < 3000) {
+        g = act(g, g.turn, botAction(g)).state;
+        k += 1;
+        if (g.round !== round && g.phase !== 'over') {
+          expect(g.event ?? null).toBe(said);
+          if (said) checked += 1;
+          round = g.round;
+          said = g.rumor ?? null;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
   });
 });
