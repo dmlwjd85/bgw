@@ -29,7 +29,8 @@ export const SPECIAL_INFO: Record<SpecialKind, { name: string; text: string }> =
   post: { name: '역참', text: '계약증 3장까지' },
   academy: { name: '서원', text: '줄대기 가게 수 1곳 덜' },
 };
-const KINDS: SpecialKind[] = ['inn', 'port', 'pawn', 'fair', 'post', 'academy'];
+/** 현판은 4종만 쓴다 (역참·서원은 효과가 작고 외울 것만 늘려서 뺌. 타입은 예전 판을 위해 남김) */
+const KINDS: SpecialKind[] = ['inn', 'port', 'pawn', 'fair'];
 
 /** 기존 90장 중 1·2단계 24장에 현판을 단다 (색마다 고르게) */
 function buildSpecials(): Map<string, SpecialKind> {
@@ -220,7 +221,8 @@ export function startRound(state: GameState) {
     const r = rumor(ev);
     if (r.kind === 'dro') state.prices[r.color] = 1;
     if (r.kind === 'fest') state.prices[r.color] = -1;
-    state.log.push({ seat: -1, kind: 'event', card: ev });
+    const hit = state.players.map((_, i) => i).filter((i) => !isBoon(r.kind) && cardHits(state, state.players[i], ev));
+    state.log.push({ seat: -1, kind: 'event', card: ev, round: state.round, hit });
   } else if (state.round > 1) state.quiet = (state.quiet ?? 0) + 1;
   // 소문: 다음 바퀴에 터질 카드 (덱 맨 위). 안 터질 바퀴면 소문도 없다
   const left = state.rumorDeck ?? [];
@@ -362,6 +364,7 @@ export function canLine(state: GameState, seat: number, id: string): string | nu
   if (!row) return '그 측근은 지금 없어요.';
   if (row.slots.includes(seat)) return '한 측근에게는 한 번만 줄을 댈 수 있어요.';
   if (row.slots.length >= 3) return '그 측근은 자리가 다 찼어요.';
+  if (!canCourt(state, p)) return `보부상은 문전박대예요. 가게 ${RANK_SHOPS[1]}곳을 들여 객주가 되면 줄을 댈 수 있어요.`;
   if (!courtMet(p, id)) return `조건이 모자라요: ${needText(court(id).need, (c) => ['청자', '홍삼', '유기', '한지', '먹'][c])}`;
   if (!courtPayment(p, id, eventFor(state, p, 'qing') !== null)) return eventFor(state, p, 'qing') !== null ? '청나라 사신 접대로 이번 바퀴엔 엽전을 물산 대신 못 써요.' : '바칠 물산·엽전이 모자라요.';
   return null;
@@ -437,6 +440,45 @@ export function taxDue(state: GameState, seat: number): number {
   return over + (hasSpecial(p, 'port') ? 0 : 1);
 }
 
+// ---------------- 신분 (바닥에서 대행수까지) ----------------
+/** 0 보부상 · 1 객주 · 2 거상 · 3 대행수 후보 */
+export type Rank = 0 | 1 | 2 | 3;
+export const RANK_NAMES = ['보부상', '객주', '거상', '대행수 후보'] as const;
+/** 객주·거상이 되는 가게 수 */
+export const RANK_SHOPS = [0, 2, 4] as const;
+
+/** 지금 신분: 가게 2곳이면 객주, 4곳이면 거상, 육의전 가게 + 측근 2명이면 대행수 후보 */
+export function rankOf(_state: GameState, p: Player): Rank {
+  const shops = p.cards.length;
+  if (shops >= RANK_SHOPS[2] && (p.lines?.length ?? 0) >= BALANCE_LINES && topShops(p) >= 1) return 3;
+  if (shops >= RANK_SHOPS[2]) return 2;
+  if (shops >= RANK_SHOPS[1]) return 1;
+  return 0;
+}
+
+/** 신분이 올라야 열리는 것: 측근 줄대기는 객주부터, 육의전 가게는 거상부터 */
+export function canCourt(state: GameState, p: Player): boolean {
+  return rankOf(state, p) >= 1;
+}
+export function shopLocked(state: GameState, p: Player, cardId: string): boolean {
+  return card(cardId).tier === 3 && rankOf(state, p) < 2;
+}
+/** 다음 신분까지 남은 것 (화면 안내) */
+export function rankNext(state: GameState, p: Player): string {
+  const r = rankOf(state, p);
+  const shops = p.cards.length;
+  if (r === 0) return `가게 ${RANK_SHOPS[1] - shops}곳 더 들이면 객주 (측근 줄대기가 열려요)`;
+  if (r === 1) return `가게 ${RANK_SHOPS[2] - shops}곳 더 들이면 거상 (육의전 가게가 열려요)`;
+  if (r === 2) {
+    const need: string[] = [];
+    if (topShops(p) < 1) need.push('육의전 가게 1곳');
+    const ln = BALANCE_LINES - (p.lines?.length ?? 0);
+    if (ln > 0) need.push(`측근 ${ln}명`);
+    return `${need.join(' · ')} 더 갖추면 대행수 후보`;
+  }
+  return '명성을 채워 육의전 추천을 받으면 대행수!';
+}
+
 /** 한 길만 파서는 못 이긴다: 육의전 가게 1곳 + 측근 줄 2명을 둘 다 갖춰야 추천을 받는다 */
 export const BALANCE_LINES = 2;
 
@@ -492,3 +534,52 @@ export function recommended(state: GameState, p: Player, fame: number): boolean 
   if (fame >= n - 5 && (p.lines?.length ?? 0) >= 3) return true;
   return false;
 }
+
+// ---------------- 여정 이야기 (글) ----------------
+/** 판을 여는 첫 장면: 도마다 봇짐에 든 것 */
+export const START_LORE: Record<number, string> = {
+  1: '개성 삼밭에서 캔 홍삼 몇 뿌리. 봇짐에 든 건 그게 전부다.',
+  0: '강진 가마에서 받아 온 청자 몇 점. 깨질세라 품에 안고 올라왔다.',
+  2: '납청 유기 몇 벌을 지고 천 리 길을 걸었다. 걸음마다 놋그릇이 운다.',
+  3: '원주 한지 한 짐. 비에 젖을세라 기름종이로 싸매고 고개를 넘었다.',
+  4: '해주 먹 몇 자루. 글 읽는 이 많은 한양이라면 값을 쳐 주겠지.',
+};
+export const START_VOW = '가진 건 봇짐 하나. 언젠가 육의전 대행수가 되리라.';
+
+/** 신분이 오를 때 (1 객주 · 2 거상 · 3 대행수 후보) */
+export const RANK_LORE: Record<number, { seal: string; title: string; line: string; opens: string }> = {
+  1: { seal: '客', title: '장터에 내 가게를 낸 상인', line: '좌판을 걷고 가게 문을 열었다. 이제 궐 안 사람들도 내 이름을 듣기 시작한다.', opens: '측근 줄대기가 열렸어요' },
+  2: { seal: '巨', title: '팔도에 이름난 큰 상인', line: '기와 올린 점포가 넷. 육의전 어른들이 나를 눈여겨보기 시작했다.', opens: '육의전 가게를 들일 수 있어요' },
+  3: { seal: '行', title: '육의전이 주목하는 이름', line: '육의전에 현판을 걸고, 궐에 줄도 닿았다. 이제 남은 건 이름값뿐이다.', opens: '명성을 채우면 육의전 추천!' },
+};
+
+/** 측근 집 문 앞: 신분에 따라 대접이 달라진다 */
+export const DOOR_LINES = [
+  '문지기가 앞을 막았다. "봇짐장수가 감히 어디를! 가게라도 내고 오게."',
+  '청지기가 한참을 세워 두고서야 안으로 들였다.',
+  '거상이 왔다는 기별에 사랑채 문이 먼저 열렸다.',
+  '측근이 버선발로 나와 손을 잡았다. "대행수 감이 오셨구려!"',
+] as const;
+
+/** 소문을 들었을 때 미리 할 일 */
+export const RUMOR_PREP: Record<RumorKind, (c: string) => string> = {
+  har: (c) => `대비: 남는 ${c}은 이번 바퀴에 팔아 두세요`,
+  dro: (c) => `대비: ${c}이 드는 가게는 이번 바퀴에 들이세요`,
+  sink: (c) => `대비: 필요한 ${c}은 이번 바퀴에 받아 두세요`,
+  qing: () => '대비: 엽전으로 메울 가게·줄대기는 이번 바퀴에 하세요',
+  insp: () => '대비: 물산을 6개 아래로 줄여 두세요 (가게 들이기·팔기)',
+  fest: (c) => `기회: ${c}이 드는 가게는 다음 바퀴에 들이면 싸요`,
+  trade: (c) => `기회: ${c} 1개는 남겨 뒀다 다음 바퀴에 파세요`,
+  calm: () => '',
+};
+/** 장날에 걸렸을 때: 왜 걸렸고 다음엔 어떻게 막나 */
+export const RUMOR_LESSON: Record<RumorKind, string> = {
+  har: '다음엔 소문이 돌 때 미리 팔아 두면 피해요',
+  dro: '다음엔 소문이 돌 때 그 가게를 먼저 들이면 피해요',
+  sink: '다음엔 소문이 돌 때 미리 받아 두면 피해요',
+  qing: '다음엔 소문이 돌 때 엽전 쓸 일을 먼저 하면 피해요',
+  insp: '다음엔 소문이 돌 때 물산을 6개 아래로 줄이면 피해요',
+  fest: '',
+  trade: '',
+  calm: '',
+};

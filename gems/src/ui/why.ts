@@ -1,6 +1,6 @@
 import { card } from '../game/cards';
 import { act, bonuses, isDhs, overflow, payment, reserveLimit, tokenCount } from '../game/engine';
-import { dhsNeed, eventFor, goodsCount, hasSpecial, taxLimit } from '../game/daehaengsu';
+import { dhsNeed, eventFor, goodsCount, hasSpecial, RANK_NAMES, RANK_SHOPS, rankOf, shopLocked, taxLimit } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -51,6 +51,13 @@ export function whyNotBuy(state: GameState, me: number, id: string): Why | null 
   const inMarket = state.market.flat().includes(id);
   if (!inMarket && !p.reserved.includes(id)) return { title: '들일 수 없는 가게예요', lines: ['진열된 가게나 내가 찜한 가게만 들일 수 있어요.'] };
   const dhs = isDhs(state);
+  if (dhs && shopLocked(state, p, id)) {
+    return {
+      title: '육의전 가게는 거상부터',
+      lines: [`지금은 ${RANK_NAMES[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[2]}곳을 들여 거상이 되면 육의전 가게를 들일 수 있어요.`, `지금 가게 ${p.cards.length}곳 · ${RANK_SHOPS[2] - p.cards.length}곳 더 필요해요.`],
+      tip: '미리 계약해 두면 남이 못 가져가고, 거상이 된 뒤 1개 깎아서 들여요.',
+    };
+  }
   if (dhs && payment(p, id, state)) return null;
   const b = bonuses(p);
   const after5 = dhs ? dhsNeed(state, p, id, null) : null;
@@ -93,7 +100,7 @@ export function whyNotReserve(state: GameState, me: number, tier?: Tier): Why | 
   const limit = reserveLimit(state, p);
   if (isDhs(state) && tier) return { title: '계약은 펼쳐진 가게로만', lines: ['더미 속 가게와는 계약할 수 없어요.'] };
   if (p.reserved.length >= limit) {
-    if (isDhs(state)) return { title: `계약증은 ${limit}장까지예요`, lines: [`이미 ${p.reserved.length}장을 갖고 있어요.`], tip: '계약한 가게를 들이면 자리가 생겨요. 역참 현판이 있으면 3장까지.' };
+    if (isDhs(state)) return { title: `계약증은 ${limit}장까지예요`, lines: [`이미 ${p.reserved.length}장을 갖고 있어요.`], tip: '계약한 가게를 들이면 자리가 생겨요.' };
     return {
       title: `찜은 ${limit}곳까지예요`,
       lines: [`이미 ${p.reserved.length}곳을 찜했어요.`],

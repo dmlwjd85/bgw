@@ -9,7 +9,9 @@ import {
   eventIs,
   goodsCount,
   hasSpecial,
-  partnerColor,
+  rankOf,
+  shopLocked,
+  RANK_SHOPS,
   recommended,
   fairClosed,
   ENDLESS_CAP,
@@ -40,7 +42,7 @@ export function isDhs(state: Pick<GameState, 'variant'>): boolean {
 /** 대행수: 계약증 한도(역참이면 3) */
 export function reserveLimit(state: GameState, p: Player): number {
   if (!isDhs(state)) return RESERVE_LIMIT;
-  return hasSpecial(p, 'post') ? 3 : 2;
+  return hasSpecial(p, 'post') ? 3 : 2; // 역참은 예전 판에만 남아 있다
 }
 
 export const MIN_PLAYERS = 2;
@@ -137,7 +139,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
       reserved: [],
       hidden: [],
       nobles: [],
-      ...(dhs ? { ...(pickProv ? {} : { prov: provs[i] }), extra: 0, lines: [], partnerUsed: false } : {}),
+      ...(dhs ? { ...(pickProv ? {} : { prov: provs[i] }), extra: 0, lines: [], rank: 0 } : {}),
     })),
     bank: [each, each, each, each, each, 5],
     decks,
@@ -169,7 +171,10 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
     if (pickProv) {
       state.phase = 'prov';
       state.rumorDeck = [];
-    } else startRound(state);
+    } else {
+      state.log.push({ seat: -1, kind: 'start' });
+      startRound(state);
+    }
   }
   return state;
 }
@@ -217,6 +222,8 @@ export function tokenCount(player: Player): number {
 export function payment(player: Player, cardId: string, state?: GameState, partner: Color | null = null): Six | null {
   const cost = card(cardId).cost;
   const bonus = bonuses(player);
+  // 대행수: 육의전 가게는 거상부터 들일 수 있다
+  if (state && isDhs(state) && shopLocked(state, player, cardId)) return null;
   const dhsNeedV = state && isDhs(state) ? dhsNeed(state, player, cardId, partner) : null;
   const pay: Six = [0, 0, 0, 0, 0, 0];
   let goldNeed = 0;
@@ -329,6 +336,13 @@ function checkTake(state: GameState, gems: Color[]): string | null {
 function finishTurn(state: GameState) {
   const seat = state.turn;
   const p = state.players[seat];
+  if (isDhs(state)) {
+    const r = rankOf(state, p);
+    if (r > (p.rank ?? 0)) {
+      p.rank = r;
+      state.log.push({ seat, kind: 'rank', rank: r, round: state.round });
+    }
+  }
   if (isDhs(state) ? taxDue(state, seat) > 0 : tokenCount(p) > TOKEN_LIMIT) {
     state.phase = 'discard';
     return;
@@ -358,7 +372,7 @@ function advance(state: GameState) {
   if (!state.lastRound && reached) {
     state.lastRound = true;
     state.closer = seat;
-    state.log.push({ seat, kind: 'last' });
+    state.log.push({ seat, kind: 'last', round: state.round });
   }
   // 끝까지 가기: 측근 자리가 다 차거나 가게 한 단계가 바닥나면 장이 파한다
   if (isEndless(state) && !state.lastRound && fairClosed(state)) {
@@ -440,6 +454,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       dealRumors(state);
       state.turn = state.first ?? 0;
       state.phase = 'play';
+      state.log.push({ seat: -1, kind: 'start' });
       startRound(state);
     } else state.turn = next;
     return { ok: true, state };
@@ -460,7 +475,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       p.tokens[g] -= back[g];
       state.bank[g] += back[g];
     }
-    state.log.push({ seat, kind: 'tax', gems: action.gems.slice() });
+    state.log.push({ seat, kind: 'tax', gems: action.gems.slice(), round: state.round });
     state.phase = 'play';
     advance(state);
     return { ok: true, state };
@@ -537,20 +552,11 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       const fromMarket = marketTier(state, action.card);
       const fromHand = p.reserved.indexOf(action.card);
       if (!fromMarket && fromHand < 0) return fail(input, '살 수 있는 카드가 아니에요.');
-      let partner: Color | null = null;
-      if (action.partner) {
-        if (!isDhs(state)) return fail(input, '동업은 대행수 판에서만 돼요.');
-        if (p.partnerUsed) return fail(input, '동업패는 한 판에 한 번이에요.');
-        partner = partnerColor(state, seat, action.card);
-        if (partner === null) return fail(input, '옆자리에 빌릴 할인이 없어요.');
-      }
+      const partner: Color | null = null;
+      if (action.partner) return fail(input, '동업패는 이제 쓰지 않아요.');
+      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, `육의전 가게는 거상부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳을 먼저 들이세요.`);
       const pay = payment(p, action.card, state, partner);
       if (!pay) return fail(input, '토큰이 모자라요.');
-      if (partner !== null) {
-        const friend = (seat + 1) % state.players.length;
-        p.partnerUsed = true;
-        state.players[friend].extra = (state.players[friend].extra ?? 0) + 1;
-      }
       for (let g = 0; g < 6; g += 1) {
         p.tokens[g] -= pay[g];
         state.bank[g] += pay[g];
@@ -561,11 +567,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
         p.hidden = p.hidden.filter((id) => id !== action.card);
       }
       p.cards.push(action.card);
-      state.log.push(
-        partner !== null
-          ? { seat, kind: 'buy', card: action.card, partner: (seat + 1) % state.players.length }
-          : { seat, kind: 'buy', card: action.card },
-      );
+      state.log.push({ seat, kind: 'buy', card: action.card, round: state.round });
       break;
     }
     case 'sell': {
@@ -604,7 +606,7 @@ export function act(input: GameState, seat: number, action: Action): Outcome {
       row.slots.push(seat);
       p.extra = (p.extra ?? 0) + fame;
       p.lines = [...(p.lines ?? []), action.court];
-      state.log.push({ seat, kind: 'line', court: action.court, fame });
+      state.log.push({ seat, kind: 'line', court: action.court, fame, round: state.round });
       break;
     }
     case 'drop': {

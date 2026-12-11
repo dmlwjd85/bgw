@@ -1,8 +1,8 @@
 import { card, noble } from '../game/cards';
 import { act, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, points, RESERVE_PENALTY, reserveLimit, tokenCount } from '../game/engine';
-import { court, courtSeatsLeft, dhsNeed, ENDLESS_CAP, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
+import { court, courtSeatsLeft, rankOf, RANK_NAMES, dhsNeed, ENDLESS_CAP, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { tip } from './tips';
-import { provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
+import { chronicle, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
@@ -179,7 +179,7 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
     .join('');
   return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}${turn && state.deadline ? ' timed' : ''}" data-player="${seat}">
     ${turn && state.deadline ? turnRing(state.deadline, seat === me) : ''}
-    <span class="pc-name">${dhs() ? provBadge(p) : ''}${esc(p.name)}${p.bot ? `<small>${BOT_LEVEL_NAMES[p.level ?? 2]}</small>` : ''}</span>
+    <span class="pc-name">${dhs() ? provBadge(p) : ''}${esc(p.name)}${dhs() && CUR ? rankBadge(CUR, p) : ''}${p.bot ? `<small>${dhs() ? `AI ${'★'.repeat(p.level ?? 2)}` : BOT_LEVEL_NAMES[p.level ?? 2]}</small>` : ''}</span>
     <span class="pc-line"><span class="pc-pts"${dhs() ? tip(`명성 ${points(p)}점\n가게 왼쪽 위 숫자와 측근 줄대기로 얻어요. ${state.goal ? `목표 ${state.goal}점.` : '끝까지 가기 판: 장이 파할 때 가장 높은 사람이 이겨요.'}`) : ''}>${points(p)}<small>점</small></span><span class="pc-legend"${dhs() ? tip(`네모 숫자 = 그 색 점포 수 (가게 값이 늘 깎여요)\n동그라미 숫자 = 가진 물산 수\n맨 끝 동그라미 = 엽전 (아무 물산 대신)`) : ' aria-hidden="true"'}><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
     <span class="pc-meta">${dhs() && CUR ? chipMeta(CUR, p) : `${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}`}</span>
@@ -244,7 +244,8 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
     ? `<em class="${goodsCount(p) > taxLimit(state, p) ? 'warn' : ''}">물산 ${goodsCount(p)}/${taxLimit(state, p)}</em>`
     : `<em>${tokenCount(p)}/10개</em>`;
   return `<section class="me-panel${lit(focus.me)}">
-    <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${points(p)}점</span></div>
+    <div class="me-top"><strong>${esc(p.name)}</strong><span class="me-pts">${dhs() ? '명성 ' : ''}${points(p)}점</span></div>
+    ${dhs() ? rankPanel(state, p) : ''}
     <div class="me-block me-tokens">
       <p class="me-tag"${dhs() ? tip(`보유 물산 ${goodsCount(p)}/${taxLimit(state, p)}\n차례가 끝날 때 ${taxLimit(state, p)}개를 넘으면 넘친 만큼 + 1개를 세금으로 내요.\n엽전은 세지 않고 세금으로 걷지도 않아요.`) : ''}><i class="ico-coin" aria-hidden="true"></i><b>보유 ${THEME.token}</b><small>${dhs() ? '넘치면 세금' : '쓰면 줄어요'}</small>${load}</p>
       <div class="me-gems">${coins}<span class="mine g5">${coinStack(GOLD, p.tokens[GOLD])}</span></div>
@@ -272,8 +273,9 @@ function marketHtml(state: GameState, me: number | null, ui: Ui): string {
       const cards = state.market[tier - 1]
         .map((id) => (id ? cardHtml(id, { mine, flash: ui.flash.includes(id), lit: focus.cards?.includes(id) }) : '<span class="card blank"></span>'))
         .join('');
-      return `<div class="mrow${lit(focus.tiers?.includes(tier))}">
-        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small></button>
+      const shut = dhs() && tier === 3 && !!mine && rankOf(state, mine) < 2;
+      return `<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}">
+        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${shut ? '<em class="deck-shut">거상부터</em>' : ''}</button>
         ${cards}
       </div>`;
     })
@@ -483,7 +485,7 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     .sort((a, b) => b.pts - a.pts || (dhs() ? tokenCount(b.p) - tokenCount(a.p) : a.p.cards.length - b.p.cards.length))
     .map(
       (r, i) => `<li class="${state.winners.includes(r.seat) ? 'win' : ''}${r.seat === me ? ' me' : ''}">
-        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${BOT_LEVEL_NAMES[r.p.level ?? 2]}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}${r.p.reserved.length ? ` · 못 들인 찜 −${r.p.reserved.length * RESERVE_PENALTY}` : ''}`}</small></li>`,
+        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${BOT_LEVEL_NAMES[r.p.level ?? 2]}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `${state.winners.includes(r.seat) ? '대행수' : RANK_NAMES[rankOf(state, r.p)]} · 가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}${r.p.reserved.length ? ` · 못 들인 찜 −${r.p.reserved.length * RESERVE_PENALTY}` : ''}`}</small></li>`,
     )
     .join('');
   const iWon = me !== null && state.winners.includes(me);
@@ -500,9 +502,10 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     .join(' · ');
   const beatLine = iWon && beaten.length ? `<p class="sheet-sub beat">이긴 AI · ${tally}</p>` : '';
   return `<div class="veil"></div><div class="sheet over" role="dialog">
-    <p class="sheet-title">${iWon ? '이겼어요! 🎉' : `${esc(state.winners.map((w) => state.players[w].name).join(', '))} 승리`}</p>
+    <p class="sheet-title">${iWon ? (dhs() ? '육의전 대행수에 올랐어요! 🎉' : '이겼어요! 🎉') : `${esc(state.winners.map((w) => state.players[w].name).join(', '))} 승리`}</p>
     ${beatLine}
     <ol class="rank">${rows}</ol>
+    ${dhs() && me !== null ? `<div class="chron"><p class="chron-t">내가 걸어온 길</p><ol>${chronicle(state, me).map((l) => `<li>${esc(l)}</li>`).join('')}</ol></div>${recordsHtml()}` : ''}
     <div class="sheet-btns">
       ${againHtml(opts)}
       ${opts.backToLobby ? '<button class="btn" data-act="to-lobby">대기실로</button>' : ''}

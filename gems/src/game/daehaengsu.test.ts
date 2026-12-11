@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { botAction, braceAction } from './bots';
 import { act, createGame, tokenCount } from './engine';
-import { canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, recommended, rumor, startRound } from './daehaengsu';
+import { canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, rankOf, recommended, rumor, startRound } from './daehaengsu';
 import { CARDS } from './cards';
 import type { BotLevel, GameState } from './types';
 
@@ -147,6 +147,8 @@ describe('대행수 손보기', () => {
     g.courts = [{ id: 'daebi', slots: [] }];
     const hong = CARDS.find((c) => c.tier === 1 && c.color === 1)!.id;
     g.players[0].cards = [hong];
+    expect(canLine(g, 0, 'daebi')).toContain('문전박대'); // 보부상(가게 1곳)은 줄을 못 댄다
+    g.players[0].cards = [hong, CARDS.find((c) => c.tier === 1 && c.color === 0)!.id]; // 가게 2곳 = 객주
     expect(canLine(g, 0, 'daebi')).toContain('바칠');
     g.players[0].tokens = [0, 3, 0, 0, 0, 0];
     g.bank[1] -= 3;
@@ -154,7 +156,7 @@ describe('대행수 손보기', () => {
     g = act(g, 0, { type: 'line', court: 'daebi' }).state;
     expect(g.players[0].extra).toBe(3);
     expect(g.players[0].tokens[1]).toBe(0);
-    expect(canLine(g, 1, 'daebi')).toContain('조건');
+    expect(canLine(g, 1, 'daebi')).toContain('문전박대');
   });
 
   it('육의전 가게가 없으면 명성이 넘쳐도 추천을 못 받는다', () => {
@@ -269,5 +271,37 @@ describe('대행수(4단계) 소문 대비', () => {
     expect(braceAction(g)).toBeNull();
     g.rumor = null;
     expect(braceAction(g)).toBeNull();
+  });
+});
+
+describe('신분: 보부상 → 객주 → 거상 → 대행수 후보', () => {
+  it('가게 수로 오르고, 육의전 가게는 거상부터 들일 수 있다', () => {
+    const g = createGame(bots([1, 1]), 3, undefined, 0, 'daehaengsu');
+    const p = g.players[0];
+    const t1 = CARDS.filter((c) => c.tier === 1).map((c) => c.id);
+    const top = g.market[2].find((id) => !!id)!;
+    p.tokens = [7, 7, 7, 7, 7, 5];
+    expect(rankOf(g, p)).toBe(0);
+    expect(act(g, 0, { type: 'buy', card: top }).error).toContain('거상');
+    p.cards = t1.slice(0, 2);
+    expect(rankOf(g, p)).toBe(1);
+    p.cards = t1.slice(0, 4);
+    expect(rankOf(g, p)).toBe(2);
+    const r = act(g, 0, { type: 'buy', card: top });
+    expect(r.ok).toBe(true);
+    p.cards.push(top);
+    p.lines = ['a', 'b'];
+    expect(rankOf(g, p)).toBe(3);
+  });
+  it('신분이 오르면 기록에 남는다 (AI 한 판)', () => {
+    const g = play([2, 2], 5);
+    const ranks = g.log.filter((e) => e.kind === 'rank');
+    expect(ranks.length).toBeGreaterThan(1);
+    expect(g.log.some((e) => e.kind === 'start')).toBe(true);
+  });
+  it('동업패는 더 쓰지 않는다', () => {
+    const g = createGame(bots([1, 1]), 3, undefined, 0, 'daehaengsu');
+    const id = g.market[0].find((x) => !!x)!;
+    expect(act(g, 0, { type: 'buy', card: id, partner: true }).ok).toBe(false);
   });
 });

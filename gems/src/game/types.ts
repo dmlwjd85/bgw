@@ -46,7 +46,9 @@ export interface Player {
   extra?: number;
   /** 줄을 댄 측근 */
   lines?: string[];
-  /** 동업패를 썼나 */
+  /** 지금까지 오른 신분 (0 보부상 ~ 3 대행수 후보) */
+  rank?: number;
+  /** (예전 판) 동업패를 썼나 */
   partnerUsed?: boolean;
 }
 
@@ -60,15 +62,19 @@ export type Phase = 'prov' | 'play' | 'discard' | 'noble' | 'over';
 export type LogEntry =
   | { seat: number; kind: 'take'; gems: Color[] }
   | { seat: number; kind: 'reserve'; card: string | null; tier: Tier; gold: boolean }
-  | { seat: number; kind: 'buy'; card: string; partner?: number }
+  | { seat: number; kind: 'buy'; card: string; partner?: number; round?: number }
   | { seat: number; kind: 'sell'; gems: Color[] }
-  | { seat: number; kind: 'line'; court: string; fame: number }
-  | { seat: number; kind: 'event'; card: string }
-  | { seat: number; kind: 'tax'; gems: Gem[] }
+  | { seat: number; kind: 'line'; court: string; fame: number; round?: number }
+  | { seat: number; kind: 'event'; card: string; round?: number; hit?: number[] }
+  | { seat: number; kind: 'tax'; gems: Gem[]; round?: number }
+  /** 신분이 오름 (1 객주 · 2 거상 · 3 대행수 후보) */
+  | { seat: number; kind: 'rank'; rank: number; round: number }
+  /** 판을 여는 첫 장면: 봇짐 하나 메고 상경 */
+  | { seat: number; kind: 'start' }
   | { seat: number; kind: 'discard'; gems: Gem[] }
   | { seat: number; kind: 'noble'; noble: string }
   | { seat: number; kind: 'pass' }
-  | { seat: number; kind: 'last' }
+  | { seat: number; kind: 'last'; round?: number }
   | { seat: number; kind: 'prov'; color: Color }
   /** 조선 대행수: 바퀴가 너무 길어지면 장이 파한다 (마지막 바퀴) */
   | { seat: number; kind: 'closing'; round: number }
