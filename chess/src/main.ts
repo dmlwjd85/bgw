@@ -2,14 +2,15 @@ import '@fontsource/gowun-batang/400.css';
 import '@fontsource/gowun-batang/700.css';
 import './style.css';
 import { freshImport, installStaleGuard } from './stale';
-import { colorOf, inCheck, kingSquare, sqName, typeOf, type Color, type Move, type PromoType } from './engine';
+import { colorOf, inCheck, kingSquare, moveFromUci, moveToUci, sqName, typeOf, type Color, type Move, type PromoType } from './engine';
+import { AI_LEVELS, Engine, aiLevelById, sanitizeAiSeat, shouldBlunder, type AiSeat } from './ai';
 import { layoutFor, type Seating } from './layout';
 import { CLOCK_MODES, Match, modeById, resultText } from './match';
 import { CLASSIC_SPRITE_SVG, PIECE_NAME, PIECE_THEMES, is3dId, pieceSvg } from './pieces';
 import type { Scene3D, Theme3DId } from './scene3d';
 import { playSfx, unlockAudio, type Sfx } from './audio';
 import {
-  loadGame, loadNextMode, loadSettings, saveGame, saveNextMode, saveSettings, type Settings,
+  loadAiSeat, loadGame, loadNextMode, loadSettings, saveAiSeat, saveGame, saveNextMode, saveSettings, type Settings,
 } from './store';
 
 installStaleGuard();
@@ -33,7 +34,21 @@ let resultSeen = false; // 결과 창을 닫고 판을 보는 중
 let lastMove: Move | null = match.game.moves[match.game.moves.length - 1] ?? null;
 let announced = !!match.result; // 끝난 판을 복원했을 때 효과음을 다시 내지 않는다
 
+// ───────── AI 대전 ─────────
+/** 지금 두는 판의 AI 상대 (사람끼리면 null) */
+let ai: AiSeat | null = sanitizeAiSeat(loadAiSeat());
+/** 새 게임 창에서 고른 상대('human' 또는 난이도)와 내 색 */
+let nextOpp: string = ai?.level ?? 'human';
+let nextSide: Color = ai ? (ai.color === 'w' ? 'b' : 'w') : 'w';
+let aiGen = 0; // 무르기·새 게임으로 판이 바뀌면 늘어난다: 그 전에 시킨 생각은 버린다
+let aiThinking = false;
+let aiBroken = false; // 엔진을 못 불러온 기기
+let engine: Engine | null = null;
+const aiTurn = (): boolean => !!ai && !match.result && match.turn === ai.color;
+const isAiSeat = (c: Color): boolean => !!ai && ai.color === c;
+
 const seatName = (c: Color) => (c === 'w' ? '백' : '흑');
+const seatLabel = (c: Color) => (isAiSeat(c) ? `${seatName(c)} · ${aiLevelById(ai!.level)?.name ?? 'AI'}` : seatName(c));
 
 // ───────── 3D 말(Three.js)은 필요할 때만 불러온다. 못 쓰는 기기에서는 2D 말로 대신한다. ─────────
 let scene: Scene3D | null = null;
@@ -46,7 +61,7 @@ const boardLook = (): string => (is3dId(settings.pieces) && sceneState !== 'fail
 function shadowsOn(): boolean {
   if (settings.shadows === 'on') return true;
   if (settings.shadows === 'off') return false;
-  return (navigator.hardwareConcurrency || 8) > 4; // 코어가 적은 기기는 그림자를 꺼서 가볍게
+  return false; // 기본은 가볍게: 그림자는 메뉴에서 켠 기기에서만 (말 아래 둥근 그늘은 늘 있다)
 }
 
 function configureScene(): void {
@@ -125,6 +140,7 @@ function statusHtml(seat: Seat): string {
     return `<b class="st ${match.result.winner ? (mine ? 'win' : 'lose') : 'draw'}">${r.title}</b><span class="sub">${r.detail}</span>`;
   }
   const turn = match.turn === seat;
+  if (isAiSeat(seat)) return turn ? `<b class="st go">${aiBroken ? 'AI를 불러오지 못했어요' : 'AI가 생각 중…'}</b>` : '<b class="st wait">AI 대기 중</b>';
   const chk = inCheck(match.game.pos) && turn ? '<em class="chk">체크!</em>' : '';
   if (turn) return `<b class="st go">내 차례</b>${chk}`;
   return `<b class="st wait">상대 차례</b>`;
@@ -150,6 +166,14 @@ function offerHtml(seat: Seat): string {
 
 function buttonsHtml(seat: Seat): string {
   const busy = !!match.offer;
+  if (isAiSeat(seat)) return `<div class="btns"><p class="hint">${aiLevelById(ai!.level)?.desc ?? ''}</p></div>`;
+  if (ai && !match.result) {
+    // AI와 둘 때: 무르기는 내 차례로 돌아올 때까지 바로 되돌린다. 무승부 제안은 없다
+    return `<div class="btns">
+    <button class="btn warn" data-act="resign" data-seat="${seat}">기권</button>
+    <button class="btn" data-act="undo" data-seat="${seat}"${match.canUndo() ? '' : ' disabled'}>무르기</button>
+    <button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
+  }
   if (match.result) {
     const undo = match.canUndo()
       ? `<button class="btn" data-act="undo" data-seat="${seat}"${busy ? ' disabled' : ''}>마지막 수 무르기</button>` : '';
@@ -171,7 +195,7 @@ function panelHtml(seat: Seat, side: 'left' | 'right', rot: number): string {
     ? '<p class="hint">첫 수를 두면 시계가 시작돼요</p>' : '';
   return `<aside class="panel ${side}${turn}" data-panel="${seat}" style="grid-column:${side === 'left' ? 1 : 3}">
     <div class="frame r${rot}${swap}"><div class="fbody">
-      <div class="f-head"><i class="chip ${seat}"></i><div class="who"><span class="nm">${seatName(seat)}</span><div class="status">${statusHtml(seat)}</div></div></div>
+      <div class="f-head"><i class="chip ${seat}"></i><div class="who"><span class="nm">${seatLabel(seat)}</span><div class="status">${statusHtml(seat)}</div></div></div>
       <div class="f-pile"><div class="tray">${pileHtml(seat)}</div>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}</div>
       <div class="f-clock">${clockHtml(seat)}${hint}</div>
       <div class="f-offer">${offerHtml(seat)}</div>
@@ -196,7 +220,7 @@ function boardHtml(): string {
       if (sel === sq) cls.push('sel');
       if (targets.has(sq)) cls.push(p || targets.get(sq)?.ep ? 'cap-t' : 'mv-t');
       if (checkSq === sq) cls.push('check');
-      if (p && colorOf(p) === pos.turn && !match.result) cls.push('mine');
+      if (p && colorOf(p) === pos.turn && !match.result && !aiTurn()) cls.push('mine');
       const flip = p && colorOf(p) === 'b' && settings.flipBlack ? ' flip' : '';
       const rank = col === 0 ? `<i class="co rk">${8 - row}</i>` : '';
       const file = row === 7 ? `<i class="co fl">${'abcdefgh'[col]}</i>` : '';
@@ -252,6 +276,11 @@ function newGameCard(): string {
   const inProgress = match.game.moves.length > 0 && !match.result;
   return `<div class="card big">
     <h2>새 게임</h2>
+    <h3>상대</h3>
+    <div class="opts">${optBtn('pickopp', 'human', '사람과 마주 앉아', nextOpp === 'human')}${AI_LEVELS.map((l) => optBtn('pickopp', l.id, `AI · ${l.name}`, nextOpp === l.id)).join('')}</div>
+    ${nextOpp !== 'human' ? `<p class="hint">${aiLevelById(nextOpp)?.desc ?? ''}</p>
+    <h3>내 말</h3>
+    <div class="opts">${optBtn('pickside', 'w', '백 (먼저 둬요)', nextSide === 'w')}${optBtn('pickside', 'b', '흑', nextSide === 'b')}</div>` : ''}
     <h3>대국 시계</h3>
     <div class="opts">${CLOCK_MODES.map((m) => optBtn('pickmode', m.id, m.label, nextMode === m.id)).join('')}</div>
     ${inProgress ? '<p class="warn-t">지금 두던 판은 사라져요.</p>' : ''}
@@ -272,7 +301,7 @@ function overlayHtml(): string {
         <div class="row"><button class="btn ok" data-act="newgame" data-seat="${seat}">새 게임</button><button class="btn" data-act="viewboard">판 보기</button></div>
       </div>`, 'end');
     };
-    return `<div class="ovl">${card('w')}${card('b')}</div>`;
+    return `<div class="ovl">${isAiSeat('w') ? '' : card('w')}${isAiSeat('b') ? '' : card('b')}</div>`;
   }
   if (!overlay) return '';
   const o = overlay;
@@ -337,6 +366,50 @@ function afterChange(sound?: Sfx): void {
     playSfx('end', settings.sound);
   } else if (sound) playSfx(sound, settings.sound);
   render();
+  queueAi();
+}
+
+/** AI 차례면 엔진에 다음 수를 시킨다 */
+function queueAi(): void {
+  if (!aiTurn() || aiThinking || !ai) return;
+  const level = aiLevelById(ai.level);
+  if (!level) return;
+  const gen = ++aiGen;
+  aiThinking = true;
+  const t0 = Date.now();
+  const legal = match.game.legal();
+  const pick = async (): Promise<Move | undefined> => {
+    if (shouldBlunder(level, Math.random())) return legal[Math.floor(Math.random() * legal.length)];
+    engine ??= new Engine(`${import.meta.env.BASE_URL}engine/sf.js`);
+    const uci = await engine.bestMove(level, match.game.moves.map(moveToUci));
+    if (gen !== aiGen) return undefined;
+    if (!uci) {
+      aiBroken = true;
+      return undefined;
+    }
+    aiBroken = false;
+    return moveFromUci(match.game.pos, uci);
+  };
+  void pick().then(async (m) => {
+    const wait = 650 - (Date.now() - t0); // 너무 빨리 두면 정신없다
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    aiThinking = false;
+    if (gen !== aiGen) {
+      queueAi();
+      return;
+    }
+    if (!m || !aiTurn()) {
+      render();
+      return;
+    }
+    doMove(m.from, m.to, m.promo);
+  });
+}
+
+/** 판이 바뀌었다(무르기·새 게임): 시켜 둔 생각을 버린다 */
+function dropAiThought(): void {
+  aiGen++;
+  engine?.cancel();
 }
 
 function doMove(from: number, to: number, promo?: PromoType): void {
@@ -369,6 +442,10 @@ function tryMove(from: number, to: number): void {
 function startNewGame(): void {
   saveNextMode(nextMode);
   match = new Match(modeById(nextMode));
+  dropAiThought();
+  ai = nextOpp === 'human' ? null : { level: nextOpp, color: nextSide === 'w' ? 'b' : 'w' };
+  aiBroken = false;
+  saveAiSeat(ai);
   sel = null;
   overlay = null;
   lastMove = null;
@@ -376,6 +453,7 @@ function startNewGame(): void {
   announced = false;
   persist();
   render();
+  queueAi();
 }
 
 function setSetting(update: Partial<Settings>): void {
@@ -418,13 +496,29 @@ app.addEventListener('click', (ev) => {
     case 'close': overlay = null; render(); break;
     case 'newgame': nextMode = match.mode.id; overlay = { kind: 'newgame', seat }; resultSeen = true; render(); break;
     case 'pickmode': nextMode = val; render(); break;
+    case 'pickopp': nextOpp = val; render(); break;
+    case 'pickside': nextSide = val === 'b' ? 'b' : 'w'; render(); break;
     case 'startgame': startNewGame(); break;
     case 'viewboard': resultSeen = true; render(); break;
     case 'resign': overlay = { kind: 'resign', seat }; render(); break;
     case 'resign-do': match.resign(seat); announced = false; overlay = null; afterChange(); break;
     case 'draw': if (match.offerDraw(seat)) afterChange('warn'); break;
     case 'undo':
-      if (settings.undoMode === 'direct') {
+      if (ai) {
+        // AI와 둘 때: 내 차례가 될 때까지(한 수 또는 두 수) 바로 되돌린다
+        dropAiThought();
+        let did = false;
+        do {
+          if (!match.undo(Date.now())) break;
+          did = true;
+        } while (match.turn === ai.color && match.canUndo());
+        if (did) {
+          lastMove = match.game.moves[match.game.moves.length - 1] ?? null;
+          sel = null;
+          announced = false;
+          afterChange('select');
+        }
+      } else if (settings.undoMode === 'direct') {
         if (match.undo(Date.now())) {
           lastMove = match.game.moves[match.game.moves.length - 1] ?? null;
           sel = null;
@@ -501,7 +595,7 @@ app.addEventListener('pointerdown', (ev) => {
   if (drag) return;
   const sq = Number(cell.dataset.sq);
   const p = match.game.pos.board[sq];
-  const mine = !!p && colorOf(p) === match.turn && !match.result;
+  const mine = !!p && colorOf(p) === match.turn && !match.result && !aiTurn();
   drag = { id: ev.pointerId, sq, x: ev.clientX, y: ev.clientY, wasSel: sel === sq, moved: false, ghost: null };
   if (mine && sel !== sq) {
     sel = sq;
@@ -519,7 +613,7 @@ app.addEventListener('pointermove', (ev) => {
   const d = drag;
   if (!d || ev.pointerId !== d.id) return;
   const p = match.game.pos.board[d.sq];
-  const mine = !!p && colorOf(p) === match.turn && !match.result;
+  const mine = !!p && colorOf(p) === match.turn && !match.result && !aiTurn();
   if (!d.moved && mine && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 14) {
     d.moved = true;
     const cell = app.querySelector<HTMLElement>(`[data-sq="${d.sq}"]`);
@@ -589,7 +683,7 @@ function endDrag(ev: PointerEvent, cancelled: boolean): void {
     return;
   }
   const p = match.game.pos.board[d.sq];
-  const mine = !!p && colorOf(p) === match.turn && !match.result;
+  const mine = !!p && colorOf(p) === match.turn && !match.result && !aiTurn();
   if (mine) {
     if (d.wasSel) sel = null;
   } else sel = null;
@@ -651,4 +745,5 @@ async function keepAwake(): Promise<void> {
 applyTheme();
 render();
 void ensureScene();
+queueAi();
 void keepAwake();

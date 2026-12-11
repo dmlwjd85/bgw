@@ -329,8 +329,9 @@ export class Scene3D {
 
   /** 가로세로(CSS 픽셀)와 화면 배율에 맞춰 그리기 크기를 정한다 */
   resize(cssSize: number): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const px = Math.max(64, Math.min(Math.round(cssSize * dpr), 1800));
+    // 그리는 크기를 줄여 가볍게: 고해상도 큰 화면에서도 한 변 1280픽셀까지만 (그 이상은 눈에 거의 안 띄고 훨씬 무겁다)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const px = Math.max(64, Math.min(Math.round(cssSize * dpr), 1280));
     if (px === this.size) return;
     this.size = px;
     this.renderer.setPixelRatio(1);
