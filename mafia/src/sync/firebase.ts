@@ -1,3 +1,4 @@
+import { steadyInterval } from './ticker';
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, packSay, sayText, unpackSay, type SayPick } from '../game/chat';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
@@ -22,6 +23,7 @@ import {
   setConfig,
   setSeatReady,
   skipPhase,
+  revealStalled,
   startGame,
   tick,
   hydrateGameState,
@@ -190,7 +192,9 @@ export class FirebaseHost implements HostHandle {
   private seatUids: (string | null)[] = Array(SEAT_COUNT).fill(null);
   private listeners = new Set<(state: GameState | null) => void>();
   private notices = new Set<(message: string) => void>();
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private timer: (() => void) | null = null;
+  /** 개표가 멈춘 듯 보이면 넘기기 위한 마지막 진행 시각 */
+  private movedAt = Date.now();
   private stops: Array<() => void> = [];
   private queue: Promise<void> = Promise.resolve();
   private seenIconAt = new Map<string, number>();
@@ -239,8 +243,7 @@ export class FirebaseHost implements HostHandle {
         clearHostRestore();
       }
     }
-    this.timer = setInterval(() => this.tick(), 250);
-    unref(this.timer);
+    this.timer = steadyInterval(() => this.tick(), 250);
     this.lastSweep = Date.now();
     void sweepStaleRooms(this.db, this.serverNow(), this.state?.public.roomCode ?? '');
   }
@@ -426,7 +429,7 @@ export class FirebaseHost implements HostHandle {
   }
 
   destroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.timer?.();
     for (const stop of this.stops) stop();
     this.listeners.clear();
     this.notices.clear();
@@ -882,9 +885,16 @@ export class FirebaseHost implements HostHandle {
       const now = Date.now();
       const next = runBots(tick(this.state, now, () => Math.random()), now);
       if (next === this.state) {
+        if (revealStalled(this.state, now, this.movedAt)) {
+          // 개표가 20초 넘게 한 장도 안 열렸다: 남은 표를 한꺼번에 열고 결과로 넘긴다.
+          this.movedAt = now;
+          this.state = skipPhase(this.state, now, () => Math.random());
+          this.enqueue();
+        }
         this.ticking = false;
         return;
       }
+      this.movedAt = now;
       this.state = next;
       this.enqueue();
     } catch (err: unknown) {
