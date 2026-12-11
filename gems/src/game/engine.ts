@@ -170,7 +170,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
   return state;
 }
 
-/** 앉은 사람들의 도마다 장날 카드 1장 + 좋은 일 2장, 섞어서 (언제 터질지는 예고 없음) */
+/** 앉은 사람들의 도마다 장날 카드 1장 + 좋은 일 2장, 섞어서 (한 바퀴 전에 소문으로 예고) */
 function dealRumors(state: GameState) {
   const rand = rng((state.seed ^ 0x5bd1e995) >>> 0);
   const provs = state.players.map((p) => p.prov).filter((c): c is Color => c !== undefined);
