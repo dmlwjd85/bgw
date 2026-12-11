@@ -44,6 +44,13 @@ export const games = [
     images: [hubArt('dhs-hanyang.webp'), hubArt('dhs-court.webp')]
   },
   {
+    id: 'chess',
+    name: '체스',
+    blurb: '2명 · 큰 태블릿 마주 앉기 · 가로 화면',
+    href: './chess/',
+    theme: 'chess'
+  },
+  {
     id: 'classic',
     name: '우노 · 침묵의 1to100',
     blurb: '2~6명 · 같은 테이블',
@@ -55,7 +62,7 @@ export const games = [
 export const comingSoon = {
   id: 'soon',
   name: '준비 중',
-  blurb: '오목 · 체스 · 알까기',
+  blurb: '오목 · 알까기',
   soon: true
 };
 
