@@ -7,7 +7,11 @@ export const CLASSIC_LABEL = '우노 · 침묵의 1to100';
 export function hubResumeItems(storage, now = Date.now()) {
   if (!storage) return [];
   try {
-    const tickets = listTickets(storage, now);
+    const tickets = listTickets(storage, now).filter((t) => {
+      if (t.game !== 'gostop' || now - t.savedAt < 20 * 60 * 1000) return true;
+      clearTicket(storage, 'gostop');
+      return false;
+    });
     const items = tickets.map((t) => ({
       key: 'ticket:' + t.game,
       kind: 'ticket',

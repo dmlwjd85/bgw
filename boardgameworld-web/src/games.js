@@ -51,6 +51,13 @@ export const games = [
     theme: 'chess'
   },
   {
+    id: 'gostop',
+    name: '고스톱',
+    blurb: '2~4명 · 일반 · 판깔기 · AI 연습',
+    href: './gostop/',
+    theme: 'gostop'
+  },
+  {
     id: 'classic',
     name: '우노 · 침묵의 1to100',
     blurb: '2~6명 · 같은 테이블',

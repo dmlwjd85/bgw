@@ -4,7 +4,7 @@
  * 비밀번호 원문은 코드에 두지 않고 SHA-256 값만 둔다.
  * 기기에 기억하지 않는다: 방 목록 화면을 나갔다가 다시 들어오면 또 묻는다.
  */
-const PIN_SHA256 = 'cc8fcb824ab5150c2d90d67324892a911bea2c697fab8835e3752d721d99453d';
+import { PIN_SHA256 } from '../../../shared/rooms-pin';
 const KEY = 'mafia-rooms-unlocked';
 
 async function sha256(text: string): Promise<string> {
