@@ -1,3 +1,4 @@
+import { stampPhase } from './phase-stamp';
 import { steadyInterval } from './ticker';
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, type SayPick } from '../game/chat';
@@ -46,6 +47,7 @@ function sessionStore(): Storage | null {
 
 
 export class LocalHost implements HostHandle {
+  private phaseStamp = { key: '' };
   /** 사람이 마지막으로 무언가 누른 때. AI·자동 진행은 세지 않는다. */
   private lastActivity = Date.now();
   private ticking = false;
@@ -240,6 +242,7 @@ export class LocalHost implements HostHandle {
   private async flush() {
     const state = this.state;
     if (!state) return;
+    stampPhase(state, this.phaseStamp, Date.now());
     this.persist();
     for (const cb of this.listeners) cb(state);
     const code = state.public.roomCode;

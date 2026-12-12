@@ -3,6 +3,8 @@ import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, packSay, sayText, unpackSay, type SayPick } from '../game/chat';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, inMemoryPersistence, initializeAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
+import { setHostSkew, skewFromOffsets } from '../clock';
+import { stampPhase } from './phase-stamp';
 import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, serverTimestamp, set, update, type Database } from 'firebase/database';
 import {
   applyPlayerAction,
@@ -794,6 +796,7 @@ export class FirebaseHost implements HostHandle {
 
   /** 이미 저장이 줄에 서 있으면 하나로 합친다. 저장은 늘 그 순간의 최신 상태를 쓴다. */
   private flushQueued = false;
+  private phaseStamp = { key: '' };
   /** 마지막으로 쓴 값(경로 → JSON). 바뀐 칸만 다시 쓴다. */
   private written = new Map<string, string>();
   private writtenRoom = '';
@@ -817,6 +820,8 @@ export class FirebaseHost implements HostHandle {
     const state = this.state;
     if (!state) return;
     hydrateGameState(state);
+    stampPhase(state, this.phaseStamp, Date.now());
+    state.public.hostClock = this.serverOffset;
     this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
     for (const cb of this.listeners) cb(state);
     const code = state.public.roomCode;
@@ -933,6 +938,8 @@ export class FirebasePlayer implements PlayerHandle {
   private mafiaBoard: MafiaBoard | null = null;
   private watchingDossier = false;
   private watchingBoard = false;
+  /** 서버 시각 − 이 기기 시각. 방장의 값과 견주어 방장 시계를 알아낸다 */
+  private myOffset = 0;
 
   constructor(
     private settings: FirebaseSettings,
@@ -940,6 +947,12 @@ export class FirebasePlayer implements PlayerHandle {
   ) {
     this.app = initializeApp(settings, 'mafia-player');
     this.db = getDatabase(this.app);
+    this.stops.push(
+      watchServerOffset(this.db, (value) => {
+        this.myOffset = value;
+        if (typeof this.latestPublic?.hostClock === 'number') setHostSkew(skewFromOffsets(value, this.latestPublic.hostClock));
+      }),
+    );
   }
 
   async ready(): Promise<void> {
@@ -969,6 +982,7 @@ export class FirebasePlayer implements PlayerHandle {
             return;
           }
           this.latestPublic = publicFromRtdb(stripPublic(value)) ?? stripPublic(value);
+          if (typeof this.latestPublic.hostClock === 'number') setHostSkew(skewFromOffsets(this.myOffset, this.latestPublic.hostClock));
           if (this.latestPublic.phase === 'lobby' && (this.mafiaBoard || this.dossier)) {
             this.dropExtra();
             this.emitSecret();

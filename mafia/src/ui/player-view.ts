@@ -37,6 +37,7 @@ import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check
 import { SAY_COOLDOWN_MS, sayOptions, type SayOption, type SayPick } from '../game/chat';
 import { CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, ira } from '../game/bot-lines-claim';
 import { catchFor, latestClaim, rolesInGame } from '../game/claims';
+import { cueElapsed, hostNow, seekAnimations } from '../clock';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 import { withGun } from './gun-icon';
 import { notebookHtml } from './notebook';
@@ -357,7 +358,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             : `<p class="nt-big">${esc(ask.name)} 님이 추방되려 합니다.</p>
         <p class="nt-line">변호사인 당신은 한 판에 한 번, 이 사람을 살릴 수 있어요. 마피아일 것 같으면 그냥 두세요.</p>`
         }
-        <p class="nt-line">남은 시간 <b data-clock-defense>${Math.max(0, Math.ceil((pub.defense.endsAt - Date.now()) / 1000))}</b>초</p>
+        <p class="nt-line">남은 시간 <b data-clock-defense>${Math.max(0, Math.ceil((pub.defense.endsAt - hostNow()) / 1000))}</b>초</p>
         <div class="defense-buttons">
           <button type="button" class="primary" data-act="defense-save">${ask.target === self.seat ? '자기 변론하기' : '변론해서 살리기'}</button>
           <button type="button" data-act="defense-pass">그냥 두기</button>
@@ -370,7 +371,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const r = pub?.revenge;
     if (!pub || !self || !r || r.endsAt <= 0) return '';
     const key = `${pub.day}:${r.seat}`;
-    const left = Math.max(0, Math.ceil((r.endsAt - Date.now()) / 1000));
+    const left = Math.max(0, Math.ceil((r.endsAt - hostNow()) / 1000));
     const name = esc(pub.seats[r.seat]?.name ?? '');
     if (self.revengeAsk && revengeSent !== key) {
       const cards = pub.seats
@@ -448,15 +449,24 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 정전 예고 깜빡임. */
   const omenFlicker = makeOmenFlicker(el);
   /** 죽음 컷신(밤 총성·투표로 떠남). 몇 초 뒤 저절로 닫히고, 누르면 바로 닫힌다. */
-  let cut: { kind: CutKind; pick: number; line: string; until: number } | null = null;
+  let cut: { kind: CutKind; pick: number; line: string; until: number; startAt: number } | null = null;
   let cutTimer = 0;
-  function showCut(kind: CutKind, pick: number, line: string, ms = CUT_MS[kind]) {
-    cut = { kind, pick, line, until: Date.now() + ms };
+  /**
+   * 컷신은 단계가 바뀐 때(방장 시계)부터 정해진 시간만큼 튼다. 이 기기가 늦게 받았으면 그만큼 지난 장면에서 합류하고,
+   * 거의 끝났으면 틀지 않는다. 그래서 느린 기기 때문에 다른 사람이 기다리거나 장면이 어긋나지 않는다.
+   * @returns 이미 지난 시간(ms). 소리를 맞추는 데 쓴다. 틀지 않았으면 -1
+   */
+  function showCut(kind: CutKind, pick: number, line: string, ms = CUT_MS[kind], startedAt?: number): number {
+    const elapsed = cueElapsed(startedAt, hostNow(), ms + 4000);
+    if (elapsed > ms - 500) return -1;
+    const left = ms - elapsed;
+    cut = { kind, pick, line, until: Date.now() + left, startAt: hostNow() - elapsed };
     window.clearTimeout(cutTimer);
     cutTimer = window.setTimeout(() => {
       cut = null;
       draw();
-    }, ms + 30);
+    }, left + 30);
+    return elapsed;
   }
   function cutHtml(): string {
     if (!cut || cut.until <= Date.now()) return '';
@@ -1028,12 +1038,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       // 밤인데 발소리가 돌지 않으면(밤 시작을 놓쳤거나 화면이 잠들었다 깨어남) 다시 돌린다.
       else if (state.phase === 'night' && !phoneMuted) audio.startProwl();
       // 마피아가 고르기를 마친 밤의 끝: 문 끼익 → 철컥 → 탕! → 쓰러진 자리(의사가 살렸으면 빈 복도).
+      // 컷신은 밤이 끝난 때(방장 시계)에 맞춘다. 늦게 받았으면 지난 만큼 건너뛴 장면에서 합류한다.
+      const cutLate = nightKill
+        ? showCut((state.morningText ?? '').startsWith(SAVED_MORNING_TEXT) ? 'night-saved' : 'night-kill', state.day, state.morningText ?? '', undefined, state.phaseAt)
+        : 0;
       if ((nightKill || nightRevenge) && shotPlayedFor !== shotKey) {
         shotPlayedFor = shotKey;
-        if (!phoneMuted) audio.nightShot(CUT_RELOAD_AT_MS);
-      }
-      if (nightKill) {
-        showCut((state.morningText ?? '').startsWith(SAVED_MORNING_TEXT) ? 'night-saved' : 'night-kill', state.day, state.morningText ?? '');
+        // 소리도 장면에 맞춘다: 조금 늦었으면 문소리를 줄이고, 총성이 지난 뒤면 내지 않는다
+        if (!phoneMuted && cutLate >= 0 && cutLate < 1900) audio.nightShot(Math.max(0, CUT_RELOAD_AT_MS - cutLate));
       }
       if (iDied) {
         try {
@@ -1056,8 +1068,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         pushNotice({ key: `vote:${prev.day}`, kind: 'vote', outcome: state.outcome, counts: [...(state.voteCounts ?? [])] });
         // 투표로 누군가 떠났으면: 비명과 함께 끌려 나가는 장면.
         if (state.alive < prev.alive) {
-          if (!phoneMuted) audio.scream();
-          showCut('exile', prev.day, state.outcome);
+          // 투표가 끝난 때(방장 시계)에 맞춘다. 비명은 장면 첫머리에만 낸다
+          const late = showCut('exile', prev.day, state.outcome, undefined, state.phaseAt);
+          if (!phoneMuted && late >= 0 && late < 1200) audio.scream();
         }
       }
       // 밤이 끝난 순간: 밤사이 일어난 일 팝업(아침 확인 단계는 없다).
@@ -1404,6 +1417,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       lastLayer = layer;
       patch(top, layer);
     }
+    // 방금 올라온 컷신을 공용 시각 위치로 옮긴다(늦게 받은 기기는 지금 장면부터)
+    if (cut) seekAnimations(top.querySelector('.cutscene'), hostNow() - cut.startAt);
     paintClock();
     // 팝업이 떠 있는 동안 뒤 화면이 같이 스크롤되지 않게 한다.
     document.documentElement.classList.toggle('has-popup', layer.trim() !== '');
@@ -1452,7 +1467,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     el.dataset.ready = self && pub?.seats[self.seat]?.ready ? 'true' : 'false';
     el.dataset.laststand = pub?.lastStand && (pub.phase === 'day' || pub.phase === 'vote') ? 'true' : 'false';
     // 마지막 밤 카운트다운·복수의 3초: 폰에서도 심장이 뛴다.
-    const racing = el.dataset.laststand === 'true' || (!!pub?.revenge && pub.revenge.endsAt > Date.now());
+    const racing = el.dataset.laststand === 'true' || (!!pub?.revenge && pub.revenge.endsAt > hostNow());
     if (self?.joined && racing && !phoneMuted) audio.setHeart(pub?.revenge && pub.revenge.endsAt > 0 ? 150 : 118);
     else audio.setHeart(0);
     el.dataset.event = pub && (pub.phase === 'day' || pub.phase === 'vote') ? pub.event?.kind ?? '' : '';
@@ -1464,7 +1479,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub) return codeForm();
     if (self?.joined && pub.phase !== 'lobby') return splitView();
     const acting = effectiveActKind(pub, self) !== 'none';
-    const main = face === 'board' ? boardPocket(pub, Date.now(), acting ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
+    const main = face === 'board' ? boardPocket(pub, hostNow(), acting ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
     return `${viewSwitch()}${main}`;
   }
 
@@ -1540,7 +1555,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         return seatCard(index, `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`, bubble);
       })
       .join('');
-    const clock = clockOf(pub, Date.now());
+    const clock = clockOf(pub, hostNow());
     const cast =
       pub.phase === 'vote'
         ? `${pub.voteCast ?? 0}/${pub.alive} 투표`
@@ -1956,7 +1971,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (pub.phase === 'day') {
       if (!self.alive) return '조용히 지켜봐요.';
-      const ratio = clockOf(pub, Date.now())?.ratio ?? 1;
+      const ratio = clockOf(pub, hostNow())?.ratio ?? 1;
       if (ratio > 0.65) return '토론 시간! 어젯밤 일과 수상한 사람을 이야기하세요.';
       if (ratio > 0.25) return '의심 가는 사람 카드를 눌러 ?를 붙이세요. 다시 누르면 지워져요.';
       return '곧 투표예요! 떠나보낼 사람을 마음속으로 정하세요.';
@@ -2437,20 +2452,20 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     omenFlicker(pub);
     if (!pub) return;
     if (pub.phaseEndsAt != null && pub.phaseDurationMs > 0) {
-      const left = Math.max(0, pub.phaseEndsAt - Date.now()) / 1000;
+      const left = Math.max(0, pub.phaseEndsAt - hostNow()) / 1000;
       const line = clockLine(pub.phase, left, voiceClock, pub.phaseDurationMs);
       voiceClock = left;
       if (line && isFocusLine(line)) voice.say(line);
     } else voiceClock = null;
     const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');
-    if (rc && pub.revenge) rc.textContent = String(Math.max(0, Math.ceil((pub.revenge.endsAt - Date.now()) / 1000)));
+    if (rc && pub.revenge) rc.textContent = String(Math.max(0, Math.ceil((pub.revenge.endsAt - hostNow()) / 1000)));
     const dc = el.querySelector<HTMLElement>('[data-clock-defense]');
-    if (dc && pub.defense) dc.textContent = String(Math.max(0, Math.ceil((pub.defense.endsAt - Date.now()) / 1000)));
+    if (dc && pub.defense) dc.textContent = String(Math.max(0, Math.ceil((pub.defense.endsAt - hostNow()) / 1000)));
     const nodes = [...el.querySelectorAll<HTMLElement>('[data-clock]')];
     const node = nodes[0];
     const bar = el.querySelector<HTMLElement>('[data-clock-bar]');
     if (!node || pub.phaseEndsAt == null || pub.phaseDurationMs <= 0) return;
-    const left = Math.max(0, pub.phaseEndsAt - Date.now());
+    const left = Math.max(0, pub.phaseEndsAt - hostNow());
     for (const one of nodes) one.textContent = String(Math.ceil(left / 1000));
     if (bar) bar.style.width = `${Math.min(100, (left / pub.phaseDurationMs) * 100)}%`;
   }
