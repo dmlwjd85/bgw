@@ -1,13 +1,13 @@
 // 3D 말 그리기(Three.js). 판 위에 투명한 캔버스를 얹고, 위에서 거의 수직으로 내려다본다.
 // 판 칸 입력(눌러 고르기·끌기)은 그대로 아래 DOM 칸이 받고, 이 캔버스는 보기만 한다.
 import {
-  ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BackSide, CanvasTexture, Color, DirectionalLight, DoubleSide,
-  Group, Material, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera,
+  ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BackSide, CanvasTexture, Color, DirectionalLight,
+  Group, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera,
   PlaneGeometry, PMREMGenerator, Scene, ShadowMaterial, SRGBColorSpace, Texture, WebGLRenderer, RepeatWrapping,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { PieceType } from './engine';
-import { ALL_TYPES, pieceParts, type ShapeStyle } from './geometry';
+import { ALL_TYPES, pieceEdges, pieceParts, type ShapeStyle } from './geometry';
 import { planSync } from './sync';
 
 export type Theme3DId = 'obsidian' | 'neon' | 'armor';
@@ -20,6 +20,8 @@ interface Look {
   /** 꼭대기 문양 */
   mark: Material;
   glow?: Material;
+  /** 깎은 모서리를 빛나는 선으로 (수정 테마) */
+  edges?: Material;
   blobColor: number;
   blobAdditive: boolean;
   blobOpacity: number;
@@ -127,12 +129,15 @@ function buildLook(theme: Theme3DId, color: 'w' | 'b', shared: { marble: Texture
     const c = color === 'w' ? { base: 0x14b4d6, em: 0x00607e, glow: 0x20e0ff } : { base: 0xc41cb4, em: 0x7a0870, glow: 0xff3df0 };
     return {
       body: new MeshPhysicalMaterial({
-        color: c.base, emissive: c.em, emissiveIntensity: 0.55, roughness: 0.05, metalness: 0.1, clearcoat: 1,
-        transparent: true, opacity: 0.82, flatShading: true, side: DoubleSide,
+        // 앞면만 그린다: 안쪽 면이 비쳐 면이 뒤엉켜 보이던 것을 없애고, 깎은 면 하나하나가 또렷하게 빛을 받게
+        color: c.base, emissive: c.em, emissiveIntensity: 0.5, roughness: 0.04, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02,
+        transparent: true, opacity: 0.9, flatShading: true,
       }),
       trim: new MeshStandardMaterial({ color: c.glow, emissive: c.glow, emissiveIntensity: 0.9, roughness: 0.2, flatShading: true }),
-      gem: new MeshBasicMaterial({ color: 0xffffff }),
-      mark: new MeshBasicMaterial({ color: 0xffffff }),
+      gem: new MeshStandardMaterial({ color: 0xffffff, emissive: c.glow, emissiveIntensity: 0.5, roughness: 0.05, metalness: 0.3, flatShading: true }),
+      // 문양: 흰 빛을 내는 깎은 보석(납작한 흰 칠 대신 면마다 반짝임이 달라진다)
+      mark: new MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.08, metalness: 0.2, flatShading: true }),
+      edges: new LineBasicMaterial({ color: c.glow, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false }),
       glow: new MeshBasicMaterial({ color: c.glow, side: BackSide, transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false }),
       blobColor: c.em, blobAdditive: true, blobOpacity: 0.7,
     };
@@ -358,6 +363,11 @@ export class Scene3D {
       glow.userData.part = 'glow';
       group.add(glow);
     }
+    if (look.edges) {
+      const edges = new LineSegments(pieceEdges(type, this.theme.style), look.edges);
+      edges.userData.part = 'glow';
+      group.add(edges);
+    }
     group.rotation.y = this.rotationFor(char);
     const blob = new Mesh(this.blobGeo, (this.blobMats as Record<'w' | 'b', MeshBasicMaterial>)[color]);
     blob.position.y = 0.006;
@@ -551,6 +561,7 @@ export class Scene3D {
       glow.scale.set(1.06, 1.03, 1.06);
       g.add(glow);
     }
+    if (look.edges) g.add(new LineSegments(pieceEdges(type, this.theme.style), look.edges));
     scene.add(g);
     const key = new DirectionalLight(0xffffff, 2.6);
     key.position.set(-2, 5, -4);

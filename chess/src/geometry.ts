@@ -2,7 +2,7 @@
 // 몸통(body)·장식(trim)·보석(gem)·윗면 문양(mark) 네 갈래로 나눠 테마마다 다른 재질을 입힌다.
 // 판을 위에서 수직으로 내려다보므로, 말 꼭대기에 종류별 문양을 띄워 종류를 한눈에 알 수 있게 한다.
 import {
-  BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry,
+  BufferAttribute, BufferGeometry, CapsuleGeometry, EdgesGeometry, IcosahedronGeometry, CatmullRomCurve3, ConeGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry,
   OctahedronGeometry, Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -29,7 +29,10 @@ interface Bag {
   mark: BufferGeometry[];
 }
 
-/** 수정(crystal) 말은 일부러 각지게 두고, 나머지는 모서리를 둥글린다 */
+/**
+ * 수정(crystal) 말은 보석처럼 깎는다: 팔각 기둥, 모서리마다 한 번 깎은 면(챔퍼), 공 대신 이십면체 보석.
+ * 나머지는 모서리를 둥글린다.
+ */
 let soft = true;
 
 /**
@@ -74,12 +77,13 @@ function lathe(points: [number, number][], segs: number): BufferGeometry {
 
 /** 모서리가 둥근 상자 */
 function box(w: number, h: number, d: number, round = 0.3): BufferGeometry {
-  if (!soft) return new RoundedBoxGeometry(w, h, d, 1, 0.004);
+  if (!soft) return new RoundedBoxGeometry(w, h, d, 1, Math.min(w, h, d) * 0.24); // 모서리를 한 번 깎은 면
   return new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * round);
 }
 
 /** 위아래로 선 둥근 막대(양 끝이 반구) */
 function capsule(r: number, len: number, segs: number): BufferGeometry {
+  if (!soft) return box(r * 2, len, r * 2);
   return new CapsuleGeometry(r, Math.max(0.001, len - r * 2), 6, Math.max(8, Math.round(segs / 2)));
 }
 
@@ -89,7 +93,7 @@ function at<T extends BufferGeometry>(g: T, x: number, y: number, z: number): T 
 }
 
 function ring(r: number, y: number, tube: number, segs: number): BufferGeometry {
-  const g = new TorusGeometry(r, tube, soft ? 12 : 6, segs);
+  const g = new TorusGeometry(r, tube, soft ? 12 : 4, segs); // 수정: 단면이 마름모인 각진 띠
   g.rotateX(Math.PI / 2);
   g.translate(0, y, 0);
   return g;
@@ -103,14 +107,22 @@ function foot(bag: Bag, segs: number, r = 0.4): void {
 }
 
 function sphere(r: number, segs: number): BufferGeometry {
+  if (!soft) {
+    // 수정: 위가 평평한 팔각 보석(테이블·크라운·거들·파빌리온)
+    if (r < 0.05) return new IcosahedronGeometry(r, 0);
+    return new LatheGeometry(
+      [[0, -r], [r * 0.62, -r * 0.62], [r, -r * 0.08], [r, r * 0.12], [r * 0.66, r * 0.62], [r * 0.42, r * 0.74], [0, r * 0.74]].map(([x, y]) => new Vector2(x, y)),
+      8,
+    );
+  }
   return new SphereGeometry(r, segs, Math.max(6, Math.floor(segs / 2)));
 }
 
 /** 납작한 판을 눕혀(xz 평면) 윗면 문양으로 쓴다. 모양의 +y가 말의 앞(-z)이 된다. */
 function plate(shape: Shape, thick: number, y: number): BufferGeometry {
-  const bevel = soft ? Math.min(thick * 0.45, 0.02) : 0;
+  const bevel = Math.min(thick * 0.45, 0.02);
   const g = new ExtrudeGeometry(shape, {
-    depth: Math.max(0.002, thick - bevel * 2), bevelEnabled: soft, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 4, curveSegments: 10,
+    depth: Math.max(0.002, thick - bevel * 2), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: soft ? 4 : 1, curveSegments: soft ? 10 : 2,
   });
   g.rotateX(-Math.PI / 2); // 모양의 +y(코끝) → 말의 앞(-z)
   g.translate(0, y, 0);
@@ -160,13 +172,13 @@ function rook(bag: Bag, style: ShapeStyle, segs: number): number {
   // 성가퀴 4칸: 둥근 고리를 넷으로 나눈 조각. 모서리를 둥글려 부드럽게, 위에서 보면 성곽 고리
   const n = 4;
   const gap = 0.42; // 칸 사이 틈(라디안)
-  const bevel = soft ? 0.03 : 0;
+  const bevel = 0.03;
   for (let k = 0; k < n; k++) {
     const mid = Math.PI / 4 + (k * Math.PI * 2) / n;
     const half = Math.PI / n - gap / 2;
     const sh = sector(0.17 + bevel, 0.325 - bevel, mid - half, mid + half);
     const g = new ExtrudeGeometry(sh, {
-      depth: 0.18 - bevel * 2, bevelEnabled: soft, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: soft ? 12 : 3,
+      depth: 0.18 - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: soft ? 4 : 1, curveSegments: soft ? 12 : 2,
     });
     g.rotateX(-Math.PI / 2);
     g.translate(0, top + bevel, 0);
@@ -284,9 +296,10 @@ function knight(bag: Bag, style: ShapeStyle, segs: number): number {
   s.moveTo(outline[0][0], outline[0][1]);
   for (const [x, y] of outline.slice(1)) s.lineTo(x, y);
   s.closePath();
-  const depth = soft ? 0.12 : 0.22;
-  const bev = soft ? 0.085 : 0.06;
-  let head: BufferGeometry = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: soft ? 0.045 : 0.05, bevelSegments: soft ? 8 : 2, curveSegments: 6 });
+  const depth = soft ? 0.12 : 0.14;
+  const bev = soft ? 0.085 : 0.08;
+  // 수정: 옆면을 한 번 깎아(챔퍼) 보석처럼 빛이 꺾이게
+  let head: BufferGeometry = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: soft ? 0.045 : 0.06, bevelSegments: soft ? 8 : 1, curveSegments: 6 });
   head.translate(0, 0, -depth / 2);
   if (soft) {
     // 넓은 옆면을 잘게 나눠야 좁히기가 매끈하게 먹는다(큰 삼각형 그대로면 줄무늬처럼 꺾여 보인다)
@@ -358,7 +371,7 @@ export function pieceParts(type: PieceType, style: ShapeStyle): PieceParts {
   const key = `${style}:${type}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const segs = style === 'crystal' ? 10 : 40;
+  const segs = style === 'crystal' ? 8 : 40; // 수정은 팔각: 면이 반듯하게 맞물린다
   const bag: Bag = { body: [], trim: [], gem: [], mark: [] };
   soft = style !== 'crystal';
   const height = BUILDERS[type](bag, style, segs);
@@ -371,3 +384,16 @@ export function pieceParts(type: PieceType, style: ShapeStyle): PieceParts {
 }
 
 export const ALL_TYPES: PieceType[] = ['p', 'n', 'b', 'r', 'q', 'k'];
+
+const edgeCache = new Map<string, BufferGeometry>();
+
+/** 수정 말의 깎은 모서리 선(빛나는 테두리로 그린다). 면이 꺾이는 곳만 고른다. */
+export function pieceEdges(type: PieceType, style: ShapeStyle): BufferGeometry {
+  const key = `${style}:${type}`;
+  const hit = edgeCache.get(key);
+  if (hit) return hit;
+  const parts = pieceParts(type, style);
+  const g = new EdgesGeometry(parts.body, 24);
+  edgeCache.set(key, g);
+  return g;
+}
