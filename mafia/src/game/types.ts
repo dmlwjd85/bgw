@@ -130,6 +130,10 @@ export interface PublicState {
   day: number;
   phaseEndsAt: number | null;
   phaseDurationMs: number;
+  /** 지금 단계로 바뀐 때(방장 시계). 컷신 같은 연출을 모든 기기가 같은 순간에 맞춰 튼다 */
+  phaseAt?: number;
+  /** 방장 기기와 서버 시각의 차이(ms). 참가자가 방장 시계를 알아내는 데 쓴다 */
+  hostClock?: number;
   caption: string;
   subcaption: string;
   morningText: string;

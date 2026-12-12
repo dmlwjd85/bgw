@@ -122,6 +122,8 @@ export function publicFromRtdb(raw: unknown): PublicState | null {
   const pub = state.public;
   const src = raw as Partial<PublicState> & { eliminated?: unknown };
   if (typeof src.phase === 'string') pub.phase = src.phase as PublicState['phase'];
+  if (typeof src.phaseAt === 'number') pub.phaseAt = src.phaseAt;
+  if (typeof src.hostClock === 'number') pub.hostClock = src.hostClock;
   if (pub.phase === 'night') pub.nightStep = 'all';
   else if (src.nightStep === null || typeof src.nightStep === 'string') pub.nightStep = src.nightStep as PublicState['nightStep'];
   // RTDB는 빈 배열을 지운다. 결과 화면의 추리 기록(rounds)·공개 목록이 비어 오면 채워 둔다.

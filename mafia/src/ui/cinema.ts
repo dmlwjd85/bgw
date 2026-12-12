@@ -1,3 +1,4 @@
+import { hostNow } from '../clock';
 import { ART } from '../assets';
 import type { MansionAudio } from '../audio/mansion';
 import { esc } from './text';
@@ -130,7 +131,7 @@ export class DayAmbience {
     this.stop();
     this.key = key;
     const rnd = seeded(key);
-    const now = Date.now();
+    const now = hostNow(); // endsAt 은 방장 시계로 찍혀 있다: 같은 시계로 견주어야 모든 기기가 같은 순간에 겪는다
     const times: number[] = [];
     // 간격은 6~24초로 들쭉날쭉하게.
     const gap = () => 6_000 + rnd() * rnd() * 30_000;
