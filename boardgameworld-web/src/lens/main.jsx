@@ -15,8 +15,8 @@ import {
 } from './scenes.js';
 import { start, play, count, score, winner, duration, expire, gameOver } from './game.js';
 import { useQuip } from './useQuip.js';
-import { playMusic, stopMusic, holdMusic } from './sound.js';
-import { songs, seekSongs, loadPrefs, savePrefs } from './songs.js';
+import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
+import { songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoice } from './songs.js';
 import './style.css';
 
 // 배경음악 파일: 틀린 그림 찾기 bgm-1~3.mp3, 숨은 인물 찾기 seek-bgm-1~3.mp3
@@ -27,6 +27,12 @@ const songUrls = import.meta.glob('./{bgm,seek-bgm}-*.mp3', {
 });
 const songFiles = Object.fromEntries(
   Object.entries(songUrls).map(([path, url]) => [path.slice(2).replace('.mp3', ''), url])
+);
+// 숨은 인물 찾기 멘트 목소리: voice/hidden-n-001.mp3 처럼 멘트 고정 번호가 파일 이름이다.
+// 서비스 워커는 파일을 저장하지 않으므로 앱 설치 때 미리 내려받지 않고, 멘트가 나올 때 한 줄씩 불러온다.
+const voiceUrls = import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' });
+const voiceFiles = Object.fromEntries(
+  Object.entries(voiceUrls).map(([path, url]) => [path.slice(8).replace('.mp3', ''), url])
 );
 const fromHash = () => collections[location.hash.slice(1)]?.start ?? 0;
 const games = { spot: '틀린 그림 찾기', seek: '숨은 그림 찾기' };
@@ -108,7 +114,8 @@ function App() {
       spot: loadPrefs(localStorage, false),
       seek: loadPrefs(localStorage, true),
     })),
-    [musicFail, setMusicFail] = useState(false);
+    [musicFail, setMusicFail] = useState(false),
+    [voiceOn, setVoiceOn] = useState(() => loadVoice(localStorage));
   const g = network ? network.game : game;
   const musicKind = kindOf(g?.stage ?? stage) === 'seek' ? 'seek' : 'spot';
   const prefs = allPrefs[musicKind];
@@ -117,7 +124,22 @@ function App() {
   const musicNow = useRef({ kind: musicKind, prefs: allPrefs }),
     playing = useRef(null);
   musicNow.current = { kind: musicKind, prefs: allPrefs };
-  const { quip, finale } = useQuip(g);
+  const { quip, finale, cue } = useQuip(g);
+  const voiceNow = useRef(voiceOn);
+  voiceNow.current = voiceOn;
+  // 새 멘트가 나올 때마다 목소리를 읽어 준다(앞 목소리는 멈춘다). 숨은 인물 찾기에서만 번호표가 있다.
+  useEffect(() => {
+    if (cue && voiceNow.current && voiceFiles[cue.id]) void playVoice(voiceFiles[cue.id]);
+  }, [cue]);
+  // 게임이 끝나 그림 고르기로 돌아가면 남은 목소리도 멈춘다.
+  useEffect(() => {
+    if (!g) stopVoice();
+  }, [g]);
+  function changeVoice(on) {
+    setVoiceOn(on);
+    saveVoice(localStorage, on);
+    if (!on) stopVoice();
+  }
   function startMusic() {
     const { kind: k, prefs: all } = musicNow.current;
     const { music: on, song: id } = all[k];
@@ -176,6 +198,7 @@ function App() {
   useEffect(() => {
     const touch = () => startMusic();
     const leaveMusic = () => {
+      stopVoice();
       stopMusic();
       playing.current = null;
     };
@@ -473,6 +496,11 @@ function App() {
                 <button onClick={() => changeMusic({ music: !music })} aria-pressed={music}>
                   배경음악 {music ? '켬' : '끔'}
                 </button>
+                {musicKind === 'seek' && (
+                  <button onClick={() => changeVoice(!voiceOn)} aria-pressed={voiceOn} data-voice-pause>
+                    멘트 목소리 {voiceOn ? '켬' : '끔'}
+                  </button>
+                )}
                 <button onClick={leave}>
                   {network ? (canStart ? '방 닫기' : '방 나가기') : '그만하고 그림 고르기'}
                 </button>
@@ -512,6 +540,11 @@ function App() {
               <button onClick={() => changeMusic({ music: !music })} aria-pressed={music} data-music>
                 음악 {music ? '켬' : '끔'}
               </button>
+              {musicKind === 'seek' && (
+                <button onClick={() => changeVoice(!voiceOn)} aria-pressed={voiceOn} data-voice>
+                  목소리 {voiceOn ? '켬' : '끔'}
+                </button>
+              )}
               <button
                 onClick={() => {
                   if (!sound) tone(488);
