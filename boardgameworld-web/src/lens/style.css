@@ -426,11 +426,11 @@ details a {
   color: #081121;
   background: var(--team);
   border-radius: 50%;
-  width: 42%;
+  width: min(42%, 3.6cqw);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  font-size: 3cqw;
+  font-size: 2.4cqw;
 }
 .missed,
 .hint {
@@ -525,13 +525,34 @@ details a {
   letter-spacing: 0.08em;
   color: var(--gold);
 }
-.return {
-  position: fixed;
-  z-index: 3;
-  left: 50%;
-  bottom: 6px;
-  transform: translateX(-50%);
-  background: #0b172eee;
+.ring.final {
+  border-color: white;
+  box-shadow:
+    0 0 0 2px #152438,
+    0 0 1.4cqw white,
+    inset 0 0 0 2px var(--team);
+}
+.last-label {
+  color: var(--light);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.clues button,
+.clues strong {
+  flex-shrink: 0;
+}
+.results {
+  background: var(--gold);
+  color: #33200b;
+}
+.dialog .remaining {
+  color: #ff98a4;
+}
+@media (max-width: 570px), (orientation: landscape) and (max-width: 1100px) {
+  .last-label {
+    display: none;
+  }
 }
 @container (aspect-ratio > 1.49) {
   .pair {
@@ -622,5 +643,219 @@ details a {
   .match:not(.shared) .panel {
     max-height: min(100%, calc(141vw + 185px));
     gap: 10px;
+  }
+}
+.home > .choices {
+  margin: 0 auto 16px;
+  width: min(100%, 540px);
+}
+.home > .choices button {
+  font-size: clamp(14px, 2vw, 18px);
+}
+.cover.seek {
+  background-image: linear-gradient(95deg, #1c1211 16%, transparent 78%), url('/lens/crowd/2.webp');
+  background-size:
+    cover,
+    75% auto;
+  background-position:
+    center,
+    right 36%;
+  background-repeat: no-repeat;
+  background-color: #271a10;
+}
+.cover.seek:before {
+  background: linear-gradient(90deg, #28170c 10%, #28170cac 38%, transparent 70%);
+}
+.variants {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.variants button {
+  min-height: 38px;
+  aspect-ratio: 1.2;
+  width: 100%;
+  border-radius: 7px;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+.variants img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.variants b {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  padding: 1px 4px;
+  font-size: 12px;
+  background: #071223cc;
+  border-top-left-radius: 6px;
+}
+.variants button[aria-pressed='true'] {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  color: var(--gold);
+}
+canvas.retouch {
+  width: 100%;
+  height: 100%;
+}
+.seeking {
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  --hud: #101620e8;
+}
+.seeking .stats,
+.seeking .clues,
+.seeking .scores,
+.targets {
+  padding: 4px 12px;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  background: var(--hud);
+}
+.seeking .stats {
+  padding-inline: max(6px, (100% - 920px) / 2);
+}
+.seeking .track {
+  margin: 0;
+  width: 100%;
+  height: 3px;
+}
+.crowd-map {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  width: 100%;
+  touch-action: none;
+  background: #1a100e;
+  min-height: 0;
+}
+.crowd-map .picture {
+  position: absolute;
+  inset: auto;
+  container-type: inline-size;
+  cursor: grab;
+}
+.crowd-map .picture:active {
+  cursor: grabbing;
+}
+.crowd-map .ring {
+  border-width: clamp(2px, 0.28cqw, 6px);
+}
+.crowd-map .ring b {
+  font-size: 1.5cqw;
+}
+.crowd-map .wrong {
+  font-size: 4cqw;
+}
+.targets {
+  display: flex;
+  gap: clamp(4px, 1.1vw, 14px);
+  justify-content: center;
+  align-items: center;
+  padding: 7px 3px 3px;
+}
+.portrait {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: min(14vw, 10dvh, 90px);
+  aspect-ratio: 1;
+  min-height: 0;
+  border: 2px solid #efcc90;
+  border-radius: 14%;
+  padding: 0;
+}
+.portrait img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.portrait b {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: #19111de6;
+  color: #ffe9c1;
+  border-radius: 0 7px 0 0;
+  font: 700 12px/1.35 system-ui;
+  padding: 0 5px;
+}
+.found {
+  border-color: var(--team);
+}
+.found img {
+  opacity: 0.4;
+}
+.found b {
+  color: #071523;
+  background: var(--team);
+}
+.fit {
+  font-size: 13px;
+  padding: 3px 8px;
+  min-height: 32px;
+}
+.portrait-popup {
+  position: absolute;
+  inset: 0;
+  background: #090c16bb;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  z-index: 2;
+}
+.portrait-popup .portrait {
+  width: min(42vw, 34dvh, 225px);
+}
+@media (orientation: landscape) {
+  .seeking .targets {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: auto;
+    flex-direction: column;
+    gap: 5px;
+    border-radius: 12px;
+    padding: 6px;
+  }
+  .targets .portrait {
+    width: min(10dvh, 8vw, 86px);
+  }
+  .shared .targets .portrait {
+    width: min(10dvh, 6vw);
+  }
+  .targets .fit {
+    padding: 2px 5px;
+  }
+  .seeking .crowd-map {
+    margin-right: min(13dvh, 10vw, 112px);
+    width: auto;
+    align-self: stretch;
+  }
+}
+.shared .seeking {
+  padding: 0;
+  gap: 0;
+}
+@media (orientation: portrait) {
+  .match:not(.shared) .panel.seeking {
+    max-height: none;
+    gap: 0;
+  }
+  .shared .targets .portrait {
+    width: min(14vw, 6dvh);
   }
 }
