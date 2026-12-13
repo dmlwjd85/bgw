@@ -477,7 +477,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
     </section>`;
   }
 
-  /** 참가 모드의 방장 메뉴: 폰에서 읽히는 크기로 방 코드·시작·넘어가기만 모았다. */
+  /** 참가 모드의 방장 메뉴: 폰에서 읽히는 크기로 방 번호·시작·넘어가기만 모았다. */
   function sheetHtml(state: GameState): string {
     const pub = state.public;
     if (pub.phase === 'lobby') {
@@ -485,7 +485,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       const tally = readyTally(state);
       return `<section class="host-sheet-card">
         <p class="phase">방장 메뉴 · 참가 모드</p>
-        <div class="sheet-code"><div><small>방 코드</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
+        <div class="sheet-code"><div><small>방 번호</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
         <p class="quiet">${blocked ? '참가자는 각자 내 화면에서 준비를 눌러 주세요.' : '모두 준비됐어요. 설정을 확인하고 시작하세요.'}</p>
         <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
@@ -493,7 +493,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
         ${survivorHtml(pub, true)}
         ${settingsHtml(pub)}
         ${botControlsHtml(state)}
-        <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
+        <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
         ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
       </section>`;
     }
@@ -502,7 +502,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       <p class="quiet">방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.</p>
       ${pub.phase === 'ended' ? '<button class="primary big" data-act="rematch">다시 하기</button>' : '<button class="big" data-act="skip">넘어가기</button>'}
       ${botSeats(state).length ? talkSpeedHtml(state) : ''}
-      <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
+      <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
     </section>`;
   }
@@ -517,22 +517,22 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       <header class="title-head">
         <p class="eyebrow">방 만들기</p>
         <h1>마피아<br>하우스</h1>
-        <p>방장이 어떻게 함께할지 고르세요.</p>
+        <p>이 화면으로 무엇을 할까요?</p>
       </header>
       <div class="title-dock">
         <div class="mode-picks">
-          <button class="primary" data-act="create-room" data-mode="tv"><b>진행자 모드</b><small>TV에 공개 화면을 띄워 진행</small></button>
-          <button data-act="create-room" data-mode="player"><b>참가 모드</b><small>방장도 한 자리에 앉아 참가</small></button>
-          <button data-act="create-room" data-mode="master"><b>마스터 모드</b><small>누가 어떤 직업인지 보며 참관</small></button>
+          <button class="primary" data-act="create-room" data-mode="tv"><b>TV로 보여 주기</b><small>모두가 보는 화면이에요</small></button>
+          <button data-act="create-room" data-mode="player"><b>나도 같이 하기</b><small>이 휴대폰으로 게임에 참여해요</small></button>
+          <button data-act="create-room" data-mode="master"><b>모든 직업 보기</b><small>모두의 직업이 보여요. 혼자만 보세요</small></button>
         </div>
         <div class="dock-tools">
           ${manualButtonHtml()}
-          <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
+          <button type="button" data-act="mute">${muted ? '소리 켜기' : '소리 끄기'}</button>
           <button type="button" class="tiny" data-act="voice" aria-pressed="${voiceOn}">${voiceOn ? '안내 음성 끄기' : '안내 음성 켜기'}</button>
           <button type="button" data-act="rain">${rainLabel()}</button>
           <button type="button" data-act="gfx">${gfxLabel()}</button>
         </div>
-        <p class="mode">${host.mode === 'firebase' ? 'Firebase 연결됨' : '이 컴퓨터 시험 모드'}</p>
+        <p class="mode">${host.mode === 'firebase' ? '인터넷에 연결됐어요' : '이 컴퓨터 시험 모드'}</p>
       </div>
     </section>`;
   }
@@ -551,14 +551,14 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
           ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
         </aside>
         <div class="narration lobby-code">
-          <p class="phase">방 코드 · ${mode === 'player' ? '참가 모드' : mode === 'master' ? '마스터 모드' : '진행자 모드'}</p>
+          <p class="phase">방 번호 · ${mode === 'player' ? '참가 모드' : mode === 'master' ? '마스터 모드' : '진행자 모드'}</p>
           <h2 class="code">${pub.roomCode}</h2>
           <img data-qr alt="입장 QR" class="qr">
           <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
           <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
           ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
-          <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
+          <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
           ${manualButtonHtml()}
         </div>
         <aside class="rail">${settingsHtml(pub)}${botControlsHtml(state)}${soundHtml()}</aside>`,
@@ -569,7 +569,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
     }
     const controls = `<div class="host-actions">
       ${pub.phase === 'ended' ? '' : '<button data-act="skip">넘어가기</button>'}
-      <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
+      <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
       ${pub.phase === 'ended' ? '' : '<p class="quiet">화면이 멈추면 이 단추로 다음 단계로 강제 진행합니다.</p>'}
       ${botSeats(state).length ? talkSpeedHtml(state) : ''}
       ${manualButtonHtml()}
@@ -592,7 +592,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
     return `<div class="bot-controls">
       <p class="phase">시험용 AI ${count ? `· ${count}명` : ''}</p>
       <div class="bot-buttons">
-        <button type="button" data-act="add-bot" ${state.public.joined >= 15 ? 'disabled' : ''}>AI 넣기</button>
+        <button type="button" data-act="add-bot" ${state.public.joined >= 15 ? 'disabled' : ''}>컴퓨터 추가</button>
         ${count ? '<button type="button" data-act="clear-bots">AI 모두 빼기</button>' : ''}
       </div>
       <p class="quiet">AI는 알아서 밤에 고르고, 낮에 말하고, 투표합니다.</p>
@@ -611,7 +611,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
 
   function soundHtml(): string {
     return `<div class="sound">
-      <button type="button" data-act="mute">${muted ? '소리 켜기' : '음소거'}</button>
+      <button type="button" data-act="mute">${muted ? '소리 켜기' : '소리 끄기'}</button>
       <button type="button" class="tiny" data-act="voice" aria-pressed="${voiceOn}">${voiceOn ? '안내 음성 끄기' : '안내 음성 켜기'}</button>
       <button type="button" data-act="rain">${rainLabel()}</button>
           <button type="button" data-act="gfx">${gfxLabel()}</button>

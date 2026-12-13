@@ -10,8 +10,6 @@
     "build:mafia": "npm --prefix mafia run build",
     "test:chess": "npm --prefix chess test",
     "build:chess": "npm --prefix chess run build",
-    "build:gostop": "npm --prefix gostop run build",
-    "test:gostop": "npm --prefix gostop test",
     "build:app": "node app/scripts/build-web.mjs"
   }
 }

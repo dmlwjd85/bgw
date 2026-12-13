@@ -108,18 +108,6 @@ jobs:
           test -f boardgameworld-web/dist/chess/index.html
           test -f boardgameworld-web/dist/chess/favicon.svg
 
-      - name: Install, test, and build gostop
-        working-directory: gostop
-        env:
-          VITE_GOSTOP_WS: ${{ vars.VITE_GOSTOP_WS }}
-        run: |
-          npm ci
-          npm test
-          npm run build
-          mkdir -p ../boardgameworld-web/dist/gostop
-          cp -a dist/. ../boardgameworld-web/dist/gostop/
-          test -f ../boardgameworld-web/dist/gostop/index.html
-
       - name: Write version.json (설치판 업데이트 확인용)
         run: |
           printf '{"version":"%s","builtAt":"%s"}\n' "$VITE_APP_VERSION" "$VITE_APP_BUILT_AT" > boardgameworld-web/dist/version.json

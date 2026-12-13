@@ -310,21 +310,107 @@ a {
   font-size: 4.3cqw;
 }
 #rink[data-phase='ready'] #menu:after {
-  content: '테마 · AI 대결';
+  content: '메뉴';
   position: absolute;
   left: 109%;
   white-space: nowrap;
   background: #061529e8;
   padding: 1.5cqw 2cqw;
-  font-size: 3.05cqw;
+  font-size: max(14px, 3.2cqw);
   border-radius: 4cqw;
 }
-@container (width < 348px) {
-  article button {
-    min-height: 10cqw;
+
+#switchMode {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  translate: -50% -50%;
+  min-height: 44px;
+  font-size: max(14px, 3.7cqw);
+  padding: 1.5cqw 5cqw;
+  background: #ffdc5e;
+  color: #201807;
+  font-weight: 800;
+}
+#sheet {
+  position: fixed;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-items: safe center;
+  padding: 12px;
+}
+#sheet,
+#sheet * {
+  touch-action: pan-y;
+}
+article {
+  width: min(100%, 480px);
+  padding: 16px;
+  border-radius: 24px;
+  font-size: 16px;
+}
+article h2 {
+  font: 800 25px system-ui;
+  margin-bottom: 12px;
+}
+article h3 {
+  font-size: 15px;
+  margin: 16px 0 8px;
+}
+article p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+article .wide {
+  gap: 6px;
+}
+article .wide button {
+  min-height: 44px;
+  border-radius: 11px;
+  padding: 7px 2px;
+}
+#themes {
+  gap: 4px;
+}
+#themes button {
+  font-size: clamp(12px, 3.5vw, 15px);
+  padding: 6px 0;
+}
+#themes button:before {
+  width: min(11vw, 52px);
+  margin-bottom: 6px;
+}
+article small {
+  font-size: 14px;
+  margin-top: 12px;
+}
+article a {
+  font-size: 16px;
+  margin-top: 8px;
+  padding: 12px 0;
+}
+#points button::after {
+  content: '점';
+}
+#menu,
+#full {
+  width: max(44px, 8.4cqw);
+}
+#menu {
+  left: 4%;
+}
+#full {
+  right: 4%;
+}
+@media (orientation: landscape) {
+  #switchMode {
+    rotate: 90deg;
+    top: 50%;
+    left: 29%;
   }
-  article a {
-    min-height: 6cqw;
-    margin: 0;
+  #rink[data-phase='ready'] #menu:after {
+    rotate: 90deg;
+    left: 0;
+    top: -95%;
   }
 }

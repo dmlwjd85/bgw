@@ -26,7 +26,6 @@ const projects = [
   ['mafia', 'mafia'],
   ['gems', 'gems'],
   ['chess', 'chess'],
-  ['gostop', 'gostop'],
 ];
 
 // 빌드할 때만 앱용 값을 준다. 설치와 테스트는 웹과 같은 환경에서 돈다(테스트는 웹 주소 /bgw/ 를 기준으로 쓴다).
@@ -77,7 +76,7 @@ for (const [dir, slot] of projects) {
 for (const file of ['sw.js', 'mafia/sw.js']) rmSync(path.join(www, file), { force: true });
 
 // 확인: 화면마다 index.html 이 있고, 웹 전용 주소(/bgw/)로 파일을 찾는 화면이 없어야 한다.
-const pages = ['', 'aquarium', 'hockey', 'lens', 'rr', 'mafia', 'gems', 'gems/dhs', 'chess', 'gostop'];
+const pages = ['', 'aquarium', 'hockey', 'lens', 'rr', 'mafia', 'gems', 'gems/dhs', 'chess'];
 const problems = [];
 for (const page of pages) {
   const file = path.join(www, page, 'index.html');

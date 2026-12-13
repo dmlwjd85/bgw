@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hubResumeItems, judgeItem } from './hubResume.js';
-import { makeTicket, saveTicket, TICKETS_KEY } from '../../shared/resume-kit.js';
+import { listTickets, makeTicket, saveTicket, TICKETS_KEY } from '../../shared/resume-kit.js';
 import { RESUME_STORAGE_KEY } from './resumeGame.js';
 
 const NOW = 1_700_000_000_000;
@@ -84,13 +84,12 @@ test('저장소가 망가져도 빈 목록', () => {
   assert.deepEqual(hubResumeItems(bad, NOW), []);
 });
 
-test('고스톱 방은 20분이 지나면 허브 이어하기에서도 지운다', () => {
+test('카드게임 사이트로 옮긴 고스톱의 이어하기 표는 허브에서 숨기기만 하고 지우지 않는다', () => {
   const s = store();
   saveTicket(
     s,
     makeTicket({ game: 'gostop', label: '고스톱', room: '123456', seat: 0, url: './gostop/', now: NOW })
   );
-  assert.equal(hubResumeItems(s, NOW + 1199999).length, 1);
-  assert.equal(hubResumeItems(s, NOW + 1200000).length, 0);
   assert.equal(hubResumeItems(s, NOW).length, 0);
+  assert.equal(listTickets(s, NOW).length, 1);
 });

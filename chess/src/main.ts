@@ -140,7 +140,7 @@ function statusHtml(seat: Seat): string {
     return `<b class="st ${match.result.winner ? (mine ? 'win' : 'lose') : 'draw'}">${r.title}</b><span class="sub">${r.detail}</span>`;
   }
   const turn = match.turn === seat;
-  if (isAiSeat(seat)) return turn ? `<b class="st go">${aiBroken ? 'AI를 불러오지 못했어요' : 'AI가 생각 중…'}</b>` : '<b class="st wait">AI 대기 중</b>';
+  if (isAiSeat(seat)) return turn ? `<b class="st go">${aiBroken ? '컴퓨터 연결 실패' : '컴퓨터 생각 중…'}</b>` : '<b class="st wait">컴퓨터 차례 전</b>';
   const chk = inCheck(match.game.pos) && turn ? '<em class="chk">체크!</em>' : '';
   if (turn) return `<b class="st go">내 차례</b>${chk}`;
   return `<b class="st wait">상대 차례</b>`;
@@ -157,7 +157,7 @@ function clockHtml(seat: Seat): string {
 function offerHtml(seat: Seat): string {
   const o = match.offer;
   if (!o) return '';
-  const what = o.kind === 'draw' ? '무승부를 제안했어요' : '무르기를 부탁했어요';
+  const what = o.kind === 'draw' ? '비기자고 해요' : '되돌리자고 해요';
   if (o.by === seat) {
     return `<div class="offer mine"><p>${what}<br /><small>상대가 고르는 중…</small></p><button class="btn" data-act="cancel-offer">취소</button></div>`;
   }
@@ -167,23 +167,28 @@ function offerHtml(seat: Seat): string {
 function buttonsHtml(seat: Seat): string {
   const busy = !!match.offer;
   if (isAiSeat(seat)) return `<div class="btns"><p class="hint">${aiLevelById(ai!.level)?.desc ?? ''}</p></div>`;
-  if (ai && !match.result) {
-    // AI와 둘 때: 무르기는 내 차례로 돌아올 때까지 바로 되돌린다. 무승부 제안은 없다
+  if (!busy && !match.result && !match.game.moves.length) {
     return `<div class="btns">
-    <button class="btn warn" data-act="resign" data-seat="${seat}">기권</button>
-    <button class="btn" data-act="undo" data-seat="${seat}"${match.canUndo() ? '' : ' disabled'}>무르기</button>
+      <button class="btn ok" data-act="newgame" data-seat="${seat}">상대 고르기</button>
+      <button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
+  }
+  if (ai && !match.result) {
+    // AI와 둘 때: 무르기는 내 차례로 돌아올 때까지 바로 되돌린다. 비기자고 하기은 없다
+    return `<div class="btns">
+    <button class="btn warn" data-act="resign" data-seat="${seat}">포기</button>
+    <button class="btn" data-act="undo" data-seat="${seat}"${match.canUndo() ? '' : ' disabled'}>되돌리기</button>
     <button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
   }
   if (match.result) {
     const undo = match.canUndo()
-      ? `<button class="btn" data-act="undo" data-seat="${seat}"${busy ? ' disabled' : ''}>마지막 수 무르기</button>` : '';
+      ? `<button class="btn" data-act="undo" data-seat="${seat}"${busy ? ' disabled' : ''}>한 수 되돌리기</button>` : '';
     return `<div class="btns">${undo}<button class="btn ok" data-act="newgame" data-seat="${seat}">새 게임</button><button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
   }
   const canUndo = match.canUndo() && !busy;
   return `<div class="btns">
-    <button class="btn" data-act="draw" data-seat="${seat}"${busy ? ' disabled' : ''}>무승부 제안</button>
-    <button class="btn warn" data-act="resign" data-seat="${seat}">기권</button>
-    <button class="btn" data-act="undo" data-seat="${seat}"${canUndo ? '' : ' disabled'}>무르기</button>
+    <button class="btn" data-act="draw" data-seat="${seat}"${busy ? ' disabled' : ''}>비기자고 하기</button>
+    <button class="btn warn" data-act="resign" data-seat="${seat}">포기</button>
+    <button class="btn" data-act="undo" data-seat="${seat}"${canUndo ? '' : ' disabled'}>되돌리기</button>
     <button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
 }
 
@@ -238,15 +243,15 @@ function cardFrame(seat: Seat, inner: string, pos: 'center' | 'end' = 'center'):
 }
 
 function optBtn(act: string, val: string, label: string, on: boolean): string {
-  return `<button class="opt${on ? ' on' : ''}" data-act="${act}" data-val="${val}">${label}</button>`;
+  return `<button class="opt${on ? ' on' : ''}" aria-pressed="${on}" data-act="${act}" data-val="${val}">${label}</button>`;
 }
 
 function toggleBtn(key: string, label: string, on: boolean): string {
-  return `<button class="opt tog${on ? ' on' : ''}" data-act="toggle" data-val="${key}"><span>${label}</span><b>${on ? '켬' : '끔'}</b></button>`;
+  return `<button class="opt tog${on ? ' on' : ''}" aria-pressed="${on}" data-act="toggle" data-val="${key}"><span>${label}</span><b>${on ? '켬' : '끔'}</b></button>`;
 }
 
 function menuCard(seat: Seat): string {
-  const seating: [Seating, string][] = [['long', '긴 변에 마주 앉기'], ['short-wl', '짧은 변 (백이 왼쪽)'], ['short-wr', '짧은 변 (백이 오른쪽)']];
+  const seating: [Seating, string][] = [['long', '위아래로 앉기'], ['short-wl', '양옆 · 흰색 왼쪽'], ['short-wr', '양옆 · 흰색 오른쪽']];
   return `<div class="card big">
     <h2>메뉴</h2>
     <h3>앉는 방법</h3>
@@ -255,18 +260,18 @@ function menuCard(seat: Seat): string {
     <div class="opts">${PIECE_THEMES.map((t) => optBtn('pieces', t.id, t.name, settings.pieces === t.id)).join('')}</div>
     <h3>설정</h3>
     <div class="opts">
-      ${toggleBtn('flipBlack', '흑 말을 위쪽 사람 쪽으로 돌리기', settings.flipBlack)}
+      ${toggleBtn('flipBlack', '검은 말 돌려 놓기', settings.flipBlack)}
       ${toggleBtn('hints', '갈 수 있는 칸 보이기', settings.hints)}
-      ${toggleBtn('shadows', '말 그림자 (끄면 더 가벼워요)', shadowsOn())}
+      ${toggleBtn('shadows', '말 그림자', shadowsOn())}
       ${toggleBtn('sound', '효과음', settings.sound)}
-      ${toggleBtn('undoDirect', '무르기를 바로 하기 (끄면 상대가 받아야 해요)', settings.undoMode === 'direct')}
+      ${toggleBtn('undoDirect', '묻지 않고 되돌리기', settings.undoMode === 'direct')}
     </div>
     <div class="row">
-      <button class="btn" data-act="fullscreen">전체화면 (주소 줄 숨김)</button>
-      <a class="btn" href="../">보드게임 월드로</a>
+      <button class="btn" data-act="fullscreen">전체 화면</button>
+      <a class="btn" href="../">‹ 게임 목록</a>
     </div>
     <div class="row">
-      <button class="btn ok" data-act="newgame" data-seat="${seat}">새 게임…</button>
+      <button class="btn ok" data-act="newgame" data-seat="${seat}">새 게임</button>
       <button class="btn primary" data-act="close">닫기</button>
     </div>
   </div>`;
@@ -277,11 +282,11 @@ function newGameCard(): string {
   return `<div class="card big">
     <h2>새 게임</h2>
     <h3>상대</h3>
-    <div class="opts">${optBtn('pickopp', 'human', '사람과 마주 앉아', nextOpp === 'human')}${AI_LEVELS.map((l) => optBtn('pickopp', l.id, `AI · ${l.name}`, nextOpp === l.id)).join('')}</div>
+    <div class="opts">${optBtn('pickopp', 'human', '친구랑 둘이', nextOpp === 'human')}${AI_LEVELS.map((l) => optBtn('pickopp', l.id, `컴퓨터 · ${l.id === 'pawn' ? '쉬움' : l.id === 'knight' ? '보통' : '어려움'}`, nextOpp === l.id)).join('')}</div>
     ${nextOpp !== 'human' ? `<p class="hint">${aiLevelById(nextOpp)?.desc ?? ''}</p>
     <h3>내 말</h3>
-    <div class="opts">${optBtn('pickside', 'w', '백 (먼저 둬요)', nextSide === 'w')}${optBtn('pickside', 'b', '흑', nextSide === 'b')}</div>` : ''}
-    <h3>대국 시계</h3>
+    <div class="opts">${optBtn('pickside', 'w', '흰색 · 먼저 둬요', nextSide === 'w')}${optBtn('pickside', 'b', '검은색', nextSide === 'b')}</div>` : ''}
+    <h3>생각할 시간</h3>
     <div class="opts">${CLOCK_MODES.map((m) => optBtn('pickmode', m.id, m.label, nextMode === m.id)).join('')}</div>
     ${inProgress ? '<p class="warn-t">지금 두던 판은 사라져요.</p>' : ''}
     <div class="row"><button class="btn ok" data-act="startgame">${inProgress ? '그래도 새로 시작' : '시작'}</button><button class="btn" data-act="close">취소</button></div>
@@ -309,8 +314,8 @@ function overlayHtml(): string {
   if (o.kind === 'menu') inner = menuCard(o.seat);
   else if (o.kind === 'newgame') inner = newGameCard();
   else if (o.kind === 'resign') {
-    inner = `<div class="card"><h2>${seatName(o.seat)}이 기권할까요?</h2><p>기권하면 상대가 이겨요.</p>
-      <div class="row"><button class="btn warn" data-act="resign-do" data-seat="${o.seat}">기권</button><button class="btn primary" data-act="close">계속 두기</button></div></div>`;
+    inner = `<div class="card"><h2>${seatName(o.seat)}이 포기할까요?</h2><p>포기하면 상대가 이겨요.</p>
+      <div class="row"><button class="btn warn" data-act="resign-do" data-seat="${o.seat}">포기</button><button class="btn primary" data-act="close">계속 두기</button></div></div>`;
   } else {
     const mover = o.seat;
     const opts: PromoType[] = ['q', 'r', 'b', 'n'];
@@ -329,7 +334,7 @@ function render(): void {
     <main class="board-wrap"><div class="board" style="transform:rotate(${lay.board}deg)"><div class="grid">${boardHtml()}</div></div></main>
     ${overlayHtml()}
   </div>
-  <div class="portrait-note"><div><b>♞</b><p>태블릿을 <strong>가로로</strong> 돌려 주세요</p></div></div>`;
+  <div class="portrait-note"><div><b>♞</b><p>화면을 <strong>가로로</strong> 돌려 주세요</p><a href="../">‹ 게임 목록</a></div></div>`;
   if (use3d() && scene) {
     const grid = app.querySelector<HTMLElement>('.grid');
     if (grid) {
@@ -494,7 +499,14 @@ app.addEventListener('click', (ev) => {
   switch (act) {
     case 'menu': overlay = { kind: 'menu', seat }; render(); break;
     case 'close': overlay = null; render(); break;
-    case 'newgame': nextMode = match.mode.id; overlay = { kind: 'newgame', seat }; resultSeen = true; render(); break;
+    case 'newgame':
+      nextMode = match.mode.id;
+      nextOpp = ai?.level ?? 'human';
+      nextSide = ai?.color === 'w' ? 'b' : 'w';
+      overlay = { kind: 'newgame', seat };
+      resultSeen = true;
+      render();
+      break;
     case 'pickmode': nextMode = val; render(); break;
     case 'pickopp': nextOpp = val; render(); break;
     case 'pickside': nextSide = val === 'b' ? 'b' : 'w'; render(); break;

@@ -68,12 +68,11 @@
   .hub-update.is-new .hub-update-btn { animation: none; }
 }
 @media (max-width: 560px) {
-  .hub-head { padding-top: 3.3rem; }
+  .hub-head { padding-top: 4rem; }
 }
 .hub-kicker,
 .hub-head h1,
 .row-name,
-.row-blurb,
 .row-go,
 .hub-credit {
   white-space: nowrap;
@@ -93,15 +92,14 @@
 
 .hub-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.65rem 0.8rem;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1.1rem;
   align-content: start;
 }
 
 .game-row {
   container-type: inline-size;
-  min-height: 76px;
-  height: 76px;
+  min-height: 88px;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
@@ -172,14 +170,14 @@
   gap: 0.12rem;
 }
 .row-name {
-  font-size: clamp(0.78rem, 5.6cqw, 1.28rem);
+  font-size: clamp(1.1rem, 6cqw, 1.28rem);
   line-height: 1.15;
   text-shadow: 0 1px 0 #000;
 }
 .row-blurb {
-  font-size: clamp(0.64rem, 3.15cqw, 0.92rem);
+  font-size: clamp(0.88rem, 4cqw, 1rem);
   line-height: 1.15;
-  color: #fff6ea;
+  color: #f5dfc3;
   text-shadow: 0 1px 0 #000;
 }
 .row-go {
@@ -192,7 +190,7 @@
   background: #8d3a32;
   color: #fff8ee;
   box-shadow: 0 0 0 2px #1a100c;
-  font-size: clamp(0.78rem, 3.2cqw, 1rem);
+  font-size: clamp(0.98rem, 3.2cqw, 1rem);
 }
 .row-go::after {
   content: " ›";
@@ -227,7 +225,7 @@
 
 @media (max-width: 800px) {
   .hub-grid { grid-template-columns: 1fr; }
-  .game-row { height: 80px; min-height: 72px; }
+  .game-row { min-height: 84px; }
 }
 
 /* 왼쪽 위: 앱으로 설치(이미 설치한 앱에서는 숨김) */
@@ -303,12 +301,39 @@
 .hub-resume.tone-gone { box-shadow: 0 0 0 3px #1a100c, 0 0 0 5px #8a7a70; }
 .hub-resume.tone-gone .hub-resume-title { color: var(--ink); }
 @media (max-height: 520px) { .hub-resume { padding: 0.5rem 0.8rem; gap: 0.3rem; } .hub-resume-btn { min-height: 52px; font-size: 1.25rem; } .hub-resume-hint { display: none; } }
-.game-row-gostop .row-thumb-stack img {
-  image-rendering: auto;
-}
 :is(.game-row-aquarium,.game-row-hockey,.game-row-lens) .row-thumb-stack {
   grid-template-columns: 1fr;
 }
 :is(.game-row-aquarium,.game-row-hockey,.game-row-lens) .row-thumb-stack img {
   image-rendering: auto;
+}
+
+.hub-grid { width: min(100%, 1160px); align-self: center; }
+.hub-filters {
+  display: grid;
+  grid-template-columns: repeat(3,1fr) 1.32fr;
+  gap: 6px;
+  width: min(100%, 540px);
+  align-self: center;
+  margin-bottom: 6px;
+}
+.hub-filters button {
+  font: inherit; color: #ffeccc; background: #2b1d17;
+  border: 2px solid #866345; min-height: 46px; padding: 0;
+}
+.hub-filters [aria-pressed=true] {color: #221108; background: #ffda86; border-color: #fff1bc;}
+.hub-filters button:focus-visible {outline: 3px solid white; outline-offset: 1px;}
+.hub-install-btn,.hub-update-btn {min-height:44px; font-size:14px;}
+.hub-resume-list:empty {display:none}
+.row-text {gap:5px}
+.row-blurb {line-height:1.32}
+.hub .is-soon {display:flex; justify-content:center; min-height:52px; box-shadow:none; background:none; opacity:.8}
+.is-soon .row-thumb {display:none}
+.is-soon .row-text {display:flex;gap:12px;align-items:center}
+.is-soon .row-name {font-size:15px}
+@media (max-width:420px) {
+  .hub {padding:12px 14px}
+  .hub .game-row {gap:9px; padding-inline:7px}
+  .row-go {padding:0 6px;min-width:52px}
+  .hub-update-ver, .hub-install-sub {font-size:10px}
 }

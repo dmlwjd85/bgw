@@ -33,3 +33,18 @@ export function savePrefs(storage, { music, song }, seek = false) {
     storage.setItem(sk, song);
   } catch {}
 }
+
+// 숨은 인물 찾기 멘트 목소리 켬/끔. 배경음악 저장값과 따로 둔다(기본은 켜짐).
+export const VOICE_KEY = 'hidden-voice';
+export function loadVoice(storage) {
+  try {
+    return storage.getItem(VOICE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+export function saveVoice(storage, on) {
+  try {
+    storage.setItem(VOICE_KEY, on ? 'on' : 'off');
+  } catch {}
+}

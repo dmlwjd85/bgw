@@ -149,11 +149,11 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
         <button
           className="bare"
           onClick={g.done ? results : pause || leave}
-          aria-label={g.done ? '경기 결과' : pause ? '일시 정지' : '나가기'}
+          aria-label={g.done ? '게임 결과' : pause ? '잠깐 멈추기' : '나가기'}
         >
-          {!g.done && pause ? 'Ⅱ' : '‹'}
+          {g.done ? '결과' : pause ? '멈춤' : '나가기'}
         </button>
-        <strong>{g.players.length === 1 ? 'STAGE ' + number(g.stage) : player + 1 + 'P'}</strong>
+        <strong>{g.players.length === 1 ? number(g.stage) + '단계' : player + 1 + '번'}</strong>
         <span className="life">
           {'♥'.repeat(lives)}
           <i>{'♡'.repeat(3 - lives)}</i>
@@ -164,11 +164,11 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
         </span>
         {seek ? (
           <button className="zoom" onClick={() => setZoom(zoom > 1 ? 1 : 2)}>
-            {zoom > 1 ? '원본' : '확대'}
+            {zoom > 1 ? '줄이기' : '확대'}
           </button>
         ) : (
           <button className="zoom" onClick={() => setView(view ? null : [0, 0])}>
-            {view ? '원본' : '확대'}
+            {view ? '줄이기' : '확대'}
           </button>
         )}
       </header>
@@ -210,7 +210,7 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
           <>
             <strong>
               {seek
-                ? '인물 5명 찾기 · 초상화로 확인'
+                ? '얼굴을 눌러 크게 봐요'
                 : view
                   ? '밀어서 두 그림 함께 이동'
                   : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}
@@ -234,7 +234,7 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
         <div className="scores">
           {g.players.map((_, i) => (
             <span key={i} className={'p' + i}>
-              {i + 1}P　{score(g, i)}개 {g.mode === 'duel' ? '♥' + g.lives[i] : ''}
+              {i + 1}번　{score(g, i)}개 {g.mode === 'duel' ? '♥' + g.lives[i] : ''}
             </span>
           ))}
         </div>

@@ -6,7 +6,6 @@ import { provinceOf, RANK_LORE, RANK_NAMES, rankOf, rumor, RUMOR_VOICE, START_LO
 import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
 import type { Move, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
-import { BOT_LEVEL_NAMES } from '../game/bots';
 import { getNet } from '../sync/net';
 import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, type RoomMode } from '../sync/room';
 import { setTurnHold, SoloTable, type Table } from '../sync/table';
@@ -35,7 +34,7 @@ const GOAL_KEY = 'gems-goal';
 const GOAL_HINT: Record<number, string> = { 15: '기본 · 느긋한 한 판', 16: '조금 더 길게', 21: '큰 판 · 긴 장기전', 0: '추천 없이 50바퀴까지 · 가장 긴 판' };
 /** 목표 이름: 끝까지(0)는 점수 대신 */
 const goalLabel = (g: number) => (g === 0 ? '끝까지' : `${g}점`);
-const LEVEL_HINT: Record<BotLevel, string> = { 1: '장터 봇짐장수 · 느긋하게', 2: '객주 주인 · 알뜰하게', 3: '팔도 거상 · 수를 읽는다', 4: '육의전 대행수 · 내 수를 읽고 막는다' };
+const LEVEL_LABEL: Record<BotLevel, string> = { 1: '쉬움', 2: '보통', 3: '어려움', 4: '최고수' };
 
 function savedLevel(): BotLevel {
   const n = Number(load(LEVEL_KEY, '2'));
@@ -47,13 +46,13 @@ function savedGoal(): number {
 }
 
 function goalSegs(current: number): string {
-  return goalsFor(VARIANT).map((g) => `<button class="seg${g === current ? ' on' : ''}" data-goal="${g}">${goalLabel(g)}</button>`).join('');
+  return goalsFor(VARIANT).map((g) => `<button class="seg${g === current ? ' on' : ''}" aria-pressed="${g === current}" data-goal="${g}">${goalLabel(g)}</button>`).join('');
 }
 
 function levelSegs(): string {
   const lv = savedLevel();
   return ([1, 2, 3, 4] as BotLevel[])
-    .map((n) => `<button class="seg lv${n === lv ? ' on' : ''}" data-level="${n}">${BOT_LEVEL_NAMES[n]}</button>`)
+    .map((n) => `<button class="seg${n === lv ? ' on' : ''}" aria-pressed="${n === lv}" data-level="${n}">${LEVEL_LABEL[n]}</button>`)
     .join('');
 }
 const BOT_NAMES = ['토리', '모모', '루루'];
@@ -118,6 +117,8 @@ export function boot(root: HTMLElement) {
   let coach: Coach | DhsCoach | null = null;
   let lastCoachKey = '';
   const params = new URLSearchParams(location.search);
+  let draftName = load(NAME_KEY, '');
+  let showOptions = false;
   let joinCode = params.get('join') ?? '';
   if (joinCode) screen = 'join';
 
@@ -155,35 +156,37 @@ export function boot(root: HTMLElement) {
   }
 
   function nameField(): string {
-    const name = load(NAME_KEY, '');
-    return `<label class="field"><span>내 이름</span><input id="name" maxlength="${NAME_MAX}" value="${esc(name)}" placeholder="${NAME_MAX}글자까지" autocomplete="off" /></label>`;
+    return `<label class="field"><span>내 이름</span><input id="name" maxlength="${NAME_MAX}" value="${esc(draftName)}" placeholder="안 쓰면 ‘나’로 나와요" autocomplete="off" /></label>`;
   }
 
   function homeHtml(): string {
     const bots = Number(load(BOTS_KEY, '2'));
-    const botBtns = [1, 2, 3].map((n) => `<button class="seg${n === bots ? ' on' : ''}" data-bots="${n}">${n}명</button>`).join('');
+    const botBtns = [1, 2, 3].map((n) => `<button class="seg${n === bots ? ' on' : ''}" aria-pressed="${n === bots}" data-bots="${n}">${n}명</button>`).join('');
     return `<div class="lobby">
       <div class="lobby-card">
-        <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 보드게임월드</a>
+        <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 게임 목록</a>
         <h1>${THEME.title}</h1>
         <p class="tag">${THEME.tagline}</p>
         ${nameField()}
-        <div class="field"><span>혼자 하기 · AI 상대</span><div class="segs">${botBtns}</div></div>
-        <div class="field"><span>AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
-        <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
-        ${isDhsApp() ? recordsHtml() : ''}
-        <button class="btn go big" data-act="solo">AI와 시작</button>
-        <button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배우며 한 판<small>처음이면 여기부터 · 차근차근 알려 줘요</small></button>
-        <div class="split"><span>여럿이 하기</span></div>
-        <div class="two">
-          <button class="btn" data-act="host-phones">방 만들기<small>각자 폰으로</small></button>
-          <button class="btn" data-act="host-tv">TV 공개판<small>이 화면은 판만</small></button>
+        <button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배워 보기<small>처음부터 한 수씩 알려 줘요</small></button>
+        <button class="btn go big" data-act="solo">혼자 하기<small>컴퓨터 ${bots}명 · ${LEVEL_LABEL[savedLevel()]} · ${goalLabel(savedGoal())}</small></button>
+        <button class="btn ghost" data-act="options" aria-expanded="${showOptions}" aria-controls="preferences">${showOptions ? '설정 접기 ▴' : '컴퓨터와 목표 바꾸기 ▾'}</button>
+        <div id="preferences"${showOptions ? '' : ' hidden'}>
+          <div class="field"><span>컴퓨터 몇 명과 할까요?</span><div class="segs">${botBtns}</div></div>
+          <div class="field"><span>컴퓨터 실력</span><div class="segs">${levelSegs()}</div></div>
+          <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         </div>
-        <button class="btn" data-act="to-join">번호로 참가하기</button>
+        <div class="split"><span>친구들과 함께</span></div>
+        <div class="two">
+          <button class="btn" data-act="host-phones">방 만들기<small>각자 휴대폰으로</small></button>
+          <button class="btn" data-act="to-join">방 들어가기<small>방 번호 5자리</small></button>
+        </div>
+        <button class="btn" data-act="host-tv">TV로 방 만들기<small>이 화면에는 게임판만 보여요</small></button>
         <div class="two">
           <button class="btn ghost" data-act="home-help">규칙 보기</button>
           <button class="btn ghost" data-act="vol">소리 설정<small>${soundOn() ? `음악 ${Math.round(volume('bgm') * 100)} · 말 ${voiceOn() ? Math.round(volume('voice') * 100) : '끔'}` : '꺼짐'}</small></button>
         </div>
+        ${isDhsApp() ? recordsHtml() : ''}
       </div>
       ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : ''}
     </div>`;
@@ -191,12 +194,12 @@ export function boot(root: HTMLElement) {
 
   function joinHtml(): string {
     return `<div class="lobby"><div class="lobby-card">
-      <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 보드게임월드</a>
+      <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 게임 목록</a>
       <h1>${THEME.title}</h1>
       <p class="tag">방 번호 다섯 자리를 넣어 주세요</p>
       <label class="field"><span>방 번호</span><input id="code" inputmode="numeric" maxlength="5" value="${esc(joinCode)}" placeholder="예) 48213" autocomplete="off" /></label>
       ${nameField()}
-      <button class="btn go big" data-act="join">참가하기</button>
+      <button class="btn go big" data-act="join">방 들어가기</button>
       <button class="btn ghost" data-act="home">돌아가기</button>
     </div></div>`;
   }
@@ -207,7 +210,7 @@ export function boot(root: HTMLElement) {
       .map((s, i) => {
         const me = s.uid === r.myUid;
         const kick = r.isHost && r.removeSeat && !(r.mode === 'phones' && i === 0) ? `<button class="x" data-kick="${esc(s.uid)}" aria-label="빼기">✕</button>` : '';
-        return `<li><span class="seat-no">${i + 1}</span><b>${esc(s.name)}</b>${s.bot ? `<small>AI · ${BOT_LEVEL_NAMES[s.level ?? 2]}</small>` : ''}${me ? '<small>나</small>' : ''}${kick}</li>`;
+        return `<li><span class="seat-no">${i + 1}</span><b>${esc(s.name)}</b>${s.bot ? `<small>컴퓨터 · ${LEVEL_LABEL[s.level ?? 2]}</small>` : ''}${me ? '<small>나</small>' : ''}${kick}</li>`;
       })
       .join('');
     const empty = Array.from({ length: Math.max(0, MAX_PLAYERS - seats.length) }, () => '<li class="empty-seat">빈자리</li>').join('');
@@ -230,9 +233,9 @@ export function boot(root: HTMLElement) {
       ? `<div class="field"><span>${goalTitle()} · ${GOAL_HINT[r.goal()]}</span><div class="segs">${goalSegs(r.goal())}</div></div>`
       : `<p class="tag">${goalTitle()} ${goalLabel(r.goal())}</p>`;
     const hostBtns = r.isHost
-      ? `<div class="field"><span>넣을 AI 수준 · ${LEVEL_HINT[savedLevel()]}</span><div class="segs">${levelSegs()}</div></div>
+      ? `<div class="field"><span>컴퓨터 실력</span><div class="segs">${levelSegs()}</div></div>
         <div class="two">
-          <button class="btn" data-act="add-bot"${count >= MAX_PLAYERS ? ' disabled' : ''}>AI 넣기</button>
+          <button class="btn" data-act="add-bot"${count >= MAX_PLAYERS ? ' disabled' : ''}>컴퓨터 추가</button>
           <button class="btn go" data-act="start"${count >= MIN_PLAYERS ? '' : ' disabled'}>시작</button>
         </div>`
       : '<p class="tag">방장이 시작하기를 기다리는 중…</p>';
@@ -489,7 +492,8 @@ export function boot(root: HTMLElement) {
 
   function myName(): string {
     const input = root.querySelector<HTMLInputElement>('#name');
-    const name = (input?.value.trim() || load(NAME_KEY, '') || '나').slice(0, NAME_MAX);
+    const name = ((input?.value ?? draftName).trim() || '나').slice(0, NAME_MAX);
+    draftName = name;
     save(NAME_KEY, name);
     return name;
   }
@@ -656,6 +660,9 @@ export function boot(root: HTMLElement) {
     // ---- 판 밖 ----
     if (!table || (room && room.status() === 'lobby')) {
       switch (d.act) {
+        case 'options':
+          showOptions = !showOptions;
+          return render();
         case 'solo':
           return startSolo();
         case 'tutorial':
@@ -879,6 +886,8 @@ export function boot(root: HTMLElement) {
   // 소리 크기 막대: 끄는 동안 바로 반영하고, 손을 떼면 효과음/말소리로 들려준다
   root.addEventListener('input', (ev) => {
     const el = ev.target as HTMLInputElement;
+    if (el.id === 'name') draftName = el.value;
+    if (el.id === 'code') joinCode = el.value;
     const kind = el.dataset?.vol as VolKind | undefined;
     if (!kind) return;
     setVolume(kind, Number(el.value) / 100);

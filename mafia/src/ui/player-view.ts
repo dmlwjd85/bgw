@@ -2086,8 +2086,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function codeForm(): string {
-    return `<header class="player-top"><p>입장</p><h1>방 코드</h1></header>
-      <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 코드" placeholder="숫자 4자리">
+    return `<header class="player-top"><p>방 들어가기</p><h1>방 번호</h1></header>
+      <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 번호" placeholder="숫자 4자리">
       <button class="primary big" data-act="enter-code">들어가기</button>
       ${manualButtonHtml()}
       ${installButtonHtml('is-wide')}

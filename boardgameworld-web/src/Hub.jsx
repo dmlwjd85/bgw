@@ -1,4 +1,5 @@
-import { hubRows } from './games.js';
+import { useState } from 'react';
+import { games, comingSoon, hubRows } from './games.js';
 import './hub.css';
 import UpdateButton from './UpdateButton.jsx';
 import InstallButton from './InstallButton.jsx';
@@ -27,7 +28,7 @@ function Row({ row }) {
         <span className="row-name">{row.name}</span>
         <span className="row-blurb">{row.blurb}</span>
       </span>
-      <span className="row-go">{row.soon ? '곧' : '시작'}</span>
+      {!row.soon && <span className="row-go">열기</span>}
     </>
   );
   if (row.soon || !row.href) {
@@ -45,6 +46,7 @@ function Row({ row }) {
 }
 
 export default function Hub() {
+  const [mode, setMode] = useState('all');
   return (
     <main className="hub">
       <header className="hub-head">
@@ -54,8 +56,17 @@ export default function Hub() {
         <h1>보드게임 월드</h1>
       </header>
       <ResumeBanner />
+      <nav className="hub-filters" aria-label="몇 명이 놀까요?">
+        {Object.entries({ all: '모두', solo: '혼자', pair: '둘이', group: '3명 이상' }).map(
+          ([key, label]) => (
+            <button key={key} aria-pressed={mode === key} onClick={() => setMode(key)}>
+              {label}
+            </button>
+          )
+        )}
+      </nav>
       <div className="hub-grid">
-        {hubRows().map((row) => (
+        {hubRows(games, comingSoon, mode).map((row) => (
           <Row key={row.id} row={row} />
         ))}
       </div>

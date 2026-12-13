@@ -1,5 +1,0 @@
-**
-!package.json
-!node_modules/ws/**
-!dist/**
-!dist-server/**
