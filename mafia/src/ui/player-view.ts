@@ -998,6 +998,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 그래야 같은 직업을 또 맡아도 새 판의 직업 카드·투표 결과·밤사이 팝업이 다시 뜬다.
     if (state.phase === 'lobby' && pub?.phase !== 'lobby') {
       notices = [];
+      feed.length = 0;
+      seenWhileHidden = 0;
+      trustSeen = null;
+      sayKey = '';
+      face = 'self';
+      covered = cardOpen = digOpen = notebookOpen = claimOpen = false;
+      cut = null;
+      window.clearTimeout(cutTimer);
+      nightHidden = revealHidden = -1;
+      shotPlayedFor = '';
       shownNotices.clear();
       letterBorn.clear();
       roleFlipped = '';

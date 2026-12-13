@@ -1,4 +1,5 @@
 import { steadyInterval } from './ticker';
+import { prepareRematch } from '../game/rematch';
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, packSay, sayText, unpackSay, type SayPick } from '../game/chat';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
@@ -21,7 +22,6 @@ import {
   publicSnapshot,
   releaseSeat,
   renameSeat,
-  returnToLobby,
   setConfig,
   setSeatReady,
   skipPhase,
@@ -385,9 +385,9 @@ export class FirebaseHost implements HostHandle {
     this.enqueue();
   }
 
-  rematch(): void {
-    if (!this.state) return;
-    this.state = returnToLobby(this.state);
+  rematch(hostToken?: string): void {
+    if (this.state?.public.phase !== 'ended') return;
+    this.state = prepareRematch(this.state, hostToken);
     this.enqueue();
   }
 

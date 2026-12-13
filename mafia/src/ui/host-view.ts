@@ -1,3 +1,4 @@
+import { tabIdentity } from '../sync/identity';
 import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
 import { botSeats } from '../game/bots';
@@ -109,6 +110,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
   let lastNarration = '';
   const nameDrafts = new Map<number, string>();
   const manual = new ManualSession();
+  const rematchButton = '<button type="button" class="primary quick-rematch" data-act="rematch">↻ 다시 하기</button>';
 
   audio.onFlash = () => {
     el.querySelector('[data-flash]')?.classList.add('is-on');
@@ -189,7 +191,16 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       return;
     }
     if (act === 'recommend') host.applyRecommendation();
-    if (act === 'rematch') host.rematch();
+    if (act === 'rematch' && host.getState()?.public.phase === 'ended') {
+      sheetOpen = mode === 'player';
+      notice = '';
+      nameDrafts.clear();
+      tvCut = tvNotice = null;
+      window.clearTimeout(tvCutTimer);
+      window.clearTimeout(tvNoticeTimer);
+      host.rematch(mode === 'player' ? tabIdentity().token : undefined);
+      return;
+    }
     if (act === 'manual') {
       event.stopPropagation();
       manual.requestOpen();
@@ -329,9 +340,12 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       if (phase !== lastPhase) {
         // 게임이 시작되면 방장 메뉴를 닫아 내 화면이 보이게 한다.
         if (lastPhase === 'lobby' || phase === 'ended') sheetOpen = false;
+        if (phase === 'lobby' && lastPhase === 'ended') view.scrollTop = 0;
         lastPhase = phase;
       }
       el.classList.toggle('is-sheet-open', sheetOpen);
+      const again = el.querySelector<HTMLButtonElement>('.quick-rematch');
+      if (again) again.hidden = phase !== 'ended' || sheetOpen;
       const fab = el.querySelector<HTMLElement>('[data-act="host-sheet"]');
       if (fab) {
         const tally = readyTally(state);
@@ -353,6 +367,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       (state && mode !== 'player' ? tvNoticeHtml(state) : '') +
       (state && mode !== 'player' && tvCut && tvCut.until > Date.now() ? cutsceneHtml(tvCut.kind, tvCut.pick, tvCut.line) : '') +
       (newVersion && mode !== 'player' && state?.public.phase !== 'night' ? newVersionBarHtml() : '') +
+      (state?.public.phase === 'ended' && mode !== 'player' ? rematchButton : '') +
       manualDialogHtml(),
     );
     stamp(state);
@@ -406,6 +421,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
     el.className = 'screen screen-host is-participant';
     el.innerHTML = `<div class="participant-me" data-player-slot></div>
       <button type="button" class="host-fab" data-act="host-sheet">방장 메뉴</button>
+      ${rematchButton}
       <div class="host-sheet" data-host-sheet></div>`;
     playerSlot = el.querySelector<HTMLElement>('[data-player-slot]');
     view = el.querySelector<HTMLElement>('[data-host-sheet]') ?? el;
@@ -468,7 +484,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       return `<section class="host-sheet-card">
         <p class="phase">방장 메뉴 · 참가 모드</p>
         <div class="sheet-code"><div><small>방 코드</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
-        <p class="quiet">방장도 아래 내 화면에서 자리에 앉고 준비를 눌러야 시작할 수 있어요.</p>
+        <p class="quiet">${blocked ? '참가자는 각자 내 화면에서 준비를 눌러 주세요.' : '모두 준비됐어요. 설정을 확인하고 시작하세요.'}</p>
         <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
         ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
@@ -550,7 +566,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       );
     }
     const controls = `<div class="host-actions">
-      ${pub.phase === 'ended' ? '<button class="primary" data-act="rematch">다시 하기</button>' : '<button data-act="skip">넘어가기</button>'}
+      ${pub.phase === 'ended' ? '' : '<button data-act="skip">넘어가기</button>'}
       <button type="button" class="leave-room" data-act="end-game">방 나가기</button>
       ${pub.phase === 'ended' ? '' : '<p class="quiet">화면이 멈추면 이 단추로 다음 단계로 강제 진행합니다.</p>'}
       ${botSeats(state).length ? talkSpeedHtml(state) : ''}

@@ -1,5 +1,6 @@
 import { stampPhase } from './phase-stamp';
 import { steadyInterval } from './ticker';
+import { prepareRematch } from '../game/rematch';
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, type SayPick } from '../game/chat';
 import {
@@ -18,7 +19,6 @@ import {
   randomRoomCode,
   releaseSeat,
   renameSeat,
-  returnToLobby,
   setConfig,
   setSeatReady,
   skipPhase,
@@ -174,9 +174,9 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
-  rematch(): void {
-    if (!this.state) return;
-    this.state = returnToLobby(this.state);
+  rematch(hostToken?: string): void {
+    if (this.state?.public.phase !== 'ended') return;
+    this.state = prepareRematch(this.state, hostToken);
     this.enqueue();
   }
 

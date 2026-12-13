@@ -2383,3 +2383,23 @@ body:has(.manual-dialog[open]) > .mafia-home { display: none; }
 }
 .screen-player .view-switch { top: calc(max(10px, env(safe-area-inset-top)) + 50px); }
 .rg-sheet { max-height: min(92vh, calc(100dvh - 124px)); }
+
+/* 참가 모드에서는 홈과 방장 메뉴가 게임 중에도 겹치지 않게 한다. */
+.is-participant:has(.split) .host-fab {
+  left: calc(max(10px, env(safe-area-inset-left)) + 76px);
+  top: max(10px, env(safe-area-inset-top));
+  min-height: 40px;
+}
+.quick-rematch:not([hidden]) {
+  position: fixed;
+  z-index: 100;
+  top: max(10px, env(safe-area-inset-top));
+  left: calc(max(10px, env(safe-area-inset-left)) + 76px);
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 16px;
+}
+.is-participant:has(.split) .quick-rematch:not([hidden]) {
+  left: calc(max(10px, env(safe-area-inset-left)) + 164px);
+}
+.quick-rematch[hidden] { display: none; }
