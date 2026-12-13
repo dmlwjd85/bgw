@@ -555,11 +555,6 @@ details a {
     display: none;
   }
 }
-@container (aspect-ratio > 1.49) {
-  .pair {
-    grid-template-columns: 1fr 1fr;
-  }
-}
 @media (max-width: 920px) {
   .chapters {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -624,21 +619,20 @@ details a {
     min-height: 30px;
   }
 }
-@container (aspect-ratio <= 1.49) {
-  .pair .frame:first-child {
-    align-items: end;
-  }
-  .pair .frame:last-child {
-    align-items: start;
-  }
+.pair.across {
+  grid-template-columns: 1fr 1fr;
 }
-@container (aspect-ratio > 1.49) {
-  .pair .frame:first-child {
-    justify-items: end;
-  }
-  .pair .frame:last-child {
-    justify-items: start;
-  }
+.pair:not(.across) .frame:first-child {
+  align-items: end;
+}
+.pair:not(.across) .frame:last-child {
+  align-items: start;
+}
+.pair.across .frame:first-child {
+  justify-items: end;
+}
+.pair.across .frame:last-child {
+  justify-items: start;
 }
 @media (orientation: portrait) {
   .match:not(.shared) .panel {
@@ -948,5 +942,80 @@ canvas.retouch {
   }
   .shared .targets .portrait {
     width: min(14vw, 6dvh);
+  }
+}
+.home > .choices {
+  margin-bottom: 8px;
+}
+.series-tabs {
+  display: flex;
+  max-width: 540px;
+  margin: 0 auto 16px;
+  border-bottom: 1px solid var(--line);
+}
+.series-tabs button {
+  flex: 1;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--light);
+  min-height: 40px;
+  padding: 6px;
+  font-size: 15px;
+}
+.series-tabs [aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.cover.medieval,
+.cover.gallery {
+  background:
+    linear-gradient(90deg, #091323 9%, #091323e5 30%, #09132310 74%),
+    url('/lens/medieval/cover.webp') right 42% / 72% auto no-repeat;
+}
+.cover.gallery {
+  background-image:
+    linear-gradient(90deg, #0a1423 9%, #0a1423e0 28%, transparent 80%), url('/lens/gallery/1.webp');
+}
+.cover.medieval:before,
+.cover.gallery:before {
+  background: none;
+}
+.chapters.artists {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.artists img {
+  aspect-ratio: 1.42;
+}
+.artists span {
+  font-size: 15px;
+}
+.artist {
+  color: var(--gold);
+  font-size: 14px;
+  margin-top: 4px;
+}
+.artist + h2 {
+  margin-top: 0;
+  font-size: 19px;
+}
+.museum-link {
+  color: var(--light);
+  font-size: 13px;
+  text-align: right;
+}
+.museum-link:hover {
+  color: var(--gold);
+}
+@media (max-width: 520px) {
+  .chapters.artists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .series-tabs button {
+    font-size: 14px;
+  }
+  .artists span {
+    font-size: 13px;
   }
 }

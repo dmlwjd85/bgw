@@ -1,4 +1,4 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo, useLayoutEffect } from 'react';
 import { Crowd } from './Crowd.jsx';
 import { Alterations } from './Alterations.jsx';
 import { scenes, number } from './scenes.js';
@@ -116,6 +116,18 @@ function Scene({ g, spots, masks, hidden, side, view, setView, onTry, flip, acti
 export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, results, quip }) {
   const [view, setView] = useState(null);
   const seek = scenes[g.stage].seek;
+  const boards = useRef(null);
+  const [across, setAcross] = useState(false);
+  const ratio = scenes[g.stage].ratio;
+  // Place canvases side by side only when that gives each work more space.
+  useLayoutEffect(() => {
+    if (seek) return;
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      setAcross(contentRect.width > contentRect.height * ratio);
+    });
+    observer.observe(boards.current);
+    return () => observer.disconnect();
+  }, [ratio, seek]);
   const [zoom, setZoom] = useState(1);
   const [hidden, setHidden] = useState(false);
   // Guests receive a new copy of the same indices after every score update.
@@ -172,8 +184,8 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
       {seek ? (
         <Crowd {...{ g, spots, flip, active, onTry, hidden, zoom, setZoom }} />
       ) : (
-        <div className="boards">
-          <div className="pair">
+        <div className="boards" ref={boards}>
+          <div className={across ? 'pair across' : 'pair'}>
             {[0, 1].map((side) => (
               <Scene key={side} {...{ g, spots, masks, hidden, side, view, setView, onTry, flip, active }} />
             ))}

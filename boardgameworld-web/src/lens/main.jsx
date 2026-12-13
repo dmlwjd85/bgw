@@ -1,7 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Panel } from './Board.jsx';
-import { scenes, sources, seekStart, number, lastStage, themeCount, stamp } from './scenes.js';
+import {
+  scenes,
+  sources,
+  collections,
+  kindOf,
+  firstStage,
+  number,
+  lastStage,
+  themeCount,
+  stamp,
+  variantIndex,
+} from './scenes.js';
 import { start, play, count, score, winner, duration, expire, gameOver } from './game.js';
 import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic } from './sound.js';
@@ -9,10 +20,15 @@ import { songs, seekSongs, loadPrefs, savePrefs } from './songs.js';
 import './style.css';
 
 // 배경음악 파일: 틀린 그림 찾기 bgm-1~3.mp3, 숨은 인물 찾기 seek-bgm-1~3.mp3
-const songUrls = import.meta.glob('./{bgm,seek-bgm}-*.mp3', { eager: true, query: '?url', import: 'default' });
+const songUrls = import.meta.glob('./{bgm,seek-bgm}-*.mp3', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
 const songFiles = Object.fromEntries(
   Object.entries(songUrls).map(([path, url]) => [path.slice(2).replace('.mp3', ''), url])
 );
+const fromHash = () => collections[location.hash.slice(1)]?.start ?? 0;
 const games = { spot: '틀린 그림 찾기', seek: '숨은 그림 찾기' };
 const art = import.meta.env.BASE_URL + 'lens/';
 const modes = { solo: '혼자', team: '함께 찾기', duel: '2인 대결' };
@@ -71,7 +87,7 @@ function preload(stage) {
   return Promise.all([scene.image, ...scene.layers].map(warm));
 }
 function App() {
-  const [stage, setStage] = useState(() => (location.hash === '#seek' ? seekStart : 0)),
+  const [stage, setStage] = useState(fromHash),
     [mode, setMode] = useState('solo');
   const [stamps, setStamps] = useState(read),
     [game, setGame] = useState(null),
@@ -86,14 +102,14 @@ function App() {
     [confirm, setConfirm] = useState(false);
   const connection = useRef(null),
     request = useRef(0);
-  // 틀린 그림 찾기와 숨은 인물 찾기는 음악 켬/끔과 고른 곡을 따로 기억한다.
+  // 조선판과 나머지 시리즈는 음악 켬/끔과 고른 곡을 따로 기억한다.
   const [allPrefs, setAllPrefs] = useState(() => ({
       spot: loadPrefs(localStorage, false),
       seek: loadPrefs(localStorage, true),
     })),
     [musicFail, setMusicFail] = useState(false);
   const g = network ? network.game : game;
-  const musicKind = (g ? g.stage : stage) >= seekStart ? 'seek' : 'spot';
+  const musicKind = kindOf(g?.stage ?? stage) === 'seek' ? 'seek' : 'spot';
   const prefs = allPrefs[musicKind];
   const music = prefs.music,
     song = prefs.song;
@@ -117,13 +133,16 @@ function App() {
     setMusicFail(false);
     playMusic(songFiles[slot] || '')
       .then((ok) => {
-        if (!ok && playing.current === id) playing.current = null;
+        if (!ok && playing.current === slot) playing.current = null;
       })
       .catch(() => {
-        if (playing.current === id) playing.current = null;
+        if (playing.current === slot) playing.current = null;
         setMusicFail(true);
       });
   }
+  useEffect(() => {
+    if (playing.current) startMusic();
+  }, [musicKind]);
   function changeMusic(next) {
     const k = musicKind;
     const merged = { ...allPrefs[k], ...next };
@@ -274,9 +293,7 @@ function App() {
           if (!info.game || info.game.done) {
             const next =
               info.game && gameOver(info.game)
-                ? info.stage >= seekStart
-                  ? seekStart
-                  : 0
+                ? firstStage(info.stage)
                 : info.game
                   ? Math.min(lastStage(info.stage), info.stage + 1)
                   : info.stage;
@@ -311,11 +328,36 @@ function App() {
   const canStart = !network || network.host;
   const scene = scenes[stage];
   const seek = scene.seek;
+  const series = kindOf(stage);
+  const gallery = series === 'gallery';
+  const { start: startAt, size: total, title: headline } = collections[series];
   const kind = seek ? 'seek' : 'spot';
-  const startAt = seek ? seekStart : 0;
-  const total = lastStage(stage) - startAt + 1;
   const title = games[kind];
-  const shelf = seek ? scenes.slice(seekStart) : scenes.slice(0, themeCount);
+  const group = seek ? ['seek', 'medieval'] : ['spot', 'gallery'];
+  const stride = gallery ? 10 : 1;
+  const shelf = scenes
+    .slice(startAt, startAt + total)
+    .filter((_, i) => seek || (gallery ? i % stride === 0 : i < themeCount));
+  const selected = seek
+    ? stage - startAt
+    : gallery
+      ? Math.floor((stage - startAt) / stride)
+      : stage % themeCount;
+  const switchTo = (key) => {
+    if (series === key) return;
+    setStage(collections[key].start);
+    window.history.replaceState(null, '', key === 'spot' ? location.pathname : '#' + key);
+  };
+  const subheading = seek
+    ? '그림 속 다섯 사람을 찾아보세요'
+    : gallery
+      ? '붓끝에 숨은 차이 20곳을 찾아보세요'
+      : '같은 그림도 매번 달라져요';
+  const eyebrow = seek
+    ? (series === 'seek' ? '조선 풍속화' : '중세 유럽') + ' · ' + total + '장'
+    : gallery
+      ? '작가 ' + shelf.length + '명 · ' + total + '점'
+      : '15개 테마 · 150장';
   const win = g?.done && g.mode === 'duel' ? winner(g) : null;
   const over = g && gameOver(g);
   const result =
@@ -357,6 +399,7 @@ function App() {
                   {title} · {count(stage)}
                   {seek ? '명' : '개'}
                 </small>
+                {gallery && <p>{scene.artist}</p>}
                 <h2>{scene.title}</h2>
                 <strong>{wait}</strong>
               </div>
@@ -366,7 +409,7 @@ function App() {
             <div className="veil">
               <article className="dialog">
                 <small>
-                  STAGE {pad(number(stage) - 1)}　·　{scene.title}
+                  {scene.artist || 'STAGE ' + pad(number(stage) - 1)}　·　{scene.title}
                 </small>
                 <h2>
                   {over && win !== null ? '게임 오버 · ' : ''}
@@ -479,18 +522,22 @@ function App() {
           <Choices
             options={games}
             value={kind}
-            choose={(value) => {
-              if (value === kind) return;
-              const next = value === 'seek' ? seekStart : 0;
-              setStage(next);
-              window.history.replaceState(null, '', next ? '#seek' : location.pathname);
+            choose={(key) => {
+              if (key !== kind) switchTo(key);
             }}
           />
-          <div className={'cover ' + kind}>
+          <div className="series-tabs" role="group" aria-label="시리즈">
+            {group.map((key) => (
+              <button key={key} aria-pressed={key === series} data-series={key} onClick={() => switchTo(key)}>
+                {collections[key].tab}
+              </button>
+            ))}
+          </div>
+          <div className={'cover ' + series}>
             <div>
-              <small>{seek ? '풍속화 속 사람들 · 20장' : '15개 테마 · 150장'}</small>
-              <h1>{seek ? '조선 한 바퀴' : '한눈탐정'}</h1>
-              <p>{seek ? '그림 속 다섯 사람을 찾아보세요' : '같은 그림도 매번 달라져요'}</p>
+              <small>{eyebrow}</small>
+              <h1>{headline}</h1>
+              <p>{subheading}</p>
             </div>
           </div>
           <div className="library">
@@ -499,12 +546,13 @@ function App() {
               <div className="bgm" aria-label="배경음악">
                 <strong>배경음악</strong>
                 <Choices
-                  options={Object.fromEntries(seek ? seekSongs : songs)}
+                  options={Object.fromEntries(musicKind === 'seek' ? seekSongs : songs)}
                   value={music ? song : ''}
                   choose={(id) => changeMusic({ music: true, song: id })}
                 />
                 {musicFail && <small>배경음악을 불러오지 못했어요. 잠시 뒤 다시 눌러 보세요.</small>}
               </div>
+              {gallery && <strong className="artist">{scene.artist}</strong>}
               <h2>
                 {pad(number(stage) - 1)}　{scene.title}
               </h2>
@@ -512,23 +560,32 @@ function App() {
                 {duration(stage)}초　·　♥ 3　·　{seek ? '숨은 인물 5명' : '다른 곳 20개'}
               </p>
               {!seek && (
-                <div className="variants" aria-label="테마 안의 그림 선택">
+                <div className="variants" aria-label={gallery ? '작품 선택' : '테마 안의 그림 선택'}>
                   {Array.from({ length: 10 }, (_, n) => {
-                    const idx = (stage % themeCount) + n * themeCount;
+                    const idx = variantIndex(stage, n);
                     return (
                       <button
                         key={idx}
                         onClick={() => setStage(idx)}
                         data-variant={n}
-                        aria-label={n + 1 + '번째 그림'}
+                        aria-label={gallery ? scenes[idx].title : n + 1 + '번째 그림'}
+                        title={scenes[idx].title}
                         aria-pressed={idx === stage}
                       >
-                        <img src={art + (n ? 'extra/t' : 't') + (idx + 1) + '.webp'} alt="" />
+                        <img
+                          src={scenes[idx].thumb ?? art + (n ? 'extra/t' : 't') + (idx + 1) + '.webp'}
+                          alt=""
+                        />
                         <b>{stamps[stamp(idx)] ? '✓' : n + 1}</b>
                       </button>
                     );
                   })}
                 </div>
+              )}
+              {gallery && (
+                <a className="museum-link" href={scene.source} rel="noreferrer" target="_blank">
+                  작품 출처 · Wikimedia Commons ↗
+                </a>
               )}
               <p>
                 {teamMode[mode]}
@@ -566,34 +623,35 @@ function App() {
             </div>
             <div className="shelf">
               <div className="label">
-                <strong>{seek ? '장면 선택' : '테마 선택'}</strong>
+                <strong>{seek ? '장면 선택' : gallery ? '작가 선택' : '테마 선택'}</strong>
                 <span>
                   {scenes.slice(startAt, startAt + total).filter((_, i) => stamps[stamp(i + startAt)]).length}{' '}
                   / {total} 완료
                 </span>
               </div>
-              <div className="chapters">
+              <div className={gallery ? 'chapters artists' : 'chapters'}>
                 {shelf.map((s, i) => (
                   <button
                     key={i}
-                    data-stage={i + startAt}
-                    aria-pressed={(seek ? stage - startAt : stage % themeCount) === i}
+                    data-stage={startAt + i * stride}
+                    aria-pressed={selected === i}
                     onClick={() => {
-                      setStage(i + startAt);
+                      setStage(startAt + i * stride);
                       document
                         .querySelector('.settings')
                         .scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                     }}
                   >
-                    <img loading="lazy" src={art + (seek ? 'crowd/t' : 't') + (i + 1) + '.webp'} alt="" />
+                    <img loading="lazy" src={s.thumb ?? art + 't' + (i + 1) + '.webp'} alt="" />
                     <b>{pad(i)}</b>
-                    <span>{s.title}</span>
+                    <span>{gallery ? s.artist : s.title}</span>
                     <em>
                       {seek
                         ? '★'.repeat(stamps[stamp(i + startAt)] || 0)
-                        : Array.from({ length: 10 }, (_, n) => stamps[stamp(i + n * themeCount)]).filter(
-                            Boolean
-                          ).length + '/10'}
+                        : Array.from(
+                            { length: 10 },
+                            (_, n) => stamps[stamp(variantIndex(startAt + i * stride, n))]
+                          ).filter(Boolean).length + '/10'}
                     </em>
                   </button>
                 ))}
@@ -601,9 +659,15 @@ function App() {
             </div>
           </div>
           <details>
-            <summary>게임 방법과 사진 출처</summary>
+            <summary>게임 방법과 그림 출처</summary>
+            {gallery && (
+              <p>
+                명화 시리즈는 저작권 보호 기간이 끝난 작품의 공개 이미지를 사용해요. 게임용으로 바꾼 부분은 두
+                번째 그림에만 나타나요. 작품별 원본은 선택한 그림의 출처 링크에서 볼 수 있어요.
+              </p>
+            )}
             <p>
-              숨은 그림 찾기는 아래 초상화를 눌러 확대하고 풍속화에서 같은 사람을 찾아보세요. 두 손가락으로
+              숨은 그림 찾기는 아래 초상화를 눌러 확대하고 그림에서 같은 사람을 찾아보세요. 두 손가락으로
               확대하거나 그림을 밀어 이동할 수 있어요. 전체를 누르면 한눈에 보여요.
             </p>
             <p>

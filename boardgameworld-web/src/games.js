@@ -40,7 +40,7 @@ export const games = [
   {
     id: 'lens',
     name: '한눈탐정',
-    blurb: '틀린 그림 150장 · 조선 인물 찾기 20장',
+    blurb: '틀린 그림과 명화 210장 · 조선과 중세 인물 찾기 40장',
     href: './lens/',
     theme: 'lens',
     images: [hubArt('lens.webp')],

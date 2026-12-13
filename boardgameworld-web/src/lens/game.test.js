@@ -1,16 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { count, duration, hit, layout, start, play, winner, score, expire, gameOver } from './game.js';
-import { scenes } from './scenes.js';
+import {
+  scenes,
+  kindOf,
+  firstStage,
+  lastStage,
+  number,
+  stamp,
+  variantIndex,
+  galleryStart,
+} from './scenes.js';
 import { existsSync } from 'node:fs';
 const game = (mode = 'solo') =>
   start(0, mode, mode === 'solo' ? [0] : mode === 'duel' ? [0, 1] : [0, 1, 2, 3], 1000, 24);
-test('15개 테마 150장과 인물 찾기 20장에 정답과 원화가 있고, 재도전하면 다른 문제가 나온다', () => {
-  assert.equal(scenes.length, 170);
-  assert.equal(new Set(scenes.map((s) => s.image)).size, 170);
+test('15개 테마 150장, 조선·중세 인물 찾기 40장과 명화 60장에 정답과 원화가 있고, 재도전하면 다른 문제가 나온다', () => {
+  assert.equal(scenes.length, 250);
+  assert.equal(new Set(scenes.map((s) => s.image)).size, 250);
   for (const [stage, scene] of scenes.entries()) {
     for (const src of [scene.image, ...scene.layers]) assert.ok(existsSync('public' + src), src);
-    assert.equal(count(stage), stage < 150 ? 20 : 5);
+    assert.equal(count(stage), stage >= 150 && stage < 190 ? 5 : 20);
     assert.ok(scene.spots.length > count(stage));
     let previous = [];
     for (let seed = 0; seed < 30; seed++) {
@@ -97,4 +106,50 @@ test('대결은 개별 하트, 동점일 때 잔여 하트, 생명 소진 시 �
   g = play(play(g, 1, -1, 1600), 1, -1, 1800);
   assert.ok(g.done);
   assert.equal(winner(g), 0);
+});
+
+test('기존 진행 기록을 유지하며 각 시리즈의 첫 장과 마지막 장, 시간과 그림을 따로 계산한다', () => {
+  assert.equal(stamp(149), 'spot149');
+  assert.equal(stamp(169), 'seek-v2-169');
+  assert.equal(new Set(scenes.map((_, i) => stamp(i))).size, scenes.length);
+  for (const [from, to, kind] of [
+    [0, 149, 'spot'],
+    [150, 169, 'seek'],
+    [170, 189, 'medieval'],
+    [190, 249, 'gallery'],
+  ]) {
+    for (let i = from; i <= to; i++) {
+      assert.equal(kindOf(i), kind);
+      assert.equal(firstStage(i), from);
+      assert.equal(lastStage(i), to);
+      assert.equal(number(i), i - from + 1);
+      assert.ok(duration(i) >= 60);
+      if (scenes[i].thumb) assert.ok(existsSync('public' + scenes[i].thumb));
+    }
+  }
+});
+test('명화는 작가별 10점씩 고유한 출처와 같은 작가의 작품 선택지를 제공한다', () => {
+  const paintings = scenes.slice(galleryStart);
+  assert.equal(new Set(paintings.map((s) => s.source)).size, 60);
+  assert.equal(new Set(paintings.map((s) => s.artist)).size, 6);
+  for (let i = galleryStart; i < scenes.length; i++) {
+    assert.match(scenes[i].source, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+    const options = Array.from({ length: 10 }, (_, n) => variantIndex(i, n));
+    assert.ok(options.includes(i));
+    assert.equal(new Set(options).size, 10);
+    assert.ok(options.every((id) => scenes[id].artist === scenes[i].artist));
+  }
+});
+
+test('명화의 정답은 화면 밖으로 나가거나 서로 겹치지 않고 형태와 명암만 바꾼다', () => {
+  for (const { spots, title } of scenes.slice(galleryStart)) {
+    assert.ok(spots.length >= 30, title);
+    for (const [i, p] of spots.entries()) {
+      assert.ok(p.effect === 0 || p.effect === 3, title);
+      assert.ok(p.x >= p.hitX && p.x <= 100 - p.hitX && p.y >= p.hitY && p.y <= 100 - p.hitY, title);
+      for (const q of spots.slice(i + 1)) {
+        assert.ok(Math.hypot((p.x - q.x) / p.hitX, (p.y - q.y) / p.hitY) >= 2, title);
+      }
+    }
+  }
 });

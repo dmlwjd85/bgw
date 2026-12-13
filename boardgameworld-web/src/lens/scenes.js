@@ -177,13 +177,29 @@ export const sources = [
 ];
 
 import { crowds } from './people.js';
+import { medieval } from './medieval.js';
+import { paintings } from './gallery.js';
 import features from './features.json' with { type: 'json' };
 
 export const themeCount = 15;
-export const seekStart = 150;
-export const lastStage = (stage) => (stage < seekStart ? seekStart - 1 : scenes.length - 1);
-export const number = (stage) => (stage < seekStart ? stage + 1 : stage - seekStart + 1);
-export const stamp = (stage) => (stage < seekStart ? 'spot' + stage : 'seek-v2-' + stage);
+export const seekStart = themeCount * 10;
+export const medievalStart = seekStart + crowds.length;
+export const galleryStart = medievalStart + medieval.length;
+export const collections = {
+  spot: { start: 0, size: seekStart, title: '한눈탐정', tab: '테마 여행' },
+  seek: { start: seekStart, size: crowds.length, title: '조선 한 바퀴', tab: '조선판' },
+  medieval: { start: medievalStart, size: medieval.length, title: '중세의 하루', tab: '중세판' },
+  gallery: { start: galleryStart, size: paintings.length * 10, title: '명화 산책', tab: '명화 시리즈' },
+};
+export const kindOf = (idx) =>
+  idx < seekStart ? 'spot' : idx < medievalStart ? 'seek' : idx < galleryStart ? 'medieval' : 'gallery';
+export const firstStage = (idx) => collections[kindOf(idx)].start;
+export const lastStage = (idx) => firstStage(idx) + collections[kindOf(idx)].size - 1;
+export const number = (idx) => idx - firstStage(idx) + 1;
+export const stamp = (idx) => (idx < seekStart ? 'spot' + idx : 'seek-v2-' + idx);
+export const variantIndex = (idx, n) =>
+  idx >= galleryStart ? idx - ((idx - galleryStart) % 10) + n : (idx % themeCount) + n * themeCount;
+
 for (const [i, points] of features.entries()) {
   const id = scenes.length + 1;
   scenes.push({
@@ -202,19 +218,51 @@ for (const [i, points] of features.entries()) {
     })),
   });
 }
-for (const [i, [title, coordinates]] of crowds.entries()) {
-  scenes.push({
-    title,
-    image: root + 'crowd/' + (i + 1) + '.webp',
-    ratio: 1.5,
-    layers: [],
-    seek: true,
-    spots: Array.from({ length: coordinates.length / 2 }, (_, j) => ({
-      label: '인물 ' + (j + 1),
-      x: coordinates[j * 2] / 4.8,
-      y: coordinates[j * 2 + 1] / 3.2,
-      hitX: 13 / 4.8,
-      hitY: 16 / 3.2,
-    })),
-  });
+for (const [folder, list] of [
+  ['joseon', crowds],
+  ['medieval', medieval],
+]) {
+  for (const [i, [title, coordinates]] of list.entries()) {
+    scenes.push({
+      title,
+      image: root + folder + '/' + (i + 1) + '.webp',
+      thumb: root + (folder === 'joseon' ? 'crowd' : folder) + '/t' + (i + 1) + '.webp',
+      ratio: 1.5,
+      layers: [],
+      seek: true,
+      spots: Array.from({ length: coordinates.length / 2 }, (_, j) => ({
+        label: '인물 ' + (j + 1),
+        x: coordinates[j * 2] / 4.8,
+        y: coordinates[j * 2 + 1] / 3.2,
+        hitX: 13 / 4.8,
+        hitY: 16 / 3.2,
+      })),
+    });
+  }
+}
+for (const { artist, works } of paintings) {
+  for (const { title, source, ratio, points } of works) {
+    const id = scenes.length - galleryStart + 1;
+    // Features use a grid where the shorter dimension is 340. Keep each canvas uncropped.
+    const w = Math.round(340 * Math.max(1, ratio)),
+      h = Math.round(340 * Math.max(1, 1 / ratio));
+    scenes.push({
+      artist,
+      title,
+      source,
+      ratio,
+      image: root + 'gallery/' + id + '.webp',
+      thumb: root + 'gallery/t' + id + '.webp',
+      procedural: true,
+      layers: [],
+      spots: points.map(([x, y, effect]) => ({
+        x: (100 * x) / w,
+        y: (100 * y) / h,
+        hitX: 1900 / w,
+        hitY: 1900 / h,
+        effect,
+        label: effect === 3 ? '명암' : '모양',
+      })),
+    });
+  }
 }

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPicker, quipKind, SHOW_MS } from './quips.js';
 import { pools as seekPools, lineId as seekLineId } from './seekQuips.js';
 import { layout } from './game.js';
-import { seekStart } from './scenes.js';
+import { kindOf } from './scenes.js';
 
-// 틀린 그림 찾기는 판타지 멘트, 숨은 인물 찾기는 조선시대 말투 멘트를 쓴다. 최근 멘트 기억도 따로 한다.
+// 조선판은 조선시대 말투를 쓰고 다른 시리즈는 판타지 멘트를 쓴다. 최근 멘트 기억도 따로 한다.
 const pickSpot = createPicker();
 const pickSeek = createPicker(Math.random, seekPools);
 let ids = 0;
@@ -39,7 +39,7 @@ export function useQuip(g) {
     const found = g.found.filter((v) => v !== -1).length;
     const kind = quipKind({ found, total: g.found.length, gap: prev.at == null ? null : now - prev.at });
     const index = fresh[fresh.length - 1];
-    const seek = g.stage >= seekStart;
+    const seek = kindOf(g.stage) === 'seek';
     const text = (seek ? pickSeek : pickSpot)(kind);
     seen.current = { seed: g.seed, found: [...g.found], at: now };
     if (kind === 'last') {

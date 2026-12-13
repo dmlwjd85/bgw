@@ -29,7 +29,7 @@ export async function room({ code, stage, mode, receive, fail }) {
     login = null;
     throw e;
   }));
-  const path = (key) => ref(db, 'rooms/lens3-' + code + '/' + key);
+  const path = (key) => ref(db, 'rooms/lens4-' + code + '/' + key);
   if (host) {
     for (let attempt = 0; attempt < 8; attempt++) {
       code = String(100000 + (random() % 900000));

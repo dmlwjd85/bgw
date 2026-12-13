@@ -1,8 +1,11 @@
-import { scenes, seekStart } from './scenes.js';
+import { scenes, number, galleryStart } from './scenes.js';
 
-export const duration = (stage) =>
-  stage >= seekStart ? 120 - (stage - seekStart) * 3 : 235 - (stage % 15) * 4 - Math.floor(stage / 15) * 5;
-export const count = (stage) => (stage >= seekStart ? 5 : 20);
+export const duration = (stage) => {
+  if (scenes[stage].seek) return 120 - (number(stage) - 1) * 3;
+  if (stage >= galleryStart) return 220 - ((number(stage) - 1) % 10) * 7;
+  return 235 - (stage % 15) * 4 - Math.floor(stage / 15) * 5;
+};
+export const count = (stage) => (scenes[stage].seek ? 5 : 20);
 
 function overlaps(a, b) {
   return Math.hypot((a.x - b.x) / (a.hitX + b.hitX), (a.y - b.y) / (a.hitY + b.hitY)) < 1;
@@ -25,7 +28,7 @@ function select(stage, seed, previous) {
     }
     // Leave one wildcard so that two consecutive rounds do not force the third
     // to be a repeat when a crowd has exactly twice as many portraits as targets.
-    const wildcard = stage >= seekStart && recent.size ? order.find((i) => recent.has(i)) : -1;
+    const wildcard = scenes[stage].seek && recent.size ? order.find((i) => recent.has(i)) : -1;
     const weight = (i) => Number(recent.has(i) && i !== wildcard);
     order.sort((a, b) => weight(a) - weight(b));
     // Backtrack when a wide edit would crowd out several smaller neighbours.
@@ -46,7 +49,7 @@ function select(stage, seed, previous) {
       best = chosen;
       bestFresh = fresh;
     }
-    if (fresh >= (stage >= seekStart ? 4 : 18)) break;
+    if (fresh >= (scenes[stage].seek ? 4 : 18)) break;
   }
   if (!best.length) throw Error('장면에 정답을 배치할 수 없어요.');
   return best;
