@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addBot, runBots, SILENCE_MS, SILENCE_STEP } from './bots';
-import { applyHumanSay, sayOptions } from './chat';
+import { applyHumanSay, sayOptions, TRUST_STEP } from './chat';
 import { applyPlayerAction, buildPrivate, createRoom, joinSeat, setConfig, setSeatReady, startGame, tick, TRUST_START } from './engine';
 import type { GameState, RoomConfig } from './types';
 
@@ -37,6 +37,25 @@ function runUntil(g: { state: GameState; now: number; rng: () => number }, done:
 }
 
 describe('신뢰도 게이지', () => {
+  it('가점은 1·3·6점으로 차등 지급하고 중립과 감점은 유지한다', () => {
+    expect([0, 0.5, 1, 1.5, 2, 3].map(score => TRUST_STEP[score])).toEqual([-6, -3, 0, 1, 3, 6]);
+  });
+
+  it('근거 있는 의심을 하면 3점 오르고 100점을 넘지 않는다', () => {
+    const g = room(9, {});
+    runUntil(g, (s) => s.public.phase === 'day');
+    const pub = g.state.public;
+    const to = pub.seats.findIndex((p, i) => i !== 0 && p.joined && p.alive);
+    pub.suspectCounts = pub.seats.map((_, i) => i === to ? 2 : 0);
+    pub.botTalk = [];
+    for (const start of [50, 99]) {
+      pub.trust![0] = start;
+      const result = applyHumanSay(g.state, 0, { kind: 'accuse', to, about: -1, n: 0 }, g.now + 6000);
+      expect(result.error).toBeUndefined();
+      expect(result.state.public.trust?.[0]).toBe(Math.min(100, start + 3));
+    }
+  });
+
   it('처음엔 50, 흐름에 안 맞는 말은 깎이고 0~100 안에 머문다', () => {
     const g = room(9, {});
     expect(g.state.public.trust?.[0]).toBe(TRUST_START);

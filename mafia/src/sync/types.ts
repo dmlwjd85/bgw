@@ -18,7 +18,7 @@ export interface HostHandle {
   addBot(): void;
   /** 대기실의 AI를 모두 뺀다. */
   clearBots(): void;
-  rematch(): void;
+  rematch(hostToken?: string): void;
   /** 방을 지우고 교실 화면을 처음으로 되돌린다. */
   endGame(): Promise<void>;
   onState(cb: (state: GameState | null) => void): () => void;

@@ -436,7 +436,7 @@ export function scoreSay(state: GameState, seat: number, pick: SayPick, out: Tal
 }
 
 /** 점수만큼 신뢰도를 옮긴다(0~100). */
-export const TRUST_STEP: Record<number, number> = { 3: 9, 2: 4, 1.5: 2, 1: 0, 0.5: -3, 0: -6 };
+export const TRUST_STEP: Record<number, number> = { 3: 6, 2: 3, 1.5: 1, 1: 0, 0.5: -3, 0: -6 };
 function withTrust(state: GameState, seat: number, score: number): GameState {
   const trust = [...(state.public.trust ?? Array(15).fill(TRUST_START))];
   const delta = TRUST_STEP[score] ?? 0;
