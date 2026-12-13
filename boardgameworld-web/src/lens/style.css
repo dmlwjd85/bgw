@@ -562,7 +562,7 @@ details a {
 }
 @media (max-width: 740px) {
   .library {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     margin-top: 16px;
   }
   .settings {
@@ -731,7 +731,7 @@ nav button[aria-pressed='false'] {
   opacity: 0.6;
 }
 .home > .choices {
-  margin: 0 auto 16px;
+  margin: 0 auto 8px;
   width: min(100%, 540px);
 }
 .home > .choices button {
@@ -943,9 +943,6 @@ canvas.retouch {
   .shared .targets .portrait {
     width: min(14vw, 6dvh);
   }
-}
-.home > .choices {
-  margin-bottom: 8px;
 }
 .series-tabs {
   display: flex;
