@@ -1,3 +1,4 @@
+import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
 import { ART } from '../assets';
 import { installButtonHtml } from './install';
@@ -54,7 +55,7 @@ export const LEAVE_CONFIRM = '이 방에서 나갈까요? 내 자리는 비워�
 /** 방장 기기가 응답하지 않아도 이 시간이 지나면 그냥 나간다. */
 export const LEAVE_WAIT_MS = 1500;
 
-export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean): () => void {
+export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void): () => void {
   const ident = tabIdentity();
   // 방장 참가 모드의 내 화면이면 나가기 대신 방장 메뉴의 '방 나가기'를 쓴다.
   const inHostSlot = el.hasAttribute('data-player-slot');
@@ -490,6 +491,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let roleFlipped = '';
   /** 나가기 확인 팝업: null이면 닫힘, 'ask'이면 묻는 중, 'going'이면 나가는 중. */
   let leaveStep: null | 'ask' | 'going' = null;
+  const offHome = inHostSlot ? null : guardHome(el, () => {
+    if (!self?.joined) return null;
+    return pub?.phase === 'lobby' ? LEAVE_CONFIRM : GAME_LEAVE_CONFIRM;
+  }, exitRoom);
   /** X로 접어 둔 밤 화면·개표 팝업(그날 번호). */
   let nightHidden = -1;
   let revealHidden = -1;
@@ -1210,6 +1215,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     ambience.stop();
     voice.stop();
     audio.stop();
+    offHome?.();
     player.destroy();
   };
 
@@ -1376,7 +1382,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     } catch {
       /* 저장소를 못 써도 나간다 */
     }
-    location.replace(location.pathname);
+    if (home) home();
+    else location.replace(location.pathname);
   }
 
   /** 나가기 확인. 브라우저 기본 확인 창은 앱 안 브라우저에서 막힐 수 있어 화면 안 팝업으로 묻는다. */

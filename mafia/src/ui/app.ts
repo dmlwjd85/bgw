@@ -1,3 +1,4 @@
+import { setupHome } from './home';
 import { preloadArt } from '../assets';
 import { MansionAudio } from '../audio/mansion';
 import { connectHost, connectPlayer } from '../sync';
@@ -67,6 +68,8 @@ export function boot(root: HTMLElement) {
   let opening = 0;
 
   const go = () => {
+    ++opening;
+    root.onclick = null;
     cleanup();
     homeAudio?.stop();
     homeAudio = null;
@@ -98,8 +101,9 @@ export function boot(root: HTMLElement) {
     homeAudio.setScene('lobby');
     void showResumeCard();
     root.onclick = (event) => {
-      homeAudio?.unlock();
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      // 화면 전환 직후 닫힐 홈 오디오는 새로 시작하지 않는다.
+      if (!target?.dataset.act?.startsWith('go-') && target?.dataset.act !== 'resume-go') homeAudio?.unlock();
       if (target?.dataset.act === 'resume-go') {
         location.href = playUrl(location.pathname, target.dataset.code ?? '');
         return;
@@ -151,9 +155,9 @@ export function boot(root: HTMLElement) {
     const token = ++opening;
     try {
       const host = await withTimeout(connectHost(), OPEN_TIMEOUT_MS);
-      if (token !== opening) return;
+      if (token !== opening) return host.destroy();
       forgetReload();
-      cleanup = mountHost(root, host);
+      cleanup = mountHost(root, host, home);
     } catch (err) {
       if (token === opening) failOpen(err, '교실');
     }
@@ -200,6 +204,7 @@ export function boot(root: HTMLElement) {
     };
     try {
       const settings = await loadFirebaseSettings();
+      if (token !== opening) return;
       if (!settings) {
         view = { rows: [], serverNow: Date.now(), denied: false, at: Date.now() };
         root.innerHTML = roomsHtml(view, '이 화면은 온라인(Firebase) 방에서만 볼 수 있어요.');
@@ -235,9 +240,9 @@ export function boot(root: HTMLElement) {
     const token = ++opening;
     try {
       const { player, returning } = await withTimeout(connectPlayer(), OPEN_TIMEOUT_MS);
-      if (token !== opening) return;
+      if (token !== opening) return player.destroy();
       forgetReload();
-      cleanup = mountPlayer(root, player, room, returning);
+      cleanup = mountPlayer(root, player, room, returning, home);
     } catch (err) {
       if (token === opening) failOpen(err, '학생');
     }
@@ -279,12 +284,12 @@ export function boot(root: HTMLElement) {
         reloadFresh();
       }
       if (act === 'open-home') {
-        location.hash = '';
-        go();
+        home();
       }
     };
   }
 
+  const home = setupHome(root, go);
   window.addEventListener('hashchange', go);
   go();
 }

@@ -2343,3 +2343,36 @@ html.lite .night-reel .reel-a { animation: reel-door 10s steps(1) infinite; }
 html.lite .night-reel .reel-b { animation: reel-steps 10s steps(1) infinite; }
 html.lite.is-rattle .player-sheet, html.lite.is-rattle .stage, html.lite.is-crash .player-sheet, html.lite.is-crash .stage { animation: none; }
 html.lite .omen-night .omen-big { animation: none; }
+
+/* 마피아 하우스 홈 · 안내 창이나 연출 중에도 누를 수 있게 한다. */
+.mafia-home {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 6px 11px; font-size: 16px;
+  color: var(--candle-hot); background: #201419;
+  box-shadow: 0 0 0 2px #997353, 0 4px 0 2px #080508;
+}
+body > .mafia-home {
+  position: fixed; z-index: 10001;
+  top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+}
+body:not(:has([data-roles-guide], [data-install-guide])) > .mafia-home:has(+ .screen-home),
+body:has(.manual-dialog[open]) > .mafia-home { display: none; }
+.manual-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+.master-tab, .master-panel { top: calc(max(10px, env(safe-area-inset-top)) + 54px); }
+.master-panel { max-height: calc(100dvh - 84px); }
+.screen-player:not(.has-split) .player-sheet, .host-sheet, .screen-rooms, .open-fail, .loading {
+  padding-top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+}
+.screen-host .title-head { padding-top: 46px; }
+.home-confirm {
+  width: min(360px, 90vw); padding: 22px; background: var(--panel);
+  color: var(--ink); border: 3px solid var(--edge);
+}
+.home-confirm::backdrop { background: rgb(4 2 6 / 80%); }
+.home-confirm h2 { font-size: 1.2rem; margin: 0; }
+.home-confirm p { line-height: 1.55; color: var(--muted); }
+.screen-host .scene-grid > .rail:first-child {
+  margin-top: max(0px, calc(max(10px, env(safe-area-inset-top)) + 52px - 1.2cqw));
+}
+.screen-player .view-switch { top: calc(max(10px, env(safe-area-inset-top)) + 50px); }
+.rg-sheet { max-height: min(92vh, calc(100dvh - 124px)); }

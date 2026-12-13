@@ -1,3 +1,4 @@
+import { homeButton } from './home';
 import { rolesGuideButtonHtml } from './roles-guide';
 import { recommendRoles } from '../game/roles';
 import { MIN_PLAYERS, SEAT_COUNT } from '../game/engine';
@@ -43,7 +44,7 @@ export function manualDialogHtml(): string {
   return `<dialog class="manual-dialog" data-manual closedby="none">
     <div class="manual-sheet">
       <header class="manual-head">
-        <h2>마피아 하우스 사용 설명서</h2>
+        ${homeButton}<h2>마피아 하우스 사용 설명서</h2>
         <button type="button" class="tiny" data-act="manual-close" aria-label="설명서 닫기">×</button>
       </header>
       <div class="manual-body">
@@ -70,7 +71,7 @@ function sections(): string[] {
     block('자리 고르기', `<p>빈 자리를 누르면 앉습니다. 이미 앉은 자리는 고를 수 없습니다. 자리마다 아이콘이 있습니다. 대기실에서만 아이콘을 바꿀 수 있습니다.</p>`),
     block('이름 정하기', `<p>기본 이름은 1번, 2번처럼 자리 번호입니다. 대기실에서 이름 칸에 쓴 뒤 <strong>정하기</strong>를 누르세요. 입력하는 동안에는 저장하지 않습니다. Enter 키도 정하기와 같습니다. 누르면 <strong>저장 중…</strong>이 보이다가, 정해지면 <strong>정해졌어요</strong>가 나옵니다. 이름은 3글자까지이고, 다른 친구가 먼저 쓴 이름은 쓸 수 없습니다. 선생님도 TV 대기실에서 같은 단추로 고칠 수 있습니다. 게임이 시작되면 이름은 바뀌지 않습니다.</p>`),
     block('준비', `<p>자리에 앉은 학생은 <strong>준비</strong>를 눌러야 게임이 시작됩니다. 다시 누르면 <strong>준비 취소</strong>입니다. 교실 TV에는 자리마다 <strong>준비완료</strong>가 보이고, <strong>X/Y 준비</strong>로 몇 명이 준비했는지 셉니다. 앉아 있는 학생이 모두 준비하고, 최소 인원도 채워야 선생님이 <strong>시작</strong>을 누를 수 있습니다.</p>`),
-    block('나가기', `<p>대기실에서만 <strong>나가기</strong>가 있습니다. 한 번 더 물어본 뒤 자리를 비웁니다. 이름·아이콘·준비는 기본값으로 돌아가고, 그 자리는 다른 친구가 앉을 수 있습니다. 폰은 자리 고르기 화면으로 돌아갑니다. 게임이 시작된 뒤에는 나가기 없습니다.</p>`),
+    block('나가기', `<p>왼쪽 위 <strong>홈</strong>을 누르면 마피아 하우스 첫 화면으로 돌아갑니다. 방에 들어간 뒤에는 한 번 더 물어봅니다. 방장이 확인하면 방이 닫힙니다. 참가자가 확인하면 자기 자리만 비우고, 진행 중인 게임은 남은 사람끼리 계속합니다.</p>`),
     block('직업', `<ul>
       <li><strong>마피아</strong> — 밤에 “제거할 사람”을 고릅니다. 같은 편은 서로의 지목을 폰에서 바로 봅니다. 가장 많이 지목된 사람이 대상이고, 동점이면 무작위로 정합니다.</li>
       <li><strong>의사</strong> — 밤에 “지킬 사람”을 고릅니다. 바로 다음 밤에는 같은 사람을 지켜도 소용이 없습니다.</li>

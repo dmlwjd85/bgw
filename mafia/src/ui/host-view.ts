@@ -1,3 +1,4 @@
+import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
 import { botSeats } from '../game/bots';
 import QRCode from 'qrcode';
@@ -51,7 +52,7 @@ function roomUrl(code: string): string {
   return url.toString();
 }
 
-export function mountHost(el: HTMLElement, host: HostHandle): () => void {
+export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): () => void {
   const audio = new MansionAudio();
   // 낮 토론 중 TV에서 바람·창문·접시 소리와 흔들림.
   const tvAmbience = new DayAmbience(audio, () => document.documentElement, () => muted);
@@ -63,6 +64,12 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   let sheetOpen = false;
   let masterOpen = true;
   let leaving = false;
+  function endAndReturn() {
+    if (leaving) return;
+    leaving = true;
+    void host.endGame().finally(home);
+  }
+  const offHome = guardHome(el, () => host.getState() ? END_GAME_CONFIRM : null, endAndReturn);
   let lastPhase = '';
   let volume = Number(localStorage.getItem(VOLUME_KEY) ?? '70');
   if (!Number.isFinite(volume)) volume = 70;
@@ -178,10 +185,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
     if (act === 'end-game') {
       if (typeof window.confirm === 'function' && !window.confirm(END_GAME_CONFIRM)) return;
       // 방장이 나가면 방을 없애고(폭파) 처음 화면으로 돌아간다.
-      leaving = true;
-      void host.endGame().finally(() => {
-        location.hash = '';
-      });
+      endAndReturn();
       return;
     }
     if (act === 'recommend') host.applyRecommendation();
@@ -287,6 +291,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
   draw();
 
   return () => {
+    offHome();
     // 뒤로 가기·처음 화면 등으로 방장 화면을 떠나면 방도 없앤다. 새로고침·창 닫기는 복원을 위해 남긴다.
     if (!leaving && host.getState()) void host.endGame().finally(() => host.destroy());
     else host.destroy();
