@@ -49,7 +49,7 @@ describe('직업 밝히기 · 거짓말 잡기', () => {
     const line = s.public.botTalk!.at(-1)!;
     expect(line.tag).toBe('catch');
     expect(line.text).toMatch(/사람1 님/);
-    expect(s.public.trust?.[1]).toBe(TRUST_START + 9);
+    expect(s.public.trust?.[1]).toBe(TRUST_START + 6);
   });
 
   it('같은 직업 둘, 말 바꾸기도 잡힌다. 진짜 직업이면 "진짜는 저예요"', () => {

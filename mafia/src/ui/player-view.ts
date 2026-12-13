@@ -328,7 +328,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const fresh = trustSeen.delta !== 0 && Date.now() - trustSeen.at < 2600;
     const tier = v >= 80 ? '명탐정' : v >= 62 ? '믿음직함' : v >= 40 ? '보통' : v >= 22 ? '의심받음' : '늑대소년';
     return `<div class="trust" aria-label="신뢰도 ${v}">
-      <span>신뢰도</span><i class="trust-bar"><b style="width:${v}%"></b></i><em>${v} · ${tier}</em>
+      <span>신뢰도</span><i class="trust-bar" role="meter" aria-label="신뢰도" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"><b style="--trust:${v}%"></b></i><em>${v} · ${tier}</em>
       ${fresh ? `<strong class="trust-delta ${trustSeen.delta > 0 ? 'is-up' : 'is-down'}">${trustSeen.delta > 0 ? '+' : ''}${trustSeen.delta}</strong>` : '<strong class="trust-delta"></strong>'}
     </div>`;
   }
