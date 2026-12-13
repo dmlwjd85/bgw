@@ -191,3 +191,40 @@ describe('카드 값 표시', () => {
     expect(waiting).toContain('기다리지 않고 시작');
   });
 });
+
+describe.each(['geosang', 'daehaengsu'] as const)('%s 확정 전 다시 고르기', (variant) => {
+  function setup() {
+    const g = createGame(seats, 7, undefined, 0, variant);
+    g.players[0].tokens = [2, 2, 2, 2, variant === 'geosang' ? 2 : 0, 0];
+    g.event = null;
+    return g;
+  }
+
+  it('창을 내린 뒤에도 다시와 창 펴기 중 고를 수 있다', () => {
+    const g = setup();
+    const move = { type: 'take' as const, gems: [0] as [0] };
+    const preview = act(g, 0, move).state;
+    const ui = { ...emptyUi(), draft: { move, preview } };
+    for (const discardAway of [false, true]) {
+      const html = gameHtml(preview, 0, { ...ui, discardAway }, opts);
+      expect(html).toContain('data-act="discard-reset"');
+      expect(html).toContain('모든 선택 취소');
+      expect(html).toContain(discardAway ? 'data-act="discard-back"' : 'data-act="discard-clear"');
+    }
+  });
+
+  it('잘못 낸 경우 거래 전체를 취소하고, 확정한 경우에만 차례가 넘어간다', () => {
+    const g = setup();
+    const original = structuredClone(g);
+    const move = { type: 'take' as const, gems: [0] as [0] };
+    const failed = act(g, 0, { type: 'with-discard', move, gems: [] });
+    expect(failed.ok).toBe(false);
+    expect(failed.state).toEqual(original);
+    const gems: (1 | 2)[] = variant === 'geosang' ? [1] : [1, 2];
+    const ok = act(g, 0, { type: 'with-discard', move, gems });
+    expect(ok.ok).toBe(true);
+    expect(ok.state.turn).toBe(1);
+    expect(ok).toEqual(act(act(g, 0, move).state, 0, { type: 'discard', gems }));
+    expect(g).toEqual(original);
+  });
+});

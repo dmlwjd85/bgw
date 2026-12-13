@@ -127,7 +127,9 @@ export interface GameState {
   courts?: { id: string; slots: number[] }[];
 }
 
-export type Action =
+export type Action = Move | { type: 'with-discard'; move: Move; gems: Gem[] };
+
+export type Move =
   | { type: 'take'; gems: Color[] }
   | { type: 'reserve'; card?: string; tier?: Tier }
   | { type: 'buy'; card: string; partner?: boolean }

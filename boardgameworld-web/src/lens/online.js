@@ -12,7 +12,7 @@ import {
   update,
 } from 'firebase/database';
 import { firebaseConfig } from '../../../mafia/src/firebase-config';
-import { start, play } from './game.js';
+import { start, play, expire, gameOver } from './game.js';
 
 let login;
 async function connect() {
@@ -29,7 +29,7 @@ export async function room({ code, stage, mode, receive, fail }) {
     login = null;
     throw e;
   }));
-  const path = (key) => ref(db, 'rooms/lens2-' + code + '/' + key);
+  const path = (key) => ref(db, 'rooms/lens3-' + code + '/' + key);
   if (host) {
     for (let attempt = 0; attempt < 8; attempt++) {
       code = String(100000 + (random() % 900000));
@@ -132,7 +132,7 @@ export async function room({ code, stage, mode, receive, fail }) {
       timers.push(
         setInterval(() => {
           const g = data.game;
-          if (g && !g.done && now() >= g.end) publish({ ...data, game: { ...g, done: true } });
+          if (g && !g.done && now() >= g.end) publish({ ...data, game: expire(g, now()) });
         }, 100)
       );
     } else {
@@ -177,9 +177,14 @@ export async function room({ code, stage, mode, receive, fail }) {
   }
   return {
     close,
-    begin(stage) {
+    begin(stage, previous) {
       if (!host || data.players.length < 2) return;
-      publish({ ...data, stage, game: start(stage, mode, data.players, now() + 3000, random()) });
+      const lives = data.game && !gameOver(data.game) ? data.game.lives : undefined;
+      publish({
+        ...data,
+        stage,
+        game: start(stage, mode, data.players, now() + 3000, random(), previous, lives),
+      });
     },
     send(seed, action) {
       if (closed) return;

@@ -1,5 +1,7 @@
 import React, { useRef, useState, useMemo } from 'react';
-import { scenes } from './scenes.js';
+import { Crowd } from './Crowd.jsx';
+import { Alterations } from './Alterations.jsx';
+import { scenes, number } from './scenes.js';
 import { layout, hit, score, count, duration } from './game.js';
 
 // Reveal only the retouched areas for this round. The original is shared by both views.
@@ -11,7 +13,7 @@ function differenceMask(spots) {
     )
     .join(', ');
 }
-function Scene({ g, spots, mask, side, view, setView, onTry, flip, active }) {
+function Scene({ g, spots, masks, hidden, side, view, setView, onTry, flip, active }) {
   const touches = useRef(new Map());
   const scene = scenes[g.stage];
   const [miss, setMiss] = useState(null);
@@ -62,29 +64,40 @@ function Scene({ g, spots, mask, side, view, setView, onTry, flip, active }) {
           onPointerCancel={(e) => touches.current.delete(e.pointerId)}
         >
           <img src={scene.image} alt={scene.title} draggable="false" />
-          {side === 1 && (
-            <img
-              className="retouch"
-              src={scene.edited}
-              alt=""
-              draggable="false"
-              style={{ maskImage: mask, WebkitMaskImage: mask }}
-            />
-          )}
-          {spots.map(({ label, x, y, hitX, hitY }, i) => {
-            const claimed = g.found[i] >= 0;
-            if (!claimed && !g.done && g.hint !== i) return null;
-            return (
-              <div
-                key={i}
-                aria-label={label}
-                style={{ left: x + '%', top: y + '%', width: hitX * 2 + '%', height: hitY * 2 + '%' }}
-                className={'ring ' + (claimed ? 'p' + g.found[i] : g.done ? 'missed' : 'hint')}
-              >
-                {claimed && <b>{g.players.length === 1 ? '✓' : g.found[i] + 1}</b>}
-              </div>
-            );
-          })}
+          {side === 1 && scene.procedural && <Alterations image={scene.image} spots={spots} seed={g.seed} />}
+          {side === 1 &&
+            masks.map(
+              (mask, layer) =>
+                mask && (
+                  <img
+                    key={layer}
+                    className="retouch"
+                    src={scene.layers[layer]}
+                    alt=""
+                    draggable="false"
+                    style={{ maskImage: mask, WebkitMaskImage: mask }}
+                  />
+                )
+            )}
+          {!hidden &&
+            spots.map(({ label, x, y, hitX, hitY }, i) => {
+              const claimed = g.found[i] >= 0;
+              if (!claimed && !g.done && g.hint !== i) return null;
+              return (
+                <div
+                  key={i}
+                  aria-label={label}
+                  style={{ left: x + '%', top: y + '%', width: hitX * 2 + '%', height: hitY * 2 + '%' }}
+                  className={
+                    'ring ' +
+                    (claimed ? 'p' + g.found[i] : g.done ? 'missed' : 'hint') +
+                    (g.done && i === g.lastFound ? ' final' : '')
+                  }
+                >
+                  {claimed && <b>{g.players.length === 1 ? '✓' : g.found[i] + 1}</b>}
+                </div>
+              );
+            })}
           {miss && (
             <div
               className="wrong"
@@ -100,20 +113,35 @@ function Scene({ g, spots, mask, side, view, setView, onTry, flip, active }) {
     </div>
   );
 }
-export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, quip }) {
+export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, results, quip }) {
   const [view, setView] = useState(null);
-  const spots = useMemo(() => layout(g.stage, g.seed), [g.stage, g.seed]);
-  const mask = useMemo(() => differenceMask(spots), [spots]);
+  const seek = scenes[g.stage].seek;
+  const [zoom, setZoom] = useState(1);
+  const [hidden, setHidden] = useState(false);
+  // Guests receive a new copy of the same indices after every score update.
+  const spots = useMemo(() => layout(g), [g.stage, g.seed]);
+  const masks = useMemo(
+    () =>
+      scenes[g.stage].layers.map((_, layer) => differenceMask(spots.filter((spot) => spot.layer === layer))),
+    [g.stage, spots]
+  );
   const lives = g.lives[g.mode === 'duel' ? player : 0];
   const found = g.found.filter((i) => i !== -1).length;
   const solo = g.mode === 'solo';
   return (
-    <section className={'panel p' + player + (flip ? ' flip' : '')} data-player={player}>
+    <section
+      className={'panel p' + player + (flip ? ' flip' : '') + (seek ? ' seeking' : '')}
+      data-player={player}
+    >
       <header className="stats">
-        <button className="bare" onClick={pause || leave} aria-label={pause ? '일시 정지' : '나가기'}>
-          {pause ? 'Ⅱ' : '‹'}
+        <button
+          className="bare"
+          onClick={g.done ? results : pause || leave}
+          aria-label={g.done ? '경기 결과' : pause ? '일시 정지' : '나가기'}
+        >
+          {!g.done && pause ? 'Ⅱ' : '‹'}
         </button>
-        <strong>{g.players.length === 1 ? 'STAGE ' + (g.stage + 1) : player + 1 + 'P'}</strong>
+        <strong>{g.players.length === 1 ? 'STAGE ' + number(g.stage) : player + 1 + 'P'}</strong>
         <span className="life">
           {'♥'.repeat(lives)}
           <i>{'♡'.repeat(3 - lives)}</i>
@@ -122,9 +150,15 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, q
         <span>
           {found} / {g.found.length}
         </span>
-        <button className="zoom" onClick={() => setView(view ? null : [0, 0])}>
-          {view ? '원본' : '확대'}
-        </button>
+        {seek ? (
+          <button className="zoom" onClick={() => setZoom(zoom > 1 ? 1 : 2)}>
+            {zoom > 1 ? '원본' : '확대'}
+          </button>
+        ) : (
+          <button className="zoom" onClick={() => setView(view ? null : [0, 0])}>
+            {view ? '원본' : '확대'}
+          </button>
+        )}
       </header>
       <div className="track">
         <div style={{ width: (100 * seconds) / duration(g.stage) + '%' }} />
@@ -135,26 +169,53 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, q
           {quip.label && <small>{quip.label}</small>}
         </div>
       )}
-      <div className="boards">
-        <div className="pair">
-          {[0, 1].map((side) => (
-            <Scene key={side} {...{ g, spots, mask, side, view, setView, onTry, flip, active }} />
-          ))}
+      {seek ? (
+        <Crowd {...{ g, spots, flip, active, onTry, hidden, zoom, setZoom }} />
+      ) : (
+        <div className="boards">
+          <div className="pair">
+            {[0, 1].map((side) => (
+              <Scene key={side} {...{ g, spots, masks, hidden, side, view, setView, onTry, flip, active }} />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <footer className="clues">
-        <strong>{view ? '밀어서 두 그림 함께 이동' : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}</strong>
-        {solo && (
-          <button
-            className="hintButton"
-            disabled={!active || g.hint !== -1 || seconds <= 5}
-            onClick={() => {
-              setView(null);
-              onTry('hint');
-            }}
-          >
-            {g.hint >= 0 ? '힌트 사용' : '힌트 −5초'}
-          </button>
+        {g.done ? (
+          <>
+            <strong aria-live="polite">
+              {g.lives.includes(0) ? '게임 오버' : g.timedOut ? '시간 초과 · ♥ −1' : '모두 발견!'}
+            </strong>
+            {!seek && g.lastFound >= 0 && (
+              <span className="last-label">마지막 · {spots[g.lastFound].label}</span>
+            )}
+            <button onClick={() => setHidden(!hidden)}>{hidden ? '표시 켜기' : '표시 끄기'}</button>
+            <button className="results" onClick={results}>
+              결과 보기
+            </button>
+          </>
+        ) : (
+          <>
+            <strong>
+              {seek
+                ? '인물 5명 찾기 · 초상화로 확인'
+                : view
+                  ? '밀어서 두 그림 함께 이동'
+                  : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}
+            </strong>
+            {solo && (
+              <button
+                className="hintButton"
+                disabled={!active || g.hint !== -1 || seconds <= 5}
+                onClick={() => {
+                  setView(null);
+                  onTry('hint');
+                }}
+              >
+                {g.hint >= 0 ? '힌트 사용' : '힌트 −5초'}
+              </button>
+            )}
+          </>
         )}
       </footer>
       {g.players.length > 1 && (

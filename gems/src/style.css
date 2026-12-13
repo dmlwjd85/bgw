@@ -2115,6 +2115,16 @@ button:focus-visible {
 
 
 /* ---------- 버리기 창 내리기 ---------- */
+.discard-actions .btn,
+.discard-bar .btn {
+  min-width: 0;
+  padding-inline: 6px;
+  word-break: keep-all;
+}
+.discard-actions .btn small,
+.discard-bar .btn small {
+  font-size: 0.7rem;
+}
 .sheet .btn.peek {
   display: grid;
   gap: 2px;

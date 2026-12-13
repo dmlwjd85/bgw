@@ -1,10 +1,10 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
-import { cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
+import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
 import { provinceOf, RANK_LORE, RANK_NAMES, rankOf, rumor, RUMOR_VOICE, START_LORE, START_VOW } from '../game/daehaengsu';
 import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
-import type { Action, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
+import type { Move, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { getNet } from '../sync/net';
 import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, type RoomMode } from '../sync/room';
@@ -275,7 +275,7 @@ export function boot(root: HTMLElement) {
     if (table) {
       let state: GameState;
       try {
-        state = table.state();
+        state = ui.draft?.preview ?? table.state();
       } catch {
         return paint('<div class="lobby"><div class="lobby-card"><p class="tag">판을 받는 중…</p></div></div>');
       }
@@ -468,13 +468,17 @@ export function boot(root: HTMLElement) {
   }
 
   function onState(state: GameState) {
+    // 시간이 끝나거나 방장이 판을 갱신하면 이전 차례의 미확정 선택은 폐기한다.
+    const preview = ui.draft?.preview;
+    if (preview && (state.phase !== 'play' || state.seed !== preview.seed || state.turn !== preview.turn ||
+      state.round !== preview.round || state.log.length !== preview.log.length)) ui = emptyUi();
     playSounds(state);
     coach?.seen(state);
     const now = state.market.flat().filter((id): id is string => !!id);
     ui.flash = prevMarket.length ? now.filter((id) => !prevMarket.includes(id)) : [];
     prevMarket = now;
     if (table && state.turn !== table.me) ui.picks = [];
-    if (state.phase !== 'discard') {
+    if (!ui.draft && state.phase !== 'discard') {
       ui.discard = [];
       ui.discardAway = false;
     }
@@ -564,10 +568,27 @@ export function boot(root: HTMLElement) {
     save(tutorialKey(), '1');
   }
 
-  function send(action: Action) {
+  function send(action: Move) {
     if (!table) return;
-    const res = table.send(action);
+    const base = table.state();
+    const me = table.me;
+    if (ui.draft && action.type !== 'discard') return;
+    if (!ui.draft && me !== null && base.phase === 'play') {
+      const next = act(base, me, action);
+      if (next.ok && next.state.phase === 'discard') {
+        // 확정 전에는 물산 변화만 보인다. 찜으로 새로 나올 카드나 더미 속 카드는 숨긴다.
+        const players = base.players.map((p, i) => i === me ? { ...p, tokens: next.state.players[i].tokens } : p);
+        ui = emptyUi();
+        ui.draft = { move: action, preview: { ...base, phase: 'discard', players, bank: next.state.bank } };
+        void voice(isDhs(base) ? 'dh-tax' : 'heavy', 0.3);
+        return render();
+      }
+    }
+    const res = table.send(ui.draft && action.type === 'discard'
+      ? { type: 'with-discard', move: ui.draft.move, gems: action.gems }
+      : action);
     if (!res.ok) return explain(whyFromError(res.error ?? '할 수 없어요.'));
+    ui.draft = undefined;
     ui.picks = [];
     ui.sheet = null;
     ui.discard = [];
@@ -671,7 +692,7 @@ export function boot(root: HTMLElement) {
     }
 
     // ---- 판 안 ----
-    const state = table.state();
+    const state = ui.draft?.preview ?? table.state();
     const me = table.me;
     if (d.act === 'why-close') {
       ui.why = null;
@@ -710,7 +731,7 @@ export function boot(root: HTMLElement) {
       const p = state.players[table.me ?? 0];
       const marked = ui.discard.filter((x) => x === g).length;
       const need = overflow(state, table.me ?? 0);
-      if (ui.discard.length >= need) return explain({ title: `${need}개를 다 골랐어요`, lines: [`${isDhs(state) ? '세금 바치기' : '내려놓기'}를 누르거나, 다시를 눌러 바꿔 고르세요.`] });
+      if (ui.discard.length >= need) return explain({ title: `${need}개를 다 골랐어요`, lines: [`${isDhs(state) ? '세금 바치기' : '내려놓기'}를 누르거나, ${ui.draft ? '선택 지우기' : '다시'}를 눌러 바꿔 고르세요.`] });
       if (isDhs(state) && g === 5) return explain({ title: '엽전은 세금으로 안 걷어요', lines: ['물산으로만 바쳐요.'] });
       if (marked < p.tokens[g]) ui.discard = [...ui.discard, g];
       return render();
@@ -809,6 +830,9 @@ export function boot(root: HTMLElement) {
         ui.sheet = null;
         return render();
       case 'discard-reset':
+        ui = emptyUi();
+        return render();
+      case 'discard-clear':
         ui.discard = [];
         return render();
       case 'help':

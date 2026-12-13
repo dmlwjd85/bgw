@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs';
-import { songs, loadPrefs, savePrefs, MUSIC_KEY, SONG_KEY } from './songs.js';
+import { songs, seekSongs, loadPrefs, savePrefs, MUSIC_KEY, SONG_KEY } from './songs.js';
 
 const store = (init = {}) => {
   const data = { ...init };
@@ -51,4 +51,21 @@ test('배경음악 재생기는 loop 재생·낮은 음량·정리(stop)를 갖�
   assert.match(main, /addEventListener\('pagehide'/);
   assert.match(main, /pointerdown/);
   assert.ok(existsSync(new URL('./sound.js', import.meta.url)));
+});
+
+test('숨은 인물 찾기 배경음악도 곡 3개이고, 틀린 그림 찾기와 저장값이 따로 저장된다', () => {
+  assert.equal(seekSongs.length, 3);
+  assert.deepEqual(loadPrefs(store(), true), { music: true, song: '1' });
+  const s = store({ 'lens-stamps': '{"spot0":3}' });
+  savePrefs(s, { music: false, song: '2' }, true);
+  assert.deepEqual(loadPrefs(s, true), { music: false, song: '2' });
+  assert.deepEqual(loadPrefs(s, false), { music: true, song: '1' });
+  assert.equal(s.data['lens-stamps'], '{"spot0":3}');
+  const dir = new URL('./', import.meta.url);
+  for (const n of [1, 2, 3]) {
+    const f = 'seek-bgm-' + n + '.mp3';
+    assert.ok(existsSync(new URL(f, dir)), f);
+    const size = statSync(new URL(f, dir)).size;
+    assert.ok(size > 500000 && size < 3 * 1024 * 1024, f + ' 크기 ' + size);
+  }
 });

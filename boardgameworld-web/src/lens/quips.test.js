@@ -59,3 +59,30 @@ test('멘트는 1.5초 남짓 보이고 터치를 막지 않는다', () => {
   assert.match(block, /pointer-events:\s*none/);
   assert.match(block, /animation:\s*quip-pop 1\.7s/);
 });
+
+test('숨은 인물 찾기 조선 말투 멘트도 80줄 이상이고 빠른 멘트·마지막 멘트가 따로 있다', async () => {
+  const seek = await import('./seekQuips.js');
+  assert.ok(seek.lines.length >= 80, '일반 멘트 ' + seek.lines.length);
+  assert.ok(seek.quickLines.length >= 10 && seek.lastLines.length >= 10);
+  const all = [...seek.lines, ...seek.quickLines, ...seek.lastLines];
+  assert.equal(new Set(all).size, all.length);
+  for (const line of all) assert.ok(line.length >= 6 && line.length <= 40 && !/[{}<>]/.test(line), line);
+  const pick = seek.createPicker(() => 0.5, seek.pools);
+  const history = [];
+  for (let i = 0; i < 300; i++) {
+    const line = pick('normal');
+    assert.ok(seek.lines.includes(line));
+    assert.ok(!history.slice(-12).includes(line));
+    history.push(line);
+  }
+});
+
+test('숨은 인물 멘트마다 겹치지 않는 고정 번호가 있다', async () => {
+  const seek = await import('./seekQuips.js');
+  const all = [...seek.lineIds.normal, ...seek.lineIds.quick, ...seek.lineIds.last];
+  assert.equal(all.length, seek.lines.length + seek.quickLines.length + seek.lastLines.length);
+  assert.equal(new Set(all).size, all.length);
+  for (const id of all) assert.match(id, /^hidden-[nql]-\d{3}$/);
+  assert.equal(seek.lineId('normal', seek.lines[0]), 'hidden-n-001');
+  assert.equal(seek.lineId('last', seek.lastLines[0]), 'hidden-l-001');
+});

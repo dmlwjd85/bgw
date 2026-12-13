@@ -1,3 +1,4 @@
+import { detailsByTheme } from './details.js';
 // Each edit was made in place on a 768 × 512 registration grid.
 // [detail, centre x and y, horizontal and vertical feather radii, optional opaque percentage]
 const data = [
@@ -142,23 +143,28 @@ const data = [
 ];
 
 const root = (import.meta.env?.BASE_URL ?? '/') + 'lens/';
-export const scenes = data.map(([title, ...details], i) => ({
-  title,
-  ratio: i === 12 || i === 13 ? 766 / 484 : i === 14 ? 766 / 534 : i % 3 === 0 ? 766 / 510 : 1.5,
-  image: root + (i + 1) + '.webp',
-  edited: root + 'edited/' + (i + 1) + '.webp',
-  // Touch tolerance for small details on phones. Use the same bounds for the answer rings.
-  spots: details.map(([label, x, y, rx, ry, solid = 72]) => ({
-    label,
-    solid,
-    x: (100 * x) / 768,
-    y: (100 * y) / 512,
-    rx: (100 * rx) / 768,
-    ry: (100 * ry) / 512,
-    hitX: (100 * Math.max(38, rx * 0.92)) / 768,
-    hitY: (100 * Math.max(38, ry * 0.92)) / 512,
-  })),
-}));
+export const scenes = data.map(([title, ...details], i) => {
+  const sets = [details, ...detailsByTheme[i]];
+  return {
+    title,
+    ratio: i === 12 || i === 13 ? 766 / 484 : i === 14 ? 766 / 534 : i % 3 === 0 ? 766 / 510 : 1.5,
+    image: root + (i + 1) + '.webp',
+    layers: sets.map((_, j) => root + (j ? 'alt' + j : 'edited') + '/' + (i + 1) + '.webp'),
+    spots: sets.flatMap((items, layer) =>
+      items.map(([label, x, y, rx, ry, solid = 74]) => ({
+        label,
+        layer,
+        solid,
+        x: (100 * x) / 768,
+        y: (100 * y) / 512,
+        rx: (100 * rx) / 768,
+        ry: (100 * ry) / 512,
+        hitX: (100 * Math.max(28, rx * 0.91)) / 768,
+        hitY: (100 * Math.max(28, ry * 0.91)) / 512,
+      }))
+    ),
+  };
+});
 export const sources = [
   [2, '1470770841072-f978cf4d019e'],
   [5, '1501785888041-af3ef285b470'],
@@ -169,3 +175,46 @@ export const sources = [
   [9, 'PIA03653', 'NASA/JPL-Caltech'],
   [12, 'PIA16884', 'NASA/CXC/JPL-Caltech/STScI'],
 ];
+
+import { crowds } from './people.js';
+import features from './features.json' with { type: 'json' };
+
+export const themeCount = 15;
+export const seekStart = 150;
+export const lastStage = (stage) => (stage < seekStart ? seekStart - 1 : scenes.length - 1);
+export const number = (stage) => (stage < seekStart ? stage + 1 : stage - seekStart + 1);
+export const stamp = (stage) => (stage < seekStart ? 'spot' + stage : 'seek-v2-' + stage);
+for (const [i, points] of features.entries()) {
+  const id = scenes.length + 1;
+  scenes.push({
+    title: data[i % themeCount][0] + ' · ' + (2 + Math.floor(i / themeCount)),
+    image: root + 'extra/' + id + '.webp',
+    ratio: 1.5,
+    layers: [],
+    procedural: true,
+    spots: points.map(([x, y, effect]) => ({
+      label: ['모양', '색상', '별빛'][effect],
+      effect,
+      x: x / 5.1,
+      y: y / 3.4,
+      hitX: 21 / 5.1,
+      hitY: 21 / 3.4,
+    })),
+  });
+}
+for (const [i, [title, coordinates]] of crowds.entries()) {
+  scenes.push({
+    title,
+    image: root + 'crowd/' + (i + 1) + '.webp',
+    ratio: 1.5,
+    layers: [],
+    seek: true,
+    spots: Array.from({ length: coordinates.length / 2 }, (_, j) => ({
+      label: '인물 ' + (j + 1),
+      x: coordinates[j * 2] / 4.8,
+      y: coordinates[j * 2 + 1] / 3.2,
+      hitX: 13 / 4.8,
+      hitY: 16 / 3.2,
+    })),
+  });
+}
