@@ -288,6 +288,7 @@ details a {
   touch-action: none;
 }
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -644,6 +645,96 @@ details a {
     max-height: min(100%, calc(141vw + 185px));
     gap: 10px;
   }
+}
+
+/* 정답을 찾을 때마다 잠깐 뜨는 멘트: 터치를 막지 않고 1.7초 안에 사라진다 */
+.quip {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 44px;
+  transform: translateX(-50%);
+  max-width: min(92%, 440px);
+  padding: 7px 14px 8px;
+  border: 1px solid #efc67999;
+  border-radius: 999px;
+  background: #0b172ed9;
+  color: #fff3d0;
+  text-align: center;
+  line-height: 1.3;
+  pointer-events: none;
+  animation: quip-pop 1.7s ease-out both;
+}
+.quip b {
+  display: block;
+  font-size: clamp(13px, 2.2vw, 18px);
+  font-weight: 700;
+  word-break: keep-all;
+}
+.quip small {
+  display: block;
+  color: #ffda87;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.quip.quick {
+  border-color: #69d9ffcc;
+}
+@keyframes quip-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.94);
+  }
+  12%,
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quip {
+    animation: quip-fade 1.7s linear both;
+  }
+  @keyframes quip-fade {
+    0%,
+    85% {
+      opacity: 1;
+      transform: translateX(-50%);
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(-50%);
+    }
+  }
+}
+.finale {
+  color: #ffe3a2;
+  font-weight: 650;
+}
+.navbtns {
+  display: flex;
+  gap: 2px;
+}
+.bgm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--light);
+}
+.bgm strong {
+  color: var(--gold);
+  font-size: 13px;
+}
+.bgm small {
+  color: #ff9079;
+}
+nav button[aria-pressed='false'] {
+  opacity: 0.6;
 }
 .home > .choices {
   margin: 0 auto 16px;

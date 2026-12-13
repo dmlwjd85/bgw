@@ -113,7 +113,7 @@ function Scene({ g, spots, masks, hidden, side, view, setView, onTry, flip, acti
     </div>
   );
 }
-export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, results }) {
+export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, results, quip }) {
   const [view, setView] = useState(null);
   const seek = scenes[g.stage].seek;
   const [zoom, setZoom] = useState(1);
@@ -163,6 +163,12 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
       <div className="track">
         <div style={{ width: (100 * seconds) / duration(g.stage) + '%' }} />
       </div>
+      {quip && (
+        <div className={'quip ' + quip.kind} key={quip.id} role="status" aria-live="polite">
+          <b>{quip.text}</b>
+          {quip.label && <small>{quip.label}</small>}
+        </div>
+      )}
       {seek ? (
         <Crowd {...{ g, spots, flip, active, onTry, hidden, zoom, setZoom }} />
       ) : (
