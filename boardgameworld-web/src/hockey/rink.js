@@ -10,6 +10,7 @@ export const W = 941,
   step = 1 / 300;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const limit = 2540;
+const maxStrikeSpeed = 5100;
 const paddle = (i) => ({ x: W / 2, y: i ? H - 260 : 260, tx: W / 2, ty: i ? H - 260 : 260, vx: 0, vy: 0 });
 
 export class Rink {
@@ -46,6 +47,34 @@ export class Rink {
     const b = this.bats[i];
     b.tx = clamp(x, rail + mallet, W - rail - mallet);
     b.ty = clamp(y, i ? mid + mallet : rail + mallet, i ? H - rail - mallet : mid - mallet);
+  }
+  // Resolve the entire finger path on input. Limit the impulse, not how far
+  // the hand can move in a display frame. Short segments catch fast swipes.
+  drag(i, x, y, seconds) {
+    if (this.state === 'won' || this.state === 'goal') return;
+    this.aim(i, x, y);
+    const b = this.bats[i];
+    const dx = b.tx - b.x,
+      dy = b.ty - b.y;
+    const distance = Math.hypot(dx, dy);
+    if (!distance) return;
+    const slices = this.state === 'live' ? Math.ceil(distance / (disk * 0.3)) : 1;
+    const duration = Math.max(seconds, distance / maxStrikeSpeed);
+    b.vx = dx / duration;
+    b.vy = dy / duration;
+    for (let n = 0; n < slices; n++) {
+      b.x += (b.vx * duration) / slices;
+      b.y += (b.vy * duration) / slices;
+      if (this.state === 'live') {
+        this.contact(i, duration / slices);
+        this.rails();
+        if (this.state !== 'live') break;
+      }
+    }
+    // The stationary mallet must not apply the same stroke again on tick.
+    b.tx = b.x;
+    b.ty = b.y;
+    b.vx = b.vy = 0;
   }
   robot(t) {
     const { x, y, vy, vx } = this.puck;
@@ -122,7 +151,7 @@ export class Rink {
     for (const b of this.bats) {
       const dx = b.tx - b.x,
         dy = b.ty - b.y;
-      const k = Math.min(1, (step * 5100) / (Math.hypot(dx, dy) || 1));
+      const k = Math.min(1, (step * maxStrikeSpeed) / (Math.hypot(dx, dy) || 1));
       b.vx = (dx * k) / step;
       b.vy = (dy * k) / step;
       b.x += b.vx * step;
@@ -144,31 +173,47 @@ export class Rink {
     p.vy *= 1 - 0.125 * step;
     p.angle += p.spin * step;
     p.spin *= 1 - 0.85 * step;
-    const min = rail + disk;
-    for (let i = 0; i < 2; i++) {
-      const b = this.bats[i];
-      // A striker cannot drive the puck through a solid rail. Slide out along the tangent.
-      const dx = p.x - b.x,
-        dy = p.y - b.y;
-      const close = mallet + disk;
-      if (dx * dx + dy * dy < close * close) {
-        const squeezeX = (p.x <= min + 1 && dx < 0 && b.vx < 0) || (p.x >= W - min - 1 && dx > 0 && b.vx > 0);
-        const squeezeY =
-          Math.abs(p.x - W / 2) > goal &&
-          ((p.y <= min + 1 && dy < 0 && b.vy < 0) || (p.y >= H - min - 1 && dy > 0 && b.vy > 0));
-        if (squeezeX) {
-          b.x -= b.vx * step;
-          b.vx = 0;
-          p.vy = (Math.sign(dy) || 1) * Math.max(Math.abs(p.vy), 360);
-        }
-        if (squeezeY) {
-          b.y -= b.vy * step;
-          b.vy = 0;
-          p.vx = (Math.sign(dx) || 1) * Math.max(Math.abs(p.vx), 360);
-        }
-      }
-      this.bounce(b.x, b.y, mallet, b.vx, b.vy, i);
+    this.contact(0, step);
+    this.contact(1, step);
+    this.rails();
+    if (this.state !== 'live') return;
+    // Break long side-to-side loops and stationary pinches without stopping a rally.
+    this.stuck = Math.abs(p.vy) < 64 ? this.stuck + step : 0;
+    if (this.stuck > 2.4) {
+      this.stuck = 0;
+      p.vy = p.y < mid ? 310 : -310;
+      p.vx += p.x < W / 2 ? 190 : -190;
     }
+  }
+  contact(i, duration) {
+    const p = this.puck,
+      min = rail + disk;
+    const b = this.bats[i];
+    // A striker cannot drive the puck through a solid rail. Slide out along the tangent.
+    const dx = p.x - b.x,
+      dy = p.y - b.y;
+    const close = mallet + disk;
+    if (dx * dx + dy * dy < close * close) {
+      const squeezeX = (p.x <= min + 1 && dx < 0 && b.vx < 0) || (p.x >= W - min - 1 && dx > 0 && b.vx > 0);
+      const squeezeY =
+        Math.abs(p.x - W / 2) > goal &&
+        ((p.y <= min + 1 && dy < 0 && b.vy < 0) || (p.y >= H - min - 1 && dy > 0 && b.vy > 0));
+      if (squeezeX) {
+        b.x -= b.vx * duration;
+        b.vx = 0;
+        p.vy = (Math.sign(dy) || 1) * Math.max(Math.abs(p.vy), 360);
+      }
+      if (squeezeY) {
+        b.y -= b.vy * duration;
+        b.vy = 0;
+        p.vx = (Math.sign(dx) || 1) * Math.max(Math.abs(p.vx), 360);
+      }
+    }
+    this.bounce(b.x, b.y, mallet, b.vx, b.vy, i);
+  }
+  rails() {
+    const p = this.puck,
+      min = rail + disk;
     if (p.x < min || p.x > W - min) {
       const sign = p.x < min ? 1 : -1;
       p.x = clamp(p.x, min, W - min);
@@ -195,13 +240,6 @@ export class Rink {
         this.point(top ? 1 : 0);
         return;
       }
-    }
-    // Break long side-to-side loops and stationary pinches without stopping a rally.
-    this.stuck = Math.abs(p.vy) < 64 ? this.stuck + step : 0;
-    if (this.stuck > 2.4) {
-      this.stuck = 0;
-      p.vy = p.y < mid ? 310 : -310;
-      p.vx += p.x < W / 2 ? 190 : -190;
     }
   }
 }

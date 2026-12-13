@@ -12,6 +12,7 @@ const wake = Array.from({ length: 8 }, () => {
   return e;
 });
 const fingers = new Map(),
+  samples = [null, null],
   keys = new Set();
 let context,
   sample,
@@ -67,7 +68,11 @@ function effect(kind, i, force) {
     $('puck').animate([{ filter: 'brightness(1.9)' }, { filter: 'none' }], { duration: 105 });
     return;
   }
-  if (kind === 'tick') sound(625, 0.12, 0.16);
+  if (kind === 'tick') {
+    // A goal resets the rink. Keep both held mallets under their fingers.
+    for (const [side, s] of samples.entries()) if (s) match.drag(side, s.x, s.y, step);
+    sound(625, 0.12, 0.16);
+  }
   if (kind === 'serve') sound(1040, 0.14, 0.28);
   if (kind === 'goal' || kind === 'won') {
     (kind === 'won' ? [392, 494, 587, 784, 988, 1175] : [523, 659, 784]).forEach((hz, n) =>
@@ -167,6 +172,7 @@ function release(id) {
   const i = fingers.get(id);
   if (i === undefined) return;
   fingers.delete(id);
+  samples[i] = null;
   bats[i].classList.remove('held');
 }
 function stopInput() {
@@ -237,16 +243,46 @@ table.addEventListener('pointerdown', (e) => {
   table.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, i);
   bats[i].classList.add('held');
-  match.aim(i, x, y);
-  arm(i);
   unlock();
+  samples[i] = { x, y, time: e.timeStamp };
+  match.drag(i, x, y, 1 / 60);
+  position(bats[i], match.bats[i].x, match.bats[i].y);
+  if (match.state === 'live') position($('puck'), match.puck.x, match.puck.y, match.puck.angle);
+  arm(i);
   if (match.state === 'count') void light();
 });
-table.addEventListener('pointermove', (e) => {
+function track(e) {
   const i = fingers.get(e.pointerId);
   if (i === undefined) return;
-  match.aim(i, ...point(e));
-});
+  const last = samples[i];
+  const p = match.puck,
+    px = p.x,
+    py = p.y;
+  const coalesced = e.getCoalescedEvents?.();
+  // A pointermove may repeat samples already delivered by pointerrawupdate.
+  // Keep intermediate positions for a flick that reverses before the next frame.
+  const events = coalesced?.length ? coalesced : [e];
+  let moved = false;
+  for (const sample of events) {
+    const now = sample.timeStamp;
+    if (now < last.time) continue;
+    const [x, y] = point(sample);
+    if (x === last.x && y === last.y) continue;
+    match.drag(i, x, y, Math.min(0.032, Math.max(0.001, (now - last.time) / 1000)));
+    last.x = x;
+    last.y = y;
+    last.time = now;
+    moved = true;
+  }
+  if (moved) {
+    const b = match.bats[i];
+    position(bats[i], b.x, b.y);
+    if (p.x !== px || p.y !== py) position($('puck'), p.x, p.y, p.angle);
+  }
+}
+if ('onpointerrawupdate' in window) table.addEventListener('pointerrawupdate', track, { passive: true });
+table.addEventListener('pointermove', track, { passive: true });
+table.addEventListener('pointerup', track, { passive: true });
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
   table.addEventListener(name, (e) => release(e.pointerId));
 table.oncontextmenu = (e) => e.preventDefault();

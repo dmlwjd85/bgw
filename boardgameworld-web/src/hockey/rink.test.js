@@ -76,3 +76,41 @@ test('빠르게 방향을 바꿔도 오래 플레이하는 동안 수치와 경�
     assert.ok(Math.hypot(p.vx, p.vy) < 2750);
   }
 });
+
+test('두 사람이 한 프레임 안에 크게 밀어도 입력 즉시 각 말렛이 손을 따라간다', () => {
+  const g = game();
+  for (const i of [0, 1]) {
+    const y = i ? H - 260 : 260;
+    g.drag(i, rail + mallet, y, 1 / 120);
+    g.drag(i, W - rail - mallet, y, 1 / 120);
+    assert.ok(Math.abs(g.bats[i].x - (W - rail - mallet)) < 1e-6);
+    assert.equal(g.bats[i].y, y);
+  }
+  g.tick();
+  for (const b of g.bats) assert.ok(Math.abs(b.x - (W - rail - mallet)) < 1e-6);
+});
+test('한 프레임 안의 왕복 스와이프도 이동 중 퍽을 치며 타격은 한 번만 발생한다', () => {
+  const g = game();
+  let hits = 0;
+  g.event = (kind) => {
+    if (kind === 'hit') hits++;
+  };
+  Object.assign(g.puck, { x: W / 2, y: 520, vx: 0, vy: 0 });
+  g.drag(0, W / 2, mid, 1 / 120);
+  assert.equal(g.last, 0);
+  assert.ok(g.puck.vy > 2000 && g.puck.vy <= 2540);
+  g.drag(0, W / 2, 260, 1 / 120);
+  assert.equal(hits, 1);
+  assert.equal(g.bats[0].vy, 0);
+});
+test('빠른 드래그도 퍽을 옆벽 너머로 밀거나 정지된 판을 움직이지 않는다', () => {
+  const g = game();
+  Object.assign(g.puck, { x: 240, y: 260, vx: 0, vy: 0 });
+  g.drag(0, 0, 260, 1 / 120);
+  assert.ok(g.puck.x >= rail + disk);
+  assert.ok(g.bats[0].x > g.puck.x);
+  g.point(1);
+  const stopped = structuredClone(g.bats);
+  g.drag(0, W, mid, 1 / 120);
+  assert.deepEqual(g.bats, stopped);
+});
