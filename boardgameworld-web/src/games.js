@@ -30,6 +30,14 @@ export const games = [
     images: [hubArt('gostop-crane.webp'), hubArt('gostop-moon.webp')],
   },
   {
+    id: 'hockey',
+    name: '에어하키',
+    blurb: '2명 · 세로 태블릿 대결 · AI 연습',
+    href: './hockey/',
+    theme: 'hockey',
+    images: [hubArt('hockey.webp')],
+  },
+  {
     id: 'aquarium',
     name: '물빛정원',
     blurb: '나만의 어항 · 물장난과 먹이 주기',

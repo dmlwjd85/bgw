@@ -306,9 +306,9 @@
 .game-row-gostop .row-thumb-stack img {
   image-rendering: auto;
 }
-.game-row-aquarium .row-thumb-stack {
+:is(.game-row-aquarium,.game-row-hockey) .row-thumb-stack {
   grid-template-columns: 1fr;
 }
-.game-row-aquarium .row-thumb-stack img {
+:is(.game-row-aquarium,.game-row-hockey) .row-thumb-stack img {
   image-rendering: auto;
 }

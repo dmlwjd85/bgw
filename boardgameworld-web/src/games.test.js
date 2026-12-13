@@ -5,7 +5,7 @@ import { games, hubRows } from './games.js';
 test('허브는 배열 순서를 따르고 준비 중은 맨 아래에 남는다', () => {
   assert.deepEqual(
     hubRows().map((row) => row.id),
-    ['mafia', 'gostop', 'aquarium', 'gems', 'dhs', 'chess', 'soon']
+    ['mafia', 'gostop', 'hockey', 'aquarium', 'gems', 'dhs', 'chess', 'soon']
   );
   for (const game of games) {
     if (game.href.startsWith('#')) continue;
@@ -15,6 +15,6 @@ test('허브는 배열 순서를 따르고 준비 중은 맨 아래에 남는다
   const withNew = [...games, { id: 'omok', name: '오목', blurb: '2명', href: './omok/' }];
   assert.deepEqual(
     hubRows(withNew).map((row) => row.id),
-    ['mafia', 'gostop', 'aquarium', 'gems', 'dhs', 'chess', 'omok', 'soon']
+    ['mafia', 'gostop', 'hockey', 'aquarium', 'gems', 'dhs', 'chess', 'omok', 'soon']
   );
 });

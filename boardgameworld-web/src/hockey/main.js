@@ -1,0 +1,316 @@
+import './hockey.css';
+import { Rink, W, H, mid, step } from './rink.js';
+
+const $ = (id) => document.getElementById(id);
+const table = $('rink');
+const bats = Array.from(document.querySelectorAll('.bat'));
+const sides = Array.from(document.querySelectorAll('.side'));
+const wake = Array.from({ length: 8 }, () => {
+  const e = document.createElement('div');
+  e.className = 'piece wake';
+  table.prepend(e);
+  return e;
+});
+const fingers = new Map(),
+  keys = new Set();
+let context,
+  sample,
+  wakeLock,
+  enabled = true,
+  solo = false,
+  paused = false,
+  clock = 0;
+let pendingTarget = 7;
+const match = new Rink(effect);
+async function light() {
+  try {
+    if (!wakeLock && !document.hidden && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => (wakeLock = undefined));
+    }
+  } catch {}
+}
+function unlock() {
+  if (!enabled || !window.AudioContext) return;
+  if (!context) {
+    context = new AudioContext({ latencyHint: 'interactive' });
+    sample = context.createBuffer(1, Math.floor(context.sampleRate * 0.07), context.sampleRate);
+    const d = sample.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (context.state === 'suspended') void context.resume();
+}
+function sound(hz, gain, len, delay = 0, noise = false) {
+  if (!enabled || !context) return;
+  const start = context.currentTime + delay;
+  const osc = noise ? context.createBufferSource() : context.createOscillator();
+  const envelope = context.createGain();
+  if (noise) osc.buffer = sample;
+  else {
+    osc.frequency.setValueAtTime(hz, start);
+    osc.frequency.exponentialRampToValueAtTime(hz * (len < 0.1 ? 0.46 : 0.996), start + len);
+  }
+  envelope.gain.setValueAtTime(gain, start);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, start + len);
+  osc.connect(envelope).connect(context.destination);
+  osc.start(start);
+  osc.stop(start + len);
+}
+function effect(kind, i, force) {
+  if (kind === 'hit') {
+    sound(i === -1 ? 1160 : 550, 0.13 + 0.2 * force, 0.082);
+    sound(0, 0.1 + force * 0.16, 0.038, 0, true);
+    if (i >= 0) {
+      sound(183, 0.18, 0.092, 0.005);
+      bats[i].animate([{ filter: 'brightness(1.9)' }, { filter: 'none' }], { duration: 130 });
+    }
+    $('puck').animate([{ filter: 'brightness(1.9)' }, { filter: 'none' }], { duration: 105 });
+    return;
+  }
+  if (kind === 'tick') sound(625, 0.12, 0.16);
+  if (kind === 'serve') sound(1040, 0.14, 0.28);
+  if (kind === 'goal' || kind === 'won') {
+    (kind === 'won' ? [392, 494, 587, 784, 988, 1175] : [523, 659, 784]).forEach((hz, n) =>
+      sound(hz, 0.16, 0.46, n * 0.075)
+    );
+    sides[i]
+      .querySelector('.board')
+      .animate([{ scale: 1 }, { scale: 1.62, offset: 0.18 }, { scale: 1 }], { duration: 700 });
+    table.animate([{ filter: 'brightness(1.54)' }, { filter: 'none' }], { duration: 360 });
+  }
+  hud();
+  if (kind === 'won') draw();
+}
+function hud() {
+  const s = match.state;
+  table.dataset.phase = s;
+  table.dataset.score = match.score.join('-');
+  $('again').hidden = s !== 'won';
+  for (const [i, e] of sides.entries()) {
+    const card = e.querySelector('section');
+    const lead = match.score[i] > match.score[1 - i];
+    const mine = i ? '빨간' : '파란';
+    e.querySelector('b').textContent = match.score[i];
+    e.querySelector('i').textContent = match.score[1 - i];
+    card.hidden = s === 'live';
+    const h = card.querySelector('h1'),
+      p = card.querySelector('p');
+    if (s === 'ready') {
+      h.innerHTML = 'AIR <em>HOCKEY</em>';
+      p.textContent = match.ready[i]
+        ? solo && !i
+          ? 'AI 준비 완료'
+          : '준비 완료 · 상대를 기다려요'
+        : mine + ' 말렛을 잡아 주세요';
+    } else if (s === 'count') {
+      h.textContent = Math.ceil(match.timer / 0.8);
+      p.textContent = match.target + '점 선승';
+    } else if (s === 'goal') {
+      h.textContent = match.serve === (i ? 1 : -1) ? 'GOAL!' : '실점';
+      p.textContent = match.score[i] + '  :  ' + match.score[1 - i];
+    } else if (s === 'won') {
+      h.textContent = lead ? '승리!' : '패배';
+      p.textContent = match.score[i] + '  :  ' + match.score[1 - i];
+    }
+  }
+}
+function layout() {
+  const r = table.getBoundingClientRect();
+  return { r, wide: innerWidth > innerHeight };
+}
+let box;
+function point(e) {
+  const { r, wide } = box;
+  const x = (e.clientX - r.left) / r.width,
+    y = (e.clientY - r.top) / r.height;
+  return wide ? [(1 - y) * W, x * H] : [x * W, y * H];
+}
+function arm(i) {
+  if (!match.ready[i]) {
+    match.arm(i);
+    hud();
+    sound(i ? 488 : 614, 0.13, 0.17);
+  }
+}
+function position(el, x, y, angle = 0) {
+  el.style.transform =
+    'translate3d(' +
+    (x * box.width) / W +
+    'px,' +
+    (y * box.width) / W +
+    'px,0) translate(-50%,-50%) rotate(' +
+    angle +
+    'rad)';
+}
+function draw() {
+  const p = match.puck;
+  const speed = Math.hypot(p.vx, p.vy);
+  for (let i = 0; i < wake.length; i++) {
+    const e = wake[i],
+      alpha = (1 - i / 8) * Math.min(0.27, speed / 8400);
+    e.hidden = match.state !== 'live' || speed < 700;
+    if (!e.hidden) {
+      e.style.opacity = alpha;
+      position(e, p.x - p.vx * (i + 1) * 0.006, p.y - p.vy * (i + 1) * 0.006, p.angle);
+    }
+  }
+  $('puck').hidden = match.state === 'won';
+  position($('puck'), p.x, p.y, p.angle);
+  for (const [i, b] of match.bats.entries()) position(bats[i], b.x, b.y);
+}
+function resize() {
+  box = layout();
+  box.width = box.wide ? box.r.height : box.r.width;
+  draw();
+}
+function release(id) {
+  const i = fingers.get(id);
+  if (i === undefined) return;
+  fingers.delete(id);
+  bats[i].classList.remove('held');
+}
+function stopInput() {
+  for (const id of fingers.keys()) release(id);
+  keys.clear();
+}
+function pause(open) {
+  paused = open;
+  stopInput();
+  $('sheet').hidden = !open;
+  $('resume').textContent = match.state === 'ready' ? '경기로 돌아가기' : '계속하기';
+  if (open) {
+    pendingTarget = match.target;
+    targets();
+    $('resume').focus({ preventScroll: true });
+  } else {
+    unlock();
+    void light();
+  }
+}
+function restart(ai) {
+  solo = ai;
+  match.target = pendingTarget;
+  match.restart();
+  pause(false);
+  if (solo) match.arm(0);
+  hud();
+  draw();
+}
+function targets() {
+  for (const b of $('points').children)
+    b.setAttribute('aria-pressed', String(Number(b.textContent) === pendingTarget));
+}
+$('menu').onclick = () => pause(true);
+$('resume').onclick = () => pause(false);
+$('again').onclick = () => restart(solo);
+$('pair').onclick = () => restart(false);
+$('single').onclick = () => restart(true);
+$('points').onclick = (e) => {
+  if (e.target.tagName === 'BUTTON') {
+    pendingTarget = Number(e.target.textContent);
+    targets();
+  }
+};
+$('sound').onclick = () => {
+  enabled = !enabled;
+  unlock();
+  $('sound').textContent = enabled ? '소리 켬' : '소리 끔';
+  $('sound').setAttribute('aria-pressed', String(enabled));
+  sound(660, 0.14, 0.2);
+};
+$('full').hidden = !document.fullscreenEnabled;
+$('full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    $('full').hidden = true;
+  }
+};
+table.addEventListener('pointerdown', (e) => {
+  if (paused || e.button !== 0 || e.target.closest('button,a') || match.state === 'won') return;
+  const [x, y] = point(e),
+    i = y >= mid ? 1 : 0;
+  if ((solo && !i) || Array.from(fingers.values()).includes(i)) return;
+  if (match.state === 'ready' && Math.hypot(x - match.bats[i].x, y - match.bats[i].y) > 147) return;
+  e.preventDefault();
+  table.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, i);
+  bats[i].classList.add('held');
+  match.aim(i, x, y);
+  arm(i);
+  unlock();
+  if (match.state === 'count') void light();
+});
+table.addEventListener('pointermove', (e) => {
+  const i = fingers.get(e.pointerId);
+  if (i === undefined) return;
+  match.aim(i, ...point(e));
+});
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  table.addEventListener(name, (e) => release(e.pointerId));
+table.oncontextmenu = (e) => e.preventDefault();
+const codes = [
+  ['KeyA', 'KeyD', 'KeyW', 'KeyS'],
+  ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'],
+];
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    pause(!paused);
+    return;
+  }
+  const i = codes.findIndex((arr) => arr.includes(e.code));
+  if (i < 0 || paused || (solo && !i)) return;
+  e.preventDefault();
+  unlock();
+  arm(i);
+  keys.add(e.code);
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+function control() {
+  for (const [i, [l, r, u, d]] of codes.entries()) {
+    let dx = Number(keys.has(r)) - Number(keys.has(l)),
+      dy = Number(keys.has(d)) - Number(keys.has(u));
+    if (!dx && !dy) continue;
+    if (box.wide) [dx, dy] = [-dy, dx];
+    const b = match.bats[i],
+      v = (step * 1220) / Math.hypot(dx, dy);
+    match.aim(i, b.x + dx * v, b.y + dy * v);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && ['count', 'live', 'goal'].includes(match.state)) pause(true);
+});
+window.addEventListener('blur', stopInput);
+window.addEventListener('resize', () => {
+  stopInput();
+  resize();
+});
+let previous = 0,
+  acc = 0;
+function frame(now) {
+  const dt = (now - previous) * 0.001;
+  previous = now;
+  if (!paused && !document.hidden) {
+    acc += Math.min(0.06, dt);
+    while (acc >= step) {
+      acc -= step;
+      clock += step;
+      if (keys.size) control();
+      if (solo) match.robot(clock);
+      match.tick();
+    }
+    if (
+      match.state === 'live' ||
+      match.state === 'count' ||
+      match.state === 'goal' ||
+      fingers.size ||
+      keys.size
+    )
+      draw();
+  }
+  requestAnimationFrame(frame);
+}
+resize();
+hud();
+requestAnimationFrame(frame);
