@@ -177,6 +177,7 @@ button:focus-visible {
 
 /* ---------- 첫 화면 ---------- */
 .lobby {
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100dvh;
   display: grid;
   place-items: center;
@@ -298,6 +299,11 @@ button:focus-visible {
 }
 
 /* ---------- 방 대기실 ---------- */
+.lobby-card.room {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .code-box {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -317,7 +323,7 @@ button:focus-visible {
 
 .code-box strong {
   font-family: var(--serif);
-  font-size: 2.6rem;
+  font-size: min(2.6rem, 11cqw);
   letter-spacing: 0.14em;
   color: var(--ju);
   line-height: 1.1;
@@ -340,12 +346,20 @@ button:focus-visible {
 }
 
 .lobby-card.tv .code-box strong {
-  font-size: 4.2rem;
+  font-size: min(4.2rem, 11cqw);
 }
 
-.lobby-card.tv .code-box img {
-  width: 180px;
-  height: 180px;
+.lobby-card.tv .code-box :is(img, .qr-wait) {
+  width: clamp(104px, 34cqw, 180px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+@container (max-width: 320px) {
+  .code-box {
+    gap: 8px;
+    padding: 12px;
+  }
 }
 
 .seats {
