@@ -7,7 +7,10 @@ import fishURL from './koi.webp';
 import { Pond, capacity, kinds } from './simulation';
 import { Surface } from './water';
 import { renderer } from './renderer';
-import { waterSound, dropSound } from './sound';
+import { waterSound, dropSound, playMusic, stopMusic } from './sound';
+import glassSong from './bgm-1.mp3';
+import sunSong from './bgm-2.mp3';
+import nightSong from './bgm-3.mp3';
 
 const $ = (id) => document.getElementById(id);
 let canvas = $('water'),
@@ -115,14 +118,83 @@ function muteError() {
   audioLabel();
   tell('이 기기에서 소리를 켤 수 없어요');
 }
+// 배경음악: 곡 3개 중에서 고르고 켜고 끌 수 있다. 첫 터치 뒤에 재생을 시작한다.
+const songs = [
+  ['glass', '유리 아래 물결', glassSong],
+  ['sun', '햇살 수초', sunSong],
+  ['night', '밤 수족관', nightSong],
+];
+let music = true,
+  song = 'glass',
+  playing = null,
+  loading = null;
+try {
+  music = localStorage.getItem('bgw-pond-music') !== 'off';
+  const saved = localStorage.getItem('bgw-pond-song');
+  if (songs.some(([id]) => id === saved)) song = saved;
+} catch {}
+function startMusic() {
+  if (!music || playing === song || loading === song) return;
+  const id = song;
+  loading = id;
+  playMusic(songs.find(([key]) => key === id)[2])
+    .then((ok) => {
+      if (ok) playing = id;
+    })
+    .catch(() => tell('배경음악을 불러오지 못했어요'))
+    .finally(() => {
+      if (loading === id) loading = null;
+    });
+}
 function unlock() {
-  if (!sound) return;
+  if (!sound && !music) return;
   try {
-    waterSound(true, true)?.catch(muteError);
+    Promise.resolve(waterSound(true, true)).then(startMusic).catch(muteError);
   } catch {
     muteError();
   }
 }
+function musicLabel() {
+  $('music').setAttribute('aria-pressed', String(music));
+  $('music').textContent = music ? '켬' : '끔';
+  for (const [id, btn] of songButtons) btn.setAttribute('aria-pressed', String(music && id === song));
+}
+function saveMusic() {
+  try {
+    localStorage.setItem('bgw-pond-music', music ? 'on' : 'off');
+    localStorage.setItem('bgw-pond-song', song);
+  } catch {}
+}
+const songButtons = new Map();
+for (const [id, name] of songs) {
+  const btn = document.createElement('button');
+  btn.textContent = name;
+  songButtons.set(id, btn);
+  $('songs').append(btn);
+  btn.onclick = () => {
+    song = id;
+    music = true;
+    musicLabel();
+    saveMusic();
+    unlock();
+  };
+}
+$('music').onclick = () => {
+  music = !music;
+  if (!music) {
+    stopMusic();
+    playing = loading = null;
+    if (!sound) waterSound(false);
+  } else unlock();
+  musicLabel();
+  saveMusic();
+};
+musicLabel();
+// 물빛정원을 나가면 배경음악도 멈춘다. 다시 돌아오면 첫 터치 뒤 이어서 재생한다.
+addEventListener('pagehide', () => {
+  stopMusic();
+  playing = loading = null;
+});
 audioLabel();
 $('audio').onclick = () => {
   sound = !sound;
@@ -130,7 +202,7 @@ $('audio').onclick = () => {
   if (sound) {
     unlock();
     dropSound(0.9);
-  } else waterSound(false);
+  } else if (!music) waterSound(false);
   try {
     localStorage.setItem('bgw-pond-audio', sound ? 'on' : 'off');
   } catch {}
@@ -216,7 +288,7 @@ function frame(now) {
 }
 document.addEventListener('visibilitychange', () => {
   previous = 0;
-  if (sound) waterSound(!document.hidden)?.catch(() => {});
+  if (sound || music) waterSound(!document.hidden)?.catch(() => {});
 });
 function load(url) {
   const im = new Image();

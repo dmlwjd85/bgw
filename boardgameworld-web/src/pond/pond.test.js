@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync, statSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Pond, capacity, kinds } from './simulation.js';
 import { Surface } from './water.js';
@@ -130,4 +131,14 @@ test('거북이의 등딱지는 고정되고 네 발은 헤엄에 따라 움직�
   assert.deepEqual(rest.slice(shell, shell + 8), vertices.slice(shell, shell + 8));
   const paw = (11 * 21 + 2) * 8;
   assert.ok(Math.hypot(vertices[paw] - rest[paw], vertices[paw + 1] - rest[paw + 1]) > 2);
+});
+
+test('물빛정원 배경음악 3곡이 웹에 올릴 만한 크기의 mp3로 들어 있다', () => {
+  for (const n of [1, 2, 3]) {
+    const url = new URL('./bgm-' + n + '.mp3', import.meta.url);
+    const size = statSync(url).size;
+    assert.ok(size > 500000 && size < 3 * 1024 * 1024, 'bgm-' + n + ' 크기 ' + size);
+    const head = readFileSync(url).subarray(0, 4);
+    assert.ok(head[0] === 0xff && (head[1] & 0xe0) === 0xe0, 'bgm-' + n + ' mp3 머리 확인');
+  }
 });
