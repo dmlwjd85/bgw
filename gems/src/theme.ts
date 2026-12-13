@@ -18,7 +18,7 @@ export interface Theme {
 
 export const THEME: Theme = {
   title: '조선의 거상',
-  tagline: '팔도 물산을 모아 조선 제일의 거상이 되어라',
+  tagline: '물건을 사고팔아 최고의 상인이 돼요',
   token: '물산',
   gold: '엽전',
   // 오방색: 청·적·황·백·흑
@@ -41,7 +41,7 @@ export const THEME: Theme = {
 export function useDaehaengsu() {
   Object.assign(THEME, {
     title: '조선 대행수',
-    tagline: '팔도 상인이 한양에 모였다. 왕의 측근에게 줄을 대 육의전 대행수가 되어라',
+    tagline: '한양에서 장사하고 가게를 키워요',
     nobleWord: '측근',
     reserveWord: '계약',
   });

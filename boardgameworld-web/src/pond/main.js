@@ -96,6 +96,13 @@ function tools(open) {
   } else $('menu').focus({ preventScroll: true });
 }
 $('menu').onclick = () => tools(true);
+for (const shortcut of $('tools').querySelectorAll('[data-section]')) {
+  shortcut.onclick = () => {
+    const heading = $(shortcut.dataset.section);
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+  };
+}
 $('close').onclick = () => tools(false);
 function feed(active) {
   tools(false);

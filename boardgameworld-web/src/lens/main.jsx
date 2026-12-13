@@ -31,12 +31,12 @@ const songFiles = Object.fromEntries(
 const fromHash = () => collections[location.hash.slice(1)]?.start ?? 0;
 const games = { spot: '틀린 그림 찾기', seek: '숨은 그림 찾기' };
 const art = import.meta.env.BASE_URL + 'lens/';
-const modes = { solo: '혼자', team: '함께 찾기', duel: '2인 대결' };
+const modes = { solo: '혼자 하기', team: '같이 찾기', duel: '둘이 대결' };
 const pad = (i) => String(i + 1).padStart(2, '0');
 const teamMode = {
-  solo: '힌트는 한 번, 사용하면 5초가 줄어요.',
-  team: '하트 3개를 함께 써요. 온라인에선 개인 점수도 보여요.',
-  duel: '먼저 찾으면 내 점수! 하트가 다 떨어지면 패배해요.',
+  solo: '힌트는 한 번 쓸 수 있어요. 쓰면 5초가 줄어요.',
+  team: '힘을 합쳐 찾아요. 하트 3개를 같이 써요.',
+  duel: '먼저 찾으면 1점! 하트를 다 쓰면 져요.',
 };
 const read = (key = 'lens-stamps') => {
   try {
@@ -87,6 +87,7 @@ function preload(stage) {
   return Promise.all([scene.image, ...scene.layers].map(warm));
 }
 function App() {
+  const [joining, setJoining] = useState(false);
   const [stage, setStage] = useState(fromHash),
     [mode, setMode] = useState('solo');
   const [stamps, setStamps] = useState(read),
@@ -348,11 +349,7 @@ function App() {
     setStage(collections[key].start);
     window.history.replaceState(null, '', key === 'spot' ? location.pathname : '#' + key);
   };
-  const subheading = seek
-    ? '그림 속 다섯 사람을 찾아보세요'
-    : gallery
-      ? '붓끝에 숨은 차이 20곳을 찾아보세요'
-      : '같은 그림도 매번 달라져요';
+  const subheading = seek ? '그림 속 다섯 사람을 찾아보세요' : '두 그림에서 다른 곳 20개를 찾아요';
   const eyebrow = seek
     ? (series === 'seek' ? '조선 풍속화' : '중세 유럽') + ' · ' + total + '장'
     : gallery
@@ -364,11 +361,11 @@ function App() {
     win !== null
       ? win === -1
         ? '무승부'
-        : win + 1 + 'P 승리!'
+        : win + 1 + '번이 이겼어요!'
       : cleared
         ? stage === lastStage(stage)
-          ? '마지막 장면 해결!'
-          : '장면 해결!'
+          ? '마지막 그림 완성!'
+          : '그림 완성!'
         : g?.lives[0] === 0
           ? '게임 오버'
           : '시간이 다 됐어요';
@@ -409,7 +406,7 @@ function App() {
             <div className="veil">
               <article className="dialog">
                 <small>
-                  {scene.artist || 'STAGE ' + pad(number(stage) - 1)}　·　{scene.title}
+                  {scene.artist || '그림 ' + pad(number(stage) - 1)}　·　{scene.title}
                 </small>
                 <h2>
                   {over && win !== null ? '게임 오버 · ' : ''}
@@ -422,7 +419,7 @@ function App() {
                   {g.lives
                     .map(
                       (n, i) =>
-                        (g.mode === 'duel' ? i + 1 + 'P ' : '남은 하트 ') + '♥'.repeat(n) + '♡'.repeat(3 - n)
+                        (g.mode === 'duel' ? i + 1 + '번 ' : '남은 하트 ') + '♥'.repeat(n) + '♡'.repeat(3 - n)
                     )
                     .join('　')}
                 </p>
@@ -435,29 +432,31 @@ function App() {
                   <div className="scores">
                     {g.players.map((_, i) => (
                       <span className={'p' + i} key={i}>
-                        {i + 1}P　{score(g, i)}개
+                        {i + 1}번　{score(g, i)}개
                       </span>
                     ))}
                   </div>
                 )}
                 {canStart && !over && stage < lastStage(stage) && (
                   <button className="gold" onClick={() => launch(stage + 1)}>
-                    다음 장면　›
+                    다음 그림　›
                   </button>
                 )}
                 {canStart ? (
                   over ? (
                     <button className="gold" onClick={() => launch(startAt)}>
-                      처음부터 다시 시작
+                      첫 그림부터 다시 시작
                     </button>
                   ) : (
-                    <button onClick={() => launch(stage)}>다시 도전</button>
+                    <button onClick={() => launch(stage)}>이 그림 다시 하기</button>
                   )
                 ) : (
                   <p>방장이 다음 경기를 준비하고 있어요</p>
                 )}
                 <button onClick={() => setShowResult(false)}>정답 다시 보기</button>
-                <button onClick={leave}>{network ? '방 나가기' : '장면 선택'}</button>
+                <button onClick={leave}>
+                  {network ? (canStart ? '방 닫기' : '방 나가기') : '다른 그림 고르기'}
+                </button>
               </article>
             </div>
           )}
@@ -465,14 +464,18 @@ function App() {
             <div className="veil">
               <article className="dialog">
                 <h2>{paused ? '잠시 멈춤' : network?.host ? '방을 닫을까요?' : '방에서 나갈까요?'}</h2>
-                {confirm && <p>온라인 경기는 계속 진행 중이에요.</p>}
+                {confirm && (
+                  <p>{canStart ? '방을 닫으면 모두 게임이 끝나요.' : '다른 친구들도 대기실로 돌아가요.'}</p>
+                )}
                 <button className="gold" onClick={resume}>
                   계속하기
                 </button>
                 <button onClick={() => changeMusic({ music: !music })} aria-pressed={music}>
                   배경음악 {music ? '켬' : '끔'}
                 </button>
-                <button onClick={leave}>{network ? '나가기' : '장면 선택'}</button>
+                <button onClick={leave}>
+                  {network ? (canStart ? '방 닫기' : '방 나가기') : '그만하고 그림 고르기'}
+                </button>
               </article>
             </div>
           )}
@@ -488,12 +491,12 @@ function App() {
             <p>같이 할 사람에게 방 번호를 알려 주세요</p>
             <strong className="code">{network.code}</strong>
             <p>
-              나는 {players[0] + 1}P　·　{network.players.length} / {mode === 'duel' ? 2 : 4}명 입장
+              나는 {players[0] + 1}번　·　{network.players.length} / {mode === 'duel' ? 2 : 4}명 모였어요
             </p>
             <p>{teamMode[mode]}</p>
             {canStart ? (
               <button className="gold" disabled={network.players.length < 2} onClick={() => launch(stage)}>
-                경기 시작
+                게임 시작
               </button>
             ) : (
               <p>방장이 시작하면 함께 출발해요.</p>
@@ -504,7 +507,7 @@ function App() {
       ) : (
         <main className="home">
           <nav>
-            <a href="../">‹　보드게임 월드</a>
+            <a href="../">‹ 게임 목록</a>
             <span className="navbtns">
               <button onClick={() => changeMusic({ music: !music })} aria-pressed={music} data-music>
                 음악 {music ? '켬' : '끔'}
@@ -514,11 +517,43 @@ function App() {
                   if (!sound) tone(488);
                   setSound(!sound);
                 }}
+                aria-pressed={sound}
               >
                 소리 {sound ? '켬' : '끔'}
               </button>
             </span>
           </nav>
+          <div className="entry">
+            <strong>무엇을 찾을까요?</strong>
+            <button
+              className="join-toggle"
+              aria-expanded={joining}
+              aria-controls="join-room"
+              onClick={() => setJoining(!joining)}
+            >
+              {joining ? '입력 닫기' : '방 들어가기'}
+            </button>
+          </div>
+          {joining && (
+            <form
+              id="join-room"
+              onSubmit={(e) => {
+                e.preventDefault();
+                connect(true);
+              }}
+            >
+              <input
+                autoFocus
+                inputMode="numeric"
+                placeholder="방 번호 6자리"
+                aria-label="방 번호"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              />
+              <button>들어가기</button>
+            </form>
+          )}
           <Choices
             options={games}
             value={kind}
@@ -542,22 +577,26 @@ function App() {
           </div>
           <div className="library">
             <div className="settings">
-              <Choices options={modes} value={mode} choose={setMode} />
-              <div className="bgm" aria-label="배경음악">
-                <strong>배경음악</strong>
-                <Choices
-                  options={Object.fromEntries(musicKind === 'seek' ? seekSongs : songs)}
-                  value={music ? song : ''}
-                  choose={(id) => changeMusic({ music: true, song: id })}
-                />
-                {musicFail && <small>배경음악을 불러오지 못했어요. 잠시 뒤 다시 눌러 보세요.</small>}
+              <div className="pick-heading">
+                <strong>누구랑 할까요?</strong>
+                <button
+                  className="jump"
+                  onClick={() => {
+                    const shelf = document.getElementById('shelf');
+                    shelf.focus({ preventScroll: true });
+                    shelf.scrollIntoView({ block: 'start' });
+                  }}
+                >
+                  {gallery ? '작가' : seek ? '장면' : '테마'} 고르기 ↓
+                </button>
               </div>
+              <Choices options={modes} value={mode} choose={setMode} />
               {gallery && <strong className="artist">{scene.artist}</strong>}
               <h2>
                 {pad(number(stage) - 1)}　{scene.title}
               </h2>
               <p>
-                {duration(stage)}초　·　♥ 3　·　{seek ? '숨은 인물 5명' : '다른 곳 20개'}
+                {duration(stage)}초　·　♥ 3　·　{seek ? '사람 5명 찾기' : '다른 곳 20개'}
               </p>
               {!seek && (
                 <div className="variants" aria-label={gallery ? '작품 선택' : '테마 안의 그림 선택'}>
@@ -582,48 +621,43 @@ function App() {
                   })}
                 </div>
               )}
-              {gallery && (
-                <a className="museum-link" href={scene.source} rel="noreferrer" target="_blank">
-                  작품 출처 · Wikimedia Commons ↗
-                </a>
-              )}
-              <p>
-                {teamMode[mode]}
-                <br />
-                오답·시간 초과마다 ♥ −1. 남은 하트로 다음 장면에 도전해요.
-              </p>
+              <button className="gold" onClick={() => launch(stage)}>
+                {mode === 'solo'
+                  ? '게임 시작'
+                  : mode === 'team'
+                    ? '한 화면에서 같이 시작'
+                    : '한 화면에서 마주 보고 시작'}
+              </button>
               {mode !== 'solo' && (
-                <button className="gold" onClick={() => connect(false)}>
-                  온라인 방 만들기 · {mode === 'duel' ? '2' : '2~4'}인
+                <button className="host-room" onClick={() => connect(false)}>
+                  방 만들기 · 각자 휴대폰으로 {mode === 'duel' ? '2' : '2~4'}명
                 </button>
               )}
-              <button className={mode === 'solo' ? 'gold' : ''} onClick={() => launch(stage)}>
-                {mode === 'solo'
-                  ? '게임 시작　›'
-                  : mode === 'team'
-                    ? '한 화면에서 함께 찾기'
-                    : '한 화면에서 마주 보고 대결'}
-              </button>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  connect(true);
-                }}
-              >
-                <input
-                  inputMode="numeric"
-                  placeholder="방 번호 6자리"
-                  aria-label="방 번호"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                />
-                <button>방 입장</button>
-              </form>
+              <p className="tips">
+                {teamMode[mode]}
+                <br />
+                틀리거나 시간이 다 되면 하트가 하나 줄어요.
+              </p>
+              <details className="music-picker">
+                <summary>음악 고르기</summary>
+                <div className="bgm" aria-label="배경음악">
+                  <Choices
+                    options={Object.fromEntries(musicKind === 'seek' ? seekSongs : songs)}
+                    value={music ? song : ''}
+                    choose={(id) => changeMusic({ music: true, song: id })}
+                  />
+                  {musicFail && <small>배경음악을 불러오지 못했어요. 잠시 뒤 다시 눌러 보세요.</small>}
+                </div>
+              </details>
+              {gallery && (
+                <a className="museum-link" href={scene.source} rel="noreferrer" target="_blank">
+                  원래 그림 보기 ↗
+                </a>
+              )}
             </div>
-            <div className="shelf">
+            <div className="shelf" id="shelf" tabIndex={-1}>
               <div className="label">
-                <strong>{seek ? '장면 선택' : gallery ? '작가 선택' : '테마 선택'}</strong>
+                <strong>{seek ? '장면 고르기' : gallery ? '작가 고르기' : '테마 고르기'}</strong>
                 <span>
                   {scenes.slice(startAt, startAt + total).filter((_, i) => stamps[stamp(i + startAt)]).length}{' '}
                   / {total} 완료
@@ -637,9 +671,9 @@ function App() {
                     aria-pressed={selected === i}
                     onClick={() => {
                       setStage(startAt + i * stride);
-                      document
-                        .querySelector('.settings')
-                        .scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                      const settings = document.querySelector('.settings');
+                      settings.querySelector('.gold').focus({ preventScroll: true });
+                      settings.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
                     }}
                   >
                     <img loading="lazy" src={s.thumb ?? art + 't' + (i + 1) + '.webp'} alt="" />

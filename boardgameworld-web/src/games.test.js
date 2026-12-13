@@ -18,3 +18,10 @@ test('허브는 배열 순서를 따르고 준비 중은 맨 아래에 남는다
     ['mafia', 'gostop', 'hockey', 'lens', 'aquarium', 'gems', 'dhs', 'chess', 'omok', 'soon']
   );
 });
+
+test('인원에 맞는 게임만 보여 주고 준비 중인 게임은 전체에서만 보인다', () => {
+  const ids = (mode) => hubRows(games, undefined, mode).map((g) => g.id);
+  assert.deepEqual(ids('solo'), ['gostop', 'hockey', 'lens', 'aquarium', 'gems', 'dhs', 'chess']);
+  assert.deepEqual(ids('pair'), ['gostop', 'hockey', 'lens', 'gems', 'dhs', 'chess']);
+  assert.deepEqual(ids('group'), ['mafia', 'gostop', 'lens', 'gems', 'dhs']);
+});

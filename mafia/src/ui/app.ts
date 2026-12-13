@@ -151,7 +151,7 @@ export function boot(root: HTMLElement) {
 
   async function openHost() {
     root.className = 'screen';
-    root.innerHTML = '<p class="loading">교실 화면을 준비하는 중</p>';
+    root.innerHTML = '<p class="loading">방을 준비하고 있어요</p>';
     const token = ++opening;
     try {
       const host = await withTimeout(connectHost(), OPEN_TIMEOUT_MS);
@@ -331,18 +331,18 @@ function homeHtml(): string {
     <div class="flash" data-flash></div>
     <div class="scan"></div>
     <div class="vignette"></div>
-    <a class="exit-game" href="../" data-act="exit-game" aria-label="마피아 나가기, 보드게임 월드로">✕ 마피아 나가기</a>
+    <a class="exit-game" href="../" data-act="exit-game" aria-label="보드게임 월드 게임 목록">‹ 게임 목록</a>
     <header class="title-head">
       <p class="eyebrow">4~15명 · 각자 휴대폰으로</p>
       <h1>마피아<br>하우스</h1>
-      <p>폭풍우 치는 저택. 오늘 밤, 누군가 사라진다.</p>
+      <p>친구들과 이야기하며 마피아를 찾아요.</p>
     </header>
     <div class="title-dock home-actions">
       <div data-resume-slot></div>
       <button class="primary" data-act="go-host">방 만들기</button>
-      <button data-act="go-play">입장하기</button>
-      <button data-act="go-rooms">진행 중인 방</button>
+      <button data-act="go-play">방 들어가기</button>
       ${rolesGuideButtonHtml()}
+      <button data-act="go-rooms">방 관리 · 비밀번호</button>
       ${installButtonHtml()}
     </div>
   </section>`;

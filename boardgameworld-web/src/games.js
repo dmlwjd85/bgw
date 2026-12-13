@@ -16,7 +16,8 @@ export const games = [
   {
     id: 'mafia',
     name: '마피아 하우스',
-    blurb: '최대 15명 · 1인 1기기 · TV 사회자',
+    blurb: '4~15명 · 마피아를 찾아요',
+    play: ['group'],
     href: './mafia/',
     theme: 'mansion',
     images: [hubArt('mafia-night.webp'), hubArt('mafia-lobby.webp')],
@@ -24,7 +25,8 @@ export const games = [
   {
     id: 'gostop',
     name: '고스톱',
-    blurb: '2~4명 · 일반 · 판깔기 · AI 연습',
+    blurb: '같은 달의 화투패를 모아요',
+    play: ['solo', 'pair', 'group'],
     href: './gostop/',
     theme: 'gostop',
     images: [hubArt('gostop-crane.webp'), hubArt('gostop-moon.webp')],
@@ -32,7 +34,8 @@ export const games = [
   {
     id: 'hockey',
     name: '에어하키',
-    blurb: '1~2명 · 테마 5종 · AI 3단계',
+    blurb: '공을 쳐서 골을 넣어요',
+    play: ['solo', 'pair'],
     href: './hockey/',
     theme: 'hockey',
     images: [hubArt('hockey.webp')],
@@ -40,7 +43,8 @@ export const games = [
   {
     id: 'lens',
     name: '한눈탐정',
-    blurb: '틀린 그림과 명화 210장 · 조선과 중세 인물 찾기 40장',
+    blurb: '다른 곳과 숨은 사람을 찾아요',
+    play: ['solo', 'pair', 'group'],
     href: './lens/',
     theme: 'lens',
     images: [hubArt('lens.webp')],
@@ -48,7 +52,8 @@ export const games = [
   {
     id: 'aquarium',
     name: '물빛정원',
-    blurb: '나만의 어항 · 물장난과 먹이 주기',
+    blurb: '물고기를 키우고 밥을 줘요',
+    play: ['solo'],
     href: './aquarium/',
     theme: 'aquarium',
     images: [hubArt('aquarium.webp')],
@@ -56,7 +61,8 @@ export const games = [
   {
     id: 'gems',
     name: '조선의 거상',
-    blurb: '2~4명 · 보부상 장사 · AI 대전',
+    blurb: '물건을 사고팔아 부자가 돼요',
+    play: ['solo', 'pair', 'group'],
     href: './gems/',
     theme: 'gems',
     images: [hubArt('jg-street.webp'), hubArt('jg-cards.webp')],
@@ -64,7 +70,8 @@ export const games = [
   {
     id: 'dhs',
     name: '조선 대행수',
-    blurb: '2~4명 · 장날·측근 줄대기 · AI 대전',
+    blurb: '장사를 해서 최고의 상인이 돼요',
+    play: ['solo', 'pair', 'group'],
     href: './gems/dhs/',
     theme: 'gems',
     images: [hubArt('dhs-hanyang.webp'), hubArt('dhs-court.webp')],
@@ -72,7 +79,8 @@ export const games = [
   {
     id: 'chess',
     name: '체스',
-    blurb: '2명 · 큰 태블릿 마주 앉기 · 가로 화면',
+    blurb: '상대 왕이 못 피하게 막아요',
+    play: ['solo', 'pair'],
     href: './chess/',
     theme: 'chess',
   },
@@ -86,9 +94,11 @@ export const comingSoon = {
 };
 
 /** 일반 게임(배열 순서) → 준비 중 → pinBottom. */
-export function hubRows(list = games, soon = comingSoon) {
-  const visible = list.filter((game) => !hiddenGames.has(game.id));
+export function hubRows(list = games, soon = comingSoon, mode = 'all') {
+  const visible = list.filter(
+    (game) => !hiddenGames.has(game.id) && (mode === 'all' || game.play?.includes(mode))
+  );
   const regular = visible.filter((game) => !game.pinBottom);
   const pinned = visible.filter((game) => game.pinBottom);
-  return [...regular, soon, ...pinned];
+  return [...regular, ...(mode === 'all' ? [soon] : []), ...pinned];
 }

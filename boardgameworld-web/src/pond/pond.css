@@ -348,3 +348,54 @@ strong {
   color: #ffe2a6;
   background: #73563448;
 }
+
+#menu {
+  width: auto;
+  aspect-ratio: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  height: 48px;
+  border-radius: 26px;
+  font-size: 16px;
+}
+#menu svg {
+  width: 21px;
+  height: 21px;
+}
+.inside p {
+  font-size: 14px;
+  margin-bottom: 9px;
+}
+.species button {
+  min-width: 44px;
+}
+header a {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 11px 8px;
+  color: #d1ebe4;
+  font-size: 14px;
+}
+#tools h2 {
+  scroll-margin-top: 66px;
+}
+#tools nav {
+  margin-top: 7px;
+}
+#tools nav button {
+  color: #f2dfb8;
+}
+@media (max-width: 375px) {
+  .species div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .species b {
+    grid-column: 1/-1;
+    grid-row: 1;
+    font-size: 13px;
+    padding-top: 4px;
+  }
+}

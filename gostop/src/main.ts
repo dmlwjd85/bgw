@@ -463,7 +463,7 @@ async function send(type: string, extra: Record<string, unknown> = {}) {
       const free: boolean[] = msg.free;
       modal(`<form data-form="seat" data-code="${msg.code}"><h2>${msg.code}번 방</h2><p>${msg.mode === 'table' ? '태블릿을 기준으로 앉은 방향을 골라 주세요.' : '빈자리를 골라 주세요.'}</p>
  ${field('nick', '내 이름', 'maxlength="6"')}<div class="modes">${free.map((f, i) => `<label><input required type="radio" name="seat" value="${i}" ${f ? '' : 'disabled'} ${i === free.indexOf(true) ? 'checked' : ''}><span>${positions[side(free.length, i)]}</span></label>`).join('')}</div>
- ${free.some(Boolean) ? '<button class="primary wide">입장하기</button>' : '빈자리가 없어요'}</form>`);
+ ${free.some(Boolean) ? '<button class="primary wide">들어가기</button>' : '빈자리가 없어요'}</form>`);
     }
   };
 }
@@ -473,7 +473,7 @@ function settings() {
     .map((s, i) => (s && !state!.online[i] ? btn('replace:' + i, s.name + ' · AI 교체', 'wide') : ''))
     .join('');
   modal(
-    `<h2>환경 설정</h2><p>화투 스킨</p><div class="pair effect-options">${keys.map((k) => btn('skin:' + k, skins[k].name, skin === k ? 'on' : '')).join('')}</div><p>타격 효과</p><div class="pair effect-options">${(Object.keys(effects) as Effect[]).map((k) => btn('effect:' + k, effects[k].name, effect === k ? 'on' : '')).join('')}</div>${lineSettings()}${state?.mode === 'table' && !state.host ? '' : musicSettings()}<hr><div class="pair">${btn('sound', sound ? '소리 켜짐' : '소리 꺼짐')}${btn('full', '전체 화면')}${btn('help', '게임 방법')}</div>${state?.host ? disconnected : ''}`,
+    `<h2>게임 설정</h2><p>화투 그림</p><div class="pair effect-options">${keys.map((k) => btn('skin:' + k, skins[k].name, skin === k ? 'on' : '')).join('')}</div><p>패를 칠 때 효과</p><div class="pair effect-options">${(Object.keys(effects) as Effect[]).map((k) => btn('effect:' + k, effects[k].name, effect === k ? 'on' : '')).join('')}</div>${lineSettings()}${state?.mode === 'table' && !state.host ? '' : musicSettings()}<hr><div class="pair">${btn('sound', sound ? '소리 켜짐' : '소리 꺼짐')}${btn('full', '전체 화면')}${btn('help', '게임 방법')}</div>${state?.host ? disconnected : ''}`,
   );
 }
 function handle(cmd: string) {
@@ -520,9 +520,9 @@ function handle(cmd: string) {
     case 'join':
       if (useCloud) void import('./online').then((m) => m.connect()).catch(() => {});
       modal(
-        '<form data-form="join"><h2>방 입장</h2>' +
+        '<form data-form="join"><h2>방 들어가기</h2>' +
           field('code', '방 번호 6자리', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6"') +
-          '<button class="primary wide">자리 선택</button></form>',
+          '<button class="primary wide">자리 고르기</button></form>',
       );
       break;
     case 'resume':
@@ -620,7 +620,7 @@ function handle(cmd: string) {
     case 'help':
       endMusicPreview();
       modal(`<h2>고스톱 하는 법</h2>
- <p>일반 모드에서는 한 화면에서, 판깔기에서는 태블릿을 가운데 놓고 각자 폰을 가로로 들어요. 방 번호 또는 QR로 입장해요.</p>
+ <p>방 만들기를 누르면 각자 휴대폰으로 해요. 판깔기 방은 태블릿을 가운데 놓고 각자 휴대폰을 가로로 들어요. 방 번호를 넣거나 QR 코드를 찍어 들어가세요.</p>
  <h3>같은 달 맞추기</h3><p>손패를 누르거나 위로 밀면 더미에서 한 장을 자동으로 뒤집어요. 같은 달 바닥패가 2장이면 원하는 패를 골라요. 금색 테두리는 맞는 패예요.</p>
  <h3>점수와 고·스톱</h3><p>맞고는 7점, 고스톱은 3점부터 스톱으로 승리하거나 고로 계속해요. 삼광 3점(비삼광 2점), 사광 4점, 오광 15점. 홍단·청단·초단 각 3점, 고도리 5점. 열끗과 띠는 5장부터, 피는 10장부터 한 장당 1점씩 올라요.</p>
  <h3>네 명이 모이면</h3><p>선 다음부터 참가 여부를 정하고 마지막 후보가 남으면 광을 팔아요. 광이 없으면 무료로 쉬어요. 판이 끝나면 승자가 선이 돼요. 가상 머니는 음수도 허용해요.</p>
@@ -761,7 +761,7 @@ dialog.addEventListener('change', (event) => {
     const key = styles.find((k) => k === field.value);
     dialog.querySelector('.strategy')!.textContent = key
       ? personalities[key].detail
-      : '빈자리는 서로 다른 성향의 AI가 맡아요.';
+      : '빈자리는 컴퓨터가 맡아요.';
   }
   if (field instanceof HTMLSelectElement && field.matches('.speech select')) {
     setRegion(field.value);

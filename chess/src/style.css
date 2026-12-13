@@ -155,6 +155,9 @@ body {
 @keyframes pulse { to { opacity: .7; } }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqmin; }
 .f-btns { grid-area: btns; }
+@container (min-height: 310px) and (max-aspect-ratio: 1) {
+  .btns .btn { min-height: max(40px, 12cqmin); }
+}
 .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqmin; }
 
 /* 가로로 넓은 패널(짧은 변에 앉을 때): 잡은 말 칸을 왼쪽에 크게 */
@@ -196,7 +199,13 @@ body {
   pointer-events: auto; width: 74cqw; max-width: 74cqw; padding: 2.4cqmin 3cqmin; text-align: center; border-radius: 2cqmin; font-size: 2.5cqmin;
   background: var(--card-bg); box-shadow: 0 2cqmin 6cqmin rgba(0,0,0,.7), inset 0 0 0 .6cqmin rgba(var(--edge),.6);
 }
-.card.big { width: 86cqw; max-width: 86cqw; max-height: 92cqh; overflow: hidden; }
+.card.big { width: 86cqw; max-width: 86cqw; max-height: 92cqh; overflow-y: auto; overscroll-behavior: contain; }
+.card.big, .card.big * { touch-action: pan-y; }
+.portrait-note a { display: inline-block; padding: 12px 20px; color: #ffdb94; font-size: 18px; }
+@media (max-height: 580px) {
+  .card.big .btn, .card.big .opt { min-height: 42px; font-size: 13px; }
+  .card.big h3, .card.big p { font-size: 13px; }
+}
 .card h2 { margin: 0 0 1.2cqmin; font-size: 4cqmin; }
 .card h3 { margin: 1.4cqmin 0 .6cqmin; font-size: 2.2cqmin; color: #d8c08c; text-align: left; font-weight: 400; }
 .card p { margin: 1cqmin 0; } .card p.big { font-size: 4.6cqmin; font-weight: 700; color: #ffd466; }

@@ -43,9 +43,9 @@ function choose(level) {
   match.nextRead = 0;
   difficulty.forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
   $('advice').textContent = [
-    '천천히 반응해요. 가볍게 한 판!',
+    '컴퓨터가 천천히 움직여요.',
     '빈틈을 노려 빠르게 반격해요.',
-    '벽에 튕길 각도를 읽고 골대 구석을 노려요.',
+    '벽에 튕긴 공도 잘 막아요.',
   ][level];
   save('level', level);
 }
@@ -145,6 +145,8 @@ function hud() {
   table.dataset.phase = s;
   table.dataset.solo = String(solo);
   table.dataset.score = match.score.join('-');
+  $('switchMode').hidden = s !== 'ready';
+  $('switchMode').textContent = solo ? '둘이 하기' : '혼자 하기';
   $('again').hidden = s !== 'won';
   for (const [i, e] of sides.entries()) {
     const card = e.querySelector('section');
@@ -156,20 +158,20 @@ function hud() {
     const h = card.querySelector('h1'),
       p = card.querySelector('p');
     if (s === 'ready') {
-      h.innerHTML = 'AIR <em>HOCKEY</em>';
+      h.innerHTML = '에어<em>하키</em>';
       p.textContent = match.ready[i]
         ? solo && !i
-          ? 'AI ' + difficulty[match.level].textContent + ' 준비 완료'
-          : '준비 완료 · 상대를 기다려요'
-        : mine + ' 말렛을 잡아 주세요';
+          ? '컴퓨터와 대결 · ' + difficulty[match.level].textContent
+          : '준비 끝! 친구를 기다려요'
+        : mine + ' 손잡이를 눌러요';
     } else if (s === 'count') {
       h.textContent = Math.ceil(match.timer / 0.8);
-      p.textContent = match.target + '점 선승';
+      p.textContent = match.target + '점을 먼저 따면 이겨요';
     } else if (s === 'goal') {
-      h.textContent = match.serve === (i ? 1 : -1) ? 'GOAL!' : '실점';
+      h.textContent = match.serve === (i ? 1 : -1) ? '골!' : '상대 골!';
       p.textContent = match.score[i] + '  :  ' + match.score[1 - i];
     } else if (s === 'won') {
-      h.textContent = lead ? '승리!' : '패배';
+      h.textContent = lead ? '이겼어요!' : '아쉬워요!';
       p.textContent = match.score[i] + '  :  ' + match.score[1 - i];
     }
   }
@@ -241,8 +243,17 @@ function pause(open) {
   paused = open;
   stopInput();
   $('sheet').hidden = !open;
-  $('resume').textContent = match.state === 'ready' ? '경기로 돌아가기' : '계속하기';
+  table.inert = open;
+  $('resume').textContent =
+    match.state === 'ready'
+      ? solo
+        ? '혼자 계속하기'
+        : '둘이 계속하기'
+      : match.state === 'won'
+        ? '결과 보기'
+        : '계속하기';
   if (open) {
+    $('sheet').scrollTop = 0;
     pendingTarget = match.target;
     targets();
     $('resume').focus({ preventScroll: true });
@@ -264,6 +275,7 @@ function targets() {
   for (const b of $('points').children)
     b.setAttribute('aria-pressed', String(Number(b.textContent) === pendingTarget));
 }
+$('switchMode').onclick = () => restart(!solo);
 $('menu').onclick = () => pause(true);
 $('resume').onclick = () => pause(false);
 $('again').onclick = () => restart(solo);

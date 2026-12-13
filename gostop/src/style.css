@@ -1648,3 +1648,46 @@ dialog[open] {
     padding: 5px 12px;
   }
 }
+
+.rules summary {color:var(--gold);cursor:pointer;min-height:46px;padding:12px 0;}
+.rules {margin:14px 0;border-block:var(--edge);}
+.rules label input {max-width:43%;}
+.home .actions .pair button, .home .tool, dialog .tool {min-height:44px}
+.home .tool, dialog .tool {min-width:44px;}
+.actions small {font-size:max(13px,.55em)}
+@media (max-height:580px) and (orientation:landscape) {
+  .actions > button {font-size:18px;padding-inline:10px;}
+  .actions small {font-size:12px;}
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .home { padding-block: 1vh; }
+  .hero { gap: 1.25vh; padding: 0; }
+  .title h1 { font-size: 10vh; }
+  .fan { width: 30vh; height: 22vh; }
+  .collection { gap: 1vh; }
+  .actions { gap: 7px; }
+  .actions > button { padding: .33em .7em; font-size: 18px; }
+}
+.home {
+  grid-template-columns: minmax(0, 1fr);
+}
+.home .hero {
+  max-width: 100%;
+}
+.home .collection {
+  min-width: 0;
+}
+.home .fan {
+  max-width: 100%;
+}
+@media (orientation: landscape) {
+  .home .menu {
+    flex-shrink: 0;
+    max-width: 49%;
+  }
+}
+main:has(> .home) {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}

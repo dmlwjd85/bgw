@@ -9,7 +9,7 @@ export const IDLE_CLOSE_MS = 20 * 60 * 1000;
 export const IDLE_CLOSED = '20분 동안 아무도 움직이지 않아 방을 닫았습니다.';
 
 export const END_GAME_CONFIRM =
-  '방에서 나갈까요? 방장이 나가면 방이 없어지고 모든 참가자가 처음 화면으로 돌아갑니다.';
+  '방을 닫을까요? 게임이 끝나고 모두 처음 화면으로 돌아가요.';
 
 export function clearHostRestore() {
   try {

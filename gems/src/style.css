@@ -3200,7 +3200,19 @@ button:focus-visible {
   outline-offset: 2px;
 }
 .lobby-card:has(.hub-link) {
-  padding-top: 52px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 60px;
+  gap: 10px;
+}
+.lobby .hub-link { min-height: 44px; }
+.lobby .field input { min-width: 0; }
+.lobby #preferences:not([hidden]) { display: grid; gap: 12px; }
+.lobby [data-act=solo] small { color: inherit; }
+@media (max-width: 420px) {
+  .lobby { padding: 8px; }
+  .lobby h1 { font-size: min(2.5rem, 10vw); letter-spacing: .22em; text-indent: .22em; }
+  .lobby-card { padding-inline: 14px; }
+  .lobby .btn { padding-inline: 6px; }
 }
 
 /* ---------- 소리 설정 ---------- */

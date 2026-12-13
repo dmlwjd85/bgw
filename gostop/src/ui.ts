@@ -34,18 +34,18 @@ export const tools = (sound: boolean) =>
   tool('help', 'help', '게임 방법') +
   tool('settings', 'settings', '설정');
 export function home(skin: Skin, sound: boolean, resume: string) {
-  return `<section class="home"><header><a href="../">${icon('back')} 보드게임월드</a><nav>${tools(sound)}</nav></header>
+  return `<section class="home"><header><a href="../">${icon('back')} 게임 목록</a><nav>${tools(sound)}</nav></header>
  <div class="hero"><div class="menu">
  <div class="title"><h1>고스톱</h1><b>花鳥</b></div>
  <div class="actions">
  ${resume ? btn('resume', resume + '번 방 이어하기', 'primary') : ''}
- ${btn('normal', icon('cards') + '<span>일반 모드<small>내 화면에서 즐기는 고스톱</small></span>' + icon('right'), 'primary')}
- ${btn('table', icon('table') + '<span>판깔기 모드<small>공용 태블릿과 개인 스마트폰</small></span>' + icon('right'), 'jade')}
- <div class="pair">${btn('join', icon('enter') + '방 입장')}${btn('solo', '혼자 연습')}</div>
+ ${btn('normal', icon('cards') + '<span>방 만들기<small>각자 휴대폰으로 해요</small></span>' + icon('right'), 'primary')}
+ ${btn('table', icon('table') + '<span>판깔기 방 만들기<small>가운데 태블릿을 놓고 해요</small></span>' + icon('right'), 'jade')}
+ <div class="pair">${btn('join', icon('enter') + '방 들어가기')}${btn('solo', '혼자 하기', 'primary')}</div>
  </div></div>
  <div class="collection"><button class="fan" data-cmd="album:0" aria-label="화투패 보기">${[8, 28, 0].map((c) => card(c, skin)).join('')}<span class="inspect">${icon('expand')} 패 보기</span></button>
  <div class="switch">${keys.map((k) => btn('skin:' + k, skins[k].name, k === skin ? 'on' : '')).join('')}</div></div></div>
- <footer>2–4인 · 맞고 / 고스톱 / 광팔이 ${btn('master', icon('lock') + '진행 중인 방', 'quiet')}</footer></section>`;
+ <footer>2–4인 · 맞고 / 고스톱 / 광팔이 ${btn('master', icon('lock') + '방 관리', 'quiet')}</footer></section>`;
 }
 export function album(skin: Skin, page: number) {
   const ids = page ? [0, 1, 2, 3].map((i) => 4 * (page - 1) + i) : [0, 8, 28, 40, 44];
@@ -59,26 +59,26 @@ export function album(skin: Skin, page: number) {
   ${tool('album:' + ((page + 1) % 13), 'back', '다음')}</nav></div>`;
 }
 export function setup(mode: string) {
-  return `<form data-form="${mode}"><h2>${mode === 'solo' ? '혼자 연습' : mode === 'normal' ? '일반 모드' : '판깔기 모드'}</h2>
- <p>${mode === 'table' ? '이 화면이 공용 판이에요. 방을 만든 뒤 각자 폰으로 입장하세요.' : mode === 'solo' ? '상대 자리는 AI가 맡아요.' : '각자 기기에서 바닥패와 내 손패를 함께 봐요.'}</p>
+  return `<form data-form="${mode}"><h2>${mode === 'solo' ? '혼자 하기' : mode === 'normal' ? '방 만들기' : '판깔기 방 만들기'}</h2>
+ <p>${mode === 'table' ? '이 화면은 모두가 보는 판이에요. 방을 만들고 각자 휴대폰으로 들어오세요.' : mode === 'solo' ? '컴퓨터와 연습해요. 처음이라면 둘이 하는 맞고가 좋아요.' : '친구에게 방 번호를 알려 주세요. 각자 자기 화면으로 해요.'}</p>
  ${mode === 'normal' ? '<label>내 이름<input name="nick" maxlength="6" value="방장" required></label>' : ''}
- <div class="modes">${['2인 맞고', '3인 고스톱', '4인 광팔이'].map((n, i) => `<label><input type="radio" name="people" value="${i + 2}" ${i === (mode === 'solo' ? 0 : 2) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
- <label class="opponent">첫 AI 상대<select name="firstBot" aria-label="첫 AI 상대">
- <option value="">무작위</option>${styles.map((key) => `<option value="${key}">${personalities[key].label}</option>`).join('')}</select></label>
- <small class="strategy">빈자리는 서로 다른 성향의 AI가 맡아요.</small>
- <label>시작 머니<input name="start" type="number" min="1" max="10000000" value="100000" required> 전</label>
+ <div class="modes">${['2명 맞고', '3명 고스톱', '4명 광팔이'].map((n, i) => `<label><input type="radio" name="people" value="${i + 2}" ${i === (mode === 'solo' ? 0 : 2) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
+ <details class="rules"><summary>컴퓨터 상대와 게임 돈 바꾸기</summary><label class="opponent">첫 상대<select name="firstBot" aria-label="첫 컴퓨터 상대">
+ <option value="">알아서 고르기</option>${styles.map((key) => `<option value="${key}">${personalities[key].label}</option>`).join('')}</select></label>
+ <small class="strategy">빈자리는 컴퓨터가 맡아요.</small>
+ <label>처음 받는 돈<input name="start" type="number" min="1" max="10000000" value="100000" required> 전</label>
  <label>1점당<input name="unit" type="number" min="1" max="10000000" value="100" required> 전</label>
- <label>광 1장당 · 인당<input name="sale" type="number" min="0" max="10000000" value="500" required> 전</label>
- <p>환전할 수 없는 가상 머니예요. 잔액은 다음 판에 이어져요.</p>
+ <label>광 한 장에 각자<input name="sale" type="number" min="0" max="10000000" value="500" required> 전</label>
+ <p>게임에서만 쓰는 돈이에요. 남은 돈은 다음 판으로 이어져요.</p></details>
  <button class="primary wide">${mode === 'solo' ? '연습 시작' : '방 만들기'}</button></form>`;
 }
 export function lobby(v: View, qr: string) {
   const n = v.seats.length;
   return `<section class="lobby"><article><small>${v.mode === 'table' ? '판깔기' : '일반'} 모드 · ${n}인</small><h2>방 번호 ${v.code}</h2>
- <p>QR 또는 방 번호로 입장하세요. 방장은 이 화면을 열어 두세요.</p>
+ <p>QR 코드를 찍거나 방 번호를 넣어 주세요. 방장은 이 화면을 열어 두세요.</p>
  <div class="invites"><div>${qr ? '<img width="174" alt="입장 QR 코드" src="' + qr + '">' : ''}${btn('link', '초대 링크 복사', 'wide')}</div><div>${v.seats.map((s, i) => `<div class="row"><small>${positions[side(n, i)]}</small><strong>${s?.name || '빈자리'}</strong><small>${i === v.me ? '나' : s ? (v.online[i] ? '준비' : v.host ? btn('replace:' + i, '자리 비우기') : '끊김') : 'AI 대기'}</small></div>`).join('')}</div></div>
  <p>시작 ${money(v.rules.start)} · 점당 ${money(v.rules.unit)} · 광 ${money(v.rules.sale)}</p>
- ${v.host ? btn('start', '게임 시작 · 빈자리는 AI', 'primary wide') : '<p>방장이 시작할 때까지 기다려 주세요.</p>'}
+ ${v.host ? btn('start', '시작하기 · 빈자리는 컴퓨터', 'primary wide') : '<p>방장이 시작할 때까지 기다려 주세요.</p>'}
  ${btn('leave', v.host ? '방 닫기' : '나가기', 'quiet wide')}</article></section>`;
 }
 export const angle = (v: View, i: number) =>
