@@ -1,9 +1,9 @@
 // Leapfrog integration of a damped height field. Eight-bit slope map is shared by all layers.
 export class Surface {
-  constructor(w, h) {
+  constructor(w, h, maxCells = 340) {
     this.w = w;
     this.h = h;
-    const scale = Math.min(0.32, 340 / Math.max(w, h));
+    const scale = Math.min(0.32, maxCells / Math.max(w, h));
     this.cols = Math.max(8, Math.round(w * scale));
     this.rows = Math.max(8, Math.round(h * scale));
     const n = this.cols * this.rows;

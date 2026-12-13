@@ -24,17 +24,20 @@ void main(){
 const fishPixel = `uniform sampler2D art;
 uniform float depth,shadow,time,fade;
 uniform vec2 bounds;
+uniform float extra;
 in vec2 uv; in vec3 N; in vec2 world;
 out vec4 outColor;
 void main(){
  float x=uv.x*1024.;
  float top=bounds.x,bottom=bounds.y;
+ if(extra<.5){
  if(top>790. && top<1100.){
   float edge=mix(1039.,1065.,smoothstep(254.,304.,x));
   if(top>1000.)top=edge;else bottom=edge;
  }
  if(top>1250.&&x>236.&&x<276.)top=1290.;
  if(top>500.&&top<600.&&x>266.)bottom=786.;
+ }
  if(uv.y*1536.<top||uv.y*1536.>bottom)discard;
  vec4 c=texture(art,uv,shadow*3.85-.44);
  if(c.a<.016)discard;
@@ -98,7 +101,7 @@ void main(){
  }else c=vec4(.92,1.,.89,opacity*max(0.,1.-r));
 }`;
 
-export function renderer(gl, bed, atlas) {
+export function renderer(gl, bed, atlas, mini) {
   const { canvas } = gl;
   function program(vs, fs) {
     const id = gl.createProgram();
@@ -143,6 +146,7 @@ export function renderer(gl, bed, atlas) {
   }
   const floor = texture(bed),
     scales = texture(atlas),
+    small = texture(mini),
     scene = texture(),
     gradient = texture();
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -168,7 +172,7 @@ export function renderer(gl, bed, atlas) {
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(water.id);
   gl.uniform1i(water.gradient, 1);
-  return (pond, surface) => {
+  return (pond, surface, theme) => {
     const { w, h, time, food } = pond;
     if (width !== canvas.width || height !== canvas.height) {
       width = canvas.width;
@@ -184,17 +188,22 @@ export function renderer(gl, bed, atlas) {
     gl.useProgram(base.id);
     gl.uniform1f(base.aspect, w / h);
     gl.bindTexture(T, floor);
+    if (theme !== bed) {
+      bed = theme;
+      gl.texImage2D(T, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bed);
+      gl.generateMipmap(T);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND);
     gl.bindVertexArray(bodies.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, bodies.buffer);
     gl.useProgram(fish.id);
-    gl.bindTexture(T, scales);
     gl.uniform2f(fish.view, w, h);
     gl.uniform1f(fish.time, time);
-    const sorted = pond.fish.slice().sort((a, b) => b.depth - a.depth);
-    for (const f of sorted) {
+    for (const f of pond.fish) {
       const k = kinds[f.type];
+      gl.bindTexture(T, k.extra ? small : scales);
+      gl.uniform1f(fish.extra, k.extra ? 1 : 0);
       skin(f);
       gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STREAM_DRAW);
       gl.uniform1f(fish.depth, f.depth);

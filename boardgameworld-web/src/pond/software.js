@@ -1,7 +1,7 @@
 // WebGL이 없거나 소프트웨어 GL로 동작할 때도 같은 3D 정점과 관절을 사용한다.
 // 삼각형 단위의 주사선 보간으로 비늘을 투영하고 물결이 닿은 칸만 굴절시킨다.
 import { kinds } from './simulation.js';
-import { skin, indices, vertices, stride } from './body.js';
+import { skin, indices as full, compact, vertices, stride, bands, sections } from './body.js';
 
 function pixels(im, w, h, rotate) {
   const c = document.createElement('canvas');
@@ -13,25 +13,29 @@ function pixels(im, w, h, rotate) {
   return ctx.getImageData(0, 0, w, h);
 }
 function raster(target, w, h, textures, f, ratio) {
-  const mip = f.length * ratio > 520 ? 0 : f.length * ratio > 226 ? 1 : 2;
+  const mip = f.length * ratio > 520 ? 0 : f.length * ratio > 226 ? 1 : f.length * ratio > 118 ? 2 : 3;
   const tex = textures[mip];
   const k = kinds[f.type],
     fade = Math.min(1, f.age * 4);
-  skin(f);
+  const step = f.length * ratio < 470 ? 2 : 1;
+  const indices = step === 2 ? compact : full;
+  skin(f, step);
   const v = vertices;
-  for (let i = 0; i < v.length; i += stride) {
-    v[i] = (v[i] - v[i + 2] * 0.06) * ratio;
-    v[i + 1] = (v[i + 1] - v[i + 2] * 0.15) * ratio;
-    v[i + 3] *= 1024;
-    v[i + 4] *= 1536;
-    v[i + 5] =
-      0.76 +
-      0.34 * v[i + 7] -
-      0.19 * v[i + 5] -
-      0.26 * v[i + 6] +
-      0.08 * Math.sin(f.phase * 0.44 + i * 0.005);
-    v[i + 6] = (0.52 + 0.48 * Math.min(1, v[i + 7] * 2)) * fade;
-  }
+  for (let ring = 0; ring <= sections; ring += step)
+    for (let j = 0; j <= bands; j += step) {
+      const i = (ring * (bands + 1) + j) * stride;
+      v[i] = (v[i] - v[i + 2] * 0.06) * ratio;
+      v[i + 1] = (v[i + 1] - v[i + 2] * 0.15) * ratio;
+      v[i + 3] *= 1024;
+      v[i + 4] *= 1536;
+      v[i + 5] =
+        0.76 +
+        0.34 * v[i + 7] -
+        0.19 * v[i + 5] -
+        0.26 * v[i + 6] +
+        0.08 * Math.sin(f.phase * 0.44 + i * 0.005);
+      v[i + 6] = (0.52 + 0.48 * Math.min(1, v[i + 7] * 2)) * fade;
+    }
   const shadow = Math.round(0.022 * Math.min(w, h)) * (w + 1);
   for (let tri = 0; tri < indices.length; tri += 3) {
     let a = indices[tri] * stride,
@@ -104,23 +108,28 @@ function raster(target, w, h, textures, f, ratio) {
   }
 }
 
-export function software(canvas, bed, atlas) {
+export function software(canvas, bed, atlas, mini) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const tex = [0, 1, 2].map((i) => pixels(atlas, 1024 >> i, 1536 >> i, false).data);
+  const [tex, small] = [atlas, mini].map((im) =>
+    [0, 1, 2, 3].map((i) => pixels(im, 1024 >> i, 1536 >> i, false).data)
+  );
   let w, h, base, frame, raw, tmp;
-  return (pond, field) => {
+  return (pond, field, theme) => {
     if (canvas.width !== w || canvas.height !== h) {
       w = canvas.width;
       h = canvas.height;
-      base = pixels(bed, w, h, w < h);
+      base = null;
       frame = ctx.createImageData(w, h);
       raw = new Uint32Array(frame.data.buffer);
       tmp = new Uint32Array(w * h);
     }
+    if (!base || theme !== bed) {
+      bed = theme;
+      base = pixels(bed, w, h, w < h);
+    }
     const ratio = w / pond.w;
     frame.data.set(base.data);
-    const fish = pond.fish.slice().sort((a, b) => b.depth - a.depth);
-    for (const f of fish) raster(frame.data, w, h, tex, f, ratio);
+    for (const f of pond.fish) raster(frame.data, w, h, kinds[f.type].extra ? small : tex, f, ratio);
     if (field.life > 0) {
       tmp.set(raw);
       const cw = w / field.cols,
@@ -147,7 +156,9 @@ export function software(canvas, bed, atlas) {
               (1 - v) * (s[top + 1] * (1 - u) + s[top + 3] * u) +
               v * (s[bot + 1] * (1 - u) + s[bot + 3] * u) -
               128;
-            const shift = Math.round(gx * 0.15) + Math.round(gy * 0.15) * w;
+            const sx = Math.round(gx * 0.15);
+            if (col + sx < 0 || col + sx >= w) continue;
+            const shift = sx + Math.round(gy * 0.15) * w;
             const glow = (gx + gy) * -0.62;
             const d = row * w + col;
             if (d + shift < 0 || d + shift >= tmp.length) continue;

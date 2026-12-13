@@ -75,3 +75,59 @@ test('여러 손가락으로 연속 입력해도 마릿수와 먹이 수를 제�
   assert.equal(first.x, 160);
   assert.equal(first.y, 256);
 });
+
+test('18마리가 네 모서리에 각각 겹쳐도 급격하게 꺾이거나 갇히지 않는다', () => {
+  for (const [w, h] of [
+    [390, 844],
+    [1280, 720],
+  ]) {
+    for (const x of [0, w])
+      for (const y of [0, h]) {
+        const pond = new Pond(w, h);
+        for (let i = 0; i < capacity; i++) {
+          const f = pond.add(i % kinds.length, true);
+          Object.assign(f, {
+            x: x ? x - 0.1 * f.length : 0.1 * f.length,
+            y: y ? y - 0.1 * f.length : 0.1 * f.length,
+            a: Math.atan2(y ? 1 : -1, x ? 1 : -1),
+            seed: i * 2.4,
+          });
+        }
+        for (let i = 0; i < 240; i++) {
+          const bends = pond.fish.map((f) => f.bend);
+          pond.step(1 / 60);
+          pond.fish.forEach((f, j) => {
+            assert.ok(Math.abs(f.bend - bends[j]) < 0.1);
+            assert.ok(Math.abs(f.turn) < 2.5);
+          });
+        }
+        for (const f of pond.fish) assert.ok(Math.hypot(f.x - x, f.y - y) > 0.56 * f.length);
+      }
+  }
+});
+test('먹이 한 곳에 세 마리까지만 모이고 다른 물고기로 교체해도 이어 먹는다', () => {
+  const pond = new Pond(900, 600);
+  for (let i = 0; i < capacity; i++) pond.add(i % kinds.length);
+  pond.feed(5, 5);
+  const invited = pond.food[0].group.guests;
+  assert.equal(invited.length, 3);
+  pond.fish = pond.fish.filter((f) => !invited.includes(f));
+  pond.step(1 / 60);
+  assert.ok(pond.food[0].group.guests.every((f) => pond.fish.includes(f)));
+});
+test('거북이의 등딱지는 고정되고 네 발은 헤엄에 따라 움직인다', () => {
+  const pond = new Pond(900, 600);
+  const f = pond.add(
+    kinds.findIndex((k) => k.turtle),
+    true
+  );
+  f.phase = 0;
+  skin(f);
+  const rest = vertices.slice();
+  f.phase = Math.PI / 2;
+  skin(f);
+  const shell = (23 * 21 + 10) * 8;
+  assert.deepEqual(rest.slice(shell, shell + 8), vertices.slice(shell, shell + 8));
+  const paw = (11 * 21 + 2) * 8;
+  assert.ok(Math.hypot(vertices[paw] - rest[paw], vertices[paw + 1] - rest[paw + 1]) > 2);
+});

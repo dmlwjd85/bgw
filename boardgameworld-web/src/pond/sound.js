@@ -1,48 +1,54 @@
+// One short noise buffer, reused for a filtered splash and overlapping swishes.
 let ctx,
   output,
-  stream,
+  noise,
   last = -1;
-export function waterSound(on) {
-  if (!on) {
-    ctx?.suspend();
-    return;
-  }
+export function waterSound(on, gesture = false) {
+  if (!on) return ctx?.suspend();
+  if (!ctx && !gesture) return;
   if (!ctx) {
-    ctx = new AudioContext();
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    ctx = new Audio({ latencyHint: 'interactive' });
     output = ctx.createGain();
-    output.gain.value = 0.27;
+    output.gain.value = 0.42;
     output.connect(ctx.destination);
-    const b = ctx.createBuffer(1, ctx.sampleRate * 6, ctx.sampleRate);
-    const v = b.getChannelData(0);
-    for (let i = 0; i < v.length; i++)
-      v[i] = (Math.random() * 2 - 1) * (0.38 + 0.05 * Math.sin((2 * Math.PI * i) / v.length));
-    stream = ctx.createBufferSource();
-    stream.buffer = b;
-    stream.loop = true;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 480;
-    stream.connect(lp).connect(output);
-    stream.start();
+    noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.46), ctx.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = 2 * Math.random() - 1;
   }
-  return ctx.resume();
+  if (ctx.state !== 'running') return ctx.resume();
 }
-export function dropSound(gain) {
-  if (!ctx || ctx.state !== 'running' || ctx.currentTime - last < 0.09) return;
+function envelope(source, t, peak, attack, length) {
+  const level = ctx.createGain();
+  level.gain.setValueAtTime(0.0001, t);
+  level.gain.exponentialRampToValueAtTime(peak, t + attack);
+  level.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  source.connect(level).connect(output);
+}
+export function dropSound(power, drag = false) {
+  if (!ctx || ctx.currentTime - last < (drag ? 0.085 : 0.048)) return;
   last = ctx.currentTime;
-  const start = last;
-  for (let i = 0; i < 3; i++) {
-    const source = ctx.createOscillator(),
-      amplitude = ctx.createGain();
-    const hz = 310 + Math.random() * 380,
-      t = start + 0.049 * i;
-    source.frequency.setValueAtTime(hz, t);
-    source.frequency.exponentialRampToValueAtTime(hz * 1.76, t + 0.068);
-    amplitude.gain.setValueAtTime(0.001, t);
-    amplitude.gain.exponentialRampToValueAtTime((0.19 * gain) / (i + 1), t + 0.008);
-    amplitude.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-    source.connect(amplitude).connect(output);
-    source.start(t);
-    source.stop(t + 0.2);
+  const t = last;
+  const hiss = ctx.createBufferSource(),
+    filter = ctx.createBiquadFilter();
+  hiss.buffer = noise;
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime((drag ? 880 : 1550) + 320 * Math.random(), t);
+  filter.frequency.exponentialRampToValueAtTime(370, t + 0.26);
+  filter.Q.value = 0.74;
+  hiss.connect(filter);
+  envelope(filter, t, power * (drag ? 0.34 : 0.43), drag ? 0.038 : 0.011, 0.36);
+  hiss.start(t, Math.random() * 0.06);
+  hiss.stop(t + 0.37);
+  const count = drag ? 1 : 5;
+  for (let i = 0; i < count; i++) {
+    const bubble = ctx.createOscillator();
+    const start = t + i * (0.022 + 0.017 * Math.random());
+    const pitch = i === 0 && !drag ? 285 + 105 * Math.random() : 480 + 780 * Math.random();
+    bubble.frequency.setValueAtTime(pitch, start);
+    bubble.frequency.exponentialRampToValueAtTime(pitch * (1.37 + 0.6 * Math.random()), start + 0.076);
+    envelope(bubble, start, (power * (drag ? 0.044 : 0.26)) / (1 + i), 0.004, 0.155);
+    bubble.start(start);
+    bubble.stop(start + 0.16);
   }
 }
