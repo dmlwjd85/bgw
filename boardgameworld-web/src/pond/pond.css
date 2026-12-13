@@ -313,3 +313,38 @@ strong {
     font-size: 11px;
   }
 }
+
+#music {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: #a1e1c815;
+  border: 1px solid #bfffe525;
+  font-size: 14px;
+  font-weight: 400;
+}
+#music[aria-pressed='true'] {
+  background: #89ceb444;
+  color: #dfffde;
+}
+#songs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#songs button {
+  min-height: 48px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  border: 1px solid #b2e4d028;
+  background: #011c204f;
+  font-size: 13px;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+#songs [aria-pressed='true'] {
+  border-color: #fde5af;
+  color: #ffe2a6;
+  background: #73563448;
+}
