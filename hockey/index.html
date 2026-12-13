@@ -9,68 +9,66 @@
     <meta name="theme-color" content="#020916" />
     <title>에어하키 · 보드게임 월드</title>
     <link rel="icon" href="../favicon.svg" />
-    <script type="module" crossorigin src="/bgw/assets/index-34MJ_eDX.js"></script>
+    <script type="module" crossorigin src="/bgw/assets/index-CFWnOO3r.js"></script>
     <link rel="modulepreload" crossorigin href="/bgw/assets/modulepreload-polyfill-B5Qt9EMX.js">
-    <link rel="stylesheet" crossorigin href="/bgw/assets/index-CU0yUPsl.css">
+    <link rel="stylesheet" crossorigin href="/bgw/assets/index-B1_rD03P.css">
   </head>
   <body>
     <main id="rink" aria-label="에어하키">
       <div class="side blue">
         <div class="board"><b>0</b> <span>–</span> <i>0</i></div>
         <section>
-          <h1>AIR <em>HOCKEY</em></h1>
-          <p>파란 말렛을 잡아 주세요</p>
+          <h1>에어<em>하키</em></h1>
+          <p>파란 손잡이를 눌러요</p>
         </section>
       </div>
       <div class="side red">
         <div class="board"><b>0</b> <span>–</span> <i>0</i></div>
         <section>
-          <h1>AIR <em>HOCKEY</em></h1>
-          <p>빨간 말렛을 잡아 주세요</p>
+          <h1>에어<em>하키</em></h1>
+          <p>빨간 손잡이를 눌러요</p>
         </section>
       </div>
       <div class="piece bat" aria-hidden="true"></div>
       <div class="piece bat" aria-hidden="true"></div>
       <div id="puck" class="piece" aria-hidden="true"></div>
-      <button id="menu" aria-label="테마 · AI 대결 · 일시 정지">
+      <button id="menu" aria-label="메뉴 열기 · 잠깐 멈추기">
         <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" /></svg>
       </button>
       <button id="full" aria-label="전체 화면">
         <svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" /></svg>
       </button>
       <button id="again" hidden>다시 한 판</button>
-      <div id="sheet" hidden>
-        <article role="dialog" aria-modal="true" aria-labelledby="heading">
-          <h2 id="heading">AIR HOCKEY</h2>
-          <h3>테마</h3>
-          <div class="wide" id="themes">
-            <button data-id="classic">클래식</button><button data-id="sheep">양 축구</button>
-            <button data-id="orbit">우주선</button><button data-id="honey">꿀단지</button>
-            <button data-id="egg">프라이</button>
-          </div>
-          <h3>AI 난이도</h3>
-          <div class="wide" id="levels">
-            <button>초보</button><button>고수</button><button>끝판왕</button>
-          </div>
-          <p id="advice"></p>
-          <h3>경기 설정</h3>
-          <div class="wide">
-            <button id="resume">계속하기</button>
-            <button id="sound" aria-pressed="true">소리 켬</button>
-          </div>
-          <h3>새 경기 선승 점수</h3>
-          <div class="wide" id="points">
-            <button>3</button><button>5</button><button aria-pressed="true">7</button><button>11</button>
-          </div>
-          <h3>새 경기</h3>
-          <div class="wide">
-            <button id="pair">둘이 대결</button>
-            <button id="single">AI 대결</button>
-          </div>
-          <small>키보드 · 파랑 W A S D　빨강 방향키</small>
-          <a href="../">보드게임 월드로 돌아가기</a>
-        </article>
-      </div>
+      <button id="switchMode">혼자 하기</button>
     </main>
+    <div id="sheet" hidden>
+      <article role="dialog" aria-modal="true" aria-labelledby="heading">
+        <h2 id="heading">에어하키</h2>
+        <div class="wide">
+          <button id="resume">계속하기</button>
+          <button id="sound" aria-pressed="true">소리 켬</button>
+        </div>
+        <h3>경기장 고르기</h3>
+        <div class="wide" id="themes">
+          <button data-id="classic">기본</button><button data-id="sheep">양 축구</button>
+          <button data-id="orbit">우주선</button><button data-id="honey">꿀단지</button>
+          <button data-id="egg">달걀</button>
+        </div>
+        <h3>혼자 할 때 컴퓨터 실력</h3>
+        <div class="wide" id="levels"><button>쉬움</button><button>보통</button><button>어려움</button></div>
+        <p id="advice"></p>
+        <h3>새로 시작할 때 몇 점을 먼저 따면 이길까요?</h3>
+        <div class="wide" id="points">
+          <button>3</button><button>5</button><button aria-pressed="true">7</button><button>11</button>
+        </div>
+        <h3>처음부터 다시 하기</h3>
+        <div class="wide">
+          <button id="pair">둘이 하기</button>
+          <button id="single">혼자 하기</button>
+        </div>
+        <small>키보드 · 파랑 W A S D　빨강 방향키</small>
+        <a href="../">‹ 게임 목록</a>
+      </article>
+    </div>
   </body>
 </html>
