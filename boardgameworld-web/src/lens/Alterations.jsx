@@ -16,7 +16,7 @@ export function Alterations({ image, spots, seed }) {
       const original = ctx.getImageData(0, 0, width, height).data;
       const patches = ctx.createImageData(width, height);
       const out = patches.data;
-      spots.forEach(({ x, y, effect }, i) => {
+      spots.forEach(({ x, y, effect, painting }, i) => {
         const cx = Math.round((width * x) / 100),
           cy = Math.round((height * y) / 100);
         const turn = (seed + i) % 2 ? 1 : -1;
@@ -31,12 +31,12 @@ export function Alterations({ image, spots, seed }) {
             const r = original[j],
               g = original[j + 1],
               b = original[j + 2];
-            if (effect === 3) {
+            if (effect === 3 || effect === 4) {
               // Enlarge or shrink the brushwork and modulate light without erasing contours.
               const influence = (1 - d * d) ** 2;
-              const offset = turn * 0.53 * influence;
+              const offset = effect === 4 ? 0 : turn * 0.32 * influence;
               const p = j + 4 * (Math.round(v * offset) * width + Math.round(u * offset));
-              const light = 1 - turn * 0.33 * influence;
+              const light = 1 - turn * 0.29 * influence;
               out[j] = original[p] * light;
               out[j + 1] = original[p + 1] * light;
               out[j + 2] = original[p + 2] * light;
@@ -60,8 +60,10 @@ export function Alterations({ image, spots, seed }) {
             } else {
               // Change a detail's size and position, smoothly anchored at the boundary.
               const falloff = (1 - d * d) ** 2;
-              const dx = Math.round((turn * 7 * unit - u * 0.47) * falloff);
-              const dy = Math.round((4 * unit - v * 0.47) * falloff);
+              const dx = Math.round(
+                (turn * (painting ? 4.6 : 7) * unit - u * (painting ? 0.26 : 0.47)) * falloff
+              );
+              const dy = Math.round(((painting ? 2.8 : 4) * unit - v * (painting ? 0.26 : 0.47)) * falloff);
               const p = j + 4 * (dy * width + dx);
               out[j] = original[p];
               out[j + 1] = original[p + 1];

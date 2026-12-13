@@ -258,10 +258,11 @@ for (const { artist, works } of paintings) {
       spots: points.map(([x, y, effect]) => ({
         x: (100 * x) / w,
         y: (100 * y) / h,
+        painting: true,
         hitX: 1900 / w,
         hitY: 1900 / h,
         effect,
-        label: effect === 3 ? '명암' : '모양',
+        label: effect === 0 ? '모양' : '명암',
       })),
     });
   }

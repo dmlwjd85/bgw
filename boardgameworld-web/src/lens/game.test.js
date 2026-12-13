@@ -145,7 +145,7 @@ test('명화의 정답은 화면 밖으로 나가거나 서로 겹치지 않고 
   for (const { spots, title } of scenes.slice(galleryStart)) {
     assert.ok(spots.length >= 30, title);
     for (const [i, p] of spots.entries()) {
-      assert.ok(p.effect === 0 || p.effect === 3, title);
+      assert.ok([0, 3, 4].includes(p.effect), title);
       assert.ok(p.x >= p.hitX && p.x <= 100 - p.hitX && p.y >= p.hitY && p.y <= 100 - p.hitY, title);
       for (const q of spots.slice(i + 1)) {
         assert.ok(Math.hypot((p.x - q.x) / p.hitX, (p.y - q.y) / p.hitY) >= 2, title);
