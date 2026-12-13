@@ -10,6 +10,7 @@ on:
     paths:
       - 'app/**'
       - 'shared/app-shell.*'
+      - 'shared/store/**'
       - '.github/workflows/build-android.yml'
   workflow_dispatch:
     inputs:

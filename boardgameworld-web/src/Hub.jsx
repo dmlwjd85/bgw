@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { games, comingSoon, hubRows } from './games.js';
 import './hub.css';
 import UpdateButton from './UpdateButton.jsx';
 import InstallButton from './InstallButton.jsx';
 import ResumeBanner from './ResumeBanner.jsx';
+import GuardianMenu from './GuardianMenu.jsx';
 import { APP_BUILD } from '../../shared/app-shell.js';
+import { store } from '../../shared/store/index.js';
 
 function Thumb({ row }) {
   if (row.images?.length) {
@@ -28,7 +30,8 @@ function Row({ row }) {
         <span className="row-name">{row.name}</span>
         <span className="row-blurb">{row.blurb}</span>
       </span>
-      {!row.soon && <span className="row-go">열기</span>}
+      {/* 결제가 붙은 스토어 앱에서만 '바로 하기'·'무료 체험'으로 바뀐다. 그 밖에는 '열기' */}
+      {!row.soon && <span className="row-go">{store.access.hubLabel(row.id) ?? '열기'}</span>}
     </>
   );
   if (row.soon || !row.href) {
@@ -47,6 +50,13 @@ function Row({ row }) {
 
 export default function Hub() {
   const [mode, setMode] = useState('all');
+  // 구매 내역이 바뀌면 목록의 단추 글자를 다시 그린다
+  const [, setOwnedTick] = useState(0);
+  const refreshOwned = () => setOwnedTick((n) => n + 1);
+  useEffect(() => {
+    // 로그인이 없으므로, 앱을 켤 때 스토어 계정의 구매 목록을 다시 읽어 기기에 맞춘다
+    if (store.entitlements.enforced) store.entitlements.restore().then(refreshOwned, () => {});
+  }, []);
   return (
     <main className="hub">
       <header className="hub-head">
@@ -71,6 +81,8 @@ export default function Hub() {
         ))}
       </div>
       <footer className="hub-foot">
+        {/* 구매, 구매 복원, 이용 내역은 보호자 메뉴 안에만 둔다. 스토어 앱에서만 보인다 */}
+        {APP_BUILD && <GuardianMenu onChange={refreshOwned} />}
         <p className="hub-credit">글꼴 둥근모꼴 · 김중태 · Public Domain</p>
       </footer>
     </main>
