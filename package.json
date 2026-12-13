@@ -9,8 +9,6 @@
     "test:mafia": "npm --prefix mafia test",
     "build:mafia": "npm --prefix mafia run build",
     "test:chess": "npm --prefix chess test",
-    "build:chess": "npm --prefix chess run build",
-    "build:gostop": "npm --prefix gostop run build",
-    "test:gostop": "npm --prefix gostop test"
+    "build:chess": "npm --prefix chess run build"
   }
 }

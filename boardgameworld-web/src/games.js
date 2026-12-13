@@ -23,15 +23,6 @@ export const games = [
     images: [hubArt('mafia-night.webp'), hubArt('mafia-lobby.webp')],
   },
   {
-    id: 'gostop',
-    name: '고스톱',
-    blurb: '같은 달의 화투패를 모아요',
-    play: ['solo', 'pair', 'group'],
-    href: './gostop/',
-    theme: 'gostop',
-    images: [hubArt('gostop-crane.webp'), hubArt('gostop-moon.webp')],
-  },
-  {
     id: 'hockey',
     name: '에어하키',
     blurb: '공을 쳐서 골을 넣어요',
