@@ -36,7 +36,9 @@ jobs:
         working-directory: boardgameworld-web
         run: |
           npm install
+          npm test
           npm run build
+          test -f dist/aquarium/index.html
 
       - name: Install, test, and build roulette
         working-directory: rr

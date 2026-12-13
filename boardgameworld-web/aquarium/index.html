@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#002a2d" />
+    <link rel="icon" href="../favicon.svg" />
+    <title>물빛정원 · 보드게임 월드</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="water" aria-label="물빛정원 어항. 물 위를 누르거나 쓸어 보세요."></canvas>
+      <button id="menu" aria-label="어항 메뉴" aria-controls="tools" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" /></svg>
+      </button>
+      <section id="tools" aria-label="어항 도구" hidden>
+        <header>
+          <h1>물빛정원</h1>
+          <button id="close" aria-label="닫기">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+          </button>
+        </header>
+        <div class="inside">
+          <p>수면을 가볍게 누르거나 쓸어 보세요.</p>
+          <button id="feed">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M3 14c2 0 2 1 4.5 1S10 14 12 14s2 1 4.5 1S19 14 21 14M3 19c2 0 2 1 4.5 1s2.5-1 4.5-1 2 1 4.5 1 2.5-1 4.5-1M8 4h.2m7 2h.2M10 10h.2"
+              /></svg
+            >먹이 주기
+          </button>
+          <h2>물고기 <output id="total"></output></h2>
+          <div id="catalog"></div>
+          <div class="utilities">
+            <button id="audio" aria-pressed="false">물소리 끔</button><button id="full">전체 화면</button>
+          </div>
+          <a href="../">보드게임 월드로 돌아가기</a>
+        </div>
+      </section>
+      <button id="done" hidden>먹이 줄 곳을 눌러요 <strong>완료</strong></button>
+      <output id="message" role="status"></output>
+    </main>
+    <script type="module" src="../src/pond/main.js"></script>
+  </body>
+</html>

@@ -5,6 +5,8 @@ export function hubArt(file) {
   return `${siteBase}hub/${file}`;
 }
 
+export const hiddenGames = new Set(['rr', 'classic', 'uno', 'themind']);
+
 /**
  * 허브 목록. 게임을 더할 때는 이 배열에 객체 하나만 추가하면 됩니다.
  * 배열에 적힌 순서가 화면 순서입니다. pinBottom 이 있으면 새 게임이 들어와도 맨 아래에 남습니다.
@@ -17,15 +19,23 @@ export const games = [
     blurb: '최대 15명 · 1인 1기기 · TV 사회자',
     href: './mafia/',
     theme: 'mansion',
-    images: [hubArt('mafia-night.webp'), hubArt('mafia-lobby.webp')]
+    images: [hubArt('mafia-night.webp'), hubArt('mafia-lobby.webp')],
   },
   {
-    id: 'rr',
-    name: '러시안 룰렛',
-    blurb: '6모둠 · 모둠 1기기 · TV 보드',
-    href: './rr/',
-    theme: 'roulette',
-    images: [hubArt('rr-room.webp'), hubArt('rr-board.webp')]
+    id: 'gostop',
+    name: '고스톱',
+    blurb: '2~4명 · 일반 · 판깔기 · AI 연습',
+    href: './gostop/',
+    theme: 'gostop',
+    images: [hubArt('gostop-crane.webp'), hubArt('gostop-moon.webp')],
+  },
+  {
+    id: 'aquarium',
+    name: '물빛정원',
+    blurb: '나만의 어항 · 물장난과 먹이 주기',
+    href: './aquarium/',
+    theme: 'aquarium',
+    images: [hubArt('aquarium.webp')],
   },
   {
     id: 'gems',
@@ -33,7 +43,7 @@ export const games = [
     blurb: '2~4명 · 보부상 장사 · AI 대전',
     href: './gems/',
     theme: 'gems',
-    images: [hubArt('jg-street.webp'), hubArt('jg-cards.webp')]
+    images: [hubArt('jg-street.webp'), hubArt('jg-cards.webp')],
   },
   {
     id: 'dhs',
@@ -41,41 +51,28 @@ export const games = [
     blurb: '2~4명 · 장날·측근 줄대기 · AI 대전',
     href: './gems/dhs/',
     theme: 'gems',
-    images: [hubArt('dhs-hanyang.webp'), hubArt('dhs-court.webp')]
+    images: [hubArt('dhs-hanyang.webp'), hubArt('dhs-court.webp')],
   },
   {
     id: 'chess',
     name: '체스',
     blurb: '2명 · 큰 태블릿 마주 앉기 · 가로 화면',
     href: './chess/',
-    theme: 'chess'
+    theme: 'chess',
   },
-  {
-    id: 'gostop',
-    name: '고스톱',
-    blurb: '2~4명 · 일반 · 판깔기 · AI 연습',
-    href: './gostop/',
-    theme: 'gostop'
-  },
-  {
-    id: 'classic',
-    name: '우노 · 침묵의 1to100',
-    blurb: '2~6명 · 같은 테이블',
-    href: '#classic',
-    theme: 'classic'
-  }
 ];
 
 export const comingSoon = {
   id: 'soon',
   name: '준비 중',
   blurb: '오목 · 알까기',
-  soon: true
+  soon: true,
 };
 
 /** 일반 게임(배열 순서) → 준비 중 → pinBottom. */
 export function hubRows(list = games, soon = comingSoon) {
-  const regular = list.filter((game) => !game.pinBottom);
-  const pinned = list.filter((game) => game.pinBottom);
+  const visible = list.filter((game) => !hiddenGames.has(game.id));
+  const regular = visible.filter((game) => !game.pinBottom);
+  const pinned = visible.filter((game) => game.pinBottom);
   return [...regular, soon, ...pinned];
 }

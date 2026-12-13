@@ -4,5 +4,6 @@ import react from '@vitejs/plugin-react';
 // GitHub Pages 프로젝트 사이트: https://dmlwjd85.github.io/bgw/ → base는 /bgw/
 export default defineConfig(({ command }) => ({
   plugins: [react()],
-  base: command === 'build' ? '/bgw/' : '/'
+  build: { rollupOptions: { input: ['index.html', 'aquarium/index.html'] } },
+  base: command === 'build' ? '/bgw/' : '/',
 }));
