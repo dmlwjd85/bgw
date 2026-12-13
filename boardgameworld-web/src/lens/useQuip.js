@@ -10,17 +10,20 @@ const pickSeek = createPicker(Math.random, seekPools);
 let ids = 0;
 /**
  * 정답을 하나 찾을 때마다 멘트를 만든다. 혼자·함께·대결·온라인 모두 g.found가 바뀌는 순간을 보고 판단한다.
- * quip: 지금 화면에 띄울 멘트(없으면 null), finale: 장면을 모두 찾았을 때의 마지막 멘트(결과 창에 남는다)
+ * quip: 지금 화면에 띄울 멘트(없으면 null), finale: 장면을 모두 찾았을 때의 마지막 멘트(결과 창에 남는다),
+ * cue: 목소리로 읽어 줄 멘트의 번호표({key, id}, 없으면 null)
  */
 export function useQuip(g) {
   const [quip, setQuip] = useState(null);
-  const [finale, setFinale] = useState('');
+  const [finale, setFinale] = useState(''),
+    [cue, setCue] = useState(null);
   const seen = useRef(null);
   useEffect(() => {
     if (!g) {
       seen.current = null;
       setQuip(null);
       setFinale('');
+      setCue(null);
       return;
     }
     const prev = seen.current;
@@ -28,6 +31,7 @@ export function useQuip(g) {
       seen.current = { seed: g.seed, found: [...g.found], at: null };
       setQuip(null);
       setFinale('');
+      setCue(null);
       return;
     }
     const fresh = [];
@@ -42,6 +46,9 @@ export function useQuip(g) {
     const seek = kindOf(g.stage) === 'seek';
     const text = (seek ? pickSeek : pickSpot)(kind);
     seen.current = { seed: g.seed, found: [...g.found], at: now };
+    // 목소리 신호: 같은 멘트가 연달아 나와도 새 신호로 보이도록 번호를 붙인다.
+    const voiceId = seek ? seekLineId(kind, text) : '';
+    setCue(voiceId ? { key: ++ids, id: voiceId } : null);
     if (kind === 'last') {
       setFinale(text);
       setQuip(null);
@@ -51,7 +58,7 @@ export function useQuip(g) {
         kind,
         text,
         label: seek ? '' : layout(g)[index]?.label || '',
-        voiceId: seek ? seekLineId(kind, text) : '',
+        voiceId,
         player: g.found[index],
       });
     }
@@ -61,5 +68,5 @@ export function useQuip(g) {
     const timer = setTimeout(() => setQuip(null), SHOW_MS);
     return () => clearTimeout(timer);
   }, [quip]);
-  return { quip, finale };
+  return { quip, finale, cue };
 }
