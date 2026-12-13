@@ -105,3 +105,28 @@ describe('같은 방에서 한 판 더', () => {
     expect(host.seats().map((s) => s.uid)).toEqual(['host', 'bot']);
   });
 });
+
+describe('앱과 초대 웹의 방 구분', () => {
+  it('새 방에 종류를 저장하고 같은 게임에서만 방 번호를 받는다', async () => {
+    const store = new Store();
+    const host = await HostRoom.create(store.net('owner'), 'phones', '방장');
+    const path = `rooms/${host.code}/public`;
+    expect(store.read(path + '/variant')).toBe('geosang');
+    const guest = await GuestRoom.join(store.net('friend'), host.code, '친구');
+    store.write(path + '/variant', 'daehaengsu');
+    expect(guest.status()).toBe('closed');
+    await expect(GuestRoom.join(store.net('other'), host.code, '다른')).rejects.toThrow('방 번호');
+    expect(store.read(`rooms/${host.code}/joinRequests/other`)).toBeNull();
+    expect(await HostRoom.resume(store.net('owner'), host.code)).toBeNull();
+  });
+
+  it('표시가 없는 예전 대행수 판은 거상에서 복구하지 않는다', async () => {
+    const store = new Store();
+    store.write('rooms/12345/hostUid', 'owner');
+    store.write('rooms/12345/public', {
+      game: 'gems', status: 'play', mode: 'phones', seats: [], view: JSON.stringify({ variant: 'daehaengsu' }),
+    });
+    expect(await HostRoom.resume(store.net('owner'), '12345')).toBeNull();
+    await expect(GuestRoom.join(store.net('friend'), '12345', '친구')).rejects.toThrow('방 번호');
+  });
+});

@@ -1,6 +1,6 @@
 import { act, cleanGoal, createGame, MAX_PLAYERS, MIN_PLAYERS, type Seat } from '../game/engine';
 import { card } from '../game/cards';
-import type { Action, ActionResult, BotLevel, GameState } from '../game/types';
+import type { Action, ActionResult, BotLevel, GameState, Variant } from '../game/types';
 import type { Net } from './net';
 import { newSeed, pickFirst, Referee, TURN_LIMIT_MS, type Table } from './table';
 import { VARIANT } from '../variant';
@@ -28,6 +28,7 @@ export interface RoomSeat {
 
 export interface RoomPublic {
   game: 'gems';
+  variant?: Variant;
   status: RoomStatus;
   mode: RoomMode;
   seats: RoomSeat[];
@@ -84,7 +85,8 @@ function rematchOf(pub: RoomPublic | null, myUid: string): Rematch | null {
 }
 
 const BOT_NAMES = ['토리', '모모', '루루', '바바'];
-const hostKey = () => (VARIANT === 'daehaengsu' ? 'dhs-host' : 'gems-host');
+const hostKey = VARIANT === 'daehaengsu' ? 'dhs-host' : 'gems-host';
+export const guestKey = VARIANT === 'daehaengsu' ? 'dhs-guest' : 'gems-guest';
 export const NAME_MAX = 3;
 
 const roomPath = (code: string) => `rooms/${code}`;
@@ -117,14 +119,23 @@ function parse<T>(raw: unknown): T | null {
   }
 }
 
+// 예전 방은 종류 표시가 없어서 진행 중인 판의 상태로 구분한다.
+// 예전 대기실은 방장이 복귀할 때 저장된 게임별 방 번호로 구분한다.
+function acceptsRoom(pub: RoomPublic | null, view: GameState | null): pub is RoomPublic {
+  if (!pub || pub.game !== 'gems' || pub.status === 'closed') return false;
+  if (pub.variant && pub.variant !== VARIANT) return false;
+  if (pub.status === 'lobby') return pub.variant === VARIANT;
+  return pub.status === 'play' && !!view && (view.variant ?? 'geosang') === VARIANT;
+}
+
 function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, ' ').slice(0, NAME_MAX) || '손님';
 }
 
-function saveHost(code: string | null) {
+export function saveHost(code: string | null) {
   try {
-    if (code) localStorage.setItem(hostKey(), code);
-    else localStorage.removeItem(hostKey());
+    if (code) localStorage.setItem(hostKey, code);
+    else localStorage.removeItem(hostKey);
   } catch {
     /* 사생활 보호 모드 */
   }
@@ -132,7 +143,7 @@ function saveHost(code: string | null) {
 
 export function savedHostCode(): string | null {
   try {
-    return localStorage.getItem(hostKey());
+    return localStorage.getItem(hostKey);
   } catch {
     return null;
   }
@@ -180,7 +191,7 @@ export class HostRoom implements Room {
     if (!code) throw new Error('방 번호를 못 정했어요. 다시 해 주세요.');
     await net.set(`${roomPath(code)}/config`, { game: 'gems', at: Date.now() });
     const seats: RoomSeat[] = mode === 'phones' ? [{ uid: net.uid, name: cleanName(hostName), bot: false }] : [];
-    const pub: RoomPublic = { game: 'gems', status: 'lobby', mode, seats, view: null, at: Date.now(), goal: cleanGoal(goal, VARIANT) };
+    const pub: RoomPublic = { game: 'gems', variant: VARIANT, status: 'lobby', mode, seats, view: null, at: Date.now(), goal: cleanGoal(goal, VARIANT) };
     const room = new HostRoom(net, code, mode, pub, null);
     await room.publish();
     saveHost(code);
@@ -192,10 +203,14 @@ export class HostRoom implements Room {
     const owner = await net.get(`${roomPath(code)}/hostUid`).catch(() => null);
     if (owner !== net.uid) return null;
     const pub = (await net.get(`${roomPath(code)}/public`).catch(() => null)) as RoomPublic | null;
-    if (!pub || pub.game !== 'gems' || pub.status === 'closed') return null;
+    const legacyLobby = pub?.game === 'gems' && pub.status === 'lobby' && !pub.variant && savedHostCode() === code;
+    if (legacyLobby) pub.variant = VARIANT;
+    if (!acceptsRoom(pub, parse<GameState>(pub?.view))) return null;
     const state = parse<GameState>(await net.get(`${roomPath(code)}/secret`).catch(() => null));
-    const fixed: RoomPublic = { ...pub, seats: Array.isArray(pub.seats) ? pub.seats : [] };
+    if (pub.status === 'play' && (!state || (state.variant ?? 'geosang') !== VARIANT)) return null;
+    const fixed: RoomPublic = { ...pub, variant: VARIANT, seats: Array.isArray(pub.seats) ? pub.seats : [] };
     const room = new HostRoom(net, code, pub.mode, fixed, pub.status === 'play' ? state : null);
+    if (legacyLobby) await room.publish();
     // 이미 처리한 행동은 다시 하지 않는다
     const acts = (await net.get(`${roomPath(code)}/actions`).catch(() => null)) as Record<string, { n: number }> | null;
     for (const [uid, a] of Object.entries(acts ?? {})) room.seen.set(uid, Number(a?.n) || 0);
@@ -449,14 +464,14 @@ export class GuestRoom implements Room {
 
   static async join(net: Net, code: string, name: string): Promise<GuestRoom> {
     const pub = (await net.get(`${roomPath(code)}/public`).catch(() => null)) as RoomPublic | null;
-    if (!pub || pub.game !== 'gems' || pub.status === 'closed') throw new Error('그 번호의 방이 없어요.');
+    if (!acceptsRoom(pub, parse<GameState>(pub?.view))) throw new Error('이 게임에 해당하는 방이 없어요. 방 번호나 초대 링크를 확인해 주세요.');
     const seats = Array.isArray(pub.seats) ? pub.seats : [];
     const already = seats.some((s) => s.uid === net.uid);
     if (pub.status === 'play' && !already) throw new Error('이미 시작한 방이에요.');
     if (!already && seats.filter((s) => !s.bot).length >= MAX_PLAYERS) throw new Error('자리가 꽉 찼어요.');
     await net.set(`${roomPath(code)}/joinRequests/${net.uid}`, { name: cleanName(name), at: Date.now() });
     try {
-      localStorage.setItem('gems-guest', code);
+      localStorage.setItem(guestKey, code);
     } catch {
       /* 무시 */
     }
@@ -541,7 +556,7 @@ export class GuestRoom implements Room {
     // 대기실이나 판이 끝난 뒤 나가면 자리를 비운다 (다음 판에 빠진다)
     if (this.status() === 'lobby' || this.view?.phase === 'over') void this.net.remove(`${roomPath(this.code)}/joinRequests/${this.net.uid}`).catch(() => {});
     try {
-      localStorage.removeItem('gems-guest');
+      localStorage.removeItem(guestKey);
     } catch {
       /* 무시 */
     }
@@ -551,13 +566,15 @@ export class GuestRoom implements Room {
 
   private onPublic(raw: unknown) {
     const pub = raw as RoomPublic | null;
-    if (!pub) {
-      this.pub = this.pub ? { ...this.pub, status: 'closed' } : null;
+    const view = parse<GameState>(pub?.view);
+    if (!acceptsRoom(pub, view)) {
+      this.view = null;
+      this.pub = this.pub ? { ...this.pub, status: 'closed', view: null } : null;
       this.watchers.forEach((fn) => fn());
       return;
     }
     this.pub = { ...pub, seats: Array.isArray(pub.seats) ? pub.seats : [] };
-    this.view = pub.view ? parse<GameState>(pub.view) : null;
+    this.view = view;
     if (this.view) {
       const s = this.state();
       this.stateListeners.forEach((fn) => fn(s));

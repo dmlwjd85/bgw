@@ -1,3 +1,5 @@
+import { isDhsApp } from './variant';
+
 /**
  * 세계관 옷. 규칙 엔진은 색 번호(0~4, 5=황금)만 알고, 이름·색·글은 전부 여기서 붙는다.
  * 세계관을 고르면 이 파일(과 그림)만 바꾼다.
@@ -17,8 +19,8 @@ export interface Theme {
 }
 
 export const THEME: Theme = {
-  title: '조선의 거상',
-  tagline: '물건을 사고팔아 최고의 상인이 돼요',
+  title: isDhsApp() ? '조선 대행수' : '조선의 거상',
+  tagline: isDhsApp() ? '한양에서 장사하고 가게를 키워요' : '물건을 사고팔아 최고의 상인이 돼요',
   token: '물산',
   gold: '엽전',
   // 오방색: 청·적·황·백·흑
@@ -32,20 +34,10 @@ export const THEME: Theme = {
   goldHex: '#8a6a3f',
   cardWord: '가게',
   tierNames: ['장터', '객주', '육의전'],
-  nobleWord: '귀인',
-  reserveWord: '찜하기',
+  nobleWord: isDhsApp() ? '측근' : '귀인',
+  reserveWord: isDhsApp() ? '계약' : '찜하기',
   buyWord: '들이기',
 };
-
-/** 조선 대행수: 같은 그림·물산, 다른 이름과 말 */
-export function useDaehaengsu() {
-  Object.assign(THEME, {
-    title: '조선 대행수',
-    tagline: '한양에서 장사하고 가게를 키워요',
-    nobleWord: '측근',
-    reserveWord: '계약',
-  });
-}
 
 export function gemName(g: number): string {
   return g === 5 ? THEME.gold : THEME.colors[g].name;

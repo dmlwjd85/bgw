@@ -6,7 +6,7 @@ import { installStaleGuard } from './stale';
 import './style.css';
 
 /** 첫 화면 띄우기 (거상·대행수 공용) */
-export function start(hero = 'hero.webp') {
+export function start(hero: string) {
   installStaleGuard();
   const rootStyle = document.documentElement.style;
   THEME.colors.forEach((c, i) => {
@@ -16,7 +16,7 @@ export function start(hero = 'hero.webp') {
   rootStyle.setProperty('--g5', THEME.goldHex);
   rootStyle.setProperty('--g5-ink', '#fff3d6');
   document.title = THEME.title;
-  rootStyle.setProperty('--hero', `url('${import.meta.env.BASE_URL}art/${hero}')`);
+  rootStyle.setProperty('--hero', `url('${hero}')`);
 
   const root = document.querySelector<HTMLElement>('#app');
   if (root) boot(root);

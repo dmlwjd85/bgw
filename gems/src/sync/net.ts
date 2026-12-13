@@ -19,7 +19,6 @@ export function wantsLocal(): boolean {
 
 // ---------- 같은 브라우저 탭끼리 (시험용) ----------
 const STORE = 'gems-localnet';
-const CHANNEL = 'gems-localnet';
 
 function parts(path: string): string[] {
   return path.split('/').filter(Boolean);
@@ -48,7 +47,6 @@ function writeAt(root: Record<string, unknown>, path: string, value: unknown) {
 
 export class LocalNet implements Net {
   readonly uid: string;
-  private channel = new BroadcastChannel(CHANNEL);
   private listeners = new Set<() => void>();
 
   constructor() {
@@ -63,7 +61,10 @@ export class LocalNet implements Net {
       id = `u${Math.random().toString(36).slice(2, 10)}`;
     }
     this.uid = id;
-    this.channel.onmessage = () => this.notify();
+    // 다른 탭의 쓰기가 이 탭에도 반영된 뒤에만 방 정보를 다시 읽는다.
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORE) this.notify();
+    });
   }
 
   private load(): Record<string, unknown> {
@@ -82,7 +83,6 @@ export class LocalNet implements Net {
     const root = this.load();
     writeAt(root, path, value);
     localStorage.setItem(STORE, JSON.stringify(root));
-    this.channel.postMessage(path);
     queueMicrotask(() => this.notify());
   }
 

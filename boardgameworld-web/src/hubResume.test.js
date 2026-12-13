@@ -45,7 +45,7 @@ test('숨긴 게임 기록은 이어하기에서 제외하고 원본은 유지�
   const s = store();
   const raw = classic(NOW - 1000);
   s.setItem(RESUME_STORAGE_KEY, raw);
-  for (const game of ['rr', 'uno', 'themind', 'classic']) {
+  for (const game of ['rr', 'uno', 'themind', 'classic', 'gems', 'geosang']) {
     saveTicket(s, makeTicket({ game, label: game, room: '1234', seat: 0, url: './' + game + '/', now: NOW }));
   }
   const saved = s.getItem(TICKETS_KEY);

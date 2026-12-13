@@ -1,23 +1,26 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
-// GitHub Pages: https://dmlwjd85.github.io/bgw/gems/
-export default defineConfig({
-  base: '/bgw/gems/',
-  server: { port: 5175 },
-  preview: { port: 4175 },
-  // 두 판: 조선의 거상(/gems/) · 조선 대행수(/gems/dhs/)
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(__dirname, 'index.html'),
-        dhs: resolve(__dirname, 'dhs/index.html'),
+// 두 빌드가 /bgw/gems/ 아래의 공용 그림과 소리를 함께 쓴다.
+// 앱에는 대행수만 넣고, 웹 초대용 파일은 Pages 배포 직전에만 합친다.
+export default defineConfig(({ mode }) => {
+  const invite = mode === 'invite';
+  return {
+    base: '/bgw/gems/',
+    server: { port: 5175 },
+    preview: { port: 4175 },
+    build: {
+      copyPublicDir: !invite,
+      outDir: invite ? 'dist-invite' : 'dist',
+      assetsDir: invite ? 'invite-assets' : 'assets',
+      rollupOptions: {
+        input: resolve(__dirname, invite ? 'index.html' : 'dhs/index.html'),
       },
     },
-  },
-  test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts'],
-    testTimeout: 60000,
-  },
+    test: {
+      environment: 'node',
+      include: ['src/**/*.test.ts'],
+      testTimeout: 60000,
+    },
+  };
 });

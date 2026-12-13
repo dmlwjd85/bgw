@@ -5,7 +5,7 @@ export function hubArt(file) {
   return `${siteBase}hub/${file}`;
 }
 
-export const hiddenGames = new Set(['rr', 'classic', 'uno', 'themind']);
+export const hiddenGames = new Set(['rr', 'classic', 'uno', 'themind', 'gems', 'geosang']);
 
 /**
  * 허브 목록. 게임을 더할 때는 이 배열에 객체 하나만 추가하면 됩니다.
@@ -48,15 +48,6 @@ export const games = [
     href: './aquarium/',
     theme: 'aquarium',
     images: [hubArt('aquarium.webp')],
-  },
-  {
-    id: 'gems',
-    name: '조선의 거상',
-    blurb: '물건을 사고팔아 부자가 돼요',
-    play: ['solo', 'pair', 'group'],
-    href: './gems/',
-    theme: 'gems',
-    images: [hubArt('jg-street.webp'), hubArt('jg-cards.webp')],
   },
   {
     id: 'dhs',

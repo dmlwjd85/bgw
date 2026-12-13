@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:invite": "vite build --mode invite",
     "preview": "vite preview",
     "test": "vitest run"
   },

@@ -87,9 +87,11 @@ jobs:
         run: |
           mkdir -p boardgameworld-web/dist/gems
           cp -a gems/dist/. boardgameworld-web/dist/gems/
-          test -f boardgameworld-web/dist/gems/index.html
+          test ! -e boardgameworld-web/dist/gems/index.html
           test -f boardgameworld-web/dist/gems/dhs/index.html
-          test -f boardgameworld-web/dist/gems/art/hero.webp
+          test ! -e boardgameworld-web/dist/gems/invite-assets
+          test -f boardgameworld-web/dist/gems/art/hero-dhs.webp
+          if grep -rFq --include='*.js' '조선의 거상' boardgameworld-web/dist/gems; then exit 1; fi
           test -f boardgameworld-web/dist/gems/art/card-t3-c4.webp
           test -f boardgameworld-web/dist/gems/art/noble-9.webp
           test -f boardgameworld-web/dist/gems/sfx/take.mp3
@@ -113,9 +115,19 @@ jobs:
           printf '{"version":"%s","builtAt":"%s"}\n' "$VITE_APP_VERSION" "$VITE_APP_BUILT_AT" > boardgameworld-web/dist/version.json
           cat boardgameworld-web/dist/version.json
 
+      # 앱 빌드에는 대행수만 남긴다. 기존 초대 주소는 웹 배포 폴더에만 합친다.
+      - name: Add browser invitations to the website only
+        run: |
+          npm --prefix gems run build:invite
+          cp -a boardgameworld-web/dist pages
+          cp -a gems/dist-invite/. pages/gems/
+          test -f pages/gems/index.html
+          test -f pages/gems/invite-assets/hero-*.webp
+          test -f pages/gems/dhs/index.html
+
       - name: Deploy
         uses: JamesIves/github-pages-deploy-action@v4
         with:
-          folder: boardgameworld-web/dist
+          folder: pages
           branch: gh-pages
           clean: true

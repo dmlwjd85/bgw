@@ -6,7 +6,7 @@ import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
 import type { Move, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
 import { getNet } from '../sync/net';
-import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, savedHostCode, type Room, type RoomMode } from '../sync/room';
+import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, guestKey, saveHost, savedHostCode, type Room, type RoomMode } from '../sync/room';
 import { setTurnHold, SoloTable, type Table } from '../sync/table';
 import { THEME } from '../theme';
 import { card } from '../game/cards';
@@ -240,9 +240,10 @@ export function boot(root: HTMLElement) {
     return `<div class="lobby"><div class="lobby-card room${r.mode === 'tv' ? ' tv' : ''}">
       <h1>${THEME.title}</h1>
       <div class="code-box">
-        <div><small>방 번호</small><strong>${code}</strong><small>보드게임월드 → ${THEME.title} → 번호로 참가</small></div>
+        <div><small>방 번호</small><strong>${code}</strong><small>QR 코드를 찍거나 초대 링크를 열어요</small></div>
         ${qr.src ? `<img src="${qr.src}" alt="참가 QR" />` : '<span class="qr-wait"></span>'}
       </div>
+      ${r.isHost ? '<button class="btn" data-act="copy-invite">초대 링크 복사</button>' : ''}
       ${seatList(r)}
       <p class="tag">${MIN_PLAYERS}~${MAX_PLAYERS}명 · 빈자리는 AI로 채울 수 있어요</p>
       ${goalRow}
@@ -534,7 +535,13 @@ export function boot(root: HTMLElement) {
     if (!isGemsCode(code)) return toast('방 번호는 숫자 다섯 자리예요.');
     const name = myName();
     const r = await withNet('방에 들어가는 중…', async () => GuestRoom.join(await getNet(), code, name));
-    if (r) attach(r);
+    if (r) {
+      const url = new URL(location.href);
+      url.searchParams.delete('join');
+      history.replaceState(null, '', url);
+      joinCode = '';
+      attach(r);
+    }
   }
 
   function startSolo(tutorial = false) {
@@ -626,6 +633,13 @@ export function boot(root: HTMLElement) {
     );
     if (!el) return;
     const d = el.dataset;
+    if (d.act === 'copy-invite' && room?.isHost) {
+      const link = joinUrl(room.code);
+      const manualCopy = () => window.prompt('링크를 길게 눌러 복사해 주세요.', link);
+      if (!navigator.clipboard?.writeText) return manualCopy();
+      void navigator.clipboard.writeText(link).then(() => toast('초대 링크를 복사했어요.'), manualCopy);
+      return;
+    }
     if (d.act === 'vol' || d.act === 'vol-close') {
       volOpen = d.act === 'vol';
       return render();
@@ -909,10 +923,11 @@ export function boot(root: HTMLElement) {
 
   // 방장 기기 새로고침 → 판 되살리기, 참가자 → 자리로 돌아가기
   async function resume() {
+    if (joinCode) return; // 초대 링크를 열면 예전 방으로 자동 이동하지 않는다.
     const hostCode = savedHostCode();
     let guestCode = '';
     try {
-      guestCode = localStorage.getItem('gems-guest') ?? '';
+      guestCode = localStorage.getItem(guestKey) ?? '';
     } catch {
       /* 무시 */
     }
@@ -922,17 +937,13 @@ export function boot(root: HTMLElement) {
       if (hostCode) {
         const r = await HostRoom.resume(net, hostCode);
         if (r) return attach(r);
-        try {
-          localStorage.removeItem('gems-host');
-        } catch {
-          /* 무시 */
-        }
+        saveHost(null);
       }
-      if (guestCode && !joinCode) {
+      if (guestCode) {
         const r = await GuestRoom.join(net, guestCode, load(NAME_KEY, '손님')).catch(() => null);
         if (r) return attach(r);
         try {
-          localStorage.removeItem('gems-guest');
+          localStorage.removeItem(guestKey);
         } catch {
           /* 무시 */
         }
