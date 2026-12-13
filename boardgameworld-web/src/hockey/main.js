@@ -23,6 +23,60 @@ let context,
   clock = 0;
 let pendingTarget = 7;
 const match = new Rink(effect);
+const assets = import.meta.glob('./*.webp', { eager: true, import: 'default' });
+const difficulty = Array.from($('levels').children);
+const themes = Array.from($('themes').children);
+function save(name, value) {
+  try {
+    localStorage.setItem('hockey-' + name, value);
+  } catch {}
+}
+function read(name) {
+  try {
+    return localStorage.getItem('hockey-' + name);
+  } catch {
+    return null;
+  }
+}
+function choose(level) {
+  match.level = level;
+  match.nextRead = 0;
+  difficulty.forEach((b, i) => b.setAttribute('aria-pressed', String(i === level)));
+  $('advice').textContent = [
+    '천천히 반응해요. 가볍게 한 판!',
+    '빈틈을 노려 빠르게 반격해요.',
+    '벽에 튕길 각도를 읽고 골대 구석을 노려요.',
+  ][level];
+  save('level', level);
+}
+function skin(button) {
+  const id = button.dataset.id;
+  table.dataset.theme = id;
+  table.style.setProperty(
+    '--surface',
+    'url(' + assets[id === 'classic' ? './table.webp' : './' + id + '.webp'] + ')'
+  );
+  table.style.setProperty('--pieces', button.style.getPropertyValue('--preview'));
+  for (const b of themes) b.setAttribute('aria-pressed', String(b === button));
+  save('skin', id);
+}
+for (const b of themes) {
+  const id = b.dataset.id;
+  b.style.setProperty(
+    '--preview',
+    'url(' + assets[id === 'classic' ? './kit.webp' : './' + id + '-kit.webp'] + ')'
+  );
+  b.onclick = () => skin(b);
+}
+difficulty.forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      choose(i);
+      hud();
+    })
+);
+choose(['0', '1', '2'].includes(read('level')) ? Number(read('level')) : 1);
+skin(themes.find((b) => b.dataset.id === read('skin')) || themes[0]);
 async function light() {
   try {
     if (!wakeLock && !document.hidden && navigator.wakeLock) {
@@ -89,6 +143,7 @@ function effect(kind, i, force) {
 function hud() {
   const s = match.state;
   table.dataset.phase = s;
+  table.dataset.solo = String(solo);
   table.dataset.score = match.score.join('-');
   $('again').hidden = s !== 'won';
   for (const [i, e] of sides.entries()) {
@@ -104,7 +159,7 @@ function hud() {
       h.innerHTML = 'AIR <em>HOCKEY</em>';
       p.textContent = match.ready[i]
         ? solo && !i
-          ? 'AI 준비 완료'
+          ? 'AI ' + difficulty[match.level].textContent + ' 준비 완료'
           : '준비 완료 · 상대를 기다려요'
         : mine + ' 말렛을 잡아 주세요';
     } else if (s === 'count') {
@@ -147,6 +202,9 @@ function position(el, x, y, angle = 0) {
     angle +
     'rad)';
 }
+function placeBat(i, b) {
+  position(bats[i], b.x, b.y, !solo && i === 0 ? Math.PI : 0);
+}
 function draw() {
   const p = match.puck;
   const speed = Math.hypot(p.vx, p.vy);
@@ -161,7 +219,7 @@ function draw() {
   }
   $('puck').hidden = match.state === 'won';
   position($('puck'), p.x, p.y, p.angle);
-  for (const [i, b] of match.bats.entries()) position(bats[i], b.x, b.y);
+  for (const [i, b] of match.bats.entries()) placeBat(i, b);
 }
 function resize() {
   box = layout();
@@ -246,7 +304,7 @@ table.addEventListener('pointerdown', (e) => {
   unlock();
   samples[i] = { x, y, time: e.timeStamp };
   match.drag(i, x, y, 1 / 60);
-  position(bats[i], match.bats[i].x, match.bats[i].y);
+  placeBat(i, match.bats[i]);
   if (match.state === 'live') position($('puck'), match.puck.x, match.puck.y, match.puck.angle);
   arm(i);
   if (match.state === 'count') void light();
@@ -276,7 +334,7 @@ function track(e) {
   }
   if (moved) {
     const b = match.bats[i];
-    position(bats[i], b.x, b.y);
+    placeBat(i, b);
     if (p.x !== px || p.y !== py) position($('puck'), p.x, p.y, p.angle);
   }
 }

@@ -25,7 +25,7 @@ body {
   width: min(100vw, 56.28dvh);
   aspect-ratio: 941/1672;
   transform: translate(-50%, -50%);
-  background: center/100% 100% url(./table.webp);
+  background: center/100% 100% var(--surface);
   isolation: isolate;
   container-type: inline-size;
   overflow: hidden;
@@ -112,7 +112,7 @@ section p {
   left: 0;
   aspect-ratio: 1;
   width: 18.49%;
-  background: center top/100% 300% url(./kit.webp);
+  background: center top/100% 300% var(--pieces);
   border-radius: 50%;
   will-change: transform;
   pointer-events: none;
@@ -200,7 +200,7 @@ svg {
 }
 article {
   width: 87%;
-  padding: 5cqw;
+  padding: 4cqw;
   background: #061529f5;
   border: 1px solid #5d93a7;
   border-radius: 5cqw;
@@ -214,13 +214,14 @@ h2 {
 article p {
   line-height: 1.6;
   color: #cee9ff;
-  margin: 3cqw 0 5cqw;
+  margin: 1.6cqw 0;
+  font-size: 3.2cqw;
 }
 h3 {
   font-size: 3.4cqw;
   font-weight: 600;
   text-align: left;
-  margin: 5cqw 0 2cqw;
+  margin: 3.2cqw 0 1.4cqw;
   color: #9dcedf;
 }
 .wide {
@@ -229,7 +230,7 @@ h3 {
 }
 .wide button {
   flex: 1;
-  padding: 3cqw 0.5cqw;
+  padding: 2cqw 0.5cqw;
   font-weight: 700;
   border-radius: 2.5cqw;
 }
@@ -241,7 +242,7 @@ h3 {
 }
 small {
   display: block;
-  margin: 5cqw 0 1cqw;
+  margin: 3cqw 0 0;
   font-size: 3cqw;
   color: #9fbbd7;
 }
@@ -280,5 +281,50 @@ a {
   }
   article button {
     min-height: 28px;
+  }
+}
+
+#themes {
+  gap: 1.1cqw;
+}
+#themes button {
+  font-size: 3.1cqw;
+  padding: 1.5cqw 0;
+  min-width: 0;
+}
+#themes button:before {
+  content: '';
+  display: block;
+  width: 11.4cqw;
+  aspect-ratio: 1;
+  margin: 0 auto 1cqw;
+  border-radius: 50%;
+  background: center bottom/100% 300% var(--preview);
+  box-shadow: 0 2px 4px #00102099;
+}
+#rink[data-solo='true'] .blue section {
+  transform: rotate(180deg);
+}
+#rink:not([data-theme='classic']) .board {
+  height: 4.3%;
+  font-size: 4.3cqw;
+}
+#rink[data-phase='ready'] #menu:after {
+  content: '테마 · AI 대결';
+  position: absolute;
+  left: 109%;
+  white-space: nowrap;
+  background: #061529e8;
+  padding: 1.5cqw 2cqw;
+  font-size: 3.05cqw;
+  border-radius: 4cqw;
+}
+@container (width < 348px) {
+  article button {
+    min-height: 10cqw;
+  }
+  article a {
+    min-height: 6cqw;
+    margin: 0;
   }
 }

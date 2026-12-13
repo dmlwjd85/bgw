@@ -10,6 +10,19 @@ export const W = 941,
   step = 1 / 300;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const limit = 2540;
+const corner = rail + 112;
+const inset = rail + disk;
+const levels = [
+  { speed: 720, reaction: 0.187, aim: 79, lead: 0.14, reach: 470 },
+  { speed: 945, reaction: 0.142, aim: 60, lead: 0.2, reach: 635 },
+  { speed: 2320, reaction: 0.023, aim: 5, lead: 1, reach: mid - mallet },
+];
+// Fold the shot onto the playable width after any number of side rebounds.
+function bank(x) {
+  const span = W - 2 * inset;
+  const u = (((x - inset) % (2 * span)) + 2 * span) % (2 * span);
+  return inset + Math.min(u, 2 * span - u);
+}
 const maxStrikeSpeed = 5100;
 const paddle = (i) => ({ x: W / 2, y: i ? H - 260 : 260, tx: W / 2, ty: i ? H - 260 : 260, vx: 0, vy: 0 });
 
@@ -17,6 +30,7 @@ export class Rink {
   constructor(event = () => {}, target = 7) {
     this.event = event;
     this.target = target;
+    this.level = 1;
     this.restart();
   }
   restart() {
@@ -33,6 +47,9 @@ export class Rink {
     this.stuck = 0;
     this.quiet = 0;
     this.last = -1;
+    this.nextRead = 0;
+    this.cornerTime = 0;
+    this.escape = null;
   }
   arm(i) {
     if (this.state !== 'ready') return;
@@ -46,6 +63,10 @@ export class Rink {
   aim(i, x, y) {
     const b = this.bats[i];
     b.tx = clamp(x, rail + mallet, W - rail - mallet);
+    if (this.escape?.player === i) {
+      const { side, bound } = this.escape;
+      b.tx = side > 0 ? Math.max(b.tx, bound) : Math.min(b.tx, bound);
+    }
     b.ty = clamp(y, i ? mid + mallet : rail + mallet, i ? H - rail - mallet : mid - mallet);
   }
   // Resolve the entire finger path on input. Limit the impulse, not how far
@@ -77,19 +98,40 @@ export class Rink {
     b.vx = b.vy = 0;
   }
   robot(t) {
-    const { x, y, vy, vx } = this.puck;
-    const b = this.bats[0];
     if (this.state !== 'live') return this.aim(0, W / 2, 230);
-    // Predict at most one short glide. Keep a reaction lag and imperfect aim.
-    const guard = H * 0.145;
-    const lead = vy < 0 ? clamp((y - guard) / -vy, 0, 0.23) : 0;
-    const intercept = x + vx * lead + Math.sin(t * 5.1) * 35;
-    const advance = y < mid && y > 150 && vy > -800;
-    const ty = advance ? y + 58 : guard;
-    const tx = y > mid && vy >= 0 ? W / 2 + (x - W / 2) * 0.35 : intercept;
-    const dist = Math.hypot(tx - b.x, ty - b.y) || 1;
-    const k = Math.min(1, (step * 1030) / dist);
-    this.aim(0, b.x + (tx - b.x) * k, b.y + (ty - b.y) * k);
+    const level = levels[this.level];
+    const b = this.bats[0];
+    if (t >= this.nextRead) {
+      this.nextRead = t + level.reaction;
+      const { x, y, vx, vy } = this.puck;
+      const guard = this.level === 2 ? 165 : 218;
+      const drift = level.aim * Math.sin(t * 5.1);
+      const incoming = vy < -95;
+      const time = incoming ? (y - guard - 98) / -vy : Infinity;
+      const attack = y < mid + 25 && y > b.y - 24 && (Math.abs(vy) < 480 || time < 0.14);
+      if (attack) {
+        const lead = Math.min(level.reaction, 0.06);
+        // Strike off-centre towards the less defended side of the far goal.
+        const shot = this.bats[1].x < W / 2 ? W / 2 + 131 : W / 2 - 131;
+        const offset = this.level === 2 ? clamp((x - shot) * 0.085 + vx * 0.015, -58, 58) : 0;
+        this.ax = bank(x + vx * lead) + offset + drift;
+        this.ay = Math.min(y + 67, level.reach);
+      } else if (incoming && y > guard) {
+        this.ax = bank(x + vx * Math.min(level.lead, Math.max(0, time))) + drift;
+        this.ay = guard;
+      } else if (y <= guard || y < b.y - 24) {
+        // Get behind a slow puck, even if it's resting near a corner.
+        this.ax = x + Math.sign(x - W / 2) * 42;
+        this.ay = rail + mallet;
+      } else {
+        this.ax = W / 2 + (x - W / 2) * 0.28;
+        this.ay = guard;
+      }
+    }
+    const dx = this.ax - b.x,
+      dy = this.ay - b.y;
+    const k = Math.min(1, (step * level.speed) / (Math.hypot(dx, dy) || 1));
+    this.aim(0, b.x + dx * k, b.y + dy * k);
   }
   point(i) {
     this.score[i]++;
@@ -177,6 +219,28 @@ export class Rink {
     this.contact(1, step);
     this.rails();
     if (this.state !== 'live') return;
+    const edgeX = Math.min(p.x, W - p.x),
+      edgeY = Math.min(p.y, H - p.y);
+    // Allow the disk to finish sliding past a held striker, even if new
+    // touches keep pushing it into the corner during the release.
+    if (this.escape && (edgeY > corner + 155 || edgeX > corner + 65)) this.escape = null;
+    this.cornerTime =
+      !this.escape && edgeX < corner + disk && edgeY < corner + disk ? this.cornerTime + step : 0;
+    if (this.cornerTime >= 0.18) {
+      const side = p.x < W / 2 ? 1 : -1,
+        player = p.y < mid ? 0 : 1;
+      const b = this.bats[player];
+      if (Math.min(b.y, H - b.y) < corner + 155) {
+        const bound = p.x + side * (mallet + disk + 2);
+        this.escape = { player, side, bound };
+        // Yield only the clearance needed to slide past the striker.
+        this.aim(player, b.tx, b.ty);
+        if ((b.x - bound) * side < 0) b.x = bound;
+      }
+      p.vx = 0;
+      p.vy = player ? -820 : 820;
+      this.cornerTime = 0;
+    }
     // Break long side-to-side loops and stationary pinches without stopping a rally.
     this.stuck = Math.abs(p.vy) < 64 ? this.stuck + step : 0;
     if (this.stuck > 2.4) {
@@ -214,6 +278,24 @@ export class Rink {
   rails() {
     const p = this.puck,
       min = rail + disk;
+    const dx = p.x - clamp(p.x, corner, W - corner);
+    const dy = p.y - clamp(p.y, corner, H - corner);
+    const radius = corner - min;
+    if (dx && dy && dx * dx + dy * dy > radius * radius) {
+      const d = Math.hypot(dx, dy),
+        nx = dx / d,
+        ny = dy / d;
+      p.x -= (d - radius) * nx;
+      p.y -= (d - radius) * ny;
+      const speed = p.vx * nx + p.vy * ny;
+      if (speed > 0) {
+        p.vx -= 1.963 * speed * nx;
+        p.vy -= 1.963 * speed * ny;
+        this.impact(speed);
+        p.spin *= -0.55;
+      }
+      return;
+    }
     if (p.x < min || p.x > W - min) {
       const sign = p.x < min ? 1 : -1;
       p.x = clamp(p.x, min, W - min);

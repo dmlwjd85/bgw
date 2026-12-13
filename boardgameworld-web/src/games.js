@@ -32,7 +32,7 @@ export const games = [
   {
     id: 'hockey',
     name: '에어하키',
-    blurb: '2명 · 세로 태블릿 대결 · AI 연습',
+    blurb: '1~2명 · 테마 5종 · AI 3단계',
     href: './hockey/',
     theme: 'hockey',
     images: [hubArt('hockey.webp')],

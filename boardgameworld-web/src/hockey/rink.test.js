@@ -114,3 +114,52 @@ test('빠른 드래그도 퍽을 옆벽 너머로 밀거나 정지된 판을 움
   g.drag(0, W, mid, 1 / 120);
   assert.deepEqual(g.bats, stopped);
 });
+test('네 귀퉁이에 눌러 둔 퍽은 반 초 안에 빠져나오고 점수는 그대로다', () => {
+  for (const x of [85, W - 85])
+    for (const y of [85, H - 85])
+      for (const held of [true, false]) {
+        const g = game(),
+          i = Number(y > mid);
+        Object.assign(g.puck, { x, y, vx: 0, vy: 0 });
+        g.drag(i, x, y, 1 / 60);
+        for (let n = 0; n < 150; n++) {
+          if (held && n % 4 === 0) g.drag(i, x, y, 1 / 75);
+          g.tick();
+        }
+        assert.ok(Math.hypot(g.puck.x - x, g.puck.y - y) > 108, JSON.stringify([g.puck, g.bats[i]]));
+        assert.deepEqual(g.score, [0, 0]);
+      }
+});
+test('둥근 모서리의 정면 충돌은 즉시 반사된다', () => {
+  const g = game();
+  Object.assign(g.puck, { x: 107, y: 107, vx: -1520, vy: -1520 });
+  g.tick();
+  assert.ok(g.puck.vx > 1400 && g.puck.vy > 1400);
+});
+test('연속 터치로 모서리를 비스듬히 막아도 탈출 통로가 유지된다', () => {
+  for (let x = 128; x <= 262; x += 5)
+    for (let y = 128; y <= 262; y += 5) {
+      const g = new Rink();
+      g.state = 'live';
+      Object.assign(g.puck, { x: 85, y: 85 });
+      let best = 0;
+      for (let i = 0; i < 300; i++) {
+        if (i % 3 === 0) g.drag(0, x, y, 1 / 100);
+        g.tick();
+        best = Math.max(best, g.puck.x, g.puck.y);
+      }
+      assert.ok(best >= 208, x + ',' + y);
+    }
+});
+test('끝판왕은 벽 반사를 예측하며 난이도별 속도 제한과 진영을 지킨다', () => {
+  for (const [i, speed] of [720, 945, 2320].entries()) {
+    const g = game();
+    g.level = i;
+    Object.assign(g.puck, { x: 790, y: 1000, vx: 1400, vy: -1050 });
+    const b = g.bats[0];
+    g.robot(0);
+    assert.ok(Math.hypot(b.tx - b.x, b.ty - b.y) <= speed * step + 1e-8);
+    assert.ok(b.ty <= mid - mallet);
+    assert.equal(b.tx < b.x, i === 2);
+  }
+});
