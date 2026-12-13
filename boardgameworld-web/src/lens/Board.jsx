@@ -1,20 +1,18 @@
-import React, { useRef, useState } from 'react';
-import { scenes, names } from './scenes.js';
+import React, { useRef, useState, useMemo } from 'react';
+import { scenes } from './scenes.js';
 import { layout, hit, score, count, duration } from './game.js';
 
-function ObjectArt({ id }) {
-  return (
-    <span
-      className="thing"
-      style={{ backgroundPosition: (id % 5) * 25 + '% ' + Math.floor(id / 5) * 25 + '%' }}
-      role="img"
-      aria-label={names[id]}
-    />
-  );
+// Reveal only the retouched areas for this round. The original is shared by both views.
+function differenceMask(spots) {
+  return spots
+    .map(
+      ({ x, y, rx, ry, solid }) =>
+        `radial-gradient(ellipse ${rx}% ${ry}% at ${x}% ${y}%, black ${solid}%, transparent 100%)`
+    )
+    .join(', ');
 }
-function Scene({ g, side, view, setView, onTry, flip, active }) {
+function Scene({ g, spots, mask, side, view, setView, onTry, flip, active }) {
   const touches = useRef(new Map());
-  const spots = layout(g.stage, g.seed);
   const scene = scenes[g.stage];
   const [miss, setMiss] = useState(null);
   const direction = flip ? -1 : 1;
@@ -64,29 +62,27 @@ function Scene({ g, side, view, setView, onTry, flip, active }) {
           onPointerCancel={(e) => touches.current.delete(e.pointerId)}
         >
           <img src={scene.image} alt={scene.title} draggable="false" />
-          {spots.map(([id, x, y], i) => {
-            const target = i < g.found.length,
-              claimed = target && g.found[i] >= 0;
-            const swap = target && i % 3 === 2;
-            const visible = g.kind === 'seek' || !target || side === i % 2 || swap;
-            const style = { left: x + '%', top: y + '%', width: 8.2 - g.stage * 0.21 + '%' };
-            const replacement = scene.theme === '우주' ? 15 + ((id - 15 + 3) % 10) : (id + 6) % 15;
+          {side === 1 && (
+            <img
+              className="retouch"
+              src={scene.edited}
+              alt=""
+              draggable="false"
+              style={{ maskImage: mask, WebkitMaskImage: mask }}
+            />
+          )}
+          {spots.map(({ label, x, y, hitX, hitY }, i) => {
+            const claimed = g.found[i] >= 0;
+            if (!claimed && !g.done && g.hint !== i) return null;
             return (
-              <React.Fragment key={i}>
-                {visible && (
-                  <div className="item" style={style}>
-                    <ObjectArt id={swap && side === 1 ? replacement : id} />
-                  </div>
-                )}
-                {(claimed || g.hint === i || (g.done && target)) && (
-                  <div
-                    style={{ ...style, width: '11%' }}
-                    className={'ring ' + (claimed ? 'p' + g.found[i] : g.done ? 'missed' : 'hint')}
-                  >
-                    {claimed && <b>{g.players.length === 1 ? '✓' : g.found[i] + 1}</b>}
-                  </div>
-                )}
-              </React.Fragment>
+              <div
+                key={i}
+                aria-label={label}
+                style={{ left: x + '%', top: y + '%', width: hitX * 2 + '%', height: hitY * 2 + '%' }}
+                className={'ring ' + (claimed ? 'p' + g.found[i] : g.done ? 'missed' : 'hint')}
+              >
+                {claimed && <b>{g.players.length === 1 ? '✓' : g.found[i] + 1}</b>}
+              </div>
             );
           })}
           {miss && (
@@ -106,11 +102,11 @@ function Scene({ g, side, view, setView, onTry, flip, active }) {
 }
 export function Panel({ g, player, flip, seconds, active, onTry, leave, pause }) {
   const [view, setView] = useState(null);
-  const targets = layout(g.stage, g.seed).slice(0, g.found.length);
+  const spots = useMemo(() => layout(g.stage, g.seed), [g.stage, g.seed]);
+  const mask = useMemo(() => differenceMask(spots), [spots]);
   const lives = g.lives[g.mode === 'duel' ? player : 0];
   const found = g.found.filter((i) => i !== -1).length;
-  const seek = g.kind === 'seek',
-    solo = g.mode === 'solo';
+  const solo = g.mode === 'solo';
   return (
     <section className={'panel p' + player + (flip ? ' flip' : '')} data-player={player}>
       <header className="stats">
@@ -133,25 +129,15 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause })
       <div className="track">
         <div style={{ width: (100 * seconds) / duration(g.stage) + '%' }} />
       </div>
-      <div className={'boards ' + (seek ? 'seek' : 'spot')}>
-        <div className={'pair ' + (seek ? 'single' : '')}>
-          {[0, ...(seek ? [] : [1])].map((side) => (
-            <Scene key={side} {...{ g, side, view, setView, onTry, flip, active }} />
+      <div className="boards">
+        <div className="pair">
+          {[0, 1].map((side) => (
+            <Scene key={side} {...{ g, spots, mask, side, view, setView, onTry, flip, active }} />
           ))}
         </div>
       </div>
       <footer className="clues">
-        {seek ? (
-          targets.map(([id], i) => (
-            <div className={'sample ' + (g.found[i] >= 0 ? 'checked' : '')} key={id}>
-              <ObjectArt id={id} />
-            </div>
-          ))
-        ) : (
-          <strong>
-            {view ? '밀어서 두 그림 함께 이동' : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}
-          </strong>
-        )}
+        <strong>{view ? '밀어서 두 그림 함께 이동' : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}</strong>
         {solo && (
           <button
             className="hintButton"

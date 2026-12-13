@@ -23,13 +23,13 @@ async function connect() {
   return { uid: user.uid, db: getDatabase(app) };
 }
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
-export async function room({ code, stage, kind, mode, receive, fail }) {
+export async function room({ code, stage, mode, receive, fail }) {
   const host = !code;
   const { db, uid } = await (login ??= connect().catch((e) => {
     login = null;
     throw e;
   }));
-  const path = (key) => ref(db, 'rooms/lens-' + code + '/' + key);
+  const path = (key) => ref(db, 'rooms/lens2-' + code + '/' + key);
   if (host) {
     for (let attempt = 0; attempt < 8; attempt++) {
       code = String(100000 + (random() % 900000));
@@ -39,7 +39,7 @@ export async function room({ code, stage, kind, mode, receive, fail }) {
     }
     if (!code) throw Error('방을 만들 수 없어요. 다시 시도해 주세요.');
   }
-  let data = { stage, kind, mode, players: [uid], game: null },
+  let data = { stage, mode, players: [uid], game: null },
     closed = false,
     offset = 0;
   const now = () => Date.now() + offset;
@@ -179,7 +179,7 @@ export async function room({ code, stage, kind, mode, receive, fail }) {
     close,
     begin(stage) {
       if (!host || data.players.length < 2) return;
-      publish({ ...data, stage, game: start(stage, kind, mode, data.players, now() + 3000, random()) });
+      publish({ ...data, stage, game: start(stage, mode, data.players, now() + 3000, random()) });
     },
     send(seed, action) {
       if (closed) return;

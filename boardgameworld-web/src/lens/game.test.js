@@ -1,31 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { count, duration, hit, layout, start, play, winner, score } from './game.js';
-import { scenes, names } from './scenes.js';
+import { scenes } from './scenes.js';
 import { existsSync } from 'node:fs';
 const game = (mode = 'solo') =>
-  start(0, 'spot', mode, mode === 'solo' ? [0] : mode === 'duel' ? [0, 1] : [0, 1, 2, 3], 1000, 24);
-test('두 모드 15장 모두 정답과 오답의 터치 영역이 겹치지 않는다', () => {
+  start(0, mode, mode === 'solo' ? [0] : mode === 'duel' ? [0, 1] : [0, 1, 2, 3], 1000, 24);
+test('15개 장면에 원본과 수정본이 있고, 모든 정답은 양쪽 같은 위치에서 판정한다', () => {
   assert.equal(scenes.length, 15);
-  for (let i = 0; i < scenes.length; i++) {
-    for (const prefix of ['', 't']) assert.ok(existsSync('public/lens/' + prefix + (i + 1) + '.webp'));
-    assert.equal(new Set(scenes[i].spots.map(([id]) => id)).size, 9);
-    for (const kind of ['spot', 'seek'])
-      for (let seed = 0; seed < 35; seed++) {
-        const g = start(i, kind, 'solo', [0], 0, seed);
-        const points = layout(i, seed);
-        assert.deepEqual(points, layout(i, seed));
-        for (const [k, [id, x, y]] of points.entries()) {
-          assert.ok(names[id] && x > 5 && x < 95 && y > 7 && y < 93);
-          for (const [other, u, v] of points)
-            if (id !== other) assert.ok(Math.hypot(x - u, (y - v) / scenes[i].ratio) > 12);
-          assert.equal(hit(g, x, y), k < count(i) ? k : -1);
+  for (const [stage, scene] of scenes.entries()) {
+    for (const src of [scene.image, scene.edited, '/lens/t' + (stage + 1) + '.webp'])
+      assert.ok(existsSync('public' + src), src);
+    assert.ok(scene.spots.length >= count(stage));
+    for (let seed = 0; seed < 35; seed++) {
+      const g = start(stage, 'solo', [0], 0, seed);
+      const points = layout(stage, seed);
+      assert.deepEqual(points, layout(stage, seed));
+      assert.equal(points.length, count(stage));
+      assert.equal(hit(g, 0, 0), -1);
+      let current = g;
+      for (const point of scene.spots) {
+        const { x, y, rx, ry, hitX, hitY } = point;
+        assert.ok(x > 0 && x < 100 && y > 0 && y < 100 && rx > 0 && ry > 0);
+        const i = points.indexOf(point);
+        assert.equal(hit(g, x, y), i);
+        if (i < 0) continue;
+        for (const [dx, dy] of [
+          [hitX, 0],
+          [-hitX, 0],
+          [0, hitY],
+          [0, -hitY],
+        ]) {
+          assert.equal(hit(g, x + dx * 0.95, y + dy * 0.95), i, point.label);
         }
-        let current = g;
-        for (let n = 0; n < count(i); n++) current = play(current, 0, n, 250);
-        assert.ok(current.done);
-        assert.equal(score(current, 0), count(i));
+        current = play(current, 0, i, 250);
       }
+      assert.ok(current.done);
+      assert.equal(score(current, 0), count(stage));
+    }
   }
 });
 test('시간 만료와 일찍 누른 터치, 이미 찾은 곳은 점수로 인정하지 않는다', () => {

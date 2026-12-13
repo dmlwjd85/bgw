@@ -40,7 +40,7 @@ export const games = [
   {
     id: 'lens',
     name: '한눈탐정',
-    blurb: '틀린 그림 · 숨은 그림 · 협동과 대결',
+    blurb: '틀린 그림 찾기 · 15장 · 협동과 대결',
     href: './lens/',
     theme: 'lens',
     images: [hubArt('lens.webp')],

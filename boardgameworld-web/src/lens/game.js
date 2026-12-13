@@ -1,6 +1,5 @@
 import { scenes } from './scenes.js';
 
-export const kinds = { spot: '틀린 그림', seek: '숨은 그림' };
 export const duration = (stage) => 90 - stage * 3;
 export const count = (stage) => 4 + Math.floor(stage / 5);
 export function layout(stage, seed) {
@@ -11,12 +10,11 @@ export function layout(stage, seed) {
     const j = n % (i + 1);
     [spots[i], spots[j]] = [spots[j], spots[i]];
   }
-  return spots;
+  return spots.slice(0, count(stage));
 }
-export function start(stage, kind, mode, players, now, seed) {
+export function start(stage, mode, players, now, seed) {
   return {
     stage,
-    kind,
     mode,
     players,
     seed,
@@ -39,15 +37,13 @@ export function winner(g) {
 }
 export function hit(g, x, y) {
   const spots = layout(g.stage, g.seed);
-  const r = scenes[g.stage].ratio;
-  let nearest = -1,
-    min = 6.0;
-  for (let i = 0; i < g.found.length; i++) {
-    const [, u, v] = spots[i],
-      d = Math.hypot(x - u, (y - v) / r);
-    if (d < min) {
-      min = d;
+  let nearest = -1;
+  let distance = Infinity;
+  for (const [i, spot] of spots.entries()) {
+    const d = Math.hypot((x - spot.x) / spot.hitX, (y - spot.y) / spot.hitY);
+    if (d <= 1 && d < distance) {
       nearest = i;
+      distance = d;
     }
   }
   return nearest;

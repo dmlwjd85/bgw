@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Panel } from './Board.jsx';
 import { scenes, sources } from './scenes.js';
-import { start, kinds, play, count, score, winner, duration } from './game.js';
+import { start, play, count, score, winner, duration } from './game.js';
 import './style.css';
 
 const art = import.meta.env.BASE_URL + 'lens/';
@@ -55,9 +55,12 @@ function Choices({ options, value, choose }) {
     </div>
   );
 }
+function preload(stage) {
+  const scene = scenes[stage];
+  return Promise.all([warm(scene.image), warm(scene.edited)]);
+}
 function App() {
   const [stage, setStage] = useState(0),
-    [kind, setKind] = useState('spot'),
     [mode, setMode] = useState('solo');
   const [stamps, setStamps] = useState(read),
     [game, setGame] = useState(null),
@@ -110,7 +113,7 @@ function App() {
     if (!g) return;
     if (g.done && sound) tone(cleared ? 880 : 164);
     if (!cleared || g.mode === 'duel') return;
-    const key = g.kind + g.stage;
+    const key = 'spot' + g.stage;
     const stars = 1 + Number(g.lives[0] === 3) + Number(seconds >= duration(g.stage) / 2);
     const progress = { ...stamps, [key]: Math.max(stamps[key] || 0, stars) };
     setStamps(progress);
@@ -127,7 +130,7 @@ function App() {
     setBusy('장면을 펼치고 있어요');
     setError('');
     try {
-      await Promise.all([warm(scenes[i].image), warm(art + 'objects.webp')]);
+      await preload(i);
       if (request.current !== id) return;
       setStage(i);
       setNow(nowAt());
@@ -137,7 +140,6 @@ function App() {
         setGame(
           start(
             i,
-            kind,
             mode,
             mode === 'duel' ? [0, 1] : [0],
             Date.now() + 1100,
@@ -167,7 +169,6 @@ function App() {
       if (request.current !== id) return;
       const conn = await room({
         stage,
-        kind,
         mode,
         code: join ? code : '',
         fail,
@@ -181,11 +182,9 @@ function App() {
           setNetwork(info);
           setStage(info.stage);
           setMode(info.mode);
-          setKind(info.kind);
           setNow(info.now());
           if (!info.game || info.game.done) {
-            void warm(scenes[info.game?.done ? (info.stage + 1) % 15 : info.stage].image).catch(() => {});
-            void warm(art + 'objects.webp').catch(() => {});
+            void preload(info.game?.done ? (info.stage + 1) % scenes.length : info.stage).catch(() => {});
           }
         },
       });
@@ -249,9 +248,7 @@ function App() {
           {wait > 0 && !paused && !confirm && (
             <div className="veil">
               <div className="countdown">
-                <small>
-                  {kinds[g.kind]} 찾기 · {count(stage)}개
-                </small>
+                <small>틀린 그림 찾기 · {count(stage)}개</small>
                 <h2>{scene.title}</h2>
                 <strong>{wait}</strong>
               </div>
@@ -314,9 +311,7 @@ function App() {
         <main className="lobby">
           <article className="dialog">
             <img src={scene.image} alt="" />
-            <small>
-              {scene.title} · {kinds[kind]} 찾기
-            </small>
+            <small>{scene.title} · 틀린 그림 찾기</small>
             <h2>{modes[mode]} 대기실</h2>
             <p>같이 할 사람에게 방 번호를 알려 주세요</p>
             <strong className="code">{network.code}</strong>
@@ -351,18 +346,17 @@ function App() {
             <div>
               <small>열다섯 장의 그림 여행</small>
               <h1>한눈탐정</h1>
-              <p>틀린 그림 찾기 · 숨은 그림 찾기</p>
+              <p>틀린 그림 찾기</p>
             </div>
           </div>
           <div className="library">
             <div className="settings">
-              <Choices options={kinds} value={kind} choose={setKind} />
               <Choices options={modes} value={mode} choose={setMode} />
               <h2>
                 {pad(stage)}　{scene.title}
               </h2>
               <p>
-                {duration(stage)}초　·　♥ 3　·　{kind === 'spot' ? '다른 곳' : '숨은 물건'} {count(stage)}개
+                {duration(stage)}초　·　♥ 3　·　다른 곳 {count(stage)}개
               </p>
               <p>{teamMode[mode]}</p>
               {mode !== 'solo' && (
@@ -397,7 +391,7 @@ function App() {
             <div className="shelf">
               <div className="label">
                 <strong>장면 선택</strong>
-                <span>{scenes.filter((_, i) => stamps[kind + i]).length} / 15 완료</span>
+                <span>{scenes.filter((_, i) => stamps['spot' + i]).length} / 15 완료</span>
               </div>
               <div className="chapters">
                 {scenes.map((s, i) => (
@@ -415,7 +409,7 @@ function App() {
                     <img src={art + 't' + (i + 1) + '.webp'} alt="" />
                     <b>{pad(i)}</b>
                     <span>{s.title}</span>
-                    <em>{'★'.repeat(stamps[kind + i] || 0)}</em>
+                    <em>{'★'.repeat(stamps['spot' + i] || 0)}</em>
                   </button>
                 ))}
               </div>
@@ -424,8 +418,8 @@ function App() {
           <details>
             <summary>게임 방법과 사진 출처</summary>
             <p>
-              두 장의 그림을 비교해 다른 곳을 어느 쪽에서든 누르거나, 아래 목록에 있는 물건을 그림에서
-              찾아보세요. 확대하면 그림을 밀어 살펴볼 수 있어요. 오답마다 하트를 하나씩 잃어요.
+              두 그림에서 서로 다른 곳을 찾아 어느 쪽에서든 눌러 보세요. 확대하면 그림을 밀어 살펴볼 수
+              있어요. 오답마다 하트를 하나씩 잃어요.
             </p>
             <p>
               대결에서는 같은 곳을 먼저 찾은 사람만 점수를 얻어요. 하트를 다 쓰면 즉시 패배해요. 그 외에는
@@ -433,7 +427,8 @@ function App() {
               누군가 나가면 대기실로 돌아가요.
             </p>
             <p>
-              풍경과 우주 사진에 게임용 물건을 추가했어요. 우주 사진은 관측 파장에 따라 색을 입힌 자료예요.
+              원본 풍경과 우주 사진의 일부를 게임용으로 수정했어요. 우주 사진은 관측 파장에 따라 색을 입힌
+              자료예요.
             </p>
             {sources.map(([n, id, credit]) => (
               <a

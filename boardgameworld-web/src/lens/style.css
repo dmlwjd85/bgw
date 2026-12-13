@@ -400,23 +400,15 @@ details a {
   height: 100%;
   display: block;
 }
-.item,
 .ring,
 .wrong {
   position: absolute;
   transform: translate(-50%, -50%);
   aspect-ratio: 1;
 }
-.thing {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  background: url('/lens/objects.webp') no-repeat;
-  background-size: 500% 500%;
-}
-.item {
-  opacity: 0.89;
-  filter: drop-shadow(0 0.16cqw 0.23cqw #130a0480);
+.retouch {
+  position: absolute;
+  inset: 0;
 }
 .ring {
   border: max(2px, 0.51cqw) solid var(--team);
@@ -485,27 +477,6 @@ details a {
   font-size: clamp(13px, 2vw, 18px);
   min-height: 36px;
 }
-.sample {
-  width: min(10%, 8vh, 70px);
-  padding: 3px;
-  border: 1px solid #4d5362;
-  background: #1f3049;
-  border-radius: 22%;
-  position: relative;
-}
-.checked {
-  opacity: 0.5;
-}
-.checked:after {
-  content: '✓';
-  position: absolute;
-  inset: 0;
-  background: #09111d9c;
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-  color: #fff;
-}
 .shared {
   gap: 4px;
   background: #33425e;
@@ -563,7 +534,7 @@ details a {
   background: #0b172eee;
 }
 @container (aspect-ratio > 1.49) {
-  .pair:not(.single) {
+  .pair {
     grid-template-columns: 1fr 1fr;
   }
 }
@@ -608,9 +579,6 @@ details a {
   .panel {
     padding: 4px 6px;
   }
-  .sample {
-    width: 9.8%;
-  }
   nav {
     height: 48px;
   }
@@ -633,40 +601,26 @@ details a {
   .clues button {
     min-height: 30px;
   }
-  .sample {
-    width: min(9.8%, 10vh, 46px);
-  }
-  .shared .sample {
-    width: min(9%, 6vh, 41px);
-  }
 }
 @container (aspect-ratio <= 1.49) {
-  .pair:not(.single) .frame:first-child {
+  .pair .frame:first-child {
     align-items: end;
   }
-  .pair:not(.single) .frame:last-child {
+  .pair .frame:last-child {
     align-items: start;
   }
 }
 @container (aspect-ratio > 1.49) {
-  .pair:not(.single) .frame:first-child {
+  .pair .frame:first-child {
     justify-items: end;
   }
-  .pair:not(.single) .frame:last-child {
+  .pair .frame:last-child {
     justify-items: start;
   }
 }
 @media (orientation: portrait) {
-  .match:not(.shared) .panel:has(.seek) {
-    max-height: min(100%, calc(72vw + 210px));
-  }
-  .match:not(.shared) .panel:has(.spot) {
-    max-height: min(100%, calc(141vw + 185px));
-  }
   .match:not(.shared) .panel {
+    max-height: min(100%, calc(141vw + 185px));
     gap: 10px;
-  }
-  .match:not(.shared) .sample {
-    width: min(10vw, 75px);
   }
 }
