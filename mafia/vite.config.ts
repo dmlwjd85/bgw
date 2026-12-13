@@ -42,8 +42,10 @@ function classroomAssets(): Plugin {
 }
 
 // GitHub Pages: https://dmlwjd85.github.io/bgw/mafia/
+// 스토어 앱용(VITE_BGW_APP=1)은 기기 안의 파일을 /mafia/ 에서 연다. app/README.md 참고.
+const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
-  base: '/bgw/mafia/',
+  base: appBuild ? '/mafia/' : '/bgw/mafia/',
   plugins: [classroomAssets()],
   server: { port: 5174 },
   preview: { port: 4174 },

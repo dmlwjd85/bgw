@@ -23,6 +23,9 @@ describe('이어하기 카드', () => {
   it('학생 입장 주소를 만든다', () => {
     expect(playUrl('/bgw/mafia/', '1234')).toBe('/bgw/mafia/?room=1234#play');
     expect(playUrl('/bgw/mafia/index.html', '1234')).toBe('/bgw/mafia/?room=1234#play');
+    // 스토어 앱 안에서는 폴더 주소가 열리지 않는다
+    expect(playUrl('/mafia/index.html', '1234', true)).toBe('/mafia/index.html?room=1234#play');
+    expect(playUrl('/mafia/', '1234', true)).toBe('/mafia/index.html?room=1234#play');
   });
   it('표를 남기고 지운다', () => {
     const s = fake();

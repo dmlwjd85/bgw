@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시작 화면: 허브와 같은 어두운 바탕(#141414) 가운데에 앱 아이콘. 화면 비율이 달라도 아이콘이 늘어나지 않는다. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="#141414" />
+    </item>
+    <item
+        android:width="128dp"
+        android:height="128dp"
+        android:drawable="@drawable/splash_icon"
+        android:gravity="center" />
+</layer-list>

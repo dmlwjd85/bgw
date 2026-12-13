@@ -4,6 +4,8 @@
 // - 카카오톡 같은 앱 안 브라우저: 설치가 안 되므로 바깥 브라우저로 여는 방법부터 알려 준다.
 // 설치 창 이벤트는 화면이 그려지기 전에 올 수 있어서, 이 파일을 불러오는 순간부터 잡아 둔다.
 
+import { APP_BUILD } from '../../shared/app-shell.js';
+
 let deferred = null;
 let installed = false;
 const listeners = new Set();
@@ -33,6 +35,8 @@ export function onInstallChange(fn) {
 const ua = () => (typeof navigator !== 'undefined' ? navigator.userAgent || '' : '');
 
 export function isStandalone() {
+  // 스토어에서 받은 앱은 이미 설치된 것이라 '앱으로 설치' 단추가 필요 없다.
+  if (APP_BUILD) return true;
   if (typeof window === 'undefined') return false;
   return installed || navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
 }

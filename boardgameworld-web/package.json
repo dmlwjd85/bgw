@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/lens/game.test.js src/lens/quips.test.js src/lens/bgm.test.js src/lens/voice.test.js src/hockey/rink.test.js src/pond/pond.test.js src/resumeGame.test.js src/games.test.js src/appInstall.test.js src/hubResume.test.js ../shared/resume-kit.test.js"
+    "test": "node --test src/lens/game.test.js src/lens/quips.test.js src/lens/bgm.test.js src/lens/voice.test.js src/hockey/rink.test.js src/pond/pond.test.js src/resumeGame.test.js src/games.test.js src/appInstall.test.js src/hubResume.test.js ../shared/resume-kit.test.js ../shared/app-shell.test.js ../shared/store/store.test.js"
   },
   "dependencies": {
     "firebase": "^11.1.0",
