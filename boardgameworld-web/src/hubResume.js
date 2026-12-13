@@ -6,8 +6,8 @@ export function hubResumeItems(storage, now = Date.now()) {
   if (!storage) return [];
   try {
     const tickets = listTickets(storage, now).filter((t) => {
-      if (t.game === 'gostop') { clearTicket(storage, 'gostop'); return false; } // 고스톱은 2026-12-13에 뺐다: 남은 이어하기 표도 지운다
-      return !hiddenGames.has(t.game);
+      // 고스톱은 card 저장소(카드게임 사이트)로 옮겼다. 같은 주소라 이어하기 표를 함께 쓰므로 지우지 않고 여기서만 숨긴다
+      return t.game !== 'gostop' && !hiddenGames.has(t.game);
     });
     const items = tickets.map((t) => ({
       key: 'ticket:' + t.game,
