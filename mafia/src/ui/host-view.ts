@@ -3,6 +3,7 @@ import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
 import { botSeats } from '../game/bots';
 import QRCode from 'qrcode';
+import { shareRoot } from '../../../shared/app-shell.js';
 import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
@@ -46,7 +47,8 @@ const MUTE_KEY = 'mafia-muted';
 const VOICE_KEY = 'mafia-voice';
 
 function roomUrl(code: string): string {
-  const url = new URL(import.meta.env.BASE_URL, location.origin);
+  // 스토어 앱 안의 주소(localhost)는 다른 기기에서 열 수 없어, 앱에서는 공개 사이트 주소로 초대한다.
+  const url = new URL(shareRoot(import.meta.env.BASE_URL, location.origin));
   url.searchParams.set('room', code);
   if (new URLSearchParams(location.search).get('local') === '1') url.searchParams.set('local', '1');
   url.hash = '#play';

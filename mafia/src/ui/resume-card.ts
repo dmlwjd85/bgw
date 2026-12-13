@@ -1,4 +1,5 @@
 import { checkTicket, clearTicket, makeTicket, readTicket, resumeView, saveTicket, type FetchLike, type ResumeView, type ResumeStatus, type StorageLike, type Ticket } from '../../../shared/resume-kit.js';
+import { pageHref } from '../../../shared/app-shell.js';
 import './resume-card.css';
 
 export const MAFIA_GAME = 'mafia' as const;
@@ -26,9 +27,10 @@ export function mafiaPhaseUrl(databaseURL: string | null, code: string): string 
   }
 }
 
-export function playUrl(pathname: string, code: string): string {
+/** 내 자리로 돌아가는 주소. 스토어 앱 안에서는 폴더 주소가 열리지 않아 index.html 을 붙인다. */
+export function playUrl(pathname: string, code: string, app?: boolean): string {
   const base = pathname.replace(/[^\/]*$/, '');
-  return `${base}?room=${code}#play`;
+  return pageHref(`${base}?room=${code}#play`, app);
 }
 
 export function mafiaTicket(memo: SeatMemo, databaseURL: string | null, pathname: string, now = Date.now()): Ticket | null {

@@ -6,6 +6,8 @@
  * 이미 설치한 앱으로 열려 있으면 버튼을 숨긴다.
  */
 
+import { APP_BUILD } from '../../../shared/app-shell.js';
+
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -19,6 +21,8 @@ function ua(): string {
 }
 
 export function isStandalone(): boolean {
+  // 스토어에서 받은 앱은 이미 설치된 것이다.
+  if (APP_BUILD) return true;
   const nav = navigator as Navigator & { standalone?: boolean };
   return installed || nav.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
 }
@@ -177,7 +181,7 @@ export function setupInstall() {
     if (target.dataset.act === 'install-close') closeGuide();
   });
   // 오프라인에서도 첫 화면이 뜨고, 안드로이드 크롬이 설치 조건을 확인할 수 있게 서비스 워커를 둔다.
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  if ('serviceWorker' in navigator && import.meta.env.PROD && !APP_BUILD) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {
         /* 서비스 워커를 못 써도 게임은 그대로 된다 */

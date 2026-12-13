@@ -3,6 +3,7 @@ import './hub.css';
 import UpdateButton from './UpdateButton.jsx';
 import InstallButton from './InstallButton.jsx';
 import ResumeBanner from './ResumeBanner.jsx';
+import { APP_BUILD } from '../../shared/app-shell.js';
 
 function Thumb({ row }) {
   if (row.images?.length) {
@@ -48,7 +49,8 @@ export default function Hub() {
     <main className="hub">
       <header className="hub-head">
         <InstallButton />
-        <UpdateButton />
+        {/* 스토어 앱은 스토어가 업데이트하므로 웹 설치판용 업데이트 단추를 숨긴다 */}
+        {!APP_BUILD && <UpdateButton />}
         <h1>보드게임 월드</h1>
       </header>
       <ResumeBanner />

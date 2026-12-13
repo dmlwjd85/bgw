@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.dmlwjd85.bgw",
+  "appName": "보드게임 월드",
+  "webDir": "www",
+  "backgroundColor": "#141414",
+  "android": {
+    "backgroundColor": "#141414"
+  }
+}

@@ -9,6 +9,7 @@ import '@fontsource/east-sea-dokdo/400.css';
 import './style.css';
 import QRCode from 'qrcode';
 import { clearTicket, makeTicket, readTicket, saveTicket } from '../../shared/resume-kit';
+import { APP_BUILD, shareRoot } from '../../shared/app-shell';
 import { score, month } from './cards';
 import { act } from './engine';
 import { bloom, burst, effects, hit, cardHit, transition, unlock, type Effect } from './fx';
@@ -32,6 +33,8 @@ const app = document.querySelector('main')!,
   toast = document.querySelector<HTMLElement>('#toast')!;
 const params = new URL(location.href).searchParams;
 const base = location.origin + location.pathname;
+// 스토어 앱 안의 주소(localhost)는 다른 기기에서 열 수 없어, 앱에서는 공개 사이트 주소로 초대한다.
+const inviteBase = APP_BUILD ? shareRoot(location.pathname, location.origin) : base;
 const pref = (key: string) => localStorage.getItem('gs-' + key);
 const save = (key: string, v: string) => localStorage.setItem('gs-' + key, v);
 let skin: Skin = keys.find((k) => k === pref('skin')) ?? 'ivory';
@@ -45,7 +48,7 @@ let state: View | undefined,
   toastTimer = 0;
 const useCloud =
   !import.meta.env.VITE_GOSTOP_WS &&
-  (location.hostname.endsWith('.github.io') || import.meta.env.VITE_GOSTOP_FIREBASE === '1');
+  (location.hostname.endsWith('.github.io') || import.meta.env.VITE_GOSTOP_FIREBASE === '1' || APP_BUILD);
 let socket: WebSocket | import('./online').Online | undefined,
   retry = 0;
 const id =
@@ -240,10 +243,10 @@ function receive(v: View, animated = false, nextBoard?: Element) {
   state = v;
   gameMusic(!!v.game && (v.mode === 'normal' || v.host));
   if (v.code) {
-    const url = base + '?room=' + v.code;
+    const url = inviteBase + '?room=' + v.code;
     if (url !== invite) {
       invite = url;
-      history.replaceState({}, '', url);
+      history.replaceState({}, '', base + '?room=' + v.code);
       void QRCode.toDataURL(url, { width: 348, margin: 2 }).then((result) => {
         qr = result;
         if (!state?.game) render();
