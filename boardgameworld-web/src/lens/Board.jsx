@@ -100,7 +100,7 @@ function Scene({ g, spots, mask, side, view, setView, onTry, flip, active }) {
     </div>
   );
 }
-export function Panel({ g, player, flip, seconds, active, onTry, leave, pause }) {
+export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, quip }) {
   const [view, setView] = useState(null);
   const spots = useMemo(() => layout(g.stage, g.seed), [g.stage, g.seed]);
   const mask = useMemo(() => differenceMask(spots), [spots]);
@@ -129,6 +129,12 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause })
       <div className="track">
         <div style={{ width: (100 * seconds) / duration(g.stage) + '%' }} />
       </div>
+      {quip && (
+        <div className={'quip ' + quip.kind} key={quip.id} role="status" aria-live="polite">
+          <b>{quip.text}</b>
+          {quip.label && <small>{quip.label}</small>}
+        </div>
+      )}
       <div className="boards">
         <div className="pair">
           {[0, 1].map((side) => (

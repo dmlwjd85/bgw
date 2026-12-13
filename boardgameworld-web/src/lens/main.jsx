@@ -3,7 +3,18 @@ import { createRoot } from 'react-dom/client';
 import { Panel } from './Board.jsx';
 import { scenes, sources } from './scenes.js';
 import { start, play, count, score, winner, duration } from './game.js';
+import { useQuip } from './useQuip.js';
+import { playMusic, stopMusic, holdMusic } from './sound.js';
+import { songs, loadPrefs, savePrefs } from './songs.js';
 import './style.css';
+
+// 배경음악 파일: src/lens/bgm-1~3.mp3 (파일이 아직 없으면 목록이 비어 있고, 재생 때 '불러오지 못했어요'만 알린다)
+const songFiles = Object.fromEntries(
+  Object.entries(import.meta.glob('./bgm-*.mp3', { eager: true, query: '?url', import: 'default' })).map(
+    ([path, url]) => [path.match(/bgm-(\d+)/)[1], url]
+  )
+);
+const songNames = Object.fromEntries(songs);
 
 const art = import.meta.env.BASE_URL + 'lens/';
 const modes = { solo: '혼자', team: '함께 찾기', duel: '2인 대결' };
@@ -75,7 +86,39 @@ function App() {
     [confirm, setConfirm] = useState(false);
   const connection = useRef(null),
     request = useRef(0);
+  const [prefs, setPrefs] = useState(() => loadPrefs(localStorage)),
+    [musicFail, setMusicFail] = useState(false);
+  const music = prefs.music,
+    song = prefs.song;
+  const musicNow = useRef(prefs),
+    playing = useRef(null);
+  musicNow.current = prefs;
   const g = network ? network.game : game;
+  const { quip, finale } = useQuip(g);
+  function startMusic() {
+    const { music: on, song: id } = musicNow.current;
+    if (!on || playing.current === id) return;
+    playing.current = id;
+    setMusicFail(false);
+    playMusic(songFiles[id] || '')
+      .then((ok) => {
+        if (!ok && playing.current === id) playing.current = null;
+      })
+      .catch(() => {
+        if (playing.current === id) playing.current = null;
+        setMusicFail(true);
+      });
+  }
+  function changeMusic(next) {
+    const merged = { ...prefs, ...next };
+    setPrefs(merged);
+    savePrefs(localStorage, merged);
+    musicNow.current = merged;
+    if (!merged.music) {
+      stopMusic();
+      playing.current = null;
+    } else startMusic();
+  }
   const nowAt = () => (network ? network.now() : Date.now());
   const shared = g?.mode === 'duel' && !network;
   const cleared = g?.done && !g.found.includes(-1);
@@ -92,6 +135,26 @@ function App() {
     setReview(false);
     setConfirm(false);
   }
+  // 첫 터치 뒤에 배경음악을 시작한다. 화면을 나가면 멈추고, 화면이 가려지면 잠시 멈춘다.
+  useEffect(() => {
+    const touch = () => startMusic();
+    const leaveMusic = () => {
+      stopMusic();
+      playing.current = null;
+    };
+    const visible = () => holdMusic(document.hidden);
+    document.addEventListener('pointerdown', touch, true);
+    document.addEventListener('keydown', touch, true);
+    addEventListener('pagehide', leaveMusic);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      document.removeEventListener('pointerdown', touch, true);
+      document.removeEventListener('keydown', touch, true);
+      removeEventListener('pagehide', leaveMusic);
+      document.removeEventListener('visibilitychange', visible);
+      leaveMusic();
+    };
+  }, []);
   useEffect(() => {
     if (!g || g.done || paused) return;
     const timer = setInterval(() => {
@@ -241,6 +304,7 @@ function App() {
               seconds={seconds}
               active={active}
               onTry={(action) => onTry(i, action)}
+              quip={quip && (!shared || quip.player === i) ? quip : null}
               pause={network ? null : () => setPaused(Date.now())}
               leave={() => setConfirm(true)}
             />
@@ -261,6 +325,7 @@ function App() {
                   STAGE {pad(stage)}　·　{scene.title}
                 </small>
                 <h2>{result}</h2>
+                {finale && <p className="finale">{finale}</p>}
                 {g.players.length === 1 ? (
                   <p>
                     {count(stage) - g.found.filter((v) => v === -1).length}개 발견　·　{seconds}초 남음
@@ -302,6 +367,9 @@ function App() {
                 <button className="gold" onClick={resume}>
                   계속하기
                 </button>
+                <button onClick={() => changeMusic({ music: !music })} aria-pressed={music}>
+                  배경음악 {music ? '켬' : '끔'}
+                </button>
                 <button onClick={leave}>{network ? '나가기' : '장면 선택'}</button>
               </article>
             </div>
@@ -333,14 +401,19 @@ function App() {
         <main className="home">
           <nav>
             <a href="../">‹　보드게임 월드</a>
-            <button
-              onClick={() => {
-                if (!sound) tone(488);
-                setSound(!sound);
-              }}
-            >
-              소리 {sound ? '켬' : '끔'}
-            </button>
+            <span className="navbtns">
+              <button onClick={() => changeMusic({ music: !music })} aria-pressed={music} data-music>
+                음악 {music ? '켬' : '끔'}
+              </button>
+              <button
+                onClick={() => {
+                  if (!sound) tone(488);
+                  setSound(!sound);
+                }}
+              >
+                소리 {sound ? '켬' : '끔'}
+              </button>
+            </span>
           </nav>
           <div className="cover">
             <div>
@@ -352,6 +425,11 @@ function App() {
           <div className="library">
             <div className="settings">
               <Choices options={modes} value={mode} choose={setMode} />
+              <div className="bgm" aria-label="배경음악">
+                <strong>배경음악</strong>
+                <Choices options={songNames} value={music ? song : ''} choose={(id) => changeMusic({ music: true, song: id })} />
+                {musicFail && <small>배경음악을 불러오지 못했어요. 잠시 뒤 다시 눌러 보세요.</small>}
+              </div>
               <h2>
                 {pad(stage)}　{scene.title}
               </h2>
