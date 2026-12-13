@@ -29,12 +29,15 @@ const projects = [
   ['gostop', 'gostop'],
 ];
 
+// 빌드할 때만 앱용 값을 준다. 설치와 테스트는 웹과 같은 환경에서 돈다(테스트는 웹 주소 /bgw/ 를 기준으로 쓴다).
 // 앱 안에서는 웹 설치판의 '새 버전 확인'을 쓰지 않으므로 버전 값을 넘기지 않는다(스토어가 업데이트한다).
-const env = { ...process.env, VITE_BGW_APP: '1' };
-delete env.VITE_APP_VERSION;
-delete env.VITE_APP_BUILT_AT;
+const webEnv = { ...process.env };
+delete webEnv.VITE_BGW_APP;
+const appEnv = { ...webEnv, VITE_BGW_APP: '1' };
+delete appEnv.VITE_APP_VERSION;
+delete appEnv.VITE_APP_BUILT_AT;
 
-function run(dir, args) {
+function run(dir, args, env = webEnv) {
   console.log(`\n▶ ${dir}: npm ${args.join(' ')}`);
   const result = spawnSync('npm', args, {
     cwd: path.join(repo, dir),
@@ -63,7 +66,7 @@ mkdirSync(www, { recursive: true });
 for (const [dir, slot] of projects) {
   if (install) run(dir, [existsSync(path.join(repo, dir, 'package-lock.json')) ? 'ci' : 'install']);
   if (runTests) run(dir, ['test']);
-  run(dir, ['run', 'build']);
+  run(dir, ['run', 'build'], appEnv);
   const dist = path.join(repo, dir, 'dist');
   const dest = path.join(www, slot);
   mkdirSync(dest, { recursive: true });
