@@ -24,6 +24,7 @@ import {
 import {
   GOLD,
   type Action,
+  type Move,
   type BotLevel,
   type Color,
   type Five,
@@ -444,6 +445,17 @@ export function winnersOf(state: GameState): number[] {
 }
 
 export function act(input: GameState, seat: number, action: Action): Outcome {
+  if (action.type !== 'with-discard') return applyMove(input, seat, action);
+  // 선택과 납부를 한 번에 검증한다. 둘 중 하나라도 틀리면 원래 판을 유지한다.
+  if (input.phase !== 'play' || !action.move || !Array.isArray(action.gems)) return fail(input, '선택을 다시 확인해 주세요.');
+  const first = applyMove(input, seat, action.move);
+  if (!first.ok) return first;
+  if (first.state.phase !== 'discard' || first.state.turn !== seat) return fail(input, '내려놓을 물산이 없어요.');
+  const last = applyMove(first.state, seat, { type: 'discard', gems: action.gems });
+  return last.ok ? last : fail(input, last.error ?? '선택을 다시 확인해 주세요.');
+}
+
+function applyMove(input: GameState, seat: number, action: Move): Outcome {
   if (input.phase === 'over') return fail(input, '게임이 끝났어요.');
   if (seat !== input.turn) return fail(input, '내 차례가 아니에요.');
   const state = clone(input);

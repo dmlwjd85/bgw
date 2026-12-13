@@ -3,7 +3,7 @@ import { act, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow
 import { court, courtSeatsLeft, rankOf, RANK_NAMES, dhsNeed, ENDLESS_CAP, goodsCount, SPECIAL_INFO, specialOf, taxLimit } from '../game/daehaengsu';
 import { tip } from './tips';
 import { chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
-import { GOLD, type Color, type GameState, type Gem, type Player, type Tier } from '../game/types';
+import { GOLD, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
 import { BOT_LEVEL_NAMES } from '../game/bots';
@@ -28,6 +28,7 @@ export interface Ui {
   /** 팔려고 고른 물산 (대행수) */
   sell: Color[];
   discard: Gem[];
+  draft?: { move: Move; preview: GameState };
   error: string;
   /** 방금 바뀐 카드(새로 깔린 자리) 반짝임 */
   flash: string[];
@@ -415,19 +416,21 @@ function discardHtml(state: GameState, me: number, ui: Ui): string {
     ${dhs() ? `${taxHead(state, me)}<p class="sheet-sub">(${ui.discard.length}/${need} 골랐어요)</p>` : `<p class="sheet-title">봇짐이 너무 무거워요</p>
     <p class="sheet-sub">${need}개를 내려놓아 10개로 맞춰 주세요. (${ui.discard.length}/${need})</p>`}
     <div class="bank">${piles}</div>
-    <div class="sheet-btns">
-      <button class="btn ghost" data-act="discard-reset">다시</button>
+    <div class="sheet-btns discard-actions">
+      <button class="btn ghost" data-act="discard-reset">다시${ui.draft ? '<small>모든 선택 취소</small>' : ''}</button>
+      ${ui.draft ? '<button class="btn ghost" data-act="discard-clear">선택 지우기</button>' : ''}
       <button class="btn go" data-act="discard"${off(ui.discard.length !== need)}>${dhs() ? '세금 바치기' : '내려놓기'}</button>
     </div>
-    <button class="btn peek" data-act="discard-away">▼ 창을 내리고 시장 보기<small>내려놓기는 나중에 다시 해요</small></button></div>`;
+    <button class="btn peek" data-act="discard-away">▼ 창을 내리고 시장 보기<small>선택은 그대로 남아요</small></button></div>`;
 }
 
 /** 창을 내려 둔 동안 화면 아래에 계속 떠 있는 '다시 펴기' 띠. 버리기를 건너뛸 수는 없다. */
 function discardBarHtml(state: GameState, me: number, ui: Ui): string {
   const need = overflow(state, me);
   return `<div class="discard-bar" role="region" aria-label="버리기 남음">
-    <span class="db-text"><b>${THEME.token} ${need}개</b>를 아직 내려놓아야 해요<small>(${ui.discard.length}/${need} 골랐어요)</small></span>
-    <button class="btn go db-open" data-act="discard-back">▲ 버리기 창 펴기</button>
+    <span class="db-text"><b>${dhs() ? '세금' : THEME.token} ${need}개</b> ${dhs() ? '바치기' : '내려놓기'}<small>(${ui.discard.length}/${need} 골랐어요)</small></span>
+    <button class="btn ghost" data-act="discard-reset">다시${ui.draft ? '<small>모든 선택 취소</small>' : ''}</button>
+    <button class="btn go db-open" data-act="discard-back">▲ 창 펴기</button>
   </div>`;
 }
 
