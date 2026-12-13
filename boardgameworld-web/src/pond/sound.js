@@ -18,37 +18,28 @@ export function waterSound(on, gesture = false) {
   }
   if (ctx.state !== 'running') return ctx.resume();
 }
-function envelope(source, t, peak, attack, length) {
-  const level = ctx.createGain();
-  level.gain.setValueAtTime(0.0001, t);
-  level.gain.exponentialRampToValueAtTime(peak, t + attack);
-  level.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  source.connect(level).connect(output);
-}
 export function dropSound(power, drag = false) {
   if (!ctx || ctx.currentTime - last < (drag ? 0.085 : 0.048)) return;
-  last = ctx.currentTime;
-  const t = last;
-  const hiss = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter();
-  hiss.buffer = noise;
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime((drag ? 880 : 1550) + 320 * Math.random(), t);
-  filter.frequency.exponentialRampToValueAtTime(370, t + 0.26);
-  filter.Q.value = 0.74;
-  hiss.connect(filter);
-  envelope(filter, t, power * (drag ? 0.34 : 0.43), drag ? 0.038 : 0.011, 0.36);
-  hiss.start(t, Math.random() * 0.06);
-  hiss.stop(t + 0.37);
-  const count = drag ? 1 : 5;
-  for (let i = 0; i < count; i++) {
-    const bubble = ctx.createOscillator();
-    const start = t + i * (0.022 + 0.017 * Math.random());
-    const pitch = i === 0 && !drag ? 285 + 105 * Math.random() : 480 + 780 * Math.random();
-    bubble.frequency.setValueAtTime(pitch, start);
-    bubble.frequency.exponentialRampToValueAtTime(pitch * (1.37 + 0.6 * Math.random()), start + 0.076);
-    envelope(bubble, start, (power * (drag ? 0.044 : 0.26)) / (1 + i), 0.004, 0.155);
-    bubble.start(start);
-    bubble.stop(start + 0.16);
-  }
+  const t = ctx.currentTime;
+  last = t;
+  const water = ctx.createBufferSource();
+  water.buffer = noise;
+
+  // 물결 한 겹만 재생한다. 연속으로 쓸어도 앞 물결의 잔향 위로 부드럽게 이어진다.
+  const ripple = ctx.createBiquadFilter();
+  ripple.type = 'bandpass';
+  ripple.frequency.setValueAtTime((drag ? 620 : 850) + 180 * Math.random(), t);
+  ripple.frequency.exponentialRampToValueAtTime(340, t + 0.28);
+  ripple.Q.value = 1.3;
+
+  const level = ctx.createGain();
+  const peak = power * (drag ? 0.34 : 0.43);
+  level.gain.setValueAtTime(0, t);
+  level.gain.linearRampToValueAtTime(peak, t + (drag ? 0.065 : 0.036));
+  level.gain.exponentialRampToValueAtTime(peak * 0.32, t + 0.14);
+  level.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+  level.gain.linearRampToValueAtTime(0, t + 0.36);
+  water.connect(ripple).connect(level).connect(output);
+  water.start(t, Math.random() * 0.06);
+  water.stop(t + 0.37);
 }
