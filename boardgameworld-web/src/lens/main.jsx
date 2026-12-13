@@ -1,0 +1,480 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Panel } from './Board.jsx';
+import { scenes, sources } from './scenes.js';
+import { start, kinds, play, count, score, winner, duration } from './game.js';
+import './style.css';
+
+const art = import.meta.env.BASE_URL + 'lens/';
+const modes = { solo: '혼자', team: '함께 찾기', duel: '2인 대결' };
+const pad = (i) => String(i + 1).padStart(2, '0');
+const teamMode = {
+  solo: '힌트는 한 번, 사용하면 5초가 줄어요.',
+  team: '하트 3개를 함께 써요. 온라인에선 개인 점수도 보여요.',
+  duel: '먼저 찾으면 내 점수! 하트가 다 떨어지면 패배해요.',
+};
+const read = () => {
+  try {
+    return JSON.parse(localStorage.getItem('lens-stamps')) || {};
+  } catch {
+    return {};
+  }
+};
+function warm(src) {
+  const img = new Image();
+  img.src = src;
+  return img.decode();
+}
+let audio;
+function tone(f) {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') void audio.resume();
+    const osc = audio.createOscillator(),
+      amp = audio.createGain(),
+      t = audio.currentTime;
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    osc.frequency.exponentialRampToValueAtTime(f * (f < 200 ? 0.58 : 1.5), t + 0.115);
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.linearRampToValueAtTime(0.08, t + 0.009);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    osc.connect(amp).connect(audio.destination);
+    osc.start();
+    osc.stop(t + 0.25);
+  } catch {}
+}
+function Choices({ options, value, choose }) {
+  return (
+    <div className="choices">
+      {Object.entries(options).map(([id, name]) => (
+        <button key={id} onClick={() => choose(id)} aria-pressed={id === value} data-choice={id}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+function App() {
+  const [stage, setStage] = useState(0),
+    [kind, setKind] = useState('spot'),
+    [mode, setMode] = useState('solo');
+  const [stamps, setStamps] = useState(read),
+    [game, setGame] = useState(null),
+    [network, setNetwork] = useState(null);
+  const [code, setCode] = useState(''),
+    [busy, setBusy] = useState(''),
+    [error, setError] = useState('');
+  const [now, setNow] = useState(Date.now),
+    [paused, setPaused] = useState(0),
+    [review, setReview] = useState(false);
+  const [sound, setSound] = useState(true),
+    [confirm, setConfirm] = useState(false);
+  const connection = useRef(null),
+    request = useRef(0);
+  const g = network ? network.game : game;
+  const nowAt = () => (network ? network.now() : Date.now());
+  const shared = g?.mode === 'duel' && !network;
+  const cleared = g?.done && !g.found.includes(-1);
+  const seconds = g ? Math.max(0, Math.min(duration(g.stage), Math.ceil((g.end - now) / 1000))) : 0;
+  const wait = g ? Math.ceil((g.begin - now) / 1000) : 0;
+  function leave() {
+    request.current++;
+    connection.current?.close();
+    connection.current = null;
+    setNetwork(null);
+    setGame(null);
+    setBusy('');
+    setPaused(0);
+    setReview(false);
+    setConfirm(false);
+  }
+  useEffect(() => {
+    if (!g || g.done || paused) return;
+    const timer = setInterval(() => {
+      const t = nowAt();
+      setNow(t);
+      if (!network && t >= g.end) setGame((prev) => (prev && !prev.done ? { ...prev, done: true } : prev));
+    }, 100);
+    const hide = () => {
+      if (document.hidden && !network) setPaused(Date.now());
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [g?.seed, g?.end, g?.done, paused]);
+  useEffect(() => {
+    setReview(false);
+    if (!g) return;
+    if (g.done && sound) tone(cleared ? 880 : 164);
+    if (!cleared || g.mode === 'duel') return;
+    const key = g.kind + g.stage;
+    const stars = 1 + Number(g.lives[0] === 3) + Number(seconds >= duration(g.stage) / 2);
+    const progress = { ...stamps, [key]: Math.max(stamps[key] || 0, stars) };
+    setStamps(progress);
+    try {
+      localStorage.setItem('lens-stamps', JSON.stringify(progress));
+    } catch {}
+  }, [g?.seed, g?.done]);
+  useEffect(() => {
+    if (g && seconds <= 10 && seconds > 0 && !g.done && !paused && sound) tone(seconds < 4 ? 422 : 320);
+  }, [seconds]);
+  async function launch(i) {
+    const id = network ? request.current : ++request.current;
+    if (sound) tone(520);
+    setBusy('장면을 펼치고 있어요');
+    setError('');
+    try {
+      await Promise.all([warm(scenes[i].image), warm(art + 'objects.webp')]);
+      if (request.current !== id) return;
+      setStage(i);
+      setNow(nowAt());
+      setReview(false);
+      if (network) connection.current?.begin(i);
+      else
+        setGame(
+          start(
+            i,
+            kind,
+            mode,
+            mode === 'duel' ? [0, 1] : [0],
+            Date.now() + 1100,
+            crypto.getRandomValues(new Uint32Array(1))[0]
+          )
+        );
+    } catch {
+      setError('그림을 불러오지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (request.current === id) setBusy('');
+    }
+  }
+  async function connect(join) {
+    if (join && !/^\d{6}$/.test(code)) return setError('방 번호 여섯 자리를 입력하세요.');
+    const id = ++request.current;
+    setBusy('방에 연결하는 중');
+    setError('');
+    if (sound) tone(480);
+    const fail = (msg) => {
+      if (request.current === id) {
+        leave();
+        setError(msg);
+      }
+    };
+    try {
+      const { room } = await import('./online.js');
+      if (request.current !== id) return;
+      const conn = await room({
+        stage,
+        kind,
+        mode,
+        code: join ? code : '',
+        fail,
+        receive: (info) => {
+          if (request.current !== id) return;
+          if (!info.game) {
+            setConfirm(false);
+            setReview(false);
+          }
+          setBusy('');
+          setNetwork(info);
+          setStage(info.stage);
+          setMode(info.mode);
+          setKind(info.kind);
+          setNow(info.now());
+          if (!info.game || info.game.done) {
+            void warm(scenes[info.game?.done ? (info.stage + 1) % 15 : info.stage].image).catch(() => {});
+            void warm(art + 'objects.webp').catch(() => {});
+          }
+        },
+      });
+      if (request.current !== id) conn.close();
+      else connection.current = conn;
+    } catch (e) {
+      fail(e.message.includes('요.') ? e.message : '방에 연결할 수 없어요. 연결을 확인하고 다시 시도하세요.');
+    }
+  }
+  function onTry(player, action) {
+    if (sound && !(action >= 0 && g.found[action] !== -1)) tone(action === -1 ? 130 : 740);
+    if (network) connection.current?.send(g.seed, action);
+    else {
+      const t = Date.now();
+      setGame((prev) => play(prev, player, action, t));
+    }
+  }
+  function resume() {
+    if (paused) {
+      const dt = Date.now() - paused;
+      setGame((prev) => ({ ...prev, end: prev.end + dt, begin: prev.begin + dt }));
+      setPaused(0);
+      setNow(Date.now());
+    }
+    setConfirm(false);
+  }
+  const active = !busy && !paused && !confirm && !g?.done && seconds > 0 && wait <= 0;
+  const canStart = !network || network.host;
+  const scene = scenes[stage];
+  const win = g?.done && g.mode === 'duel' ? winner(g) : null;
+  const result =
+    win !== null
+      ? win === -1
+        ? '무승부'
+        : win + 1 + 'P 승리!'
+      : cleared
+        ? stage === 14
+          ? '마지막 장면 해결!'
+          : '장면 해결!'
+        : g?.lives[0] === 0
+          ? '하트를 다 썼어요'
+          : '시간이 다 됐어요';
+  const players = shared ? [0, 1] : [network ? network.players.indexOf(network.uid) : 0];
+  return (
+    <>
+      {g ? (
+        <main key={g.seed} className={'match ' + (shared ? 'shared' : '')}>
+          {players.map((i) => (
+            <Panel
+              key={i}
+              g={g}
+              player={i}
+              flip={shared && i === 0}
+              seconds={seconds}
+              active={active}
+              onTry={(action) => onTry(i, action)}
+              pause={network ? null : () => setPaused(Date.now())}
+              leave={() => setConfirm(true)}
+            />
+          ))}
+          {wait > 0 && !paused && !confirm && (
+            <div className="veil">
+              <div className="countdown">
+                <small>
+                  {kinds[g.kind]} 찾기 · {count(stage)}개
+                </small>
+                <h2>{scene.title}</h2>
+                <strong>{wait}</strong>
+              </div>
+            </div>
+          )}
+          {g.done && !review && !confirm && (
+            <div className="veil">
+              <article className="dialog">
+                <small>
+                  STAGE {pad(stage)}　·　{scene.title}
+                </small>
+                <h2>{result}</h2>
+                {g.players.length === 1 ? (
+                  <p>
+                    {count(stage) - g.found.filter((v) => v === -1).length}개 발견　·　{seconds}초 남음
+                  </p>
+                ) : (
+                  <div className="scores">
+                    {g.players.map((_, i) => (
+                      <span className={'p' + i} key={i}>
+                        {i + 1}P　{score(g, i)}개
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {canStart && (cleared || win !== null) && stage < 14 && (
+                  <button className="gold" onClick={() => launch(stage + 1)}>
+                    다음 장면　›
+                  </button>
+                )}
+                {canStart ? (
+                  <button onClick={() => launch(stage)}>다시 도전</button>
+                ) : (
+                  <p>방장이 다음 경기를 준비하고 있어요</p>
+                )}
+                <button onClick={() => setReview(true)}>정답 보기</button>
+                <button onClick={leave}>{network ? '방 나가기' : '장면 선택'}</button>
+              </article>
+            </div>
+          )}
+          {review && (
+            <button className="return" onClick={() => setReview(false)}>
+              결과로 돌아가기
+            </button>
+          )}
+          {(paused || confirm) && (
+            <div className="veil">
+              <article className="dialog">
+                <h2>{paused ? '잠시 멈춤' : network?.host ? '방을 닫을까요?' : '방에서 나갈까요?'}</h2>
+                {confirm && <p>온라인 경기는 계속 진행 중이에요.</p>}
+                <button className="gold" onClick={resume}>
+                  계속하기
+                </button>
+                <button onClick={leave}>{network ? '나가기' : '장면 선택'}</button>
+              </article>
+            </div>
+          )}
+        </main>
+      ) : network ? (
+        <main className="lobby">
+          <article className="dialog">
+            <img src={scene.image} alt="" />
+            <small>
+              {scene.title} · {kinds[kind]} 찾기
+            </small>
+            <h2>{modes[mode]} 대기실</h2>
+            <p>같이 할 사람에게 방 번호를 알려 주세요</p>
+            <strong className="code">{network.code}</strong>
+            <p>
+              나는 {players[0] + 1}P　·　{network.players.length} / {mode === 'duel' ? 2 : 4}명 입장
+            </p>
+            <p>{teamMode[mode]}</p>
+            {canStart ? (
+              <button className="gold" disabled={network.players.length < 2} onClick={() => launch(stage)}>
+                경기 시작
+              </button>
+            ) : (
+              <p>방장이 시작하면 함께 출발해요.</p>
+            )}
+            <button onClick={leave}>{canStart ? '방 닫기' : '방 나가기'}</button>
+          </article>
+        </main>
+      ) : (
+        <main className="home">
+          <nav>
+            <a href="../">‹　보드게임 월드</a>
+            <button
+              onClick={() => {
+                if (!sound) tone(488);
+                setSound(!sound);
+              }}
+            >
+              소리 {sound ? '켬' : '끔'}
+            </button>
+          </nav>
+          <div className="cover">
+            <div>
+              <small>열다섯 장의 그림 여행</small>
+              <h1>한눈탐정</h1>
+              <p>틀린 그림 찾기 · 숨은 그림 찾기</p>
+            </div>
+          </div>
+          <div className="library">
+            <div className="settings">
+              <Choices options={kinds} value={kind} choose={setKind} />
+              <Choices options={modes} value={mode} choose={setMode} />
+              <h2>
+                {pad(stage)}　{scene.title}
+              </h2>
+              <p>
+                {duration(stage)}초　·　♥ 3　·　{kind === 'spot' ? '다른 곳' : '숨은 물건'} {count(stage)}개
+              </p>
+              <p>{teamMode[mode]}</p>
+              {mode !== 'solo' && (
+                <button className="gold" onClick={() => connect(false)}>
+                  온라인 방 만들기 · {mode === 'duel' ? '2' : '2~4'}인
+                </button>
+              )}
+              <button className={mode === 'solo' ? 'gold' : ''} onClick={() => launch(stage)}>
+                {mode === 'solo'
+                  ? '게임 시작　›'
+                  : mode === 'team'
+                    ? '한 화면에서 함께 찾기'
+                    : '한 화면에서 마주 보고 대결'}
+              </button>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  connect(true);
+                }}
+              >
+                <input
+                  inputMode="numeric"
+                  placeholder="방 번호 6자리"
+                  aria-label="방 번호"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                />
+                <button>방 입장</button>
+              </form>
+            </div>
+            <div className="shelf">
+              <div className="label">
+                <strong>장면 선택</strong>
+                <span>{scenes.filter((_, i) => stamps[kind + i]).length} / 15 완료</span>
+              </div>
+              <div className="chapters">
+                {scenes.map((s, i) => (
+                  <button
+                    key={i}
+                    data-stage={i}
+                    aria-pressed={stage === i}
+                    onClick={() => {
+                      setStage(i);
+                      document
+                        .querySelector('.settings')
+                        .scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    }}
+                  >
+                    <img src={art + 't' + (i + 1) + '.webp'} alt="" />
+                    <b>{pad(i)}</b>
+                    <span>{s.title}</span>
+                    <em>{'★'.repeat(stamps[kind + i] || 0)}</em>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <details>
+            <summary>게임 방법과 사진 출처</summary>
+            <p>
+              두 장의 그림을 비교해 다른 곳을 어느 쪽에서든 누르거나, 아래 목록에 있는 물건을 그림에서
+              찾아보세요. 확대하면 그림을 밀어 살펴볼 수 있어요. 오답마다 하트를 하나씩 잃어요.
+            </p>
+            <p>
+              대결에서는 같은 곳을 먼저 찾은 사람만 점수를 얻어요. 하트를 다 쓰면 즉시 패배해요. 그 외에는
+              점수가 높으면 이기고 동점이면 남은 하트로 결정해요. 온라인은 한 사람당 한 기기가 필요해요.
+              누군가 나가면 대기실로 돌아가요.
+            </p>
+            <p>
+              풍경과 우주 사진에 게임용 물건을 추가했어요. 우주 사진은 관측 파장에 따라 색을 입힌 자료예요.
+            </p>
+            {sources.map(([n, id, credit]) => (
+              <a
+                key={id}
+                href={
+                  credit ? 'https://images.nasa.gov/details/' + id : 'https://images.unsplash.com/photo-' + id
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {n}. {scenes[n - 1].title} · {credit || 'Unsplash'} ↗
+              </a>
+            ))}
+          </details>
+        </main>
+      )}
+      {busy && (
+        <div className="veil">
+          <article className="dialog">
+            <p>{busy}</p>
+            <button onClick={leave}>취소</button>
+          </article>
+        </div>
+      )}
+      {error && (
+        <div className="veil">
+          <article className="dialog">
+            <p>{error}</p>
+            <button onClick={() => setError('')}>확인</button>
+          </article>
+        </div>
+      )}
+    </>
+  );
+}
+// Touch browsers can synthesize a click on the results panel that replaces the last tapped spot.
+document.addEventListener(
+  'touchend',
+  (e) => {
+    if (e.target.closest('.picture') && e.cancelable) e.preventDefault();
+  },
+  { passive: false }
+);
+createRoot(document.getElementById('root')).render(<App />);

@@ -38,6 +38,14 @@ export const games = [
     images: [hubArt('hockey.webp')],
   },
   {
+    id: 'lens',
+    name: '한눈탐정',
+    blurb: '틀린 그림 · 숨은 그림 · 협동과 대결',
+    href: './lens/',
+    theme: 'lens',
+    images: [hubArt('lens.webp')],
+  },
+  {
     id: 'aquarium',
     name: '물빛정원',
     blurb: '나만의 어항 · 물장난과 먹이 주기',
