@@ -39,3 +39,63 @@ export function dropSound(power, drag = false) {
     bubble.stop(start + 0.16);
   }
 }
+
+// 배경음악: 터치 물소리와 같은 AudioContext를 쓰고, 이음매 없이 반복되도록 loop 재생한다.
+// 곡 파일은 끝과 처음이 이미 서로 스며들게 이어져 있다(앞뒤 무음·페이드 없음).
+const MUSIC_LEVEL = 0.4; // 터치 물소리보다 작게(배경)
+const decoded = new Map();
+let bgmToken = 0,
+  bgm = null;
+function decodeSong(url) {
+  if (!decoded.has(url)) {
+    decoded.set(
+      url,
+      fetch(url)
+        .then((res) => {
+          if (!res.ok) throw new Error('bgm ' + res.status);
+          return res.arrayBuffer();
+        })
+        .then((data) => ctx.decodeAudioData(data))
+        .catch((err) => {
+          decoded.delete(url);
+          throw err;
+        })
+    );
+  }
+  return decoded.get(url);
+}
+function releaseSong(fade) {
+  const old = bgm;
+  bgm = null;
+  if (!old) return;
+  const t = ctx.currentTime;
+  old.level.gain.cancelScheduledValues(t);
+  old.level.gain.setValueAtTime(old.level.gain.value, t);
+  old.level.gain.linearRampToValueAtTime(0, t + fade);
+  old.source.stop(t + fade + 0.05);
+  old.source.onended = () => old.level.disconnect();
+}
+export async function playMusic(url) {
+  if (!ctx) return false;
+  const token = ++bgmToken;
+  const buffer = await decodeSong(url);
+  if (token !== bgmToken) return false;
+  releaseSong(0.6);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  source.loopStart = 0;
+  source.loopEnd = buffer.duration;
+  const level = ctx.createGain();
+  const t = ctx.currentTime;
+  level.gain.setValueAtTime(0, t);
+  level.gain.linearRampToValueAtTime(MUSIC_LEVEL, t + 1.4);
+  source.connect(level).connect(ctx.destination);
+  source.start(t);
+  bgm = { source, level };
+  return true;
+}
+export function stopMusic() {
+  bgmToken++;
+  if (ctx) releaseSong(0.5);
+}
