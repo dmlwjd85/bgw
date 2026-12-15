@@ -177,7 +177,7 @@ export function setupInstall() {
     if (target.dataset.act === 'install-close') closeGuide();
   });
   // 오프라인에서도 첫 화면이 뜨고, 안드로이드 크롬이 설치 조건을 확인할 수 있게 서비스 워커를 둔다.
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.VITE_BGW_APP !== '1') {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {
         /* 서비스 워커를 못 써도 게임은 그대로 된다 */

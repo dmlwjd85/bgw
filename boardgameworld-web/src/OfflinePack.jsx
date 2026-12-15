@@ -18,7 +18,12 @@ export default function OfflinePack({ online }) {
     }
     check();
     document.addEventListener('visibilitychange', check);
-    return () => { live = false; document.removeEventListener('visibilitychange', check); };
+    navigator.serviceWorker.addEventListener('controllerchange', check);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', check);
+      navigator.serviceWorker.removeEventListener('controllerchange', check);
+    };
   }, [online, state]);
 
   async function download() {
