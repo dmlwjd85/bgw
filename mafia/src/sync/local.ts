@@ -1,3 +1,6 @@
+import { makePlan, type Plan, type Choice } from '../game/casebook';
+import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
+import { recordEnd } from './case-archive';
 import { stampPhase } from './phase-stamp';
 import { steadyInterval } from './ticker';
 import { prepareRematch } from '../game/rematch';
@@ -100,7 +103,10 @@ export class LocalHost implements HostHandle {
     const current = this.state?.seatTokens?.[0];
     // The player sends a fresh key on join, including after a reload.
     this.keys.clear();
-    if (current) return current;
+    if (current && this.state) {
+      pauseCase(this.state,false,Date.now());
+      return current;
+    }
     const token = crypto.randomUUID();
     const joined = joinSeat(createRoom(randomRoomCode()), 0, token, '나');
     if (joined.error) throw new Error(joined.error);
@@ -145,7 +151,42 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
+  startMystery(plan:Plan) {
+    if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby') return;
+    let lobby=this.state;
+    if(plan.mode!=='custom' && lobby.public.joined!==6) {
+      lobby=clearBots(lobby);
+      for(let i=0;i<5;i++) lobby=addBot(lobby).state;
+    }
+    const res=startCase(lobby,plan,Date.now(),crypto.randomUUID());
+    if(res.error) return this.tell(res.error);
+    this.state=res.state;
+    this.enqueue();
+  }
+
+  study(open:boolean) {
+    if(this.sessionKey!==SOLO_SESSION || !this.state) return;
+    pauseCase(this.state,open,Date.now());
+    this.enqueue();
+  }
+
+  investigate(choice:Choice) {
+    if(this.sessionKey!==SOLO_SESSION || !this.state) return false;
+    const next=investigate(this.state,choice,Date.now());
+    if(next===this.state) return false;
+    this.state=next;
+    this.enqueue();
+    return true;
+  }
+
+  finishMystery() {
+    if(this.sessionKey!==SOLO_SESSION || !this.state) return;
+    this.state=fastEnding(this.state,Date.now());
+    this.enqueue();
+  }
+
   start(): void {
+    if (this.sessionKey===SOLO_SESSION) return this.startMystery(makePlan('custom'));
     if (!this.state) return;
     const res = startGame(this.state, () => Math.random(), Date.now());
     if (res.error) {
@@ -287,6 +328,7 @@ export class LocalHost implements HostHandle {
     const state = this.state;
     if (!state) return;
     stampPhase(state, this.phaseStamp, Date.now());
+    recordEnd(state);
     this.persist();
     for (const cb of this.listeners) cb(state);
     const code = state.public.roomCode;
@@ -301,7 +343,7 @@ export class LocalHost implements HostHandle {
       const self = buildPrivate(state, seat);
       const payload = await encryptJson(key, {
         self,
-        dossier: self.spectate || state.public.phase === 'ended' ? dossier : null,
+        dossier: (self.spectate && !state.secret.mystery) || state.public.phase === 'ended' ? dossier : null,
         mafiaBoard: self.directive ? board : null,
       } satisfies SecretView);
       this.channel.postMessage({ kind: 'private', code, token, payload } satisfies LocalMessage);
@@ -326,6 +368,7 @@ export class LocalHost implements HostHandle {
       void this.endGame();
       return;
     }
+    if (this.state.secret.mystery?.pausedAt != null) return;
     this.ticking = true;
     try {
       hydrateGameState(this.state);

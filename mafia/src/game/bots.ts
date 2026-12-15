@@ -25,6 +25,8 @@ import {
   FIRST_DAY_EXTRA_MS,
   REVENGE_MS,
 } from './engine';
+import { caseLine } from './case-talk';
+import { personalities } from './casebook';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
 import { catchLie, caughtReply, CLAIM_NAME, CLAIM_ROLES, claimRole, type ClaimRole } from './bot-lines-claim';
 import { catchFor, claimConflicts, conflictOf, latestClaim, roleCount, rolesInGame } from './claims';
@@ -110,6 +112,8 @@ function hashOf(text: string): number {
 
 /** 옆자리 AI와 성격이 겹치지 않게 자리 번호로 돌려 가며 정한다. 방마다 시작점이 다르다. */
 export function personaOf(state: GameState, seat: number): Persona {
+  const voice = state.secret.mystery?.voices[seat];
+  if (voice != null) return personalities[voice];
   return PERSONAS[(seat + hashOf(state.public.roomCode ?? '')) % PERSONAS.length];
 }
 
@@ -274,12 +278,14 @@ function isAlive(c: Ctx, seat: number): boolean {
 
 /** 대사 묶음에서 한 줄. 최근에 나온 말은 피한다. */
 function say(c: Ctx, pool: Pool): string {
-  const all = drawPool(pool, c.persona);
+  const poolLines = drawPool(pool, c.persona);
+  const all = c.state.secret.mystery && c.day === 1
+    ? poolLines.filter(text => !/어젯밤|지난밤|어제|어젯|간밤|어제의|첫날은 감|첫날이라 단서/.test(text)) : poolLines;
   // 말버릇이 붙어 기록된 줄도 같은 대사로 친다.
   const said = [...c.recent].join('\n');
   const fresh = all.filter((text) => !c.recent.has(text) && !said.includes(text));
   const text = pickFrom(fresh.length ? fresh : all, c.rng) ?? all[0] ?? '';
-  return withTic(c, text);
+  return text ? withTic(c, text) : "";
 }
 
 /**
@@ -566,6 +572,8 @@ function pressOut(c: Ctx, t: number): Out {
  * 마피아는 우리 편을 찍어 보낸 것을 숨기려고 가끔 다른 이름을 댄다. 투표 때 한 말과 어긋나면 그것이 단서가 된다.
  */
 function ansVoteOut(c: Ctx, asker: BotLine): Out {
+  const previous = c.state.secret.mystery && c.mineToday.find(l => l.tag==='ans-vote');
+  if (previous) return {text: previous.text, tag:'ans-vote', to:asker.seat, about:previous.about};
   const d = c.day - 1;
   const real = c.myCasts.find((m) => m.d === d)?.t;
   let named = real;
@@ -772,6 +780,12 @@ function suspicion(c: Ctx, i: number): number {
       if (line.to !== i || isBotSeat(c.state, line.seat) || !['accuse', 'agree'].includes(line.tag ?? '')) continue;
       w += ((trust[line.seat] ?? TRUST_START) - TRUST_START) / 18 + (line.obj ? 1.5 : 0);
     }
+  }
+  const m = c.state.secret.mystery;
+  if (m) {
+    if (i===0) w -= 1.7 * m.bond[c.seat];
+    if (m.solved && i===m.changed) w += c.persona==='sleuth' ? 6 : 3;
+    if (m.opinion[c.seat]===i) w += 1.5;
   }
   return Math.max(0.15, w);
 }
@@ -1396,6 +1410,10 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
   const mineLast = c.mine[c.mine.length - 1];
   const cooldown = (OWN_COOLDOWN[c.persona] * jitterOf(state, seat) * (urgent ? 0.35 : 1)) / speed;
   if (!forced && mineLast && mineLast.key === key && now - mineLast.at < cooldown) return state;
+  if (!forced && phase==='day' && state.secret.mystery && !pendingAccusation(c)) {
+    const text=caseLine(state,seat,rng);
+    if(text && !c.recent.has(text)) return appendLine(state,seat,now,{text,tag:'scene'});
+  }
   const out = forced
     ? forced(c)
     : phase === 'night'
@@ -1625,7 +1643,8 @@ export function silenceDecay(state: GameState, now: number): GameState {
 export function runBots(state: GameState, now: number, rng: () => number = Math.random): GameState {
   const bots = botSeats(state);
   if (!bots.length) return state;
-  let next = silenceDecay(refreshHints(noteFacts(state), now), now);
+  const facts = refreshHints(noteFacts(state), now);
+  let next = state.secret.mystery ? facts : silenceDecay(facts, now);
   const phase = next.public.phase;
   // 대사 빠르기: 말을 꺼낼 확률·간격·대답까지의 뜸을 함께 바꾼다.
   const talkSpeed = talkPaceOf(next.public.config);
@@ -1860,4 +1879,9 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     }
   }
   return next;
+}
+
+export function voteAnswer(state: GameState, seat:number, now:number): Out {
+  const c = ctxOf(state,seat,now,Math.random);
+  return ansVoteOut(c,{seat:0,text:'',key:'day:'+c.day,at:now});
 }

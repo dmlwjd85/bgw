@@ -1,3 +1,6 @@
+import type { LocalHost } from '../sync/local';
+import { makePlan } from '../game/casebook';
+import { mountDesk } from './case-desk';
 import { tabIdentity } from '../sync/identity';
 import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
@@ -53,7 +56,7 @@ function roomUrl(code: string): string {
   return url.toString();
 }
 
-export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, solo?: { player: PlayerHandle; token: string }): () => void {
+export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, solo?: { host: LocalHost; player: PlayerHandle; token: string }): () => void {
   const audio = new MansionAudio();
   // 낮 토론 중 TV에서 바람·창문·접시 소리와 흔들림.
   const tvAmbience = new DayAmbience(audio, () => document.documentElement, () => muted);
@@ -192,7 +195,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     }
     if (act === 'recommend') host.applyRecommendation();
     if (act === 'rematch' && host.getState()?.public.phase === 'ended') {
-      sheetOpen = mode === 'player';
+      sheetOpen = !solo && mode === 'player';
       notice = '';
       nameDrafts.clear();
       tvCut = tvNotice = null;
@@ -287,6 +290,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   el.addEventListener('input', onInput);
   el.addEventListener('keydown', onKey);
   el.addEventListener('submit', preventSubmit);
+  const stopDesk = solo ? mountDesk(el,solo.host) : undefined;
   const offState = host.onState((state) => {
     if (solo && !state) {
       if (!leaving) home();
@@ -308,6 +312,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   draw();
 
   return () => {
+    stopDesk?.();
     offHome();
     // 뒤로 가기·처음 화면 등으로 방장 화면을 떠나면 방도 없앤다. 새로고침·창 닫기는 복원을 위해 남긴다.
     if (!leaving && host.getState()) {
@@ -356,6 +361,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       if (again) again.hidden = phase !== 'ended' || sheetOpen;
       const fab = el.querySelector<HTMLElement>('[data-act="host-sheet"]');
       if (fab) {
+        fab.hidden = !!solo && phase==='lobby' && !sheetOpen;
         const tally = readyTally(state);
         fab.textContent = solo ? (sheetOpen ? '설정 닫기' : '게임 설정') : sheetOpen
           ? '방장 메뉴 닫기'
@@ -441,7 +447,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
         if (startBlockReason(state)) {
           sheetOpen = true;
           draw();
-        } else host.start();
+        } else solo.host.startMystery(makePlan('quick'));
       });
       return;
     }

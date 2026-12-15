@@ -1,0 +1,90 @@
+/* The house lettering and the actual animated portrait art stay consistent with the table. */
+.case-lobby,.case-desk {
+  --paper:#ffe7b2; --gold:#ffd47b; --line:#835638; --faint:#dfc8b6;
+  font-size:clamp(16px,1.4vw,21px); color:#fff3e0; line-height:1.38;
+}
+.player-sheet:has(.case-lobby) { padding:0 18px!important; }
+.case-lobby {
+  display:grid;gap:12px;margin:auto;width:min(100%,460px);
+  min-height:100svh;align-content:center;text-align:center;
+  padding:76px 0 max(64px,env(safe-area-inset-bottom));
+}
+.case-lobby h1 {font-size:clamp(36px,7vw,58px);color:var(--gold);margin:0;line-height:1.1;text-shadow:0 5px #5b231e,0 9px 16px black;}
+.case-lobby p {margin:0 0 14px; color:var(--paper);font-size:.95em;text-shadow:1px 2px 2px #000;}
+.case-lobby>div,.case-tabs,.case-check,.case-choices,.case-evidence {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.case-lobby button,.case-desk button {
+  color:var(--paper); text-align:center;white-space:normal;min-width:0;
+  padding:10px 11px; min-height:44px; line-height:1.32;font-size:1em;
+  background:linear-gradient(#322127f5,#20151bee);border:1px solid var(--line);
+  box-shadow:0 2px #130b0f,inset 0 0 0 2px #160e11;
+}
+.case-lobby>button {display:flex;justify-content:space-between;align-items:center;gap:6px; padding:17px 18px;text-align:left;}
+.case-lobby>button b {font-size:1.15em;}
+.case-lobby>button span {font-size:.86em; color:#ffded1;text-align:right;}
+.case-lobby button.case-go,.case-desk button.case-gold,.case-desk button.chosen {
+  background:linear-gradient(#87382d,#5b2423);color:#fff2c4;border-color:#ffcd73;
+}
+.case-lobby button:hover,.case-desk button:hover {border-color:#ffeac2}
+.case-lobby button:focus-visible,.case-desk button:focus-visible {outline:2px solid #fff1b7;}
+.case-lobby button:active,.case-desk button:active {transform:translateY(2px)}
+.case-desk {
+  margin:auto; padding:0; width:min(96vw,760px); max-width:none;
+  max-height:calc(100dvh - max(28px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)));
+  overflow:auto; overscroll-behavior:contain; scrollbar-color:#815342 #150e14;
+  background:#191116; border:2px solid #bc8965; box-shadow:0 0 0 4px #130c11,0 14px 90px #000a;
+}
+.case-desk[open] {animation:folio .19s ease-out}
+.case-desk::backdrop {background:#08050bd9}
+.case-desk header,.case-person {display:flex;gap:12px;align-items:center;}
+.case-desk header {
+  position:sticky;top:0;z-index:2;padding:10px 16px;justify-content:space-between;
+  background:#28191e; border-bottom:1px solid #815342;
+}
+.case-desk h2,.case-desk h3 {margin:0;color:var(--gold);font-size:1.28em;}
+.case-desk header button {font-size:.92em}
+.case-desk p {margin:0; font-size:.97em; line-height:1.45;}
+.case-desk small,.case-lobby small {display:block;color:var(--faint);font-size:.84em}
+.case-content,.case-interview,.case-chapters {display:grid;gap:13px;min-width:0;}
+.case-content {padding:16px;}
+.case-content>* {min-width:0;overflow-wrap:anywhere}
+.case-desk .case-intro {padding:14px; background:linear-gradient(90deg,#140f15f2,#261521bc),url('/art/lobby-mansion.webp') center 60% /cover; border-left:3px solid #ab6a47}
+.case-intro p {margin:4px 0 8px}
+.case-intro small,.case-desk b {color:var(--gold);}
+.case-chapters button {text-align:left;padding:12px 14px;}
+.case-chapters small {margin-top:5px;}
+.case-collection,.case-faces {display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+.case-collection>div {text-align:center;display:grid;justify-items:center;align-content:center;min-height:86px;background:#291b22;padding:6px;font-size:.92em;}
+.case-desk img {width:54px; height:54px; object-fit:contain;}
+.case-faces button {display:grid;justify-items:center;gap:2px;padding:7px 2px;font-size:.92em;}
+.case-faces button img {width:clamp(36px,11vw,64px);height:auto;aspect-ratio:1}
+.case-faces button small {font-size:.8em}
+.case-person {color:#e7c7bf;padding:8px 0;border-bottom:1px solid #553540;}
+.case-person b {font-size:1.12em;}
+.case-desk .case-question {color:#ffc698;}
+.case-desk .case-answer,.case-feedback,.case-found {padding:12px 14px;color:#fff4d0;background:#3f2823;box-shadow:inset 3px 0 #ebac58;animation:folio .18s ease-out}
+.case-check {position:sticky;top:76px;z-index:1;grid-template-columns:2fr 1fr;background:#191116; padding-block:5px;}
+.case-choices button,.case-evidence button {font-size:.94em;min-height:50px;}
+.case-evidence small {margin-bottom:4px;}
+.case-desk article {font-size:.94em; border-top:1px solid #5e4040; padding:8px 0;}
+.case-desk article small {margin-bottom:4px;color:#ffcc93;}
+button.case-open {color:#ffdc88;border-color:#efb561;background:#592821;font-size:14px;min-height:34px;}
+button.pin-talk {font:inherit; color:#ffe1a1;min-height:24px;padding:0 5px;margin-left:6px;box-shadow:none;background:#472f27;}
+@keyframes folio {from{opacity:.35;transform:translateY(6px)}}
+@media(max-width:480px){
+  .case-content {padding:11px;gap:11px}
+  .case-faces {grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .case-faces button {font-size:13px;}
+  .case-desk header {padding:8px 11px;}
+  .case-desk h2 {font-size:1.14em}
+  .case-choices,.case-evidence {gap:7px;}
+  .case-desk .case-intro {padding:10px;}
+  .case-choices button {padding:8px 5px;}
+}
+@media(max-height:530px) and (orientation:landscape){
+ .case-lobby {grid-template-columns:1fr 1fr;width:100%;padding:60px 0 20px;gap:10px;}
+ .case-lobby>small,.case-lobby>p {display:none}
+ .case-lobby h1 {grid-column:1/-1;margin-bottom:8px;font-size:33px;}
+ .case-lobby>button {display:grid;padding:8px 14px;gap:2px;}
+ .case-desk header {padding-block:6px;}
+ .case-check {top:66px;}
+}

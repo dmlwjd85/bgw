@@ -326,6 +326,7 @@ export interface PendingWin {
 }
 
 export interface SecretState {
+  mystery?: import('./casebook').Mystery;
   roles: (RoleId | null)[];
   directive: Directive | null;
   history: JudgedDirective[];

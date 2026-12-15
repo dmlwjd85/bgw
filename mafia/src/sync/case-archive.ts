@@ -1,0 +1,44 @@
+import { localDate, missionDone, stories } from '../game/casebook';
+import type { GameState } from '../game/types';
+
+export interface Archive {
+  games:number; wins:number; solved:number; missions:number; chapters:number[];
+  portraits:number[]; daily:string; recent:string[]; roles:Record<string,[number,number]>;
+}
+const key='mafia-case-archive-v1';
+export function readArchive(): Archive {
+  try {
+    const a=JSON.parse(localStorage.getItem(key) ?? 'null');
+    if(a && ['games','wins','solved','missions'].every(k=>Number.isSafeInteger(a[k])) &&
+      ['chapters','portraits','recent'].every(k=>Array.isArray(a[k])) && a.roles) return a;
+  } catch { /* storage unavailable */ }
+  return {games:0,wins:0,solved:0,missions:0,chapters:[],portraits:[],daily:'',recent:[],roles:{}};
+}
+export function updateArchive(a:Archive,s:GameState) {
+  const m=s.secret.mystery;
+  const role=s.secret.roles[0];
+  if(!m || !role || s.public.phase!=='ended' || a.recent.includes(m.id)) return a;
+  const next=structuredClone(a);
+  const win=s.public.winner===(role==='mafia'?'mafia':'town');
+  next.games++;
+  next.wins+=Number(win);
+  next.missions+=Number(missionDone(s));
+  next.solved+=Number(m.solved);
+  next.recent=[m.id,...a.recent.slice(0,39)];
+  const scores=next.roles[role]??=[0,0];
+  scores[0]++;
+  scores[1]+=Number(win);
+  next.portraits=[...new Set([...a.portraits,...m.actors.map(i=>s.public.seats[i].icon)])];
+  if(m.plan.mode==='daily' && m.solved && m.plan.date===localDate()) next.daily=m.plan.date;
+  if(m.plan.mode==='story' && m.solved && m.plan.chapter<stories.length && !next.chapters.includes(m.plan.chapter))
+    next.chapters.push(m.plan.chapter);
+  return next;
+}
+export function recordEnd(s:GameState) {
+  const m=s.secret.mystery;
+  if(s.public.phase!=='ended'||!m||m.recorded) return;
+  try {
+    localStorage.setItem(key,JSON.stringify(updateArchive(readArchive(),s)));
+    m.recorded=true;
+  } catch { /* The game still works without persistent storage. */ }
+}

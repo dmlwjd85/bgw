@@ -1,3 +1,4 @@
+import { soloLobby } from './case-desk';
 import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
 import { ART } from '../assets';
@@ -188,7 +189,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (state.phase === 'day' && state.lastStand) pushFeed('sys', '💓 마지막 밤 카운트다운! 시민이 한 명만 더 줄면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.');
       const hint: Partial<Record<string, string>> = {
         night: '📢 밤에는 말하지 마세요. 각자 폰에서 한 명을 고르고 확인을 누르세요.',
-        day: '📢 토론 시간! 어젯밤 일을 이야기하고, 의심 가는 사람 카드를 눌러 ?를 붙이세요.',
+        day: startSolo && state.day===1 ? '사건 수첩에서 증언과 사본을 대조해요.' : '📢 토론 시간! 어젯밤 일을 이야기하고, 의심 가는 사람 카드를 눌러 ?를 붙이세요.',
         vote: '📢 투표 시간! 떠나보낼 사람 한 명을 누르세요. 누가 누구를 찍었는지는 비밀이에요.',
         reveal: '📢 표를 하나씩 공개합니다.',
         roulette: '📢 마피아가 지령을 두 번 어겼어요. 러시안 룰렛!',
@@ -213,10 +214,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const seat = pub!.seats[line.seat];
       rows.push({
         at: line.at,
-        html: `<li class="log-talk ${line.obj ? 'is-obj' : ''} ${line.tag === 'fluster' ? 'is-fluster' : ''}"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${line.obj ? `<em class="obj-tag">${esc(line.obj)}</em> ` : ''}${esc(line.text)}</li>`,
+        html: `<li class="log-talk ${line.obj ? 'is-obj' : ''} ${line.tag === 'fluster' ? 'is-fluster' : ''}"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${line.obj ? `<em class="obj-tag">${esc(line.obj)}</em> ` : ''}${esc(line.text)}${startSolo && line.seat && pub?.phase==='day' && !self?.spectate ? `<button class="pin-talk" data-file="pin-${line.seat}" data-at="${line.at}" aria-label="수첩에 저장">＋</button>`:''}</li>`,
       });
     }
     return rows.sort((a, b) => a.at - b.at).slice(-60);
+  }
+  function caseButton() {
+    if (!startSolo || !pub || covered || pub.blackout || pub.revenge) return '';
+    const label=pub.phase==='ended'?'사건 결말':self?.spectate?'마지막 추리':pub.phase==='day'?'사건 수첩':'';
+    return label ? '<button type="button" data-file="desk" class="tiny case-open">'+label+'</button>' : '';
   }
   function logPanel(): string {
     if (logHidden) {
@@ -224,7 +230,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     const rows = feedRows();
     return `<aside class="me-log" aria-label="기록">
-      <header><b>기록 · 채팅</b>${logSpeedHtml()}<button type="button" class="tiny" data-act="notebook" ${pub?.config.slips ? '' : 'hidden'}>수첩</button><button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
+      <header>${caseButton() || '<b>기록 · 채팅</b>'}${logSpeedHtml()}<button type="button" class="tiny" data-act="notebook" ${pub?.config.slips ? '' : 'hidden'}>수첩</button><button type="button" class="tiny" data-act="log-toggle" aria-expanded="true">가리기</button></header>
       <ol class="log-feed" data-log-feed>${rows.map((row) => row.html).join('') || '<li class="log-sys">아직 기록이 없어요.</li>'}</ol>
     </aside>`;
   }
@@ -604,6 +610,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       markRoleSeen(gameKey());
       cardOpen = false;
       draw();
+      if(startSolo) el.querySelector<HTMLButtonElement>('[data-file="desk"]')?.click();
       return;
     }
     if (target.dataset.act === 'night-hide') {
@@ -1503,6 +1510,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function body(): string {
     if (!pub) return codeForm();
     if (self?.joined && pub.phase !== 'lobby') return splitView();
+    if (self?.joined && startSolo && pub.phase==='lobby') return soloLobby();
     const acting = effectiveActKind(pub, self) !== 'none';
     const main = face === 'board' ? boardPocket(pub, hostNow(), acting ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
     return `${viewSwitch()}${main}`;
@@ -1522,6 +1530,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <section class="split-me ${logHidden || gate ? 'is-log-hidden' : ''}" aria-label="내 화면">
         ${gate ? '' : logPanel()}
         <div class="me-info" aria-label="내 정보">
+          ${logHidden?caseButton():''}
           ${covered ? `${meHead()}${cover()}` : myPanel()}
         </div>
         ${covered ? '' : sayBar()}
@@ -1765,7 +1774,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <p class="whisper">아무도 모르게 확인하세요…</p>
       <button type="button" class="flip-card" data-act="flip-role" aria-label="직업 카드 뒤집기" ${flipped ? 'disabled' : ''}>
         <span class="flip-inner">
-          <span class="flip-back"><b>?</b><em>눌러서 뒤집기</em><small>옆 사람에게 보이지 않게 손으로 가리세요</small></span>
+          <span class="flip-back"><b>?</b><em>눌러서 뒤집기</em><small>${startSolo?'직업을 확인하면 사건 수첩이 열려요':'옆 사람에게 보이지 않게 손으로 가리세요'}</small></span>
           <span class="flip-front role-${self.role}">
             <span class="role-name">${esc(role.name)}</span>
             <span class="role-blurb">${esc(role.blurb)}</span>
@@ -2377,6 +2386,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function spectator(): string {
+    if(startSolo && pub?.phase!=='ended') return '<p>이제 결말을 예상해 보세요. 마지막 추리에서 결과를 바로 볼 수 있어요.</p>'+caseButton();
     const roles = (dossier?.roles ?? [])
       .map((row) => `<li class="${row.alive ? '' : 'is-gone'}"><img src="${iconImage(row.icon)}" alt=""><span>${esc(row.name)}</span><em>${esc(roleDef(row.role).name)}</em></li>`)
       .join('');
@@ -2411,7 +2421,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function readyToggle(ready: boolean): string {
-    if (startSolo) return '<button type="button" class="primary big" data-act="solo-start">게임 시작</button>';
+
     return ready
       ? `<button type="button" class="primary" data-act="ready-off">준비 취소</button>`
       : `<button type="button" class="primary" data-act="ready-on">준비</button>`;

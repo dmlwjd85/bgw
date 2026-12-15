@@ -1,0 +1,236 @@
+import { cast, makePlan, mission, missionDone, stories, trails, traits, type Choice, type Entry, type Topic } from '../game/casebook';
+import { valueOf } from '../game/case-talk';
+import { canStudy, transcript } from '../game/investigate';
+import { roleName, ROLES } from '../game/roles';
+import type { GameState } from '../game/types';
+import { readArchive } from '../sync/case-archive';
+import type { LocalHost } from '../sync/local';
+import { iconImage, seatIcon } from './icons';
+import { esc } from './text';
+import './case-desk.css';
+
+const act=(key:string,text:string,style='')=>'<button type="button" class="'+style+'" data-file="'+key+'">'+text+'</button>';
+export function soloLobby() {
+  const a=readArchive();
+  const daily=makePlan('daily');
+  const next=stories.findIndex((_,i)=>!a.chapters.includes(i));
+  return `<div class="case-lobby">
+    <small>마피아 하우스　·　혼자 하기</small>
+    <h1>저택의 비밀</h1>
+    <p>증언 두 장을 맞춰 보고, 거짓말을 찾아요.</p>
+    <button class="case-go" data-act="solo-start"><b>빠른 한 판</b><span>나와 AI 5명　·　새 사건</span></button>
+    ${act('chapters','<b>이야기 모드</b><span>'+(next<0?'열 가지 사건 해결':(next+1)+'장　'+stories[next][0])+'</span>')}
+    ${act('daily','<b>오늘의 사건</b><span>'+(a.daily===daily.date?'해결 완료　':'')+stories[daily.chapter][0]+'</span>')}
+    <div>${act('custom','자유 설정')}${act('album','인물과 기록')}</div>
+  </div>`;
+}
+
+type Page='chapters'|'album'|'ask'|'book'|'end'|'ghost';
+const tabs:Page[]=['ask','book'];
+export function mountDesk(el:HTMLElement,host:LocalHost) {
+  const dialog=document.createElement('dialog');
+  dialog.className='case-desk';
+  dialog.setAttribute('aria-label','사건 수첩');
+  document.body.append(dialog);
+  let page:Page='ask', selected=-1, pair:number[]=[], feedback='', activeId='';
+  const name=(s:GameState,i:number)=>esc(s.public.seats[i].name);
+  const portrait=(s:GameState,i:number)=>'<img alt="" src="'+seatIcon(s.public.seats[i],i)+'">';
+  const close=()=>{
+    if(!dialog.open) return;
+    dialog.close();
+    host.study(false);
+  };
+  function archive() {
+    const a=readArchive();
+    if(page==='chapters') return `<p>숨긴 말을 찾아낸 뒤 판을 끝내면 다음 장이 열려요. 팀이 져도 괜찮아요.</p>
+      <div class="case-chapters">${stories.map(([title,story],i)=>{
+        const locked=i>0&&!a.chapters.includes(i-1);
+        return '<button data-file="chapter-'+i+'" '+(locked?'disabled':'')+'><b>'+(i+1)+'장　'+title+'</b><small>'+(locked?'앞 장을 먼저 해결해요':a.chapters.includes(i)?'✓ 해결 · 다시 도전':story)+'</small></button>';
+      }).join('')}</div>`;
+    const tier=['첫 방문자','사건 기록원','저택 탐정','명탐정'][a.solved>=20?3:a.solved>=7?2:a.solved>=1?1:0];
+    return `<h3>${tier}</h3><p>완주 ${a.games}판　승리 ${a.wins}판　모순 발견 ${a.solved}회　개인 목표 ${a.missions}회</p>
+      <p>${ROLES.map(r=>a.roles[r.id]?r.name+' '+a.roles[r.id][1]+'/'+a.roles[r.id][0]+'승':'').filter(Boolean).join('　')}</p>
+      <h3>만난 사람　${a.portraits.length} / ${cast.length}</h3>
+      <div class="case-collection">${cast.map(c=>a.portraits.includes(c.icon)?
+        '<div><img src="'+iconImage(c.icon)+'" alt=""><b>'+c.name+'</b><small>'+traits[c.voice]+'</small></div>':'<div>?</div>').join('')}</div>`;
+  }
+
+  function ask(s:GameState) {
+    const m=s.secret.mystery!, tr=trails[m.trail], i=selected;
+    const rows=m.notes.filter(n=>n.seat===i && n.kind!=='pin');
+    const record=m.witness.indexOf(i), keeper=m.witness[i];
+    const live=s.public.seats[i].alive;
+    const latest=rows.at(-1);
+    const asked=rows.filter(r=>r.day===s.public.day);
+    const question=(topic:Topic,label:string)=>{
+      const count=asked.filter(n=>n.kind===topic).length;
+      const full=count>=(topic==='where'||topic==='suspect'?2:1);
+      return '<button data-file="q-'+topic+'" '+(full?'disabled':'')+'>'+(full?'✓ ':count?'다시 묻기 · ':'')+label+'</button>';
+    };
+    const has=(kind:string)=>m.notes.some(n=>n.subject===i&&n.kind===kind);
+    const guide=!has('where')?question('where',live?tr[1]:'남긴 진술 읽기'):
+      !has('record')?act('seat-'+keeper,name(s,keeper)+'에게 사본 확인 →','case-gold'):act('book','두 장 대조하기 →','case-gold');
+    const castOrder=[...m.suspects,...m.actors.filter(x=>!m.suspects.includes(x))];
+    const bond=m.bond[i];
+    return `<div class="case-faces">${castOrder.map(j=>act('seat-'+j,portrait(s,j)+'<span>'+name(s,j)+'</span><small>'+
+      (m.suspects.includes(j)?m.compared.includes(j)?'확인함':'후보':'참고인')+'</small>',j===i?'chosen':'')).join('')}</div>
+      <section class="case-interview">
+      <div class="case-person">${portrait(s,i)}<div><b>${name(s,i)}</b>　${live?traits[m.voices[i]]+' 성격':'남겨 둔 기록'}<small>${bond>0?'내게 마음을 여는 중':bond<0?'나를 경계하는 중':'사본 보관자 · '+name(s,keeper)}</small></div></div>
+      ${latest?'<p class="case-question">'+esc(latest.question)+'</p><p class="case-answer">'+esc(latest.text)+'</p>':'<p>먼저 본인의 말을 듣고, 다른 사람이 맡은 사본과 비교해요.</p>'}
+      <div class="case-choices">
+        ${guide}
+        ${question('record',name(s,record)+'의 사본 읽기')}
+        ${has('where')&&live?question('where',tr[2]+' 확인'):''}
+        ${live?question('suspect','누구를 의심해요?')+question('press','숨긴 게 있어요?')+question('support','당신을 믿어요')+(s.public.day>1?question('vote','지난 투표 묻기'):''):''}
+      </div></section>`;
+  }
+
+  function book(s:GameState) {
+    const m=s.secret.mystery!;
+    const item=(n:Entry,j:number)=>{
+      if(n.subject==null || n.value==null) return '';
+      const active=pair.includes(j);
+      const desc=n.kind==='where'?'본인 진술':trails[m.trail][3]+' · '+name(s,n.seat)+' 보관';
+      return act('pick-'+j,'<small>'+desc+'</small><b>'+name(s,n.subject)+'　·　'+valueOf(m,n.value)+'</b>',active?'chosen':'');
+    };
+    return `<p>같은 사람에 대해 서로 다른 내용을 담은 <b>본인 진술</b>과 <b>사본</b>을 골라요.</p>
+      <div class="case-check">${act('compare','모순 지적　'+pair.length+' / 2','case-gold')}${act('clear','선택 풀기')}</div>
+      <div class="case-evidence">${m.notes.map(item).join('')||'<p>아직 증거가 없어요. 먼저 후보에게 물어보세요.</p>'}</div>
+      <h3>대화 기록</h3>${[...m.notes].reverse().map(n=>'<article><small>'+esc(transcript(s,n))+'　'+esc(n.question)+'</small>'+esc(n.text)+'</article>').join('')}`;
+  }
+
+  function report(s:GameState) {
+    const m=s.secret.mystery!;
+    if(page==='ghost') return `<p>다른 사람의 직업은 결말까지 비밀이에요. 지켜보거나 바로 결말을 확인해요.</p>
+      ${s.secret.roles[0]==='mafia'?'':m.final!=null?'<h3>마지막 추리 · '+name(s,m.final)+'</h3>':'<h3>마피아 한 명을 맞혀 보세요</h3><div class="case-choices">'+m.actors.map(i=>act('guess-'+i,name(s,i))).join('')+'</div>'}
+      ${act('finish','결말 바로 보기','case-gold')}${act('close','계속 지켜보기')}`;
+    const i=m.changed;
+    const win=(s.secret.roles[0]==='mafia'?'mafia':'town')===s.public.winner;
+    return `<h3>${win?'우리 팀 승리':'이번 판은 상대 팀 승리'} · ${m.solved?'모순 발견 성공':'놓친 단서'}</h3>
+      <div class="case-person">${portrait(s,i)}<div><b>${name(s,i)} · ${roleName(s.secret.roles[i]!)}</b>
+      <small>진술　${valueOf(m,m.claims[i])}　→　실제　${valueOf(m,m.truth[i])}</small></div></div>
+      <p>${stories[m.plan.chapter][4]} ${s.secret.roles[i]==='mafia'?'동료의 흔적을 지우려 했죠.':'친구를 지키려다 의심을 샀어요.'}</p>
+      <p>${missionDone(s)?'✓ 개인 목표 달성':'개인 목표 미완료'}　·　잘못 지적한 횟수 ${m.mistakes}</p>
+      ${m.final!=null?'<p>마지막 추리　'+name(s,m.final)+' · '+(s.secret.roles[m.final]==='mafia'?'정답!':'아쉬워요')+'</p>':''}
+      ${m.plan.mode==='story' && m.solved?'<p>'+ (m.plan.chapter===stories.length-1?'저택의 비밀을 모두 풀었어요.':'다음 이야기가 열렸어요.')+'</p>':''}
+      <div class="case-choices">${act('again','새 판 고르기','case-gold')}${act('retry','같은 사건 다시 풀기')}</div>
+      ${m.notes.length?'<h3>내가 남긴 말과 단서</h3>'+m.notes.map(n=>'<article><small>'+esc(transcript(s,n))+'　'+esc(n.question)+'</small>'+esc(n.text)+'</article>').join(''):''}`;
+  }
+
+  function paint() {
+    const s=host.getState();
+    if(!s) return;
+    const m=s.secret.mystery;
+    let title='',body='';
+    if(page==='album'||page==='chapters') {
+      title=page==='album'?'인물과 기록':'저택의 비밀';
+      body=archive();
+    } else if(m) {
+      const story=stories[m.plan.chapter], tr=trails[m.trail];
+      title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':story[0];
+      const focus=page==='ask'||page==='book';
+      const intro='<div class="case-intro"><b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b><p>'+story[1]+'</p>'+
+        '<small>내 목표　·　'+mission[s.secret.roles[0]!]+'</small></div>';
+      const clue=m.solved?'<div class="case-found">모순 발견　·　'+name(s,m.changed)+'의 진술이 바뀌었어요. 직업은 아직 비밀이에요.</div>':
+        '<p class="case-lead"><b>'+m.suspects.map(i=>name(s,i)).join(' · ')+'</b> 중 한 명이 '+tr[0]+' 남긴 기록과 다르게 말했어요. '+tr[3]+'의 사본은 정확해요.</p>';
+      body=intro+(focus?clue+'<div class="case-tabs">'+tabs.map(t=>act(t,t==='ask'?'직접 묻기':'증거 수첩 '+m.notes.filter(n=>n.value!=null).length,page===t?'chosen':'')).join('')+'</div>'+
+        (feedback?'<p role="status" class="case-feedback">'+esc(feedback)+'</p>':'')+
+        (page==='ask'?ask(s):book(s)):report(s));
+    } else return;
+    dialog.innerHTML='<header><div><small>'+(tabs.includes(page)?'토론 일시정지':'마피아 하우스')+'</small><h2>'+esc(title)+'</h2></div>'+act('close',tabs.includes(page)?'토론으로':'닫기')+'</header><div class="case-content">'+body+'</div>';
+    if(!dialog.open) dialog.showModal();
+  }
+  function open(dest:Page) {
+    const s=host.getState();
+    if (!s) return;
+    if(tabs.includes(dest)) {
+      if(!canStudy(s) || !s.public.seats[0].alive) return;
+      if (!dialog.open) host.study(true);
+    }
+    const m=s.secret.mystery;
+    if(m && activeId!==m.id) {
+      activeId=m.id;
+      pair=[]; selected=m.suspects[0];
+    }
+    page=dest; feedback='';
+    paint();
+    dialog.scrollTop=0;
+  }
+  function click(e:Event) {
+    const button=(e.target as HTMLElement).closest<HTMLElement>('[data-file]');
+    if(!button) return;
+    const [key,n]=button.dataset.file!.split('-');
+    const i=Number(n);
+    const s=host.getState();
+    if(!s) return;
+    if(key==='close') return close();
+    if(s.public.phase==='lobby') {
+      if(key==='album'||key==='chapters') return open(key);
+      if(key==='custom') return el.querySelector<HTMLButtonElement>('.host-fab')?.click();
+      if(key==='daily'||key==='chapter') {
+        close();
+        host.startMystery(key==='daily'?makePlan('daily'):makePlan('story',i));
+      }
+      return;
+    }
+    const m=s.secret.mystery;
+    if(!m) return;
+    if(key==='desk') return open(s.public.phase==='ended'?'end':s.public.seats[0].alive?'ask':'ghost');
+    if(key==='again'||key==='retry') {
+      close();
+      host.rematch(s.seatTokens[0]!);
+      if(key==='retry') window.setTimeout(()=>host.startMystery(m.plan),120);
+      return;
+    }
+    if(key==='finish') {
+      close();
+      host.finishMystery();
+      if(host.getState()?.public.phase==='ended') open('end');
+      return;
+    }
+    if(key==='ask'||key==='book') return open(key);
+    let move:Choice|undefined;
+    feedback='';
+    if(key==='seat') selected=i;
+    if(key==='q') move={kind:n as Topic,seat:selected};
+    if(key==='pick') pair=pair.includes(i)?pair.filter(v=>v!==i):[...pair.slice(-1),i];
+    if(key==='clear') pair=[];
+    if(key==='guess') move={kind:'guess',seat:i};
+    if(key==='pin') {
+      const line=s.public.botTalk.find(l=>l.seat===i && l.at===Number(button.dataset.at));
+      if(line && host.investigate({kind:'pin',seat:i,text:line.text})) button.textContent='✓';
+      return;
+    }
+    if(key==='compare') {
+      if(pair.length===2) move={kind:'compare',left:pair[0],right:pair[1]};
+      else feedback='진술 한 장과 사본 한 장을 골라 주세요.';
+    }
+    if(move) {
+      const ok=host.investigate(move);
+      if(!ok) feedback='같은 사람의 진술과 사본을 한 장씩 골라요. 이미 확인한 쌍은 다시 지적할 수 없어요.';
+      else if(key==='compare') {
+        const current=host.getState()!.secret.mystery!;
+        feedback=(current.solved?'신뢰도 +9　':'신뢰도 −3　')+current.notes.at(-1)!.text;
+        selected=current.notes.at(-1)!.seat;
+        pair=[];
+      }
+    }
+    const top=dialog.scrollTop;
+    paint();
+    dialog.scrollTop=top;
+    if(key==='q'||key==='compare') dialog.querySelector(key==='q'?'.case-answer':'.case-feedback')?.scrollIntoView({block:'nearest'});
+  }
+  const cancel=(e:Event)=>{ e.preventDefault(); close(); };
+  dialog.addEventListener('cancel',cancel);
+  dialog.addEventListener('click',click);
+  el.addEventListener('click',click);
+  const off=host.onState(s=>{
+    if(!s) {dialog.close();return;}
+    if(dialog.open && page==='ghost' && s.public.phase==='ended') open('end');
+  });
+  return ()=>{
+    off();
+    el.removeEventListener('click',click);
+    dialog.remove();
+  };
+}
