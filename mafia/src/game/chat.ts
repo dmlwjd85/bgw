@@ -165,7 +165,10 @@ export function sayText(pub: PublicState, pick: SayPick, y?: number): string {
   // 결정적 지적은 n이 단서 종류라, 문장은 날짜로 고른다. 경찰 결과는 n의 4비트가 마피아 여부라 아래 두 비트만.
   const index =
     pick.kind === 'object' ? pub.day + (pick.to + 1) * 3 : pick.kind === 'claim' && pick.to >= 0 ? pick.n & 3 : Math.abs(pick.n);
-  return pool.all[index % pool.all.length];
+  const first=pub.day===1 && pub.phase==='day'
+    ? pool.all.filter(line=>!/어젯밤|지난밤|어제|어젯|간밤/.test(line)) : pool.all;
+  const lines=first.length ? first : pool.all;
+  return lines[index % lines.length];
 }
 
 const HIT_TAGS = ['accuse', 'catch', 'police-mafia', 'agree', 'band', 'intent'];

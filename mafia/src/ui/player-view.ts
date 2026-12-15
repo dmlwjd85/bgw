@@ -90,6 +90,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let holdTimer = 0;
   let lastScene = '';
   let roleSeenKey = '';
+  const savedLines=new Set<number>();
   /**
    * 누른 즉시 화면에 보여 주는 내 선택. 방장 기기가 받아 돌려주면(self에 같은 값) 지운다.
    * 예전에는 답이 올 때까지 화면이 멈춰 있어 반응이 느리게 느껴졌다.
@@ -210,11 +211,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       at: row.at,
       html: `<li class="log-${row.kind}">${esc(row.text)}</li>`,
     }));
+    for (const button of el.querySelectorAll<HTMLElement>('.pin-talk[data-saved]')) savedLines.add(Number(button.dataset.at));
     for (const line of pub?.botTalk ?? []) {
       const seat = pub!.seats[line.seat];
       rows.push({
         at: line.at,
-        html: `<li class="log-talk ${line.obj ? 'is-obj' : ''} ${line.tag === 'fluster' ? 'is-fluster' : ''}"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${line.obj ? `<em class="obj-tag">${esc(line.obj)}</em> ` : ''}${esc(line.text)}${startSolo && line.seat && pub?.phase==='day' && !self?.spectate ? `<button class="pin-talk" data-file="pin-${line.seat}" data-at="${line.at}" aria-label="수첩에 저장">＋</button>`:''}</li>`,
+        html: `<li class="log-talk ${line.obj ? 'is-obj' : ''} ${line.tag === 'fluster' ? 'is-fluster' : ''}"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${line.obj ? `<em class="obj-tag">${esc(line.obj)}</em> ` : ''}${esc(line.text)}${startSolo && line.seat && pub?.phase==='day' && !self?.spectate ? `<button class="pin-talk" data-file="pin-${line.seat}" data-at="${line.at}" aria-label="수첩에 저장" ${savedLines.has(line.at)?'disabled':''}>${savedLines.has(line.at)?'✓':'＋'}</button>`:''}</li>`,
       });
     }
     return rows.sort((a, b) => a.at - b.at).slice(-60);
@@ -1010,6 +1012,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (state.phase === 'lobby' && pub?.phase !== 'lobby') {
       notices = [];
       feed.length = 0;
+      savedLines.clear();
       seenWhileHidden = 0;
       trustSeen = null;
       sayKey = '';
@@ -1510,7 +1513,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function body(): string {
     if (!pub) return codeForm();
     if (self?.joined && pub.phase !== 'lobby') return splitView();
-    if (self?.joined && startSolo && pub.phase==='lobby') return soloLobby();
+    if (self?.joined && startSolo && pub.phase==='lobby') return soloLobby(
+      '<details class="case-profile" '+(el.querySelector('.case-profile[open]')?'open':'')+'><summary>내 이름과 초상화 바꾸기</summary>'+
+      seatNameField(pub.seats[self.seat].name)+iconPicker()+note()+'</details>');
     const acting = effectiveActKind(pub, self) !== 'none';
     const main = face === 'board' ? boardPocket(pub, hostNow(), acting ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
     return `${viewSwitch()}${main}`;
@@ -2006,6 +2011,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub.phase === 'day') {
       if (!self.alive) return '조용히 지켜봐요.';
       const ratio = clockOf(pub, hostNow())?.ratio ?? 1;
+      if (ratio > 0.65 && pub.day===1) return startSolo?'마음에 걸리는 말은 ＋로 수첩에 담아요.':'첫 토론이에요. 수상한 사람을 이야기하세요.';
       if (ratio > 0.65) return '토론 시간! 어젯밤 일과 수상한 사람을 이야기하세요.';
       if (ratio > 0.25) return '의심 가는 사람 카드를 눌러 ?를 붙이세요. 다시 누르면 지워져요.';
       return '곧 투표예요! 떠나보낼 사람을 마음속으로 정하세요.';
@@ -2386,7 +2392,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function spectator(): string {
-    if(startSolo && pub?.phase!=='ended') return '<p>이제 결말을 예상해 보세요. 마지막 추리에서 결과를 바로 볼 수 있어요.</p>'+caseButton();
+    if(startSolo && pub?.phase!=='ended') return '<p>이제 결말을 예상해 보세요. 마지막 추리에서 결과를 바로 볼 수 있어요.</p>';
     const roles = (dossier?.roles ?? [])
       .map((row) => `<li class="${row.alive ? '' : 'is-gone'}"><img src="${iconImage(row.icon)}" alt=""><span>${esc(row.name)}</span><em>${esc(roleDef(row.role).name)}</em></li>`)
       .join('');

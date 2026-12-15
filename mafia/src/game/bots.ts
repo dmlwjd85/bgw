@@ -25,6 +25,7 @@ import {
   FIRST_DAY_EXTRA_MS,
   REVENGE_MS,
 } from './engine';
+import { lean } from './case-links';
 import { caseLine } from './case-talk';
 import { personalities } from './casebook';
 import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
@@ -786,6 +787,7 @@ function suspicion(c: Ctx, i: number): number {
     if (i===0) w -= 1.7 * m.bond[c.seat];
     if (m.solved && i===m.changed) w += c.persona==='sleuth' ? 6 : 3;
     if (m.opinion[c.seat]===i) w += 1.5;
+    if (i!==0 && !(m.solved && i===m.changed)) w -= lean(m,c.seat,i)*0.8;
   }
   return Math.max(0.15, w);
 }

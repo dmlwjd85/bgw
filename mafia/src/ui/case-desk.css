@@ -88,3 +88,13 @@ button.pin-talk {font:inherit; color:#ffe1a1;min-height:24px;padding:0 5px;margi
  .case-desk header {padding-block:6px;}
  .case-check {top:66px;}
 }
+.case-summary summary {color:var(--paper);cursor:pointer;padding:6px 0;}
+.case-desk button.case-revisit {display:block;font-size:.88em;margin-top:8px;}
+.case-desk .case-answer,.case-desk .case-feedback {scroll-margin:80px 0 12px;}
+.case-evidence>div {background:#2f1e25;padding:12px;text-align:center;}
+.case-desk button:disabled {opacity:.58;cursor:default;}
+.case-profile {text-align:left;min-width:0;}
+.case-profile summary {text-align:center;color:var(--faint);padding:10px;cursor:pointer;font-size:.9em}
+.case-profile[open] {padding:10px;background:#170f13f5;}
+.case-profile .icon-picker {max-height:36dvh;overflow:auto;}
+.case-profile .icon-choice {padding:4px;}

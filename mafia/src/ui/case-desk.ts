@@ -1,4 +1,6 @@
 import { cast, makePlan, mission, missionDone, stories, trails, traits, type Choice, type Entry, type Topic } from '../game/casebook';
+import { ties } from '../game/case-links';
+import { epilogue } from '../game/case-scenes';
 import { valueOf } from '../game/case-talk';
 import { canStudy, transcript } from '../game/investigate';
 import { roleName, ROLES } from '../game/roles';
@@ -10,18 +12,19 @@ import { esc } from './text';
 import './case-desk.css';
 
 const act=(key:string,text:string,style='')=>'<button type="button" class="'+style+'" data-file="'+key+'">'+text+'</button>';
-export function soloLobby() {
+export function soloLobby(profile:string) {
   const a=readArchive();
   const daily=makePlan('daily');
   const next=stories.findIndex((_,i)=>!a.chapters.includes(i));
   return `<div class="case-lobby">
     <small>마피아 하우스　·　혼자 하기</small>
     <h1>저택의 비밀</h1>
-    <p>증언 두 장을 맞춰 보고, 거짓말을 찾아요.</p>
+    <p>증언과 기록을 맞춰 보고, 거짓말을 찾아요.</p>
     <button class="case-go" data-act="solo-start"><b>빠른 한 판</b><span>나와 AI 5명　·　새 사건</span></button>
     ${act('chapters','<b>이야기 모드</b><span>'+(next<0?'열 가지 사건 해결':(next+1)+'장　'+stories[next][0])+'</span>')}
     ${act('daily','<b>오늘의 사건</b><span>'+(a.daily===daily.date?'해결 완료　':'')+stories[daily.chapter][0]+'</span>')}
     <div>${act('custom','자유 설정')}${act('album','인물과 기록')}</div>
+    ${profile}
   </div>`;
 }
 
@@ -68,21 +71,35 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       return '<button data-file="q-'+topic+'" '+(full?'disabled':'')+'>'+(full?'✓ ':count?'다시 묻기 · ':'')+label+'</button>';
     };
     const has=(kind:string)=>m.notes.some(n=>n.subject===i&&n.kind===kind);
+    const pending=m.suspects.find(j=>!m.compared.includes(j));
     const guide=!has('where')?question('where',live?tr[1]:'남긴 진술 읽기'):
-      !has('record')?act('seat-'+keeper,name(s,keeper)+'에게 사본 확인 →','case-gold'):act('book','두 장 대조하기 →','case-gold');
+      m.solved?'':m.compared.includes(i)?(pending!=null?act('seat-'+pending,name(s,pending)+'에게 묻기 →','case-gold'):''):
+      !has('record')?act('fetch-'+keeper,name(s,keeper)+'에게 사본 요청 →','case-gold'):act('book','두 장 대조하기 →','case-gold');
+    const ready=latest?.kind==='record' && m.notes.some(r=>r.kind==='where'&&r.subject===record) && !m.compared.includes(record) && !m.solved;
     const castOrder=[...m.suspects,...m.actors.filter(x=>!m.suspects.includes(x))];
     const bond=m.bond[i];
+    const links=ties(m,i).map(({edge,peer,event})=>{
+      const told=rows.some(r=>r.kind==='link' && r.edge===edge);
+      const heard=m.notes.some(r=>r.seat===peer && r.kind==='link' && r.edge===edge);
+      if(told && !heard && s.public.seats[peer].alive) return act('peer-'+edge,name(s,peer)+'에게도 묻기 →','case-gold');
+      if(told || !live) return '';
+      return act('link-'+edge,heard?'「'+event[0]+'」 확인':name(s,peer)+' 님과 무슨 사이?');
+    }).join('');
     return `<div class="case-faces">${castOrder.map(j=>act('seat-'+j,portrait(s,j)+'<span>'+name(s,j)+'</span><small>'+
       (m.suspects.includes(j)?m.compared.includes(j)?'확인함':'후보':'참고인')+'</small>',j===i?'chosen':'')).join('')}</div>
       <section class="case-interview">
       <div class="case-person">${portrait(s,i)}<div><b>${name(s,i)}</b>　${live?traits[m.voices[i]]+' 성격':'남겨 둔 기록'}<small>${bond>0?'내게 마음을 여는 중':bond<0?'나를 경계하는 중':'사본 보관자 · '+name(s,keeper)}</small></div></div>
       ${latest?'<p class="case-question">'+esc(latest.question)+'</p><p class="case-answer">'+esc(latest.text)+'</p>':'<p>먼저 본인의 말을 듣고, 다른 사람이 맡은 사본과 비교해요.</p>'}
       <div class="case-choices">
-        ${guide}
+        ${ready?act('book',name(s,record)+'의 두 장 대조 →','case-gold'):guide}
+        ${latest && live && latest.kind!=='why' && !rows.some(r=>r.source===m.notes.indexOf(latest))?act('why-'+m.notes.indexOf(latest),'왜 그렇게 말했어요?'):''}
+        ${ready&&!has('where')?question('where',live?tr[1]:'남긴 진술 읽기'):''}
         ${question('record',name(s,record)+'의 사본 읽기')}
         ${has('where')&&live?question('where',tr[2]+' 확인'):''}
         ${live?question('suspect','누구를 의심해요?')+question('press','숨긴 게 있어요?')+question('support','당신을 믿어요')+(s.public.day>1?question('vote','지난 투표 묻기'):''):''}
-      </div></section>`;
+      </div>
+      ${links?'<small>두 사람의 기억</small><div class="case-choices">'+links+'</div>':''}
+      </section>`;
   }
 
   function book(s:GameState) {
@@ -91,12 +108,18 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       if(n.subject==null || n.value==null) return '';
       const active=pair.includes(j);
       const desc=n.kind==='where'?'본인 진술':trails[m.trail][3]+' · '+name(s,n.seat)+' 보관';
-      return act('pick-'+j,'<small>'+desc+'</small><b>'+name(s,n.subject)+'　·　'+valueOf(m,n.value)+'</b>',active?'chosen':'');
+      const label='<small>'+desc+'</small><b>'+name(s,n.subject)+'　·　'+valueOf(m,n.value)+'</b>';
+      return m.solved?'<div>'+label+'</div>':act('pick-'+j,label,active?'chosen':'');
     };
-    return `<p>같은 사람에 대해 서로 다른 내용을 담은 <b>본인 진술</b>과 <b>사본</b>을 골라요.</p>
-      <div class="case-check">${act('compare','모순 지적　'+pair.length+' / 2','case-gold')}${act('clear','선택 풀기')}</div>
-      <div class="case-evidence">${m.notes.map(item).join('')||'<p>아직 증거가 없어요. 먼저 후보에게 물어보세요.</p>'}</div>
-      <h3>대화 기록</h3>${[...m.notes].reverse().map(n=>'<article><small>'+esc(transcript(s,n))+'　'+esc(n.question)+'</small>'+esc(n.text)+'</article>').join('')}`;
+    const evidence=m.notes.map((row,j)=>m.notes.some((n,k)=>k<j && n.kind===row.kind && n.subject===row.subject && n.value===row.value)?'':item(row,j)).join('');
+    const log=m.notes.map((n,j)=>{
+      const follow=n.kind!=='why' && s.public.seats[n.seat].alive && !m.notes.some(r=>r.source===j);
+      return '<article><small>'+esc(transcript(s,n))+'　'+esc(n.question)+'</small>'+esc(n.text)+(follow?act('why-'+j,'이 말 다시 묻기','case-revisit'):'')+'</article>';
+    });
+    return `${m.solved?'<h3>확인한 증거</h3>':'<p>같은 사람에 대해 서로 다른 내용을 담은 <b>본인 진술</b>과 <b>사본</b>을 골라요.</p>'+
+      '<div class="case-check">'+act('compare','모순 지적　'+pair.length+' / 2','case-gold')+act('clear','선택 풀기')+'</div>'}
+      <div class="case-evidence">${evidence||'<p>아직 증거가 없어요. 먼저 후보에게 물어보세요.</p>'}</div>
+      <h3>대화 기록</h3>${log.reverse().join('')}`;
   }
 
   function report(s:GameState) {
@@ -109,7 +132,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     return `<h3>${win?'우리 팀 승리':'이번 판은 상대 팀 승리'} · ${m.solved?'모순 발견 성공':'놓친 단서'}</h3>
       <div class="case-person">${portrait(s,i)}<div><b>${name(s,i)} · ${roleName(s.secret.roles[i]!)}</b>
       <small>진술　${valueOf(m,m.claims[i])}　→　실제　${valueOf(m,m.truth[i])}</small></div></div>
-      <p>${stories[m.plan.chapter][4]} ${s.secret.roles[i]==='mafia'?'동료의 흔적을 지우려 했죠.':'친구를 지키려다 의심을 샀어요.'}</p>
+      <p>${stories[m.plan.chapter][4]} ${epilogue(s)}</p>
       <p>${missionDone(s)?'✓ 개인 목표 달성':'개인 목표 미완료'}　·　잘못 지적한 횟수 ${m.mistakes}</p>
       ${m.final!=null?'<p>마지막 추리　'+name(s,m.final)+' · '+(s.secret.roles[m.final]==='mafia'?'정답!':'아쉬워요')+'</p>':''}
       ${m.plan.mode==='story' && m.solved?'<p>'+ (m.plan.chapter===stories.length-1?'저택의 비밀을 모두 풀었어요.':'다음 이야기가 열렸어요.')+'</p>':''}
@@ -129,11 +152,13 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       const story=stories[m.plan.chapter], tr=trails[m.trail];
       title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':story[0];
       const focus=page==='ask'||page==='book';
+      const evidenceCount=new Set(m.notes.filter(n=>n.value!=null).map(n=>[n.subject,n.kind,n.value].join('/'))).size;
       const intro='<div class="case-intro"><b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b><p>'+story[1]+'</p>'+
         '<small>내 목표　·　'+mission[s.secret.roles[0]!]+'</small></div>';
       const clue=m.solved?'<div class="case-found">모순 발견　·　'+name(s,m.changed)+'의 진술이 바뀌었어요. 직업은 아직 비밀이에요.</div>':
         '<p class="case-lead"><b>'+m.suspects.map(i=>name(s,i)).join(' · ')+'</b> 중 한 명이 '+tr[0]+' 남긴 기록과 다르게 말했어요. '+tr[3]+'의 사본은 정확해요.</p>';
-      body=intro+(focus?clue+'<div class="case-tabs">'+tabs.map(t=>act(t,t==='ask'?'직접 묻기':'증거 수첩 '+m.notes.filter(n=>n.value!=null).length,page===t?'chosen':'')).join('')+'</div>'+
+      const summary=focus && m.notes.length?'<details class="case-summary"><summary>사건 소개와 내 목표</summary>'+intro+'</details>':intro;
+      body=summary+(focus?clue+'<div class="case-tabs">'+tabs.map(t=>act(t,t==='ask'?'직접 묻기':'증거 수첩 '+evidenceCount,page===t?'chosen':'')).join('')+'</div>'+
         (feedback?'<p role="status" class="case-feedback">'+esc(feedback)+'</p>':'')+
         (page==='ask'?ask(s):book(s)):report(s));
     } else return;
@@ -178,8 +203,8 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     if(key==='desk') return open(s.public.phase==='ended'?'end':s.public.seats[0].alive?'ask':'ghost');
     if(key==='again'||key==='retry') {
       close();
-      host.rematch(s.seatTokens[0]!);
-      if(key==='retry') window.setTimeout(()=>host.startMystery(m.plan),120);
+      if(key==='retry') void host.retryMystery();
+      else host.rematch(s.seatTokens[0]!);
       return;
     }
     if(key==='finish') {
@@ -192,13 +217,23 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     let move:Choice|undefined;
     feedback='';
     if(key==='seat') selected=i;
+    if(key==='link'||key==='peer') {
+      if(key==='peer') selected=ties(m,selected).find(t=>t.edge===i)!.peer;
+      move={kind:'link',seat:selected,source:i};
+    }
+    if(key==='fetch') {selected=i; move={kind:'record',seat:i};}
+    if(key==='why') {selected=m.notes[i].seat;page='ask';move={kind:'why',seat:selected,source:i};}
     if(key==='q') move={kind:n as Topic,seat:selected};
+    if(key==='pick' && m.solved) return;
     if(key==='pick') pair=pair.includes(i)?pair.filter(v=>v!==i):[...pair.slice(-1),i];
     if(key==='clear') pair=[];
     if(key==='guess') move={kind:'guess',seat:i};
     if(key==='pin') {
       const line=s.public.botTalk.find(l=>l.seat===i && l.at===Number(button.dataset.at));
-      if(line && host.investigate({kind:'pin',seat:i,text:line.text})) button.textContent='✓';
+      if(line && host.investigate({kind:'pin',seat:i,text:line.text})) {
+        button.dataset.saved='true';
+        button.textContent='✓';
+      }
       return;
     }
     if(key==='compare') {
@@ -218,7 +253,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     const top=dialog.scrollTop;
     paint();
     dialog.scrollTop=top;
-    if(key==='q'||key==='compare') dialog.querySelector(key==='q'?'.case-answer':'.case-feedback')?.scrollIntoView({block:'nearest'});
+    if(['q','why','fetch','link','peer','compare'].includes(key)) dialog.querySelector(key==='compare'?'.case-feedback':'.case-answer')?.scrollIntoView({block:'nearest'});
   }
   const cancel=(e:Event)=>{ e.preventDefault(); close(); };
   dialog.addEventListener('cancel',cancel);

@@ -161,17 +161,32 @@ export class LocalHost implements HostHandle {
     const res=startCase(lobby,plan,Date.now(),crypto.randomUUID());
     if(res.error) return this.tell(res.error);
     this.state=res.state;
+    // Hold the clock until the role is read and the opening notebook closes.
+    pauseCase(this.state,true,Date.now());
     this.enqueue();
+  }
+
+  async retryMystery() {
+    const m=this.state?.secret.mystery;
+    if(!m || this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='ended') return;
+    this.rematch(this.state.seatTokens[0]!);
+    const lobby=this.state;
+    lobby.secret.roleHistory=m.openingHistory;
+    // Send the lobby snapshot first so the player's previous role and vote UI reset.
+    await this.queue;
+    if(this.state===lobby) this.startMystery(m.plan);
   }
 
   study(open:boolean) {
     if(this.sessionKey!==SOLO_SESSION || !this.state) return;
+    this.touch();
     pauseCase(this.state,open,Date.now());
     this.enqueue();
   }
 
   investigate(choice:Choice) {
     if(this.sessionKey!==SOLO_SESSION || !this.state) return false;
+    this.touch();
     const next=investigate(this.state,choice,Date.now());
     if(next===this.state) return false;
     this.state=next;

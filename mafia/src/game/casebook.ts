@@ -8,7 +8,7 @@ export const stories = [
   ['사라진 집사','집사가 식사 종을 울리고 자취를 감췄다. 식탁에는 반쯤 접힌 쪽지가 있다.','접힌 자리에 글씨가 비쳐요.','집사의 장갑 한 짝이 식탁 밑에 있어요.','집사에게 몰래 쪽지를 건넸어요.'],
   ['두 개의 배지','진열장에 똑같은 경찰 배지가 두 개 있다. 둘 중 하나는 어제까지만 해도 없었다.','배지 뒷면의 번호까지 같아요.','한쪽 핀에만 녹이 슬었어요.','진짜 배지를 빌려서 본을 떴어요.'],
   ['웃고 있는 초상화','저택 주인의 초상화가 바뀌었다. 어제와 달리 입꼬리가 올라가 있다.','그림이 아니라 액자가 움직였어요.','액자 뒤에서 새 물감 냄새가 나요.','초상화 뒤의 금고를 열어 봤어요.'],
-  ['둘만의 약속','오르골 안에서 반 쪽씩 찢긴 약속장이 나왔다. 두 조각의 날짜가 서로 다르다.','날짜만 다른 잉크로 썼어요.','오르골을 감으면 종이 한 장이 더 보여요.','약속 날짜를 몰래 고쳤어요.'],
+  ['둘만의 약속','오르골 안에서 반쪽씩 찢긴 약속장이 나왔다. 두 조각의 날짜가 서로 다르다.','날짜만 다른 잉크로 썼어요.','오르골을 감으면 종이 한 장이 더 보여요.','약속 날짜를 몰래 고쳤어요.'],
   ['검은 봉투','검은 봉투에서 저택의 평면도가 나왔다. 비밀 통로 하나만 빨간 실로 수놓았다.','실 끝에 바늘이 그대로 달려 있어요.','옛날 도면에는 저 통로가 없어요.','비밀 통로의 위치를 누군가에게 알려 줬어요.'],
   ['폭풍우 속 저택','모든 창문이 잠긴 저택 안에 젖은 발자국이 나타났다. 끝은 막힌 벽이다.','발자국 사이에 모래가 섞여 있어요.','벽을 두드렸더니 빈 소리가 났어요.','벽 뒤의 통로로 누군가를 들였어요.'],
   ['배신자의 만찬','저녁 식탁의 이름표가 전부 한 자리씩 밀렸다. 한 사람의 이름표만 뒤집혀 있다.','뒤집힌 카드에 글씨가 두 줄이에요.','의자는 그대로인데 이름만 바뀌었어요.','누가 옆자리에 앉을지 바꾸고 싶었어요.'],
@@ -37,18 +37,18 @@ const names = ['알프','벨','빅터','루나','리오','엘리','휴고','','�
 export const cast = names.flatMap((name, i) => name ? [{ name, icon: i + 1, voice: (i * 5 + 3) % 6 }] : []);
 export type Mode = 'quick' | 'daily' | 'story' | 'custom';
 export type Plan = { mode: Mode; seed: number; chapter: number; date: string };
-export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote';
-export type Choice = { kind: Topic; seat: number } | { kind: 'compare'; left: number; right: number } |
+export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote' | 'why' | 'link';
+export type Choice = { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
   { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number };
 export interface Entry {
   seat: number; text: string; day: number; question: string;
-  kind: Topic | 'compare' | 'pin'; subject?: number; value?: number;
+  kind: Topic | 'compare' | 'pin'; subject?: number; value?: number; target?:number; tag?:string; source?:number; edge?:number;
 }
 export interface Mystery {
   plan: Plan; id: string; trail: number; suspects: number[]; actors: number[]; changed: number;
   truth: number[]; claims: number[]; witness: number[]; opinion: number[]; bond: number[];
   voices: number[]; notes: Entry[]; solved: boolean; mistakes: number; compared: number[];
-  final?: number; recorded?: boolean; pausedAt?: number;
+  openingHistory?:GameState['secret']['roleHistory']; final?: number; recorded?: boolean; pausedAt?: number;
 }
 export function randomFor(seed: number) {
   let n = seed >>> 0;

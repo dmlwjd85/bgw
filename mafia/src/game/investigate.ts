@@ -1,7 +1,8 @@
 import type { GameState } from './types';
 import { appendLine, runBots, voteAnswer } from './bots';
-import { answer, confession, valueOf, who } from './case-talk';
+import { answer, confession, followUp, valueOf, who } from './case-talk';
 import { cast, makeCase, randomFor, shuffled, stories, trails, type Plan, type Choice, type Entry } from './casebook';
+import { recollect } from './case-links';
 import { setConfig, startGame, tick } from './engine';
 
 export function startCase(lobby: GameState, plan: Plan, now: number, id: string) {
@@ -22,6 +23,7 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string)
   const result=startGame(state,rng,now);
   if (!result.error) {
     const m=makeCase(result.state,plan,id);
+    m.openingHistory=state.secret.roleHistory;
     result.state.secret.mystery=m;
     result.state.public.caption='「'+stories[plan.chapter][0]+'」  사건 수첩을 열어 증언을 확인하세요.';
   }
@@ -58,10 +60,11 @@ export function investigate(state: GameState, move: Choice, now: number) {
   const trust = (delta:number) => {
     if (pub.trust) pub.trust[0]=Math.max(0, Math.min(100,pub.trust[0]+delta));
   };
+  const prompt=(seat:number,question:string)=>appendLine(s,0,now-1,{tag:'interviewer',text:who(s,seat)+', '+question,to:seat});
   const write=(row:Entry, obj?:string) => {
     m.notes.push(row);
     if(!pub.seats[row.seat].alive) return s; // a departed guest's written statement isn't live chat
-    return appendLine(s,row.seat,now,{tag:'interview',text:row.text, obj});
+    return appendLine(prompt(row.seat,row.question),row.seat,now,{tag:'interview',text:row.text, obj});
   };
   if(move.kind==='compare') {
     const a=m.notes[move.left], b=m.notes[move.right];
@@ -84,20 +87,31 @@ export function investigate(state: GameState, move: Choice, now: number) {
   if(!m.actors.includes(seat)) return state;
   const history=m.notes.filter(n=>n.seat===seat && n.kind===move.kind);
   if(move.kind==='pin') {
-    if (!pub.botTalk?.some(l=>l.seat===seat && l.text===move.text) || history.some(n=>n.text===move.text) || history.length>=10) return state;
-    m.notes.push({seat,day,kind:'pin',question:'표시한 말',text:move.text});
+    const line=pub.botTalk?.find(l=>l.seat===seat && l.text===move.text);
+    if (!line || history.some(n=>n.text===move.text) || history.length>=10) return state;
+    m.notes.push({seat,day:Number(line.key.split(':')[1])||day,kind:'pin',question:'표시한 말',text:line.text,tag:line.tag,target:line.about??line.to});
     return s;
   }
   const {kind}=move;
   const live=pub.seats[seat].alive;
   if (!live && kind!=='record' && kind!=='where') return state;
+  if(kind==='link') {
+    const memory=recollect(s,seat,move.source??-1);
+    return memory?write({seat,kind,day,...memory}):state;
+  }
+  if(kind==='why') {
+    const source=move.source ?? -1, old=m.notes[source];
+    if(old?.seat!==seat || old.kind==='why' || history.some(n=>n.source===source)) return state;
+    return write({seat,kind,day,source,...followUp(s,seat,source)});
+  }
   if (history.filter(n=>n.day===day).length >= (kind==='where'||kind==='suspect'?2:1)) return state;
   const tr=trails[m.trail];
   if (kind==='vote') {
     if (day<2) return state;
     const out=voteAnswer(s,seat,now);
-    m.notes.push({seat,day,kind,question:'지난 투표에서 누구를 골랐어요?',text:out.text});
-    return appendLine(s,seat,now,out);
+    const question='지난 투표에서 누구를 골랐어요?';
+    m.notes.push({seat,day,kind,question,text:out.text,target:out.about});
+    return appendLine(prompt(seat,question),seat,now,out);
   }
   if (kind==='support') m.bond[seat]=Math.min(2,m.bond[seat]+1);
   if (kind==='press') m.bond[seat]=Math.max(-2,m.bond[seat]-1);
@@ -114,7 +128,7 @@ export function investigate(state: GameState, move: Choice, now: number) {
   }
   if (kind==='suspect' && m.opinion[seat]!=null) {
     const target=m.opinion[seat];
-    if (!pub.seats[target]?.alive) m.opinion[seat]=-1;
+    if (pub.seats[target]?.alive) row.target=target;
   }
   return write(row);
 }
