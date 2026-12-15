@@ -30,12 +30,29 @@ import {
   type ConfigPatch,
 } from '../game/engine';
 import type { GameState, PlayerAction } from '../game/types';
-import { decryptJson, encryptJson } from './crypto';
+import { decryptJson, encryptJson, newKeyB64 } from './crypto';
 import { NAME_SAVED } from './name-pick';
 import { ROOM_ENDED, IDLE_CLOSE_MS, IDLE_CLOSED } from './end-game';
 import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, type SecretView } from './types';
 
 const HOST_SESSION = 'mafia-host-v1';
+const SOLO_SESSION = 'mafia-solo-v1';
+
+// Solo traffic stays inside this document, even if another local game is open.
+export async function createSoloGame() {
+  const key = await newKeyB64();
+  const { port1, port2 } = new MessageChannel();
+  const host = new LocalHost(port1);
+  try {
+    const token = host.prepareSolo();
+    const player = new LocalPlayer(token, key, port2);
+    return { host, player, token };
+  } catch (error) {
+    host.destroy();
+    port2.close();
+    throw error;
+  }
+}
 
 function sessionStore(): Storage | null {
   try {
@@ -58,7 +75,7 @@ export class LocalHost implements HostHandle {
   readonly mode = 'local' as const;
   private state: GameState | null = null;
   private keys = new Map<string, string>();
-  private channel: BroadcastChannel;
+  private channel: BroadcastChannel | MessagePort;
   private listeners = new Set<(state: GameState | null) => void>();
   private notices = new Set<(message: string) => void>();
   private timer: () => void;
@@ -66,13 +83,36 @@ export class LocalHost implements HostHandle {
   private queue: Promise<void> = Promise.resolve();
   private parting: { token: string; key: string; seat: number }[] = [];
 
-  constructor() {
-    this.channel = new BroadcastChannel(LOCAL_CHANNEL);
-    this.channel.onmessage = (event) => {
-      void this.onMessage(event.data as LocalMessage);
+  private readonly sessionKey: string;
+
+  constructor(port?: MessagePort) {
+    this.sessionKey = port ? SOLO_SESSION : HOST_SESSION;
+    this.channel = port ?? new BroadcastChannel(LOCAL_CHANNEL);
+    this.channel.onmessage = (event: MessageEvent<LocalMessage>) => {
+      void this.onMessage(event.data);
     };
     this.restore();
     this.timer = steadyInterval(() => this.tick(), 250);
+  }
+
+  prepareSolo(): string {
+    if (this.sessionKey !== SOLO_SESSION) throw new Error('혼자 하기 전용입니다.');
+    const current = this.state?.seatTokens?.[0];
+    // The player sends a fresh key on join, including after a reload.
+    this.keys.clear();
+    if (current) return current;
+    const token = crypto.randomUUID();
+    const joined = joinSeat(createRoom(randomRoomCode()), 0, token, '나');
+    if (joined.error) throw new Error(joined.error);
+    let roster = setSeatReady(joined.state, 0, true).state;
+    for (let i = 0; i < 5; i++) {
+      const result = addBot(roster);
+      if (result.error) throw new Error(result.error);
+      roster = result.state;
+    }
+    this.state = applyRecommendation(roster).state;
+    this.enqueue();
+    return token;
   }
 
   getState(): GameState | null {
@@ -186,7 +226,7 @@ export class LocalHost implements HostHandle {
     this.keys.clear();
     this.parting = [];
     const store = sessionStore();
-    store?.removeItem(HOST_SESSION);
+    try { store?.removeItem(this.sessionKey); } catch { /* still close the session */ }
     if (code) this.channel.postMessage({ kind: 'closed', code } satisfies LocalMessage);
     for (const cb of this.listeners) cb(null);
   }
@@ -216,22 +256,26 @@ export class LocalHost implements HostHandle {
   private restore() {
     const store = sessionStore();
     if (!store) return;
-    const raw = store.getItem(HOST_SESSION);
-    if (!raw) return;
     try {
+      const raw = store.getItem(this.sessionKey);
+      if (!raw) return;
       const saved = JSON.parse(raw) as { state: GameState; keys: [string, string][] };
       this.state = saved.state;
       this.keys = new Map(saved.keys);
       this.enqueue();
     } catch {
-      store.removeItem(HOST_SESSION);
+      try { store.removeItem(this.sessionKey); } catch { /* no storage access */ }
     }
   }
 
   private persist() {
     const store = sessionStore();
-    if (!store || !this.state) return;
-    store.setItem(HOST_SESSION, JSON.stringify({ state: this.state, keys: [...this.keys] }));
+    if (!this.state || !store) return;
+    try {
+      store.setItem(this.sessionKey, JSON.stringify({ state: this.state, keys: this.sessionKey === SOLO_SESSION ? [] : [...this.keys] }));
+    } catch {
+      // Storage can be full or disabled. Still deliver the in-memory snapshot.
+    }
   }
 
   private enqueue() {
@@ -461,7 +505,7 @@ export class LocalPlayer implements PlayerHandle {
   code = '';
   token: string;
   private key = '';
-  private channel: BroadcastChannel;
+  private channel: BroadcastChannel | MessagePort;
   private publicCb = new Set<(state: import('../game/types').PublicState | null) => void>();
   private secretCb = new Set<(view: SecretView) => void>();
   private noticeCb = new Set<(message: string) => void>();
@@ -469,12 +513,12 @@ export class LocalPlayer implements PlayerHandle {
   private waitPrivate: (() => void) | null = null;
   private waitNotice: ((message: string) => void) | null = null;
 
-  constructor(token: string, key: string) {
+  constructor(token: string, key: string, port?: MessagePort) {
     this.token = token;
     this.key = key;
-    this.channel = new BroadcastChannel(LOCAL_CHANNEL);
-    this.channel.onmessage = (event) => {
-      void this.onMessage(event.data as LocalMessage);
+    this.channel = port ?? new BroadcastChannel(LOCAL_CHANNEL);
+    this.channel.onmessage = (event: MessageEvent<LocalMessage>) => {
+      void this.onMessage(event.data);
     };
   }
 

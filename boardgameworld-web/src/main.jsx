@@ -14,6 +14,15 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
+// Prepare the small Mafia package on the first web visit, before the
+// connection drops. Native builds carry these assets inside the application.
+if (import.meta.env.PROD && import.meta.env.VITE_BGW_APP !== '1' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    const base = import.meta.env.BASE_URL + 'mafia/';
+    void navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch(() => {});
+  });
+}
+
 const Classic = lazy(() => import('./App.jsx'));
 
 function Root() {

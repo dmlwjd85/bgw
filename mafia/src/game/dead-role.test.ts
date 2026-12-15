@@ -46,7 +46,9 @@ describe('죽은 사람의 정체 공개', () => {
       state = applyPlayerAction(state, { type: 'vote', seat, target }, 1_000_500).state;
     }
     state = skipPhase(skipPhase(state, 1_001_000, zero), 1_002_000, zero);
-    expect(state.public.outcome).toBe(`${state.public.seats[target].name} 님이 추방당해 사망했습니다. 마피아는 아니었습니다.`);
+    expect(state.public.outcome).toBe(`${state.public.seats[target].name} 님이 추방당해 사라졌습니다. 마피아는 아니었습니다.`);
+    expect(state.secret.highlights?.find((row) => row.kind === 'exile')?.text)
+      .toBe(`${state.public.seats[target].name} 님이 투표로 추방당해 사라졌습니다.`);
     expect(state.public.outcome).not.toContain('경찰');
     expect(state.public.seats[target].deadRole).toBeUndefined();
     expect(state.public.exiledTown).toContain(target);

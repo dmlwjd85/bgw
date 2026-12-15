@@ -12,7 +12,7 @@ import { connectPlayer } from '../sync';
 import { mountPlayer } from './player-view';
 import { seatIcon } from './icons';
 import type { GameState } from '../game/types';
-import type { HostHandle } from '../sync/types';
+import type { HostHandle, PlayerHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import { narrationHtml, nightCastHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
 import { announceOnce } from './narrate';
@@ -53,11 +53,11 @@ function roomUrl(code: string): string {
   return url.toString();
 }
 
-export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): () => void {
+export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, solo?: { player: PlayerHandle; token: string }): () => void {
   const audio = new MansionAudio();
   // 낮 토론 중 TV에서 바람·창문·접시 소리와 흔들림.
   const tvAmbience = new DayAmbience(audio, () => document.documentElement, () => muted);
-  let mode: HostMode = savedMode();
+  let mode: HostMode = solo ? 'player' : savedMode();
   /** 그리는 자리. 참가 모드에서는 방장 메뉴 안쪽이다. */
   let view: HTMLElement = el;
   let playerSlot: HTMLElement | null = null;
@@ -198,7 +198,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       tvCut = tvNotice = null;
       window.clearTimeout(tvCutTimer);
       window.clearTimeout(tvNoticeTimer);
-      host.rematch(mode === 'player' ? tabIdentity().token : undefined);
+      host.rematch(solo?.token ?? (mode === 'player' ? tabIdentity().token : undefined));
       return;
     }
     if (act === 'manual') {
@@ -287,14 +287,20 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
   el.addEventListener('input', onInput);
   el.addEventListener('keydown', onKey);
   el.addEventListener('submit', preventSubmit);
-  const offState = host.onState(() => draw());
+  const offState = host.onState((state) => {
+    if (solo && !state) {
+      if (!leaving) home();
+      return;
+    }
+    draw();
+  });
   const offNotice = host.onNotice((message) => {
     notice = message;
     draw();
   });
   const omenFlicker = makeOmenFlicker(el);
   const clock = window.setInterval(() => paintClock(), 200);
-  const offVersion = watchNewVersion(() => {
+  const offVersion = solo ? () => {} : watchNewVersion(() => {
     if (newVersion) return;
     newVersion = true;
     draw();
@@ -304,8 +310,10 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
   return () => {
     offHome();
     // 뒤로 가기·처음 화면 등으로 방장 화면을 떠나면 방도 없앤다. 새로고침·창 닫기는 복원을 위해 남긴다.
-    if (!leaving && host.getState()) void host.endGame().finally(() => host.destroy());
-    else host.destroy();
+    if (!leaving && host.getState()) {
+      leaving = true;
+      void host.endGame().finally(() => host.destroy());
+    } else host.destroy();
     window.clearInterval(clock);
     offVersion();
     el.removeEventListener('click', onClick);
@@ -349,7 +357,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       const fab = el.querySelector<HTMLElement>('[data-act="host-sheet"]');
       if (fab) {
         const tally = readyTally(state);
-        fab.textContent = sheetOpen
+        fab.textContent = solo ? (sheetOpen ? '설정 닫기' : '게임 설정') : sheetOpen
           ? '방장 메뉴 닫기'
           : phase === 'lobby'
             ? `방장 메뉴 · 방 ${state.public.roomCode} · ${tally.ready}/${tally.joined} 준비`
@@ -400,7 +408,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
     }
     mountRain(view.querySelector('canvas[data-rain]'), backdrop);
     const code = state?.public.roomCode;
-    if (code && code !== qrCode) {
+    if (!solo && code && code !== qrCode) {
       qrCode = code;
       void QRCode.toDataURL(roomUrl(code), { margin: 1, width: 280, color: { dark: '#1a120c', light: '#e7e1d8' } }).then((url: string) => {
         if (qrCode !== code) return;
@@ -426,6 +434,17 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
     playerSlot = el.querySelector<HTMLElement>('[data-player-slot]');
     view = el.querySelector<HTMLElement>('[data-host-sheet]') ?? el;
     const slot = playerSlot;
+    if (slot && solo) {
+      stopPlayer = mountPlayer(slot, solo.player, code, true, undefined, () => {
+        const state = host.getState();
+        if (!state || state.public.phase !== 'lobby') return;
+        if (startBlockReason(state)) {
+          sheetOpen = true;
+          draw();
+        } else host.start();
+      });
+      return;
+    }
     void connectPlayer().then(({ player, returning }) => {
       if (playerSlot !== slot || !slot) {
         player.destroy();
@@ -482,9 +501,9 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       const blocked = startBlockReason(state);
       const tally = readyTally(state);
       return `<section class="host-sheet-card">
-        <p class="phase">방장 메뉴 · 참가 모드</p>
-        <div class="sheet-code"><div><small>방 번호</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
-        <p class="quiet">${blocked ? '참가자는 각자 내 화면에서 준비를 눌러 주세요.' : '모두 준비됐어요. 설정을 확인하고 시작하세요.'}</p>
+        <p class="phase">${solo ? '혼자 하기 · 오프라인' : '방장 메뉴 · 참가 모드'}</p>
+        ${solo ? '' : `<div class="sheet-code"><div><small>방 번호</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>`}
+        <p class="quiet">${solo ? '한 기기에서 AI와 함께해요. AI가 3명 이상이면 시작할 수 있어요.' : blocked ? '참가자는 각자 내 화면에서 준비를 눌러 주세요.' : '모두 준비됐어요. 설정을 확인하고 시작하세요.'}</p>
         <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
         ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
@@ -496,8 +515,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
       </section>`;
     }
     return `<section class="host-sheet-card">
-      <p class="phase">방장 메뉴 · 참가 모드</p>
-      <p class="quiet">방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.</p>
+      <p class="phase">${solo ? '혼자 하기 · 오프라인' : '방장 메뉴 · 참가 모드'}</p>
+      <p class="quiet">${solo ? '지금 단계를 끝내려면 넘어가기를 누르세요.' : '방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.'}</p>
       ${pub.phase === 'ended' ? '<button class="primary big" data-act="rematch">다시 하기</button>' : '<button class="big" data-act="skip">넘어가기</button>'}
       ${botSeats(state).length ? talkSpeedHtml(state) : ''}
       <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
@@ -588,7 +607,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void): 
   function botControlsHtml(state: GameState): string {
     const count = botSeats(state).length;
     return `<div class="bot-controls">
-      <p class="phase">시험용 AI ${count ? `· ${count}명` : ''}</p>
+      <p class="phase">AI 친구 ${count ? `· ${count}명` : ''}</p>
       <div class="bot-buttons">
         <button type="button" data-act="add-bot" ${state.public.joined >= 15 ? 'disabled' : ''}>컴퓨터 추가</button>
         ${count ? '<button type="button" data-act="clear-bots">AI 모두 빼기</button>' : ''}

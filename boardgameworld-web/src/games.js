@@ -16,8 +16,8 @@ export const games = [
   {
     id: 'mafia',
     name: '마피아 하우스',
-    blurb: '4~15명 · 마피아를 찾아요',
-    play: ['group'],
+    blurb: '혼자 AI와 · 친구 4~15명과',
+    play: ['solo', 'group'],
     href: './mafia/',
     theme: 'mansion',
     images: [hubArt('mafia-night.webp'), hubArt('mafia-lobby.webp')],

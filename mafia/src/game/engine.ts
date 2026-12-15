@@ -1696,12 +1696,12 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
     markDead(state, seat, !wasMafia);
     state.secret.lastExiled = seat;
     if (!wasMafia) state.public.exiledTown = [...(state.public.exiledTown ?? []), seat];
-    highlight(state, { day: state.public.day, kind: 'exile', seat, text: `${seatName(state, seat)} 님이 ${runoff ? '결선 투표로' : '투표로'} 추방되었습니다.` });
+    highlight(state, { day: state.public.day, kind: 'exile', seat, text: `${seatName(state, seat)} 님이 ${runoff ? '결선 투표로' : '투표로'} 추방당해 사라졌습니다.` });
     const grief = griefOf(state, seat);
     const left = living(state).filter((s) => state.secret.roles[s] === 'mafia').length;
     state.public.subcaption = wasMafia
       ? `마피아 색출에 성공했습니다! ${seatName(state, seat)} 님은 마피아였습니다. 남은 마피아는 ${left}명입니다.`
-      : `${seatName(state, seat)} 님이 추방당해 사망했습니다. 마피아는 아니었습니다.`;
+      : `${seatName(state, seat)} 님이 추방당해 사라졌습니다. 마피아는 아니었습니다.`;
     if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
   } else if (runoff) {
     state.secret.lastExiled = -1;

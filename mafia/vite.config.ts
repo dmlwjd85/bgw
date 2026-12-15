@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { offlineBuild } from '../shared/offline-build.mjs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vitest/config';
 
@@ -44,7 +45,7 @@ function classroomAssets(): Plugin {
 // GitHub Pages: https://dmlwjd85.github.io/bgw/mafia/
 export default defineConfig({
   base: '/bgw/mafia/',
-  plugins: [classroomAssets()],
+  plugins: [classroomAssets(), offlineBuild('mafia')],
   server: { port: 5174 },
   preview: { port: 4174 },
   test: {

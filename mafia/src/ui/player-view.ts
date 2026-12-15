@@ -55,15 +55,15 @@ export const LEAVE_CONFIRM = '이 방에서 나갈까요? 내 자리는 비워�
 /** 방장 기기가 응답하지 않아도 이 시간이 지나면 그냥 나간다. */
 export const LEAVE_WAIT_MS = 1500;
 
-export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void): () => void {
-  const ident = tabIdentity();
+export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void, startSolo?: () => void): () => void {
+  const ident = startSolo ? { token: '', key: '' } : tabIdentity();
   // 방장 참가 모드의 내 화면이면 나가기 대신 방장 메뉴의 '방 나가기'를 쓴다.
   const inHostSlot = el.hasAttribute('data-player-slot');
-  const saved = loadSavedSeat();
+  const saved = startSolo ? null : loadSavedSeat();
   let code = (initialCode ?? saved?.code ?? '').replace(/\D/g, '').slice(0, 4);
   /** 이어하기 표에 적을 서버 주소(첫 화면에서 방이 아직 있는지 확인할 때 쓴다). 로컬 모드면 없다. */
   let resumeDbUrl: string | null = null;
-  void loadFirebaseSettings()
+  if (!startSolo) void loadFirebaseSettings()
     .then((settings) => {
       resumeDbUrl = settings?.databaseURL ?? null;
       remember();
@@ -878,6 +878,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       commitName();
       return;
     }
+    if (target.dataset.act === 'solo-start') {
+      startSolo?.();
+      return;
+    }
     if (target.dataset.act === 'ready-on') {
       player.setReady(true);
       return;
@@ -981,7 +985,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   el.addEventListener('input', onInput);
   const offPublic = player.onPublic((state) => {
     if (!state) {
-      forgetSeat();
+      if (!startSolo) forgetSeat();
       pub = null;
       self = null;
       dossier = null;
@@ -1156,7 +1160,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       busy = true;
     } else if (confirmAfterPick != null || confirmSentAt) busy = true;
     if (wasJoined && self && !self.joined) {
-      forgetSeat();
+      if (!startSolo) forgetSeat();
       nameUi = emptyNameUi();
       notice = notice && notice !== '자리를 비우는 중…' ? notice : '';
     }
@@ -1182,14 +1186,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     paintClock();
     paintSay();
   }, 200);
-  const offVersion = watchNewVersion(() => {
+  const offVersion = startSolo ? () => {} : watchNewVersion(() => {
     if (newVersion) return;
     newVersion = true;
     draw();
   });
   const offConnection = player.onConnection?.((next) => setOnline(next)) ?? (() => {});
   const onOnline = () => setOnline(true);
-  const onOffline = () => setOnline(false);
+  const onOffline = () => { if (player.mode === 'firebase') setOnline(false); };
   const onVisible = () => {
     if (document.visibilityState === 'visible') rejoinIfNeeded();
   };
@@ -1311,6 +1315,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     // 저장된 자리는 그때그때 다시 읽는다(첫 화면에서 '이어하기'로 왔거나, 게임 중 다시 연결된 경우).
+    if (startSolo) {
+      await sit(0);
+      return;
+    }
     const mine = loadSavedSeat() ?? saved;
     if (autoSeat) await sit(mine?.token === ident.token ? mine.seat : 0, mine?.name ?? '');
     else draw();
@@ -1327,7 +1335,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function remember() {
-    if (!self?.joined || !code || !pub) return;
+    if (!self?.joined || startSolo || !code || !pub) return;
     const name = pub.seats[self.seat]?.name ?? `${self.seat + 1}번`;
     rememberSeat({
       token: ident.token,
@@ -1342,7 +1350,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   /** 다시 연결됐거나 화면이 다시 켜졌을 때, 이 방에 앉았던 기기인데 자리가 풀려 있으면 같은 자리로 되돌린다. */
   function rejoinIfNeeded() {
-    if (busy || code.length !== 4 || self?.joined) return;
+    if (startSolo || busy || code.length !== 4 || self?.joined) return;
     const mine = loadSavedSeat();
     if (!mine || mine.code !== code || mine.token !== ident.token) return;
     void connect(true);
@@ -1386,7 +1394,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (self?.joined) {
       await Promise.race([player.leave().catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, LEAVE_WAIT_MS))]);
     }
-    forgetSeat();
+    if (!startSolo) forgetSeat();
     try {
       markRoleSeen('');
     } catch {
@@ -2100,7 +2108,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const seats = Array.isArray(pub.seats) ? pub.seats : Object.assign([], pub.seats ?? []);
     const free = seats.findIndex((seat) => !seat?.joined);
     // 게임 중에 끊겼던 기기: 내 자리로 돌아가는 큰 단추. 자리는 서버가 이 기기의 입장 표(토큰)로만 돌려주므로 남의 자리를 빼앗지 않는다.
-    const mine = pub.phase !== 'lobby' ? loadSavedSeat() : null;
+    const mine = !startSolo && pub.phase !== 'lobby' ? loadSavedSeat() : null;
     if (mine && mine.code === code && mine.token === ident.token) {
       return `<header class="player-top"><p>방 ${esc(pub.roomCode)}</p><h1>내 자리로 돌아가요</h1></header>
         <section class="resume-card tone-go seat-resume" aria-live="polite">
@@ -2122,7 +2130,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <p class="note">이번 판이 끝나고 대기실이 열리면 들어올 수 있어요.</p>
         ${leaveButton()}`;
     }
-    if (!busy && Date.now() - autoSitAt > 2500) {
+    if (!startSolo && !busy && Date.now() - autoSitAt > 2500) {
       autoSitAt = Date.now();
       window.setTimeout(() => void sit(free), 0);
     }
@@ -2403,6 +2411,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function readyToggle(ready: boolean): string {
+    if (startSolo) return '<button type="button" class="primary big" data-act="solo-start">게임 시작</button>';
     return ready
       ? `<button type="button" class="primary" data-act="ready-off">준비 취소</button>`
       : `<button type="button" class="primary" data-act="ready-on">준비</button>`;
@@ -2432,6 +2441,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function statusLine(): string {
     if (!pub || !self) return '';
     if (cardOpen && self.role) return roleDef(self.role).name;
+    if (startSolo && pub.phase === 'lobby') return '혼자 하기 · AI ' + (pub.joined - 1) + '명';
     if (pub.phase === 'lobby') return pub.seats[self.seat]?.ready ? '준비완료' : '선생님을 기다립니다';
     if (pub.phase === 'ended') {
       if ((pub.detectiveKings ?? []).includes(self.seat)) return DETECTIVE_KING;

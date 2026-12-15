@@ -9,7 +9,7 @@ import { reloadFresh } from './version-check';
 import { installButtonHtml } from './install';
 import { rolesGuideButtonHtml } from './roles-guide';
 import { lockRooms, roomsLockHtml, roomsUnlocked, tryUnlockRooms } from './rooms-lock';
-import { loadFirebaseSettings } from '../sync/config';
+import { loadFirebaseSettings, wantsLocalMode } from '../sync/config';
 import { freshImport } from '../stale';
 import { agoText, isStale, leftText, phaseText, STALE_MS, type RoomSummary } from '../sync/room-list';
 import { backdropHtml } from './scene';
@@ -76,6 +76,16 @@ export function boot(root: HTMLElement) {
     cleanup = () => {};
     const params = new URLSearchParams(location.search);
     const room = params.get('room');
+    if (location.hash === '#solo') {
+      lockRooms();
+      void openHost(true);
+      return;
+    }
+    if (!navigator.onLine && !wantsLocalMode() &&
+        (room || params.get('role') === 'host' || ['#rooms', '#host', '#play'].includes(location.hash))) {
+      offlineNotice();
+      return;
+    }
     if (location.hash === '#host' || params.get('role') === 'host') {
       void openHost();
       return;
@@ -99,7 +109,9 @@ export function boot(root: HTMLElement) {
       window.setTimeout(() => root.querySelector('[data-flash]')?.classList.remove('is-on'), 160);
     };
     homeAudio.setScene('lobby');
-    void showResumeCard();
+    updateNetwork();
+    watchDownload();
+    if (navigator.onLine && !wantsLocalMode()) void showResumeCard();
     root.onclick = (event) => {
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
       // 화면 전환 직후 닫힐 홈 오디오는 새로 시작하지 않는다.
@@ -113,6 +125,7 @@ export function boot(root: HTMLElement) {
         if (slot) slot.innerHTML = '';
         return;
       }
+      if (target?.dataset.act === 'go-solo') location.hash = '#solo';
       if (target?.dataset.act === 'go-host') location.hash = '#host';
       if (target?.dataset.act === 'go-play') location.hash = '#play';
       if (target?.dataset.act === 'go-rooms') location.hash = '#rooms';
@@ -149,17 +162,80 @@ export function boot(root: HTMLElement) {
     });
   }
 
-  async function openHost() {
+  function watchDownload() {
+    if (!import.meta.env.PROD || import.meta.env.VITE_BGW_APP === '1' || !('serviceWorker' in navigator)) return;
+    const status = root.querySelector<HTMLElement>('[data-offline-status]');
+    if (!status) return;
+    status.textContent = '오프라인 준비 중';
+    const scope = new URL(import.meta.env.BASE_URL, location.href).href;
+    const check = async () => {
+      const registration = await navigator.serviceWorker.getRegistration(scope);
+      if (registration?.scope === scope && registration.active?.state === 'activated') {
+        status.textContent = '오프라인 준비 완료';
+        return;
+      }
+      if (status.isConnected && ++attempts < 30) window.setTimeout(() => void check().catch(failed), 1000);
+      else failed();
+    };
+    const failed = () => { status.textContent = '다음 접속 때 다시 저장해요'; };
+    let attempts = 0;
+    void check().catch(failed);
+  }
+
+  function updateNetwork() {
+    const offline = !navigator.onLine && !wantsLocalMode();
+    const label = root.querySelector<HTMLElement>('[data-network]');
+    if (!label) return;
+    label.textContent = offline ? '인터넷 없이 AI와 놀 수 있어요. 친구와 하려면 연결해 주세요.' : '혼자서는 AI와, 친구들과는 각자 휴대폰으로 즐겨요.';
+    root.querySelectorAll<HTMLButtonElement>('[data-online]').forEach(button => { button.disabled = offline; });
+    const resume = root.querySelector<HTMLElement>('[data-resume-slot]');
+    if (resume) resume.hidden = offline;
+  }
+
+  // An offline invitation must never turn into an unrelated local room.
+  function offlineNotice() {
+    root.className = 'screen';
+    root.innerHTML = `<section class="open-fail">
+      <p>친구와 함께하려면 인터넷에 연결해 주세요.</p>
+      <button class="primary" data-act="solo">AI와 혼자 하기</button>
+      <button data-act="retry">다시 연결하기</button>
+      <button data-act="home">처음 화면으로</button>
+    </section>`;
+    root.onclick = (event) => {
+      const act = (event.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+      if (act === 'retry') go();
+      if (act === 'home') home();
+      if (act === 'solo') {
+        history.replaceState(null, '', location.pathname + '#solo');
+        go();
+      }
+    };
+  }
+
+  async function openHost(solo = false) {
     root.className = 'screen';
     root.innerHTML = '<p class="loading">방을 준비하고 있어요</p>';
     const token = ++opening;
     try {
+      if (solo) {
+        const { createSoloGame } = await freshImport(() => import('../sync/local'));
+        if (token !== opening) return;
+        const game = await createSoloGame();
+        if (token !== opening) {
+          game.player.destroy();
+          game.host.destroy();
+          return;
+        }
+        forgetReload();
+        cleanup = mountHost(root, game.host, home, game);
+        return;
+      }
       const host = await withTimeout(connectHost(), OPEN_TIMEOUT_MS);
       if (token !== opening) return host.destroy();
       forgetReload();
       cleanup = mountHost(root, host, home);
     } catch (err) {
-      if (token === opening) failOpen(err, '교실');
+      if (token === opening) failOpen(err, solo ? '혼자 하기' : '교실');
     }
   }
 
@@ -290,6 +366,8 @@ export function boot(root: HTMLElement) {
   }
 
   const home = setupHome(root, go);
+  window.addEventListener('online', updateNetwork);
+  window.addEventListener('offline', updateNetwork);
   window.addEventListener('hashchange', go);
   go();
 }
@@ -333,16 +411,18 @@ function homeHtml(): string {
     <div class="vignette"></div>
     <a class="exit-game" href="../" data-act="exit-game" aria-label="보드게임 월드 게임 목록">‹ 게임 목록</a>
     <header class="title-head">
-      <p class="eyebrow">4~15명 · 각자 휴대폰으로</p>
+      <p class="eyebrow">혼자 하기 · 여럿이 4~15명</p>
       <h1>마피아<br>하우스</h1>
-      <p>친구들과 이야기하며 마피아를 찾아요.</p>
+      <p data-network></p>
     </header>
     <div class="title-dock home-actions">
       <div data-resume-slot></div>
-      <button class="primary" data-act="go-host">방 만들기</button>
-      <button data-act="go-play">방 들어가기</button>
+      <button class="primary" data-act="go-solo">혼자 하기 · 오프라인</button>
+      ${import.meta.env.PROD && import.meta.env.VITE_BGW_APP !== '1' ? '<small class="mode" aria-live="polite" data-offline-status></small>' : ''}
+      <button data-online data-act="go-host">방 만들기</button>
+      <button data-online data-act="go-play">방 들어가기</button>
       ${rolesGuideButtonHtml()}
-      <button data-act="go-rooms">방 관리 · 비밀번호</button>
+      <button data-online data-act="go-rooms">방 관리 · 비밀번호</button>
       ${installButtonHtml()}
     </div>
   </section>`;
