@@ -1,3 +1,4 @@
+import { levelPicker } from './level-picker';
 import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
 import { recommendRoles } from '../game/roles';
@@ -192,7 +193,7 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
   </section>`;
 }
 
-export function settingsHtml(pub: PublicState): string {
+export function settingsHtml(pub: PublicState,solo=false): string {
   const n = pub.joined;
   const citizens = citizenCount(n, pub.config);
   const { config } = pub;
@@ -215,10 +216,10 @@ export function settingsHtml(pub: PublicState): string {
     <div class="cfg-row" role="group" aria-label="추리 쪽지">
       <button type="button" data-act="cfg-slips" aria-pressed="${config.slips === true}" class="${config.slips ? 'is-on' : ''}">추리 쪽지 모드 ${config.slips ? '켜짐' : '꺼짐'}</button>
     </div>
-    <div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
+    ${solo?levelPicker(config.soloLevel??'normal',true):`<div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
       <span>마피아 AI</span>
       ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}
-    </div>
+    </div>`}
     <button type="button" data-act="recommend">추천 적용</button>
     ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : `<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 시민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 시민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
   </form>`;

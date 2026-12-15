@@ -42,6 +42,7 @@ export interface SeatPublic {
 }
 
 export interface RoomConfig {
+  soloLevel?: import('./solo-level').SoloLevel;
   daySeconds: number;
   nightStepSeconds: number;
   voteSeconds: number;

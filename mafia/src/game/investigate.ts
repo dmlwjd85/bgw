@@ -2,16 +2,21 @@ import type { GameState } from './types';
 import { appendLine, runBots, voteAnswer } from './bots';
 import { answer, confession, followUp, valueOf, who } from './case-talk';
 import { cast, makeCase, randomFor, shuffled, stories, trails, type Plan, type Choice, type Entry } from './casebook';
+import { juniorQuestions } from './case-language';
+import { preset } from './solo-level';
+import { buildLedger,discrepancy,fits } from './case-ledger';
 import { recollect } from './case-links';
 import { setConfig, startGame, tick } from './engine';
 
 export function startCase(lobby: GameState, plan: Plan, now: number, id: string) {
   let state = structuredClone(lobby);
+  const level=plan.level??state.public.config.soloLevel??(plan.mode==='custom'?state.public.config.difficulty:undefined)??'normal';
+  plan={...plan,level};
+  state.public.config.soloLevel=level;
   const rng = randomFor(plan.seed);
   if (plan.mode !== 'custom') {
-    state = setConfig(state, { daySeconds: plan.mode==='quick'?45:75, nightStepSeconds: 20, voteSeconds: 20,
-      difficulty: plan.mode==='story' ? (plan.chapter<3?'easy':plan.chapter>6?'hard':'normal') : 'normal',
-      rolesCustom:false, slips:false, lovers:false, lawyer:0, detective:0, avenger:0, talkSpeed:1 }).state;
+    state = setConfig(state, { ...preset(level),
+      rolesCustom:false, slips:false, lovers:false, lawyer:0, detective:0, avenger:0 }).state;
     const lineup=shuffled(cast.filter(c => c.icon!==state.public.seats[0].icon && c.name!==state.public.seats[0].name),rng);
     for (const [seat,row] of state.public.seats.entries()) if(seat && row.joined) {
       const actor=lineup.pop()!;
@@ -23,9 +28,10 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string)
   const result=startGame(state,rng,now);
   if (!result.error) {
     const m=makeCase(result.state,plan,id);
+    if(level==='hard'||level==='humanoid') m.ledger=buildLedger(m);
     m.openingHistory=state.secret.roleHistory;
     result.state.secret.mystery=m;
-    result.state.public.caption='「'+stories[plan.chapter][0]+'」  사건 수첩을 열어 증언을 확인하세요.';
+    result.state.public.caption='「'+stories[plan.chapter][0]+'」  '+(level==='easy'?'친구 둘의 말을 들어 봐요.':'사건 수첩을 열어 증언을 확인하세요.');
   }
   return result;
 }
@@ -66,18 +72,49 @@ export function investigate(state: GameState, move: Choice, now: number) {
     if(!pub.seats[row.seat].alive) return s; // a departed guest's written statement isn't live chat
     return appendLine(prompt(row.seat,row.question),row.seat,now,{tag:'interview',text:row.text, obj});
   };
+  const ledger=m.ledger;
+  if(move.kind==='draft') {
+    if(!ledger||m.solved || !m.suspects.includes(move.seat) || !Number.isInteger(move.slot) ||
+       move.slot<0 || move.slot>m.suspects.length) return state;
+    if(move.slot===0) ledger.accused=move.seat;
+    else {
+      const board=ledger.draft??=Array(m.suspects.length).fill(0);
+      const old=board.indexOf(move.seat);
+      if(old>=0) board[old]=board[move.slot-1];
+      board[move.slot-1]=old===move.slot-1?0:move.seat;
+    }
+    return s;
+  }
+  if(move.kind==='restore') {
+    const {order,liar}=move;
+    if(!ledger || m.solved || !m.suspects.includes(liar) || order.length!==m.suspects.length ||
+      !m.suspects.every(i=>order.includes(i)&&m.notes.some(n=>n.seat===i && n.kind==='where'))) return state;
+    const match=discrepancy(ledger.rows,m.claims,order);
+    ledger.attempts++;
+    if(match!==liar || !fits(ledger.clues,ledger.doubleLie,order,liar)) {
+      m.mistakes++;
+      trust(-3);
+      return s;
+    }
+    m.solved=true;
+    trust(9);
+    return write({seat:liar,kind:'compare',question:'장부에서 이름과 순서를 복원했어요.',day,
+      text:confession(m)},'모순 발견!');
+  }
   if(move.kind==='compare') {
+    if(ledger) return state;
     const a=m.notes[move.left], b=m.notes[move.right];
     if(!a || !b || m.solved || a.subject==null || a.subject!==b.subject ||
       a.kind===b.kind || a.value==null || b.value==null || m.compared.includes(a.subject)) return state;
     const seat=a.subject;
     m.compared.push(seat);
     m.solved=a.value!==b.value;
-    const question='증언과 사본을 대조했어요.';
+    const question=m.plan.level==='easy'?'친구의 말과 기록을 봤어요.':'증언과 사본을 대조했어요.';
     if (m.solved) {
       trust(9);
-      return write({ seat, kind:'compare', question, day, text:confession(m) },'모순 발견!');
+      return write({ seat, kind:'compare', question, day, text:confession(m) },m.plan.level==='easy'?'찾았어요!':'모순 발견!');
     }
+    if(m.plan.level==='easy') return write({seat,kind:'compare',question,day,text:'둘 다 같아요. 다른 친구의 말을 들어 봐요.'});
     m.mistakes++;
     trust(-3);
     m.bond[seat]--;
@@ -89,11 +126,12 @@ export function investigate(state: GameState, move: Choice, now: number) {
   if(move.kind==='pin') {
     const line=pub.botTalk?.find(l=>l.seat===seat && l.text===move.text);
     if (!line || history.some(n=>n.text===move.text) || history.length>=10) return state;
-    m.notes.push({seat,day:Number(line.key.split(':')[1])||day,kind:'pin',question:'표시한 말',text:line.text,tag:line.tag,target:line.about??line.to});
+    m.notes.push({seat,day:Number(line.key.split(':')[1])||day,kind:'pin',question:'표시한 말',text:line.text,tag:line.tag,reason:line.why,target:line.about??line.to});
     return s;
   }
   const {kind}=move;
   const live=pub.seats[seat].alive;
+  if(ledger && (kind==='record'||(kind==='where'&&!m.suspects.includes(seat)))) return state;
   if (!live && kind!=='record' && kind!=='where') return state;
   if(kind==='link') {
     const memory=recollect(s,seat,move.source??-1);
@@ -118,6 +156,10 @@ export function investigate(state: GameState, move: Choice, now: number) {
   const question={where:tr[0]+' '+tr[1],record:'맡아 둔 사본을 보여 주세요.',suspect:'누구를 의심해요? 이유는요?',
     press:'정말 숨긴 게 없어요?',support:'저는 당신 말을 믿어요.'}[kind];
   const row:Entry = {seat,kind,day,question,text:answer(s,seat,kind)};
+  if(m.plan.level==='easy') {
+    if(kind==='record') row.question='기록을 보여 줘요.';
+    if(kind==='where') row.question=juniorQuestions[m.trail];
+  } else if(ledger && kind==='where') row.question=tr[1]+' 장부엔 언제 적었죠?';
   if (kind==='where') {
     row.subject=seat;
     row.value=m.solved ? m.truth[seat] : m.claims[seat];

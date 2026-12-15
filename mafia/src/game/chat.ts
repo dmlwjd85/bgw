@@ -160,6 +160,16 @@ function poolOf(pub: PublicState, pick: SayPick): Pool | null {
 
 /** 고른 대사의 문장. 성격 말투 없이 공통 문장에서만 꺼낸다. */
 export function sayText(pub: PublicState, pick: SayPick, y?: number): string {
+  if(pub.config.soloLevel==='easy') {
+    const t=pub.seats[pick.to]?.name+' 님';
+    const simple:Partial<Record<SayKind,string>>={
+      accuse:t+'이 수상해요.', ask:t+'은 누가 수상해요?', agree:'저도 '+t+'이 수상해요.',
+      doubt:'조금 더 생각해 봐요.',counter:t+'도 말해 봐요.',defend:'저는 아니에요!',
+      unsure:'아직 잘 모르겠어요.',trust:t+'을 믿어요.',self:'저는 시민이에요.',
+      'ask-vote':t+'은 누구를 골랐어요?', 'police-clear':t+'은 우리 편이에요.', 'police-mafia':t+'이 마피아예요!',
+    };
+    if(simple[pick.kind]) return simple[pick.kind]!;
+  }
   const pool = pick.kind === 'object' ? objectPool(pub, pick, y) : poolOf(pub, pick);
   if (!pool?.all.length) return '';
   // 결정적 지적은 n이 단서 종류라, 문장은 날짜로 고른다. 경찰 결과는 n의 4비트가 마피아 여부라 아래 두 비트만.

@@ -770,7 +770,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.public.voteCounts = null;
   next.public.voteCast = 0;
   next.public.nightCast = 0;
-  next.secret.directive = createDirective(next, rng, startAt === 'night');
+  next.secret.directive = next.public.config.soloLevel==='easy'?null:createDirective(next, rng, startAt === 'night');
   if (startAt === 'night') beginNight(next, now);
   else {
     enterDay(next, now);
@@ -939,8 +939,8 @@ function applyVote(state: GameState, seat: number, target: number, now: number):
 export const ALL_VOTED_GRACE_MS = 3000;
 function closeVoteSoon(state: GameState, now: number) {
   if (state.public.voteCast < living(state).length) return;
-  const soon = now + ALL_VOTED_GRACE_MS;
-  if (state.public.phaseEndsAt == null || state.public.phaseEndsAt > soon) {
+  const soon = now + (gentle(state)?6500:ALL_VOTED_GRACE_MS);
+  if (state.public.phaseEndsAt == null || state.public.phaseEndsAt > soon || (gentle(state) && state.public.phaseEndsAt<=now)) {
     state.public.phaseEndsAt = soon;
     state.public.subcaption = '모두 투표했습니다. 곧 표를 엽니다.';
   }
@@ -989,13 +989,24 @@ function avengerAlive(state: GameState): boolean {
   return living(state).some((seat) => state.secret.roles[seat] === 'avenger');
 }
 
+function gentle(state:GameState) {
+  return state.public.config.soloLevel==='easy' && state.public.seats[0]?.alive && !state.secret.revenge;
+}
+
 function shouldHushNight(state: GameState): boolean {
+  if(gentle(state) && state.secret.acks[0]==null) return false;
   const pub = state.public;
   if (pub.phase !== 'night' || pub.nightHush) return false;
   return allNightConfirmed(state) || rolesConfirmed(state);
 }
 
 function due(state: GameState, now: number): boolean {
+  if(gentle(state)) {
+    // Only the child can end the discussion. Even a citizen gets time to finish the night guess.
+    if(state.public.phase==='day') return state.public.nextReady?.[0]===true;
+    if(state.public.phase==='night' && !state.public.nightHush && state.secret.acks[0]==null) return false;
+    if(state.public.phase==='vote' && state.secret.votes[0]==null) return false;
+  }
   // 정전 중(그리고 정전 뒤 복수 3초)에는 낮 시간이 흘러도 투표로 넘어가지 않는다.
   if (state.public.phase === 'day' && (state.public.blackout || state.secret.revenge?.from === 'blackout')) return false;
   if (canAgreeNext(state.public.phase)) {
@@ -1035,7 +1046,7 @@ export function tick(state: GameState, now: number, rng: () => number): GameStat
     current = clone(current);
     current.public.nightHush = true;
     const end = now + NIGHT_HUSH_MS;
-    if (current.public.phaseEndsAt == null || current.public.phaseEndsAt > end) current.public.phaseEndsAt = end;
+    if (gentle(current) || current.public.phaseEndsAt == null || current.public.phaseEndsAt > end) current.public.phaseEndsAt = end;
     current.public.subcaption = '발소리가 멈췄습니다…';
   }
   if (current.public.phase === 'day') {
@@ -1217,7 +1228,7 @@ function enterDay(state: GameState, now: number): GameState {
   state.public.revenge = null;
   state.public.runoff = null;
   state.public.event = pickEvent(state);
-  state.public.lastStand = isLastStand(state);
+  state.public.lastStand = !gentle(state) && isLastStand(state);
   const event = state.public.event;
   if (event && event.kind !== 'calm') state.public.subcaption = `${event.name} — ${event.text}`;
   if (state.public.lastStand) state.public.subcaption = `마지막 밤이 다가옵니다! 이번 투표를 틀리면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.${event && event.kind !== 'calm' ? ` (${event.name})` : ''}`;
@@ -1257,7 +1268,7 @@ export const MANSION_EVENTS: Record<MansionEvent['kind'], MansionEvent> = {
 /** 둘째 날부터 낮마다 저택 이벤트 하나. 판마다 다른 값(flavor)과 날짜로 고른다. */
 function pickEvent(state: GameState): MansionEvent | null {
   const day = state.public.day;
-  if (day < 2) return null;
+  if (day < 2 || state.public.config.soloLevel==='easy') return null;
   // 첫 이벤트(둘째 날)는 반드시 정전. 그 뒤로는 아래 확률대로.
   if (day === 2) return { ...MANSION_EVENTS.blackout };
   const seed = ((state.secret.flavor ?? 0) + day * 2654435761) >>> 0;
@@ -1394,7 +1405,7 @@ function lightsOn(state: GameState, now: number): GameState | null {
   state.public.outcome = state.public.subcaption;
   refreshRoster(state);
   if (openRevenge(state, now, 'blackout')) return null;
-  state.public.lastStand = isLastStand(state);
+  state.public.lastStand = !gentle(state) && isLastStand(state);
   const win = evaluateWinner(state);
   return win ? enterEnded(state, win, now) : null;
 }
@@ -1654,6 +1665,12 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   const counts = countsFrom(
     state.secret.votes.filter((vote): vote is VoteBallot => vote != null && vote.target >= 0).map((vote) => vote.target),
   );
+  const m=state.secret.mystery;
+  if(m && !m.ballots?.some(b=>b.day===state.public.day && b.runoff===!!state.public.runoff)) {
+    // A closed ballot is anonymous. Keep only the tally everyone just saw.
+    (m.ballots??=[]).push({day:state.public.day,runoff:!!state.public.runoff,
+      counts:state.public.seats.map((_,i)=>counts.find(c=>c.seat===i)?.count??0)});
+  }
   const max = counts.reduce((best, row) => Math.max(best, row.count), 0);
   const leaders = counts.filter((row) => row.count === max && max > 0);
   const runoff = state.public.runoff ?? null;
@@ -1902,7 +1919,7 @@ function openNextNight(state: GameState, now: number, rng: () => number): GameSt
   state.secret.rouletteArmed = false;
   state.public.morningText = '';
   state.public.roulette = null;
-  state.secret.directive = createDirective(state, rng, true);
+  state.secret.directive = state.public.config.soloLevel==='easy'?null:createDirective(state, rng, true);
   beginNight(state, now);
   refreshRoster(state);
   return state;
@@ -2500,6 +2517,7 @@ export function slipSuspicion(state: GameState, viewer: number, target: number):
 }
 
 export function clockOf(pub: PublicState, now: number): { text: string; ratio: number; low: boolean } | null {
+  if (pub.config.soloLevel==='easy' && pub.seats[0]?.alive && !pub.revenge) return null;
   if (pub.phaseEndsAt == null || pub.phaseDurationMs <= 0) return null;
   if (pub.phase !== 'night' && pub.phase !== 'morning' && pub.phase !== 'day' && pub.phase !== 'vote') return null;
   const left = Math.max(0, pub.phaseEndsAt - now);

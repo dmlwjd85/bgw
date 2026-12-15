@@ -25,6 +25,8 @@ import {
   FIRST_DAY_EXTRA_MS,
   REVENGE_MS,
 } from './engine';
+import { auditReply } from './case-language';
+import { juniorLine,noteDeclaration,plausibleVote,voteEvidence } from './case-reasoning';
 import { lean } from './case-links';
 import { caseLine } from './case-talk';
 import { personalities } from './casebook';
@@ -283,6 +285,10 @@ function say(c: Ctx, pool: Pool): string {
   const all = c.state.secret.mystery && c.day === 1
     ? poolLines.filter(text => !/어젯밤|지난밤|어제|어젯|간밤|어제의|첫날은 감|첫날이라 단서/.test(text)) : poolLines;
   // 말버릇이 붙어 기록된 줄도 같은 대사로 친다.
+  if(c.state.public.config.soloLevel==='easy') {
+    const simple=all.filter(t=>t.length<=28 && !c.recent.has(t));
+    return pickFrom(simple,c.rng)??[...all].sort((a,b)=>a.length-b.length)[0]??'';
+  }
   const said = [...c.recent].join('\n');
   const fresh = all.filter((text) => !c.recent.has(text) && !said.includes(text));
   const text = pickFrom(fresh.length ? fresh : all, c.rng) ?? all[0] ?? '';
@@ -576,12 +582,19 @@ function ansVoteOut(c: Ctx, asker: BotLine): Out {
   const previous = c.state.secret.mystery && c.mineToday.find(l => l.tag==='ans-vote');
   if (previous) return {text: previous.text, tag:'ans-vote', to:asker.seat, about:previous.about};
   const d = c.day - 1;
-  const real = c.myCasts.find((m) => m.d === d)?.t;
+  const last=c.state.secret.lastBallots;
+  const own=c.state.secret.mystery && last?.day===d ? last.targets[c.seat] : c.myCasts.find((m) => m.d === d)?.t;
+  const real=own===-2?undefined:own;
+  const memory=c.state.secret.mystery;
+  const remembered=memory?.declarations?.find(r=>r.day===d&&r.kind==='answer'&&r.seat===c.seat);
+  if(remembered) return {text:'아까 말한 대로 '+N(c,remembered.target)+' 쪽이었어요.',tag:'ans-vote',to:asker.seat,about:remembered.target};
   let named = real;
   if (c.role === 'mafia' && real != null && real >= 0) {
     // 어제 표로 떠난 사람을 찍었으면(동료가 아니니 시민이다) 숨기고 싶어진다.
     const sentTown = lastExiled(c) === real;
-    if (c.rng() < Math.min(0.95, (sentTown ? 0.6 : 0.25) * slipRate(c))) {
+    if(memory?.plan.level==='humanoid') {
+      if(sentTown || c.rng()<.3) named=plausibleVote(memory,d,c.seat,real);
+    } else if (c.rng() < Math.min(0.95, (sentTown ? 0.6 : 0.25) * slipRate(c))) {
       const other = c.others.filter((i) => i !== real && !isMate(c, i));
       named = pickWeighted(other.map((i) => [1 + (c.state.public.suspectCounts?.[i] ?? 0), i] as [number, number]), c.rng) ?? real;
     }
@@ -784,10 +797,20 @@ function suspicion(c: Ctx, i: number): number {
   }
   const m = c.state.secret.mystery;
   if (m) {
-    if (i===0) w -= 1.7 * m.bond[c.seat];
-    if (m.solved && i===m.changed) w += c.persona==='sleuth' ? 6 : 3;
-    if (m.opinion[c.seat]===i) w += 1.5;
-    if (i!==0 && !(m.solved && i===m.changed)) w -= lean(m,c.seat,i)*0.8;
+    const deep=m.plan.level==='humanoid';
+    const facts=m.ledger?voteEvidence(m,i,j=>N(c,j)):[];
+    if (i===0) w -= (deep ? 0.35 : 1.7) * m.bond[c.seat];
+    if (m.solved && i===m.changed) w += deep ? (facts.length ? 4 : 1) : c.persona==='sleuth' ? 6 : 3;
+    if (m.opinion[c.seat]===i) w += deep ? 0.5 : 1.5;
+    if (i!==0 && !(m.solved && i===m.changed)) w -= lean(m,c.seat,i)*(deep ? 0.2 : 0.8);
+    w+=facts.slice(0,3).reduce((a,f)=>a+f.weight,0)*(deep ? 1 : 0.45);
+    if(deep) {
+      // Do not treat close friends backing the same claim as independent witnesses.
+      const voices=[...new Set(c.today.filter(l=>l.to===i&&['accuse','intent','police-mafia'].includes(l.tag??'')).map(l=>l.seat))];
+      const independent=voices.filter((j,k)=>!voices.slice(0,k).some(a=>lean(m,a,j)>0));
+      if(independent.length>=2) w+=Math.min(3,independent.length-1);
+      if(voices.length>independent.length) w-=1;
+    }
   }
   return Math.max(0.15, w);
 }
@@ -1348,8 +1371,12 @@ export function appendLine(state: GameState, seat: number, now: number, out: Out
   if (out.why) line.why = out.why;
   if (out.about != null) line.about = out.about;
   if (out.obj) line.obj = out.obj;
+  const m=state.secret.mystery;
+  if(m?.plan.level==='easy' && seat!==0) line.text=juniorLine(line,state.public);
+  const declarations=m?.ledger && noteDeclaration(m,state.public,line);
   let next: GameState = {
     ...state,
+    ...(m && declarations?{secret:{...state.secret,mystery:{...m,declarations}}}:{}),
     public: { ...state.public, botTalk: [...(state.public.botTalk ?? []), line].slice(-TALK_KEEP) },
   };
   // 말로 지목했으면 물음표도 같이 붙인다(낮·투표).
@@ -1413,6 +1440,19 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
   const cooldown = (OWN_COOLDOWN[c.persona] * jitterOf(state, seat) * (urgent ? 0.35 : 1)) / speed;
   if (!forced && mineLast && mineLast.key === key && now - mineLast.at < cooldown) return state;
   if (!forced && phase==='day' && state.secret.mystery && !pendingAccusation(c)) {
+    const m=state.secret.mystery;
+    if(m.plan.level==='humanoid' && c.day>1) {
+      const challenge=c.today.find(l=>l.tag==='audit' && l.to===seat);
+      if(challenge && !c.mineToday.some(l=>l.tag==='audit-response')) {
+        const reply=auditReply(challenge.why,m.voices[seat]);
+        if(reply) return appendLine(state,seat,now,{text:N(c,challenge.seat)+', '+reply,tag:'audit-response',to:challenge.seat,why:challenge.why});
+      }
+    }
+    if(m.plan.level==='humanoid' && c.day>1 && !c.mineToday.some(l=>l.tag==='audit')) {
+      const issue=c.others.filter(i=>!isMate(c,i)).flatMap(i=>voteEvidence(m,i,j=>N(c,j)).map(f=>({...f,i})))
+        .sort((a,b)=>b.weight-a.weight).find(f=>!c.today.some(l=>l.tag==='audit'&&l.to===f.i));
+      if(issue && rng()<.7) return appendLine(state,seat,now,{text:N(c,issue.i)+'의 말부터 따져 보죠. '+issue.text,tag:'audit',to:issue.i,why:issue.reason});
+    }
     const text=caseLine(state,seat,rng);
     if(text && !c.recent.has(text)) return appendLine(state,seat,now,{text,tag:'scene'});
   }
@@ -1500,6 +1540,13 @@ function nightTarget(c: Ctx): number | undefined {
 }
 
 function voteTarget(c: Ctx): number {
+  if(c.state.secret.mystery?.plan.level==='humanoid') {
+    const intent=[...c.mineToday].reverse().find(l=>l.tag==='intent')?.to;
+    const ranked=c.others.filter(i=>!isMate(c,i)).map(i=>({
+      i,score:suspicion(c,i)+(intent===i?1.4:0)+c.rng()*.7,
+    })).sort((a,b)=>b.score-a.score);
+    return ranked[0]?.i??ABSTAIN_TARGET;
+  }
   // 낮에 밝힌 대로 찍는다(말과 표가 같아야 믿음이 간다).
   const intent = [...c.mineToday].reverse().find((line) => line.tag === 'intent' && line.to != null);
   if (intent?.to != null && isAlive(c, intent.to) && c.rng() < 0.9) return intent.to;
@@ -1662,7 +1709,8 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     const jitter = jitterOf(next, seat);
     const rate = TALK_RATE[persona] * jitter * talkSpeed;
     const speed = ACT_SPEED[persona] * jitter;
-    const think = THINK_MS[persona] * jitter;
+    const kid=next.public.config.soloLevel==='easy';
+    const think = THINK_MS[persona] * jitter + (kid?3000:0);
     if (phase === 'ended') {
       if (rng() < (TALK_BASE.ended ?? 0) * rate) next = talk(next, seat, now, rng);
       continue;
@@ -1847,7 +1895,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       const marks = next.public.suspectCounts?.[seat] ?? 0;
       // 첫 낮에는 사람들이 직업 카드를 읽을 시간을 준다.
       const patience = DAY_PATIENCE[persona] * jitter + (marks >= 2 ? 20000 : 0) + (next.public.day === 1 ? 15000 : 0);
-      if (elapsed >= patience && next.public.nextReady?.[seat] !== true && rng() < 0.014 * speed) {
+      if (!kid && elapsed >= patience && next.public.nextReady?.[seat] !== true && rng() < 0.014 * speed) {
         next = setSeatReady(next, seat, true).state;
         if (rng() < 0.4) next = talk(next, seat, now, rng, false, (c) => ({ text: say(c, LINES.urgeVote()), tag: 'urge' }));
       }

@@ -442,12 +442,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     const slot = playerSlot;
     if (slot && solo) {
       stopPlayer = mountPlayer(slot, solo.player, code, true, undefined, () => {
-        const state = host.getState();
-        if (!state || state.public.phase !== 'lobby') return;
-        if (startBlockReason(state)) {
-          sheetOpen = true;
-          draw();
-        } else solo.host.startMystery(makePlan('quick'));
+        solo.host.startMystery(makePlan('quick'));
       });
       return;
     }
@@ -514,7 +509,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
         ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
         ${survivorHtml(pub, true)}
-        ${settingsHtml(pub)}
+        ${settingsHtml(pub,!!solo)}
         ${botControlsHtml(state)}
         <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
         ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}

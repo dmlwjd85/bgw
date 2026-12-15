@@ -1,3 +1,4 @@
+import { isLevel,levels,preset,type SoloLevel } from '../game/solo-level';
 import { makePlan, type Plan, type Choice } from '../game/casebook';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
 import { recordEnd } from './case-archive';
@@ -117,6 +118,9 @@ export class LocalHost implements HostHandle {
       roster = result.state;
     }
     this.state = applyRecommendation(roster).state;
+    let saved:unknown;
+    try { saved=localStorage.getItem('mafia-solo-level'); } catch { /* Session-only play */ }
+    this.setSoloLevel(isLevel(saved)?saved:'normal');
     this.enqueue();
     return token;
   }
@@ -151,12 +155,21 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
+  setSoloLevel(level:SoloLevel) {
+    if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby' || !isLevel(level)) return;
+    this.state=setConfig(this.state,preset(level)).state;
+    this.state.public.config.soloLevel=level;
+    try { localStorage.setItem('mafia-solo-level',level); } catch { /* Session-only play */ }
+    this.enqueue();
+  }
+
   startMystery(plan:Plan) {
     if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby') return;
     let lobby=this.state;
-    if(plan.mode!=='custom' && lobby.public.joined!==6) {
+    const count=levels[plan.level??lobby.public.config.soloLevel??'normal'].bots;
+    if(plan.mode!=='custom' && lobby.public.joined!==count+1) {
       lobby=clearBots(lobby);
-      for(let i=0;i<5;i++) lobby=addBot(lobby).state;
+      for(let i=0;i<count;i++) lobby=addBot(lobby).state;
     }
     const res=startCase(lobby,plan,Date.now(),crypto.randomUUID());
     if(res.error) return this.tell(res.error);

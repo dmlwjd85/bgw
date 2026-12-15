@@ -1,4 +1,6 @@
 // Local-only case data. The host keeps the truth, the notebook gets only collected statements.
+import { levels, type SoloLevel } from './solo-level';
+import type { Ledger } from './case-ledger';
 import type { GameState } from './types';
 import type { Persona } from './bot-lines';
 import type { RoleId } from './roles';
@@ -36,15 +38,18 @@ export const traits = ['조심스러운','꼼꼼한','수다스러운','과묵�
 const names = ['알프','벨','빅터','루나','리오','엘리','휴고','','테오','로라','잭','이브','레오','로즈','한스','미아','에드','조이','노아','아이린','루이','소피','헨리','릴리','아서','마야','제이','에바','톰','루시'];
 export const cast = names.flatMap((name, i) => name ? [{ name, icon: i + 1, voice: (i * 5 + 3) % 6 }] : []);
 export type Mode = 'quick' | 'daily' | 'story' | 'custom';
-export type Plan = { mode: Mode; seed: number; chapter: number; date: string };
+export type Plan = { level?:SoloLevel; mode: Mode; seed: number; chapter: number; date: string };
 export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote' | 'why' | 'link';
-export type Choice = { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
+export type Choice = {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
   { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number };
 export interface Entry {
   seat: number; text: string; day: number; question: string;
-  kind: Topic | 'compare' | 'pin'; subject?: number; value?: number; target?:number; tag?:string; source?:number; edge?:number;
+  kind: Topic | 'compare' | 'pin'; subject?: number; value?: number; target?:number; tag?:string; reason?:string; source?:number; edge?:number;
 }
 export interface Mystery {
+  ledger?:Ledger;
+  ballots?:{day:number;counts:number[];runoff:boolean}[];
+  declarations?:{day:number;seat:number;target:number;kind:'intent'|'vote'|'answer';runoff?:boolean}[];
   plan: Plan; id: string; trail: number; suspects: number[]; actors: number[]; changed: number;
   truth: number[]; claims: number[]; witness: number[]; opinion: number[]; bond: number[];
   voices: number[]; notes: Entry[]; solved: boolean; mistakes: number; compared: number[];
@@ -74,7 +79,7 @@ export function makeCase(state: GameState, plan: Plan, id: string): Mystery {
   const rng = randomFor(plan.seed ^ 0x96d235);
   const actors = shuffled(state.public.seats.flatMap((s,i) => i && s.joined ? [i] : []), rng);
   const trail = plan.mode === 'story' ? plan.chapter : Math.floor(rng()*trails.length);
-  const suspects = actors.slice(0, Math.min(actors.length, plan.mode === 'story' ? 2 + Math.floor(plan.chapter / 3) : 3));
+  const suspects = actors.slice(0, levels[plan.level??'normal'].suspects);
   const preferred = suspects.filter(i => state.secret.roles[i] === 'mafia');
   const changed = preferred.length && rng() < 0.64 ? preferred[0] : suspects[Math.floor(rng()*suspects.length)];
   const truth: number[] = [], claims: number[] = [], witness: number[] = [], voices: number[] = [];
