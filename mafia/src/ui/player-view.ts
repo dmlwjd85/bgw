@@ -1,3 +1,4 @@
+import { currentSpeech, speechHtml, watchSpeech } from './table-speech';
 import { juniorRoles } from '../game/case-language';
 import { jobArt } from './mission-view';
 import { soloLobby } from './case-desk';
@@ -74,6 +75,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     .catch(() => undefined);
   /** 인터넷 연결 상태. 끊기면 화면 위에 안내 띠를 띄우고, 다시 이어지면 내 자리를 확인한다. */
   let online = true;
+  const speech = watchSpeech(el);
+  let speechUntil = 0;
   let pub: PublicState | null = null;
   let self: PrivateState | null = null;
   let dossier: Dossier | null = null;
@@ -1223,7 +1226,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   };
   window.addEventListener('keydown', onEsc);
   const clock = window.setInterval(() => {
-    paintClock();
+    if (speechUntil && hostNow() >= speechUntil) draw();
+    else paintClock();
     paintSay();
   }, 200);
   const offVersion = startSolo ? () => {} : watchNewVersion(() => {
@@ -1248,6 +1252,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   return () => {
     window.clearInterval(clock);
+    speech.dispose();
     clearInterval(resendTimer);
     offVersion();
     offConnection();
@@ -1487,7 +1492,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const background = startSolo && !split
       ? `<img class="house-art" fetchpriority="high" src="${ART.soloHouse}" alt="">`
       : split ? '' : backdropHtml(key);
+    speechUntil = 0;
     patch(main, `${voiceToggleHtml()}${background}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${offlineBannerHtml()}${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
+    speech.update();
     if (layer !== lastLayer) {
       lastLayer = layer;
       patch(top, layer);
@@ -1623,6 +1630,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const n = seats.length;
     const mine = Math.max(0, seats.indexOf(self.seat));
     const size = n <= 8 ? 'is-roomy' : n <= 12 ? 'is-mid' : 'is-tight';
+    const discussion = pub.phase === 'day';
+    const active = discussion || !startSolo || logHidden ? currentSpeech(pub,hostNow()) : undefined;
+    speechUntil = active?.until ?? 0;
     const cards = seats
       .map((index, order) => {
         const angle = Math.PI / 2 + ((order - mine) * 2 * Math.PI) / n;
@@ -1632,7 +1642,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         const y = 50 + (startSolo ? 39 : 40) * Math.sin(angle);
         // 말풍선은 탁자 칸 밖으로 나가지 않게: 위쪽 자리는 아래로, 가장자리 자리는 안쪽으로 연다.
         const bubble = `${y < 45 ? 'is-below' : 'is-above'} ${x < 32 ? 'is-from-left' : x > 68 ? 'is-from-right' : ''}`;
-        return seatCard(index, `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`, bubble);
+        const line = active?.line.seat===index ? speechHtml(active.line,bubble,discussion) : '';
+        return seatCard(index, `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`, line);
       })
       .join('');
     const clock = clockOf(pub, hostNow());
@@ -1731,27 +1742,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const cand = !!pub.runoff && pub.phase === 'vote' && pub.runoff.cands.includes(index);
     return `<button type="button" class="seat-card ${cand ? 'is-runoff' : ''} ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
       ${marks}
-      ${bubbleFor(index, bubble)}
+      ${bubble}
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
-      ${gone ? `<img src="${seatIcon(seat, index)}" alt="">` : faceHtml(pub, seat, index)}
+      ${gone ? `<img src="${seatIcon(seat, index)}" alt="">` : faceHtml(pub, seat, index, hostNow())}
       <span>${esc(seat.name)}</span>
       ${gone ? (seat.deadRole ? `<small class="dead-role role-${seat.deadRole}">${esc(roleDef(seat.deadRole).name)}</small>` : '<small>떠남</small>') : ''}
     </button>`;
-  }
-
-  /** 방금 말한 AI 카드 옆의 말풍선. 가장 최근 두 마디만, 6초 동안. */
-  function bubbleFor(index: number, where: string): string {
-    // In solo the transcript shows each full line. Keep the board clear to pick a suspect.
-    if (!pub || (startSolo && !logHidden)) return '';
-    const now = Date.now();
-    // 긴 말은 더 오래 띄운다(5초 + 글자당 60ms, 최대 9초).
-    const shown = (text: string) => Math.min(9000, 5000 + text.length * 60);
-    const fresh = (pub.botTalk ?? []).filter((line) => now - line.at <= shown(line.text) && line.key.endsWith(`:${pub!.day}`)).slice(-1);
-    const last = [...fresh].reverse().find((line) => line.seat === index);
-    if (!last) return '';
-    const size = last.text.length > 60 ? 'is-long' : last.text.length > 36 ? 'is-mid' : '';
-    const mood = last.tag === 'fluster' ? 'is-fluster' : last.obj ? 'is-obj' : '';
-    return `<i class="talk-bubble ${where} ${size} ${mood}">${esc(last.text)}</i>`;
   }
 
   /** 이번 판 같은 편. 마피아가 아니면 늘 빈 목록(지난 판 기록이 섞이지 않게). */

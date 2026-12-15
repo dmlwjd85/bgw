@@ -2418,3 +2418,45 @@ body:has(.manual-dialog[open]) > .mafia-home { display: none; }
   .cutscene .cut-flash {display:none}
 }
 body:has(.cutscene) > .mafia-home,.screen-host:has(.cutscene) :is(.host-fab,.quick-rematch) {visibility:hidden;}
+
+/* Public day chat. The bubble belongs to the portrait but must never steal a tap. */
+.talk-bubble q {quotes:none}
+.talk-bubble q em {font:inherit;color:inherit}
+.split-board:has(.discussion) .phase-banner.tone-day {display:none}
+.round-table .seat-card:has(.discussion) {z-index:5;outline:2px solid #ffdf93;outline-offset:1px}
+.round-table .seat-card.is-me:has(.discussion) {outline-color:#91edff}
+.round-table .talk-bubble.discussion {
+  --paper:#fff4d8;--edge:#b68443;
+  inset:auto;transform:none;max-width:min(17em,52cqw);
+  padding:6px 9px;background:var(--paper);color:#20191a;
+  border:1px solid var(--edge);border-radius:3px;
+  box-shadow:0 0 0 2px #1b1420,0 4px 0 #120f19aa;
+  font:600 clamp(13px,3.45cqmin,19px)/1.35 system-ui,'Apple SD Gothic Neo',sans-serif;
+  word-break:normal;overflow-wrap:anywhere;white-space:normal;
+  animation:portrait-say .14s steps(4,end);
+}
+.round-table .is-me .discussion {--paper:#def6ff;--edge:#519eb8}
+.round-table .talk-bubble.discussion.is-fluster {--paper:#e6e6ff;--edge:#9582c0}
+.round-table .talk-bubble.discussion.is-obj {--paper:#ffe6da;--edge:#b34138}
+.discussion q {display:block;max-height:var(--page,none);overflow:hidden}
+.discussion q em {display:block;animation:var(--paging,none) var(--duration,0s) steps(var(--steps,1),end) forwards}
+@keyframes speech-pages {to {transform:translateY(var(--shift))}}
+.talk-bubble.discussion::after {
+  display:block;inset:auto;transform:none;position:absolute;
+  border:6px solid transparent;filter:drop-shadow(0 1px 1px #1b1420);
+}
+.talk-bubble.discussion[data-tail=left]::after {right:100%;top:calc(var(--tip) - 7px);border-right-color:var(--paper)}
+.talk-bubble.discussion[data-tail=right]::after {left:100%;top:calc(var(--tip) - 7px);border-left-color:var(--paper)}
+.talk-bubble.discussion[data-tail=top]::after {bottom:100%;left:calc(var(--tip) - 7px);border-bottom-color:var(--paper)}
+.talk-bubble.discussion[data-tail=bottom]::after {top:100%;left:calc(var(--tip) - 7px);border-top-color:var(--paper)}
+.round-table:has(.discussion[data-docked]) .table-top > :not(em) {visibility:hidden}
+.round-table:has(.discussion[data-docked]) .table-top > em {
+  position:absolute;top:calc(50% + var(--speech-clock));left:50%;transform:translateX(-50%);white-space:nowrap;
+}
+@container table (max-width:330px) or (max-height:240px) {
+  .round-table .talk-bubble.discussion {font-size:12px;padding:4px 6px;line-height:1.26}
+}
+@keyframes portrait-say {from {opacity:.4;translate:0 3px} to {opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce) {
+  .round-table .talk-bubble.discussion {animation:none}
+}

@@ -388,7 +388,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .solo-house .me-info .tool-grid {grid-template-columns:1fr}
 .solo-house .split-me .say-bar {
   background:#0c1b30;border-top:var(--rim);padding:7px 8px max(8px,env(safe-area-inset-bottom));gap:5px;
-  max-height:29dvh;overflow:auto;
+  max-height:29dvh;overflow:auto;grid-auto-rows:max-content;
 }
 .solo-house .say-bar h3 {font-size:clamp(13px,1.1vw,18px);color:#ffdf9d}
 .solo-house .screen-player .say-bar button.say-opt {

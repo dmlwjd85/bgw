@@ -37,7 +37,7 @@ export function faceHtml(pub: PublicState | null, seat: { icon?: number }, index
   }
   const today = (pub.botTalk ?? []).filter((line) => line.key.endsWith(`:${pub.day}`) && now - line.at < 9000);
   const mine = [...today].reverse().find((line) => line.seat === index);
-  const talking = mine != null && now - mine.at < Math.min(4200, 1400 + mine.text.length * 55);
+  const talking = mine != null && (pub.phase !== 'day' || mine === today.at(-1)) && now - mine.at < Math.min(4200, 1400 + mine.text.length * 55);
   const hit = today.some((line) => line.to === index && line.seat !== index && now - line.at < 6500 && HIT_TAGS.includes(line.tag ?? ''));
   const flustered = mine?.tag === 'fluster' && now - mine.at < 7000;
   const marked = (pub.suspectCounts?.[index] ?? 0) >= 2;
