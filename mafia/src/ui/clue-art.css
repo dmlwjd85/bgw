@@ -1,0 +1,114 @@
+/* Sprite geometry is shared with the notebook index. Names are always real text. */
+.clue-art {
+  display:block;flex:none;aspect-ratio:1;width:54px;
+  background-color:#0a1424;background-repeat:no-repeat;
+  image-rendering:pixelated;box-shadow:0 0 0 1px #bd935c;
+}
+.clue-art.rooms {background-image:url('/art/clue-rooms.webp')}
+.clue-art.places {background-image:url('/art/clue-places.webp')}
+.clue-art.keepsakes {background-image:url('/art/clue-keepsakes.webp')}
+.clue-art.belongings {background-image:url('/art/clue-belongings.webp')}
+.map-0 {background-image:url('/art/map-gates.webp')}
+.map-1 {background-image:url('/art/map-rooms.webp')}
+.case-desk .clue-open {
+  display:flex;align-items:center;gap:12px;text-align:left;padding:5px 12px 5px 6px;
+  background:linear-gradient(95deg,#17243a,#173944);border-color:#ad925c;
+}
+.clue-open .map-preview {width:78px;aspect-ratio:1.5;background-size:cover;flex:none}
+.clue-open b {font-size:1.17em}
+.clue-open>span:last-child {margin-left:auto;font:26px/1 var(--display);color:var(--gold)}
+.clue-fan {display:flex;padding-right:3px}
+.clue-fan .clue-art {width:37px}
+.clue-fan .clue-art+.clue-art {margin-left:-12px}
+.clue-fan .clue-art:nth-child(2) {z-index:1;transform:translateY(-3px)}
+.clue-board,.clue-index {display:grid;gap:14px;align-items:start}
+.clue-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.clue-grid.map {
+  aspect-ratio:1.5;background-size:100% 100%;box-shadow:0 0 0 2px #b99761;
+  gap:0;grid-template-rows:1fr 1fr;
+}
+.case-desk .clue-grid button {
+  display:grid;justify-items:center;align-content:start;gap:6px;
+  min-height:0;padding:6px 4px;font-size:clamp(14px,3.85vw,17px);background:#0b1628;
+}
+.clue-grid .clue-art {width:min(90px,90%);box-shadow:none}
+.clue-grid button span {display:flex;align-items:center;justify-content:center;gap:3px;min-height:1.5em}
+.case-desk .clue-grid.map button {
+  align-content:end;background:transparent;box-shadow:none;border:0;
+  padding:0 0 5%;outline-offset:-3px;
+}
+.clue-grid.map-1 button {align-self:start;height:85%}
+.clue-grid.map button span {
+  background:#061324eb;box-shadow:0 0 0 1px #d8a96a,0 3px 5px #160905a8;
+  padding:2px 5px;color:#fff6df;
+}
+.clue-grid.map-0 button:nth-child(-n+3) {align-self:start;height:72%}
+.clue-grid button em {
+  min-width:1.25em;padding:1px 3px;background:#8bf5d2;color:#062829;
+  font:700 12px/1.2 system-ui,sans-serif;border-radius:2px;
+}
+.case-desk .clue-grid button[aria-pressed=true] {color:var(--gold);border-color:#ffdf91;box-shadow:inset 0 0 0 1px #e6b16c}
+.case-desk .clue-grid.map button[aria-pressed=true] {box-shadow:none}
+.clue-grid.map button[aria-pressed=true] span {
+  color:#1d0f09;background:#ffe390;box-shadow:0 0 0 2px #401c0a,0 0 0 3px #ffe18d,0 2px 10px #21140ab0;
+}
+#clue-detail {
+  display:flex;gap:14px;align-items:start;background:#142940;padding:12px;border:1px solid #47647b;
+}
+#clue-detail>.clue-art {width:min(38%,145px)}
+#clue-detail>div {flex:1;min-width:0}
+#clue-detail :is(p,ul) {color:var(--faint);font-size:.93em;margin:6px 0 0}
+#clue-detail ul {list-style:none;padding:0;display:grid;gap:6px}
+#clue-detail li {display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
+#clue-detail li b {color:#f9f5e5}
+#clue-detail li img {width:28px;height:28px}
+#clue-detail li span {font-size:.95em}
+.case-desk .case-answer:has(.clue-peek) {display:flex;gap:12px;align-items:center}
+.case-desk button.clue-peek {padding:4px;flex:none;display:grid;justify-items:center;gap:3px;max-width:94px}
+.clue-peek .clue-art {width:60px}
+.clue-peek b {font-size:.92em}
+.case-desk .case-evidence>:is(div,button),.clue-reveal>div {
+  display:flex;align-items:center;gap:12px;text-align:left;min-width:0;padding:10px;
+}
+.case-evidence button.chosen {box-shadow:inset 0 0 0 1px #ffdd91}
+.clue-reveal {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.clue-reveal>div {background:#192b41}
+.clue-reveal b {display:block}
+.junior .clue-art {width:min(104px,78%);margin:6px auto}
+.ledger-table .clue-art {width:min(85%,38px);margin:0 auto 4px}
+.ledger-person span {display:flex;align-items:center;gap:5px}
+.ledger-person .clue-art,.ledger-answer .clue-art {width:32px}
+.ledger-answer .clue-art {display:inline-block;vertical-align:middle;margin-right:10px}
+@media(min-height:531px) {
+  .case-desk .ledger-grid button {scroll-margin-top:230px}
+}
+@media(max-width:520px) {
+  .case-desk .case-evidence>:is(div,button),.clue-reveal>div {flex-direction:column;gap:6px;text-align:center;padding:7px 3px}
+  .case-desk .ledger-person {flex-wrap:wrap}
+  .case-desk .ledger-person button {padding-inline:6px}
+  .case-desk .ledger-person img {width:32px;height:32px}
+  .case-desk .ledger-person .clue-art {width:27px}
+  .case-desk .ledger-table {gap:3px}
+  .case-desk .ledger-sticky {padding-inline:2px}
+}
+@media(min-width:535px) {
+  .clue-board {grid-template-columns:1.7fr 1fr}
+  #clue-detail {flex-direction:column}
+  #clue-detail>.clue-art {width:min(100%,175px);margin:auto}
+}
+@media(max-height:510px) and (min-width:500px) {
+  .case-desk[data-page=atlas] .case-content {padding-block:10px}
+  .clue-board:has(.map) {grid-template-columns:min(60%,max(248px,calc(150dvh - 234px))) 1fr}
+  .clue-board {grid-template-columns:1.35fr 1fr;gap:10px}
+  .clue-index {gap:8px}
+  .clue-index p {font-size:13px}
+  .clue-grid .clue-art {width:clamp(36px,13dvh,60px)}
+  #clue-detail {gap:6px;padding:8px}
+  #clue-detail>.clue-art {width:min(65%,88px)}
+  .case-desk .clue-grid button {font-size:clamp(12px,3.9dvh,16px);padding-block:4px;gap:4px}
+  .case-desk .clue-grid.map button {padding-block:0 5%}
+  .clue-grid.map button span {padding-inline:3px}
+  .clue-grid button em {font-size:11px}
+  #clue-detail {flex-direction:column}
+  #clue-detail>.clue-art {margin:auto}
+}

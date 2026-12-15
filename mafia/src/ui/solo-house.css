@@ -289,7 +289,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   padding:18px;overflow:auto;
 }
 .solo-house .flip-front .role-name {font:700 clamp(27px,8vmin,50px)/1.25 var(--display)}
-.solo-house .flip-front .job-face {width:min(42%,128px);aspect-ratio:1;border:1px solid #c79a58;border-radius:16px;image-rendering:auto}
+.solo-house .flip-front .job-face {width:min(42%,128px);aspect-ratio:1;border:1px solid #c79a58;border-radius:16px;image-rendering:pixelated}
 .solo-house .role-modal.is-mafia .job-face {display:none}
 .solo-house .role-modal .rs-line {border-radius:8px;line-height:1.5}
 .solo-house .role-modal .rm-side .primary {width:min(100%,340px)}
@@ -311,10 +311,10 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   background:#081629;
 }
 .solo-house .split-board::after {background:linear-gradient(#050d1fb8,#06102430 44%,#040c18a1)}
-.solo-house .split-board .backdrop-art {image-rendering:auto;object-fit:cover}
+.solo-house .split-board .backdrop-art {image-rendering:pixelated;object-fit:cover}
 .solo-house .split-board>.round-table {margin:15px 8px 17px}
 .solo-house .table-top.has-art {width:min(62%,80cqh);height:min(62%,80cqw);padding:0 min(7cqw,8cqh);gap:.12em}
-.solo-house .table-top.has-art::before {image-rendering:auto;inset:0;filter:drop-shadow(0 6px 14px #030711cc)}
+.solo-house .table-top.has-art::before {image-rendering:pixelated;inset:0;filter:drop-shadow(0 6px 14px #030711cc)}
 .solo-house .table-top .sky {display:none}
 .solo-house .table-top .table-chandelier {bottom:88%;width:20%;margin-left:-10%}
 .solo-house .table-top b {font:700 clamp(15px,5.4cqmin,34px)/1.3 var(--display);color:var(--pearl)}
@@ -324,7 +324,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .solo-house .table-top em.is-low {color:#ff937a}
 .solo-house .round-table .seat-card {min-height:0;border-image-width:5px;border-width:5px;padding:1px 1px 3px}
 .solo-house .seat-card span {font-size:clamp(11px,2.8cqmin,18px);font-weight:600;line-height:1.3}
-.solo-house .seat-card .face img {image-rendering:auto}
+.solo-house .seat-card .face img {image-rendering:pixelated}
 .solo-house .seat-card:has(.is-talking):not(.is-pick) {box-shadow:0 0 0 2px #ffedb4,0 0 18px #ffb350}
 .solo-house .seat-card.is-pick {box-shadow:0 0 0 2px #9af9ff,0 0 14px #13c4fa}
 .solo-house .round-table .seat-card {width:clamp(46px,17cqmin,116px)}
@@ -364,14 +364,14 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .solo-house .log-feed .log-talk {background:#12253d;border-radius:8px;padding:6px 8px;color:#f5f9ff;position:relative}
 .solo-house .log-feed .log-talk.is-obj {background:#3d2030}
 .solo-house .log-feed .log-talk b {font-weight:700;color:#ffda91}
-.solo-house .log-feed .log-talk img {width:1.7em;height:1.7em;image-rendering:auto;border-radius:5px;vertical-align:-.42em}
+.solo-house .log-feed .log-talk img {width:1.7em;height:1.7em;image-rendering:pixelated;border-radius:5px;vertical-align:-.42em}
 .solo-house .log-feed .log-sys {background:#0f2636;border-left:2px solid #56999b;color:#bdddde}
 .solo-house .split-me .log-talk button.pin-talk {min-height:28px;width:28px;background:#253f56;color:#ffc978;font-weight:700;vertical-align:middle}
 .solo-house .log-feed .pin-talk:disabled {opacity:1;color:#7be8c8}
 .solo-house .split-me .me-info {gap:8px;padding:8px 7px max(10px,env(safe-area-inset-bottom))}
 .solo-house .me-info .me-head {justify-content:space-between}
 .solo-house .me-info .me-name {padding:0;box-shadow:none;background:none;max-width:50%}
-.solo-house .me-name img {border-radius:6px;image-rendering:auto}
+.solo-house .me-name img {border-radius:6px;image-rendering:pixelated}
 .solo-house .screen-player .me-head button.me-role {min-height:34px;font-size:clamp(12px,1.15vw,16px);padding:3px 9px}
 .solo-house .step-track {grid-template-columns:repeat(3,minmax(0,1fr))}
 .solo-house .step-track li {background:#1c2f46;color:#b4c6dc;border-radius:5px;font-size:clamp(11px,1vw,16px)}
@@ -491,3 +491,31 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   .solo-house.is-participant .quick-rematch:not([hidden]) {padding-inline:7px;font-size:13px}
   .solo-house [data-phase=ended] .me-log header b {font-size:12px}
 }
+
+/* Keep the long spoken lines in the reading face. Use the bundled pixel
+   face for short labels and the table, including the in-game notebook. */
+.solo-house .split,
+.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
+  --display:'NeoDunggeunmo','Apple SD Gothic Neo',sans-serif;
+}
+.solo-house .split :is(.table-top,.table-top b,.seat-card span,.me-log>header,.me-name,.step-track,.log-talk b,
+  .case-open,.me-role,.agree-next b,.say-opt em,.phase-banner b,.role-name),
+.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost])
+  :is(h2,h3,.case-tabs button,.case-faces span,.case-person b,.clue-open b,.clue-grid button,.junior-pair b) {
+  font-family:var(--display);font-weight:400;
+}
+.solo-house .screen-player .split-me :is(button,.log-talk,.step-track li,.say-opt em) {border-radius:3px}
+.solo-house .split-me :is(button.agree-next,button.case-open,button.night-confirm) {
+  background:linear-gradient(#ffe7a3 0 8%,#ffd37f 8% 54%,#f6ba64 54% 92%,#d18c43 92%);
+  box-shadow:inset 0 -2px #b87334,0 2px #080e1e;
+}
+.solo-house .split-me .say-bar button.say-opt {border-radius:3px;box-shadow:inset 0 2px #29415a,inset 0 -2px #0a172a}
+.solo-house .split-board .phase-banner {border-radius:4px;box-shadow:0 0 0 2px #0d1625,0 0 0 3px #86633c,0 6px 20px #010512}
+.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
+  border-radius:6px;box-shadow:0 0 0 2px #081426,0 0 0 3px #956d3e,0 16px 80px #000b;
+}
+.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) img {
+  image-rendering:pixelated;border-radius:3px;
+}
+.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost])
+  :is(button,.case-answer,.junior-pair p,.ledger-grid section,.case-intro,.job-hint) {border-radius:4px}

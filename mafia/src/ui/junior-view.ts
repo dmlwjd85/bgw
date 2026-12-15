@@ -1,6 +1,7 @@
 import { juniorQuestions } from '../game/case-language';
 import type { GameState } from '../game/types';
 import { valueOf } from '../game/case-talk';
+import { clueArt } from './clue-art';
 import { esc } from './text';
 import { seatIcon } from './icons';
 
@@ -20,8 +21,8 @@ export function juniorView(s:GameState,selected:number) {
   return '<section class="junior"><h3>'+steps+'</h3>'+
     '<div class="case-choices">'+m.suspects.map(k=>'<button class="'+(i===k?'chosen':'')+'" data-file="seat-'+k+'">'+img(k)+name(k)+(heard(k)?' ✓':'')+'</button>').join('')+'</div>'+
     (a?'<p>'+name(i)+' 님이 한 말</p><b>“'+esc(a.text)+'”</b>':button('junior-'+i,juniorQuestions[m.trail]))+
-    (b?'<div class="junior-pair"><p>친구의 말<b>'+valueOf(m,a!.value!)+'</b></p><p>기록<b>'+valueOf(m,b.value!)+'</b></p></div>':
-      a?button('paper-'+j,name(j)+' 님에게 기록 받기'):'')+
+    (a&&b?'<div class="junior-pair"><p>친구의 말'+clueArt(m.trail,a.value!)+'<b>'+valueOf(m,a.value!)+'</b></p><p>기록'+clueArt(m.trail,b.value!)+'<b>'+valueOf(m,b.value!)+'</b></p></div>':
+      a?clueArt(m.trail,a.value!)+button('paper-'+j,name(j)+' 님에게 기록 받기'):'')+
     (heard(i)?'<p>같아요! 다른 친구도 만나 봐요.</p>'+button('seat-'+other,name(other)+' 님에게 가기'):
       a&&b?'<div class="case-choices">'+button('same-'+i,'같아요')+button('different-'+i,'달라요')+'</div>':'')+'</section>';
 }

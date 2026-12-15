@@ -2,20 +2,21 @@ import { clueText,holds,discrepancy } from '../game/case-ledger';
 import { trails } from '../game/casebook';
 import { valueOf } from '../game/case-talk';
 import type { GameState } from '../game/types';
+import { clueArt } from './clue-art';
 import { esc } from './text';
 import { seatIcon } from './icons';
 
 export function ledgerView(s:GameState, reveal=false) {
   const m=s.secret.mystery!, l=m.ledger!;
   const name=(i:number)=>esc(s.public.seats[i]?.name??'');
-  const table=l.rows.map((v,k)=>'<div><small>'+(k+1)+'번</small>'+valueOf(m,v)+'<small>'+(l.draft?.[k]?name(l.draft[k]):'—')+'</small></div>').join('');
+  const table=l.rows.map((v,k)=>'<div><small>'+(k+1)+'번</small>'+clueArt(m.trail,v)+valueOf(m,v)+'<small>'+(l.draft?.[k]?name(l.draft[k]):'—')+'</small></div>').join('');
   const text=(i:number)=>clueText(l.clues.find(c=>c.a===i)!,name);
   const done=m.solved||reveal;
   const read=(i:number)=>m.notes.some(n=>n.kind==='where' && n.seat===i);
   if(done) {
     const i=m.changed;
     return '<h3>복원한 장부</h3><div class="ledger-answer">'+l.order.map((j,k)=>
-      '<div><b>'+(k+1)+'번　'+name(j)+'</b>　'+valueOf(m,l.rows[k])+(j===i?'　← '+valueOf(m,m.claims[i])+' 주장':'')+'</div>').join('')+
+      '<div>'+clueArt(m.trail,l.rows[k])+'<b>'+(k+1)+'번　'+name(j)+'</b>　'+valueOf(m,l.rows[k])+(j===i?'　← '+valueOf(m,m.claims[i])+' 주장':'')+'</div>').join('')+
       '</div><p>'+name(i)+' 님이 말한 순서　“'+text(i)+'”</p><p>'+
       (l.doubleLie?'이 말도 거짓이에요.':'순서는 사실대로 말했어요.')+' 다른 사람들의 말과 기록은 모두 맞아요.</p>';
   }
@@ -23,9 +24,10 @@ export function ledgerView(s:GameState, reveal=false) {
   const complete=draft.every(Boolean) && l.accused!=null && m.suspects.every(read);
   const slots=m.suspects.map(i=>{
     const head='<div class="ledger-person"><img src="'+seatIcon(s.public.seats[i],i)+'" alt=""><b>'+name(i)+'</b>';
-    if(!read(i)) return '<section>'+head+'<button data-file="collect-'+i+'">증언 듣기</button></div></section>';
+    const value=m.notes.find(n=>n.kind==='where' && n.seat===i)?.value;
+    if(value==null) return '<section>'+head+'<button data-file="collect-'+i+'">증언 듣기</button></div></section>';
     const selected=draft.indexOf(i);
-    return '<section>'+head+'<span>'+valueOf(m,m.claims[i])+'</span>'+
+    return '<section>'+head+'<span>'+clueArt(m.trail,value)+valueOf(m,value)+'</span>'+
       '<button data-file="liar-'+i+'" aria-pressed="'+(l.accused===i)+'">'+(l.accused===i?'지목함':'지목')+'</button></div>'+
       '<p>'+text(i)+'</p><div class="ledger-select">'+l.rows.map((_,k)=>
         '<button data-file="slot-'+i+'-'+(k+1)+'" aria-label="'+name(i)+' '+(k+1)+'번 줄" aria-pressed="'+(selected===k)+'">'+(k+1)+'</button>').join('')+'</div></section>';
