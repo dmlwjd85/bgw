@@ -1,7 +1,13 @@
-import { localDate, missionDone, stories } from '../game/casebook';
+import { localDate, missionDone, stories, type Mystery } from '../game/casebook';
 import type { GameState } from '../game/types';
 
+import { collect, collection, type Progress } from '../game/collection';
+import { goalById } from '../game/missions';
+
 export interface Archive {
+  progress?:Progress;
+  receipt?:Mystery['rewards'];
+
   games:number; wins:number; solved:number; missions:number; chapters:number[];
   portraits:number[]; daily:string; recent:string[]; roles:Record<string,[number,number]>;
 }
@@ -14,11 +20,12 @@ export function readArchive(): Archive {
   } catch { /* storage unavailable */ }
   return {games:0,wins:0,solved:0,missions:0,chapters:[],portraits:[],daily:'',recent:[],roles:{}};
 }
-export function updateArchive(a:Archive,s:GameState) {
+export function updateArchive(a:Archive,s:GameState,date=localDate()) {
   const m=s.secret.mystery;
   const role=s.secret.roles[0];
   if(!m || !role || s.public.phase!=='ended' || a.recent.includes(m.id)) return a;
   const next=structuredClone(a);
+  next.progress=collection(next);
   const win=s.public.winner===(role==='mafia'?'mafia':'town');
   next.games++;
   next.wins+=Number(win);
@@ -29,16 +36,28 @@ export function updateArchive(a:Archive,s:GameState) {
   scores[0]++;
   scores[1]+=Number(win);
   next.portraits=[...new Set([...a.portraits,...m.actors.map(i=>s.public.seats[i].icon)])];
-  if(m.plan.mode==='daily' && m.solved && m.plan.date===localDate()) next.daily=m.plan.date;
+  if(m.plan.mode==='daily' && m.solved && m.plan.date===date) next.daily=m.plan.date;
   if(m.plan.mode==='story' && m.solved && m.plan.chapter<stories.length && !next.chapters.includes(m.plan.chapter))
     next.chapters.push(m.plan.chapter);
+  next.receipt=collect(next,s,date);
   return next;
 }
 export function recordEnd(s:GameState) {
   const m=s.secret.mystery;
   if(s.public.phase!=='ended'||!m||m.recorded) return;
   try {
-    localStorage.setItem(key,JSON.stringify(updateArchive(readArchive(),s)));
+    const archive=updateArchive(readArchive(),s);
+    localStorage.setItem(key,JSON.stringify(archive));
+    if(archive.recent[0]===m.id) m.rewards=archive.receipt;
     m.recorded=true;
   } catch { /* The game still works without persistent storage. */ }
+}
+
+export function wearTitle(id:string) {
+  const a=readArchive();
+  const p=collection(a);
+  if(!p.earned[id] || !goalById(id)) return false;
+  p.title=p.title===id?undefined:id;
+  a.progress=p;
+  try { localStorage.setItem(key,JSON.stringify(a));return true; } catch { return false; }
 }

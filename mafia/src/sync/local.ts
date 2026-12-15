@@ -1,6 +1,7 @@
 import { isLevel,levels,preset,type SoloLevel } from '../game/solo-level';
 import { makePlan, type Plan, type Choice } from '../game/casebook';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
+import { goalById, MISSION_BOTS } from '../game/missions';
 import { recordEnd } from './case-archive';
 import { stampPhase } from './phase-stamp';
 import { steadyInterval } from './ticker';
@@ -166,7 +167,7 @@ export class LocalHost implements HostHandle {
   startMystery(plan:Plan) {
     if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby') return;
     let lobby=this.state;
-    const count=levels[plan.level??lobby.public.config.soloLevel??'normal'].bots;
+    const count=plan.mode==='quick'&&goalById(plan.goal)?.role?MISSION_BOTS:levels[plan.level??lobby.public.config.soloLevel??'normal'].bots;
     if(plan.mode!=='custom' && lobby.public.joined!==count+1) {
       lobby=clearBots(lobby);
       for(let i=0;i<count;i++) lobby=addBot(lobby).state;

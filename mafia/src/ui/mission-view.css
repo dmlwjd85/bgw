@@ -1,0 +1,33 @@
+.case-lobby .mission-shortcuts,.mission-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.case-lobby .mission-shortcuts button {background:linear-gradient(#43302a,#261b21);padding:9px 4px;border-color:#c59556}
+.mission-shortcuts b {color:var(--gold)}
+.mission-shortcuts small {margin-top:3px}
+.case-lobby .job-title {color:var(--gold)}
+.case-desk .mission-tabs button {padding:8px 2px}
+.mission-cover,.job-hint,.job-receipt {padding:14px 16px;display:grid;gap:6px;background:linear-gradient(90deg,#22141de8,#17131bb8),url('/art/day-hall.webp') center 52%/cover;border:1px solid #785338}
+.job-head {grid-template-columns:auto 1fr;gap:15px;align-items:center}
+.job-head img {width:68px;height:68px;align-self:end}
+.job-receipt,.job-hint {border-left:3px solid var(--gold);background:linear-gradient(105deg,#432824,#291922);animation:folio .25s ease-out}
+.job-list {display:grid;gap:9px}
+.case-desk .job-card,.award-card {display:flex;align-items:center;gap:10px;text-align:left;padding:13px;background:linear-gradient(110deg,#332128,#23181e);border:1px solid #704438}
+.job-card img {width:44px;height:50px;object-fit:cover}
+.case-desk .job-card b,.award-card b {font-size:1.04em}
+.job-card span,.award-card span {min-width:0;flex:1}
+.job-card small,.award-card small {margin-top:3px;line-height:1.4}
+.job-card em {font-style:normal;font-size:.85em;text-align:right;color:#ffe2a0}
+.case-desk .job-card.done,.award-card.done {background:linear-gradient(100deg,#213331,#1e2326);border-color:#49705d}
+.case-desk .done b,.case-desk .done em {color:#bce9bf}
+.case-desk progress {display:block;margin-top:6px;width:100%;height:7px;border:0;appearance:none;color:#fdc173;background:#130c10}
+.case-desk progress::-webkit-progress-bar {background:#130c10}
+.case-desk progress::-webkit-progress-value {background:linear-gradient(90deg,#b77245,#ffdb89)}
+.case-desk progress::-moz-progress-bar {background:#fdc173}
+.job-picker,.award-tabs {display:flex;gap:5px;flex-wrap:wrap}
+.case-desk .job-picker button,.case-desk .award-tabs button,.case-desk .award-card button {font-size:.9em;padding:6px 9px;flex:1 0 auto}
+.case-desk .award-card button {flex:none}
+@media(min-width:650px){.job-list.awards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:365px){.case-desk .job-card,.award-card{padding:10px 8px;gap:6px}.case-desk .job-card img{width:35px;height:43px}.case-desk .mission-tabs button{font-size:14px}}
+.job-prize {display:flex;align-items:center;gap:10px;justify-content:space-between;border-top:1px solid #7f5641;margin-top:3px;padding-top:10px}
+.job-prize button {flex-shrink:0}
+.job-receipt summary {min-height:38px}
+.screen-player .case-profile .icon-picker .icon-grid .icon-choice small {white-space:normal;word-break:normal;overflow-wrap:anywhere}
+.me-info button.case-open {width:100%;font-size:clamp(12px,3.1vw,16px);padding:7px 2px;white-space:normal;min-height:44px;margin:5px 0}

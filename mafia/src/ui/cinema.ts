@@ -28,42 +28,55 @@ export function seeded(text: string): () => number {
 }
 
 /** 새 컷신 그림 위, 기존 장면 아래로 두 겹 배경. 새 그림이 없으면 기존 장면이 보인다. */
-function bg(img: string, _fallback?: string): string {
-  return `background-image:url('${img}')`;
+function bg(img: string, fallback?: string): string {
+  return `background-image:url('${img}')`+(fallback?`,url('${fallback}')`:'');
 }
 
-export type CutKind = 'night-kill' | 'night-saved' | 'exile';
+export type CutKind = 'night-kill' | 'night-saved' | 'exile' | 'away' | 'farewell';
 
 /** 밤 컷신: 문이 쾅 열리는 장면이 이만큼 보인 뒤 장전 장면으로 넘어간다(장전 소리도 이때 시작). */
 export const CUT_RELOAD_AT_MS = 700;
 /** 컷신마다 화면에 머무는 시간. */
-export const CUT_MS: Record<CutKind, number> = { 'night-kill': 6800, 'night-saved': 6800, exile: 6400 };
+export const CUT_MS: Record<CutKind, number> = { 'night-kill': 6800, 'night-saved': 4400, exile: 6400, away:4300, farewell:4300 };
 
 /**
  * 화면 전체 컷신. 같은 톤의 그림 몇 장이 차례로 넘어간다. 시간이 지나면 저절로 사라지고, 누르면 바로 닫힌다.
- * - 밤 총성: 문이 쾅 열림 → 장전(철컥) → 섬광·탕! → 쓰러진 자리(의사가 살렸으면 빈 복도를 걸어 나가는 뒷모습)
+ * - 구조 성공과 어린이 모드는 저택 장면 사이를 부드럽게 전환한다.
  * - 투표로 떠남: 끌려 나감(비명) → 저택 문이 닫힘
  */
 export function cutsceneHtml(kind: CutKind, pick: number, line: string): string {
+  const skip='<button type="button" data-act="cut-close" class="cut-skip">건너뛰기 〉</button>';
+  if(kind==='night-saved'||kind==='away'||kind==='farewell') {
+    const saved=kind==='night-saved', night=kind!=='farewell';
+    const first=night?ART.scenes.night:ART.scenes.day;
+    const last=saved?ART.scenes.morning:ART.scenes.lobby;
+    const headline=saved?'의사가 지켰어요!':night?'아침이 밝았어요':'다음에 또 만나요';
+    return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-soft ${saved?'is-saved':''}" data-cutscene="${kind}" data-act="cut-close" role="alert">
+      <i class="cut-frame cut-1" style="${bg(first,ART.scenes.lobby)}"></i>
+      <i class="cut-frame cut-2" style="${bg(last,first)}"></i>
+      <p class="cut-head">${headline}</p>
+      <p class="cut-line">${saved?'모두 무사히 아침을 맞았어요.':esc(line)}</p>${skip}
+    </div>`;
+  }
   if (kind === 'exile') {
     // 끌려 나감 → 문이 닫힘, 순서는 늘 같다.
     return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-exile" data-cutscene="${kind}" data-act="cut-close" role="alert">
       <i class="cut-frame cut-1" style="${bg(ART.cut.exile[0], ART.cutFallback.exile[0])}"></i>
       <i class="cut-frame cut-2" style="${bg(ART.cut.exile[1], ART.cutFallback.exile[1])}"></i>
       <p class="cut-scream">으아아아악—!</p>
-      <p class="cut-line">${esc(line)}</p>
+      <p class="cut-line">${esc(line)}</p>${skip}
     </div>`;
   }
-  const n = pick % ART.cut.nightDeath.length;
-  const end = kind === 'night-saved' ? bg(ART.cut.steps, ART.cutFallback.steps) : bg(ART.cut.nightDeath[n], ART.cutFallback.nightDeath[n]);
-  return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-night ${kind === 'night-saved' ? 'is-saved' : ''}" data-cutscene="${kind}" data-act="cut-close" role="alert">
+  const n = Math.abs(pick) % ART.cut.nightDeath.length;
+  const end = bg(ART.cut.nightDeath[n], ART.cutFallback.nightDeath[n]);
+  return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-night" data-cutscene="${kind}" data-act="cut-close" role="alert">
     <i class="cut-frame cut-1" style="${bg(ART.cut.door, ART.cutFallback.door)}"></i>
     <p class="cut-slam">쾅!</p>
     <i class="cut-frame cut-2" style="${bg(ART.cut.reload, ART.cutFallback.reload)}"></i>
     <i class="cut-flash"></i>
     <i class="cut-frame cut-3" style="${end}"></i>
     <p class="cut-bang">탕!</p>
-    <p class="cut-line">${esc(line)}</p>
+    <p class="cut-line">${esc(line)}</p>${skip}
   </div>`;
 }
 

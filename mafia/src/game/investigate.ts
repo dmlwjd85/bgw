@@ -3,6 +3,7 @@ import { appendLine, runBots, voteAnswer } from './bots';
 import { answer, confession, followUp, valueOf, who } from './case-talk';
 import { cast, makeCase, randomFor, shuffled, stories, trails, type Plan, type Choice, type Entry } from './casebook';
 import { juniorQuestions } from './case-language';
+import { goalById } from './missions';
 import { preset } from './solo-level';
 import { buildLedger,discrepancy,fits } from './case-ledger';
 import { recollect } from './case-links';
@@ -14,9 +15,14 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string)
   plan={...plan,level};
   state.public.config.soloLevel=level;
   const rng = randomFor(plan.seed);
+  const role=plan.mode==='quick'?goalById(plan.goal)?.role:undefined;
   if (plan.mode !== 'custom') {
     state = setConfig(state, { ...preset(level),
       rolesCustom:false, slips:false, lovers:false, lawyer:0, detective:0, avenger:0 }).state;
+    if(role) {
+      state=setConfig(state,{rolesCustom:true,mafia:2,police:1,doctor:1,
+        lawyer:Number(role==='lawyer'),detective:Number(role==='detective'),avenger:Number(role==='avenger')}).state;
+    }
     const lineup=shuffled(cast.filter(c => c.icon!==state.public.seats[0].icon && c.name!==state.public.seats[0].name),rng);
     for (const [seat,row] of state.public.seats.entries()) if(seat && row.joined) {
       const actor=lineup.pop()!;
@@ -25,7 +31,7 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string)
     // A replay or today's case starts from the same deal, independent of earlier roles.
     if (plan.mode==='daily' || plan.mode==='story') delete state.secret.roleHistory;
   }
-  const result=startGame(state,rng,now);
+  const result=startGame(state,rng,now,'day',role);
   if (!result.error) {
     const m=makeCase(result.state,plan,id);
     if(level==='hard'||level==='humanoid') m.ledger=buildLedger(m);

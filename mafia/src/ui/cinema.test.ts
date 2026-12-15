@@ -5,7 +5,8 @@ import { DayAmbience, cutsceneHtml, seeded } from './cinema';
 describe('죽음 컷신', () => {
   it('밤 총성은 구둣발 → 장전 → 탕! → 쓰러진 자리, 그림 세 장이 넘어간다', () => {
     const html = cutsceneHtml('night-kill', 2, '철수 님이 사라졌습니다');
-    expect(html.indexOf('cut-steps')).toBeLessThan(html.indexOf('cut-reload'));
+    expect(html).toContain('cut-door');
+    expect(html.indexOf('cut-door')).toBeLessThan(html.indexOf('cut-reload'));
     expect(html.indexOf('cut-reload')).toBeLessThan(html.indexOf('cut-night-death'));
     expect(html.match(/cut-frame/g)?.length).toBe(3);
     expect(html).toContain('탕!');
@@ -21,6 +22,12 @@ describe('죽음 컷신', () => {
     expect(html).not.toContain('탕!');
   });
 
+  it.each(['night-saved','away','farewell'] as const)('%s 장면은 눈부신 효과나 놀라는 그림 없이 건너뛸 수 있다',kind=>{
+    const html=cutsceneHtml(kind,3,'소피 님이 떠났습니다.');
+    expect(html).not.toMatch(/cut-flash|cut-bang|cut-scream|cut-night-death|cut-exile|cut-reload/);
+    expect(html).toContain('건너뛰기');
+    expect(html).toContain(kind==='night-saved'?'morning-hall':'소피');
+  });
   it('글자는 이스케이프한다', () => {
     expect(cutsceneHtml('exile', 1, '<b>x</b>')).not.toContain('<b>x</b>');
   });

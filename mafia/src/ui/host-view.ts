@@ -1,3 +1,4 @@
+import { seekAnimations } from '../clock';
 import type { LocalHost } from '../sync/local';
 import { makePlan } from '../game/casebook';
 import { mountDesk } from './case-desk';
@@ -137,6 +138,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       return;
     }
     if (act === 'cut-close') {
+      audio.cancelCut();
       tvCut = null;
       window.clearTimeout(tvCutTimer);
       draw();
@@ -198,6 +200,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       sheetOpen = !solo && mode === 'player';
       notice = '';
       nameDrafts.clear();
+      audio.cancelCut();
       tvCut = tvNotice = null;
       window.clearTimeout(tvCutTimer);
       window.clearTimeout(tvNoticeTimer);
@@ -384,6 +387,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       (state?.public.phase === 'ended' && mode !== 'player' ? rematchButton : '') +
       manualDialogHtml(),
     );
+    if(tvCut) seekAnimations(view.querySelector('.cutscene'),Date.now()+CUT_MS[tvCut.kind]-tvCut.until);
     stamp(state);
     if (mode !== 'player') syncAudio(state);
     else tvAmbience.stop();
@@ -650,7 +654,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       tvNotice = { kind: 'vote', title: '🗳 투표 결과', big: pub.outcome, counts: [...(pub.voteCounts ?? [])], until: 0 };
     } else if (prev === 'night' && pub.phase !== 'night' && pub.phase !== 'lobby' && pub.morningText) {
       const saved = (pub.morningText ?? '').startsWith(SAVED_MORNING_TEXT);
-      const kill = /사라졌/.test(pub.morningText);
+      const kill = !saved && nightHadShot(pub.morningText);
       if (saved || nightHadShot(pub.morningText)) cutKind = saved ? 'night-saved' : 'night-kill';
       line = pub.morningText;
       tvNotice = { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until: 0 };
@@ -659,6 +663,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     const cutMs = cutKind ? CUT_MS[cutKind] : 0;
     tvNotice.until = Date.now() + 8000 + cutMs;
     if (cutKind) {
+      audio.cancelCut();
       tvCut = { kind: cutKind, pick: pub.day, line, until: Date.now() + cutMs };
       window.clearTimeout(tvCutTimer);
       tvCutTimer = window.setTimeout(() => {
@@ -681,7 +686,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     const rows = counts
       .map((row) => `<li class="${row.count === max && max > 0 ? 'is-top' : ''}"><span>${esc(pub.seats[row.seat]?.name ?? '')}</span><i style="--w:${max ? Math.round((row.count / max) * 100) : 0}%"></i><b>${row.count}표</b></li>`)
       .join('');
-    const tone = tvNotice.kind === 'vote' ? 'vote' : /사라졌/.test(tvNotice.big) ? 'kill' : tvNotice.big === SAVED_MORNING_TEXT ? 'saved' : 'calm';
+    const tone = tvNotice.kind === 'vote' ? 'vote' : tvNotice.big.startsWith(SAVED_MORNING_TEXT) ? 'saved' : nightHadShot(tvNotice.big) ? 'kill' : 'calm';
     return `<div class="notice-veil tv-notice tone-${tone}" data-act="tv-notice-close" data-tv-notice="${tvNotice.kind}" role="alertdialog">
       <div class="notice-card"><p class="nt-title">${withGun(esc(tvNotice.title))}</p><p class="nt-big">${esc(tvNotice.big)}</p>
       ${rows ? `<ol class="nt-votes">${rows}</ol>` : ''}
@@ -736,11 +741,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (((nightOver && nightHadShot(state.public.morningText)) || nightRevenge) && tvShotFor !== shotKey) {
       tvShotFor = shotKey;
       // 문 끼익 → 철컥(장전) → 탕. 섬광은 총이 울리는 순간에.
-      const wait = audio.nightShot(CUT_RELOAD_AT_MS);
-      window.setTimeout(() => {
-        el.querySelector('[data-flash]')?.classList.add('is-on');
-        window.setTimeout(() => el.querySelector('[data-flash]')?.classList.remove('is-on'), 200);
-      }, wait);
+      if(nightOver && (state.public.morningText??'').startsWith(SAVED_MORNING_TEXT)) audio.cue('safe');
+      else audio.nightShot(CUT_RELOAD_AT_MS);
     }
     // 투표로 누군가 떠나면 비명.
     if ((lastTvPhase === 'vote' || lastTvPhase === 'reveal') && phase !== 'vote' && phase !== 'reveal' && phase !== 'lobby' && aliveNow < lastAlive) audio.scream();

@@ -1,4 +1,5 @@
-import { cast, makePlan, mission, missionDone, stories, trails, traits, type Choice, type Entry, type Topic } from '../game/casebook';
+import type { FolioSound } from '../audio/mansion';
+import { cast, localDate, makePlan, mission, missionDone, stories, trails, traits, type Choice, type Entry, type Topic } from '../game/casebook';
 import { levelPicker } from './level-picker';
 import { juniorStories } from '../game/case-language';
 import { juniorView } from './junior-view';
@@ -10,7 +11,11 @@ import { valueOf } from '../game/case-talk';
 import { canStudy, transcript } from '../game/investigate';
 import { roleName, ROLES } from '../game/roles';
 import type { GameState } from '../game/types';
-import { readArchive } from '../sync/case-archive';
+import { collection,equippedName } from '../game/collection';
+import { goalById,occupations,type Category } from '../game/missions';
+import type { RoleId } from '../game/roles';
+import { categories, goalHint,lobbyMissions,missionBoard,missionReceipt,type MissionTab } from './mission-view';
+import { readArchive,wearTitle } from '../sync/case-archive';
 import type { LocalHost } from '../sync/local';
 import { iconImage, seatIcon } from './icons';
 import { esc } from './text';
@@ -19,13 +24,15 @@ import './case-desk.css';
 const act=(key:string,text:string,style='')=>'<button type="button" class="'+style+'" data-file="'+key+'">'+text+'</button>';
 export function soloLobby(level:SoloLevel,profile:string) {
   const a=readArchive();
+  const progress=collection(a);
   const daily=makePlan('daily');
   const next=stories.findIndex((_,i)=>!a.chapters.includes(i));
   return `<div class="case-lobby">
-    <small>마피아 하우스　·　혼자 하기</small>
+    <small class="job-title">${equippedName(progress)??'마피아 하우스'}　·　혼자 하기</small>
     <h1>저택의 비밀</h1>
     ${levelPicker(level)}
     <button class="case-go" data-act="solo-start"><b>빠른 한 판</b><span>나와 AI ${levels[level].bots}명　·　새 사건</span></button>
+    ${lobbyMissions(progress)}
     ${act('chapters','<b>이야기 모드</b><span>'+(next<0?'열 가지 사건 해결':(next+1)+'장　'+stories[next][0])+'</span>')}
     ${act('daily','<b>오늘의 사건</b><span>'+(a.daily===daily.date?'해결 완료　':'')+stories[daily.chapter][0]+'</span>')}
     <div>${act('custom','자유 설정')}${act('album','인물과 기록')}</div>
@@ -33,13 +40,16 @@ export function soloLobby(level:SoloLevel,profile:string) {
   </div>`;
 }
 
-type Page='chapters'|'album'|'ask'|'book'|'end'|'ghost';
+type Page='missions'|'chapters'|'album'|'ask'|'book'|'end'|'ghost';
 const tabs:Page[]=['ask','book'];
 export function mountDesk(el:HTMLElement,host:LocalHost) {
   const dialog=document.createElement('dialog');
   dialog.className='case-desk';
   dialog.setAttribute('aria-label','사건 수첩');
   document.body.append(dialog);
+  let tab:MissionTab='today', job:RoleId='doctor', group:Category='doctor', won=false;
+  let lastDate=localDate(), lastReward='', awaitingEnd=false;
+  const sound=(name:FolioSound)=>document.dispatchEvent(new CustomEvent('mafia-folio',{detail:name}));
   let page:Page='ask', selected=-1, pair:number[]=[], feedback='', activeId='';
   const name=(s:GameState,i:number)=>esc(s.public.seats[i].name);
   const portrait=(s:GameState,i:number)=>'<img alt="" src="'+seatIcon(s.public.seats[i],i)+'">';
@@ -146,6 +156,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     const i=m.changed;
     const win=(s.secret.roles[0]==='mafia'?'mafia':'town')===s.public.winner;
     return `<h3>${win?'우리 팀 승리':'이번 판은 상대 팀 승리'} · ${m.solved?'모순 발견 성공':'놓친 단서'}</h3>
+      ${missionReceipt(s)}
       <div class="case-person">${portrait(s,i)}<div><b>${name(s,i)} · ${roleName(s.secret.roles[i]!)}</b>
       <small>진술　${valueOf(m,m.claims[i])}　→　실제　${valueOf(m,m.truth[i])}</small></div></div>
       ${m.ledger?ledgerView(s,true):''}
@@ -162,7 +173,10 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     if(!s) return;
     const m=s.secret.mystery;
     let title='',body='';
-    if(page==='album'||page==='chapters') {
+    if(page==='missions') {
+      title='미션과 업적';
+      body=missionBoard(tab,job,group,won,s.public.config.soloLevel??'normal');
+    } else if(page==='album'||page==='chapters') {
       title=page==='album'?'인물과 기록':'저택의 비밀';
       body=archive();
     } else if(m) {
@@ -188,6 +202,8 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
           (log?'<details class="case-summary"><summary>모아 둔 말</summary>'+log+'</details>':'');
       }
     } else return;
+    if(m&&tabs.includes(page)) body=goalHint(s)+body;
+    dialog.setAttribute('aria-label',title);
     dialog.innerHTML='<header><div><small>'+(tabs.includes(page)?levels[m?.plan.level??'normal'].name+' · 시간 멈춤':'마피아 하우스')+'</small><h2>'+esc(title)+'</h2></div>'+act('close',tabs.includes(page)?m?.plan.level==='easy'?'돌아가기':'토론으로':'닫기')+'</header><div class="case-content">'+body+'</div>';
     if(!dialog.open) dialog.showModal();
   }
@@ -203,6 +219,10 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       activeId=m.id;
       pair=[]; selected=m.suspects[0];
     }
+    if(dest==='end'&&m?.rewards&&(m.rewards.earned.length||m.rewards.daily.length)&&lastReward!==m.id) {
+      lastReward=m.id;
+      sound(m.rewards.complete?'festival':'award');
+    }
     page=dest; feedback='';
     paint();
     dialog.scrollTop=0;
@@ -215,7 +235,40 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     const s=host.getState();
     if(!s) return;
     if(key==='close') return close();
+    if(key==='wear' && page==='end' && s.secret.mystery?.rewards?.earned.includes(n)) {
+      if(collection(readArchive()).title===n||wearTitle(n)) {
+        sound('title'); button.textContent='✓ 사용 중';button.setAttribute('disabled','');
+      }
+      return;
+    }
+    if(key==='board' && (n==='today'||n==='jobs'||n==='awards')) {
+      tab=n; sound('folio'); return open('missions');
+    }
     if(s.public.phase==='lobby') {
+      if(key==='job' && occupations.includes(n as RoleId)) {job=n as RoleId; sound('piece'); return open('missions');}
+      if(key==='shelf' && (n==='won'||categories.includes(n as Category))) {
+        won=n==='won';
+        if(!won) group=n as Category;
+        sound('piece'); return open('missions');
+      }
+      if(key==='title') {
+        const top=dialog.scrollTop;
+        if(wearTitle(n)) {
+          sound('title');
+          const label=el.querySelector('.job-title');
+          if(label) label.textContent=(equippedName(collection(readArchive()))??'마피아 하우스')+'　·　혼자 하기';
+          paint(); dialog.scrollTop=top;
+        } else button.textContent='저장 공간 확인';
+        return;
+      }
+      if(key==='playgoal') {
+        const g=goalById(n);
+        if(!g?.score) return;
+        const a=readArchive();
+        const next=Math.max(0,stories.findIndex((_,i)=>!a.chapters.includes(i)));
+        const mode=n==='story'?'story':n==='daily'?'daily':'quick';
+        sound('start'); close(); host.startMystery({...makePlan(mode,next),goal:n});return;
+      }
       if((key==='level'||key==='setting')&&isLevel(n)) return host.setSoloLevel(n);
       if(key==='album'||key==='chapters') return open(key);
       if(key==='custom') return el.querySelector<HTMLButtonElement>('.host-fab')?.click();
@@ -237,13 +290,13 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     if(key==='finish') {
       close();
       host.finishMystery();
-      if(host.getState()?.public.phase==='ended') open('end');
+      awaitingEnd=host.getState()?.public.phase==='ended';
       return;
     }
-    if(key==='ask'||key==='book') return open(key);
+    if(key==='ask'||key==='book') {sound('folio');return open(key);}
     let move:Choice|undefined;
     feedback='';
-    if(key==='seat') selected=i;
+    if(key==='seat') {selected=i;sound('piece');}
     if(key==='collect'||key==='junior') {selected=i;move={kind:'where',seat:i};}
     if(key==='paper') move={kind:'record',seat:i};
     if(key==='same'||key==='different') {
@@ -270,6 +323,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     if(key==='pin') {
       const line=s.public.botTalk.find(l=>l.seat===i && l.at===Number(button.dataset.at));
       if(line && host.investigate({kind:'pin',seat:i,text:line.text})) {
+        sound('pin');
         button.dataset.saved='true';
         button.textContent='✓';
       }
@@ -294,6 +348,11 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
         pair=[];
       }
     }
+    if(feedback && !host.getState()?.secret.mystery?.solved) sound('retry');
+    else if(move && !m.solved && host.getState()?.secret.mystery?.solved) sound('solved');
+    else if(key==='slot'||key==='liar'||key==='pick') sound('piece');
+    else if(key==='link'||key==='peer') sound('link');
+    else if(move) sound('write');
     const top=dialog.scrollTop;
     paint();
     dialog.scrollTop=top;
@@ -309,9 +368,23 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
   el.addEventListener('click',click);
   const off=host.onState(s=>{
     if(!s) {dialog.close();return;}
-    if(dialog.open && page==='ghost' && s.public.phase==='ended') open('end');
+    if((awaitingEnd || (dialog.open && page==='ghost')) && s.public.phase==='ended') {
+      awaitingEnd=false; open('end');
+    }
+    if(dialog.open && page==='end' && s.public.phase==='lobby') close();
   });
+  const refreshDay=()=>{
+    if(lastDate===localDate()) return;
+    lastDate=localDate();
+    if(host.getState()?.public.phase!=='lobby') return;
+    host.study(false);
+    if(dialog.open&&page==='missions'&&tab==='today') paint();
+  };
+  const dateTimer=window.setInterval(refreshDay,15000);
+  document.addEventListener('visibilitychange',refreshDay);
   return ()=>{
+    window.clearInterval(dateTimer);
+    document.removeEventListener('visibilitychange',refreshDay);
     off();
     el.removeEventListener('click',click);
     dialog.remove();

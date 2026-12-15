@@ -38,7 +38,7 @@ export const traits = ['조심스러운','꼼꼼한','수다스러운','과묵�
 const names = ['알프','벨','빅터','루나','리오','엘리','휴고','','테오','로라','잭','이브','레오','로즈','한스','미아','에드','조이','노아','아이린','루이','소피','헨리','릴리','아서','마야','제이','에바','톰','루시'];
 export const cast = names.flatMap((name, i) => name ? [{ name, icon: i + 1, voice: (i * 5 + 3) % 6 }] : []);
 export type Mode = 'quick' | 'daily' | 'story' | 'custom';
-export type Plan = { level?:SoloLevel; mode: Mode; seed: number; chapter: number; date: string };
+export type Plan = { goal?:string; level?:SoloLevel; mode: Mode; seed: number; chapter: number; date: string };
 export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote' | 'why' | 'link';
 export type Choice = {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
   { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number };
@@ -47,6 +47,8 @@ export interface Entry {
   kind: Topic | 'compare' | 'pin'; subject?: number; value?: number; target?:number; tag?:string; reason?:string; source?:number; edge?:number;
 }
 export interface Mystery {
+  myVotes?:{day:number;target:number;runoff:boolean}[];
+  rewards?:{date:string;earned:string[];daily:string[];complete:boolean;streak:number};
   ledger?:Ledger;
   ballots?:{day:number;counts:number[];runoff:boolean}[];
   declarations?:{day:number;seat:number;target:number;kind:'intent'|'vote'|'answer';runoff?:boolean}[];

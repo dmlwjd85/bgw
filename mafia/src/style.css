@@ -1644,8 +1644,6 @@ html.has-popup, html.has-popup body { overflow: hidden; }
   animation: cut-bang 1.2s steps(6, end) 2.15s forwards;
 }
 .cut-night .cut-line { animation-delay: 2.8s; }
-.cut-night.is-saved .cut-3 { filter: saturate(0.8) brightness(1.1); }
-.cut-night.is-saved .cut-bang { color: #ffd36b; }
 /* 투표로 떠남: 끌려 나감(비명) → 저택 문이 닫힘 */
 .cut-exile .cut-1 { animation: cut-push 3s linear forwards; }
 .cut-exile .cut-2 { animation: cut-show 0.3s steps(3, end) 2.8s forwards, cut-drift 3.6s linear 2.8s forwards, omen-shake 0.1s steps(2) 2.8s 4; }
@@ -2403,3 +2401,20 @@ body:has(.manual-dialog[open]) > .mafia-home { display: none; }
   left: calc(max(10px, env(safe-area-inset-left)) + 164px);
 }
 .quick-rematch[hidden] { display: none; }
+
+/* The morning rescue and younger players' farewells use a quiet crossfade. */
+.cutscene .cut-skip {
+  position:absolute;z-index:5;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));
+  border:1px solid #d6b181;background:#130c14cf;color:#fff1cf;min-height:44px;padding:9px 14px;
+  font:inherit;font-size:clamp(14px,2.1vmin,19px);text-shadow:0 1px 3px black;
+}
+.cut-soft .cut-2 {animation:cut-show 1.25s ease-in-out .45s forwards}
+.cut-soft .cut-head {font-size:clamp(24px,6.8vmin,50px);color:#ffcf85;opacity:0;animation:cut-rise .55s ease-out .6s forwards}
+.cut-soft.is-saved .cut-head {color:#d4ffcf}
+.cut-soft .cut-line {animation:cut-rise .45s ease-out 1.08s forwards}
+.cut-soft::after {background:linear-gradient(180deg,#110c1212 35%,#130b12e8)}
+@media(prefers-reduced-motion:reduce) {
+  .cut-soft .cut-2,.cut-soft .cut-head,.cut-soft .cut-line {animation:none;opacity:1}
+  .cutscene .cut-flash {display:none}
+}
+body:has(.cutscene) > .mafia-home,.screen-host:has(.cutscene) :is(.host-fab,.quick-rematch) {visibility:hidden;}

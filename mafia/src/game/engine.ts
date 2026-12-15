@@ -666,7 +666,7 @@ function isLiving(state: GameState, seat: number): boolean {
  * 게임을 시작한다. 직업을 나눈 뒤 첫 낮 토론부터 한다(역할 확인 → 낮 토론 → 투표 → 밤 → 낮 …).
  * startAt 'night'은 밤 처리만 따로 시험할 때 쓰는 옛 흐름이다.
  */
-export function startGame(state: GameState, rng: () => number, now: number, startAt: 'day' | 'night' = 'day'): ActionResult {
+export function startGame(state: GameState, rng: () => number, now: number, startAt: 'day' | 'night' = 'day', soloRole?:RoleId): ActionResult {
   const blocked = startBlockReason(state);
   if (blocked) return { state, error: blocked };
   const next = clone(ensureIcons(state));
@@ -710,6 +710,14 @@ export function startGame(state: GameState, rng: () => number, now: number, star
     }
   }
   for (const seat of pool) next.secret.roles[seat] = 'citizen';
+  // Only a local mission supplies a role. Swap before any team, history,
+  // private information or first-day decisions are derived from the deal.
+  if(soloRole && next.public.config.soloLevel && next.secret.roles[0]!==soloRole) {
+    const other=joined.find(i=>next.secret.roles[i]===soloRole);
+    if(other==null) return {state,error:'이 직업으로 시작할 수 없어요.'};
+    next.secret.roles[other]=next.secret.roles[0];
+    next.secret.roles[0]=soloRole;
+  }
   // 대부: 마피아가 3명 이상이면 그중 한 명. 경찰 조사에 시민으로 나온다(탐정은 속이지 못한다).
   const mafiaSeats = joined.filter((seat) => next.secret.roles[seat] === 'mafia');
   next.secret.godfather = mafiaSeats.length >= 3 ? shuffle(mafiaSeats, rng)[0] : null;
@@ -1000,7 +1008,15 @@ function shouldHushNight(state: GameState): boolean {
   return allNightConfirmed(state) || rolesConfirmed(state);
 }
 
+function waitingForChild(state:GameState) {
+  if(state.public.config.soloLevel!=='easy'||!state.secret.mystery) return false;
+  const {revenge,defense,roles}=state.secret;
+  return (revenge?.seat===0 && revenge.target==null) ||
+    (roles[0]==='lawyer' && state.public.seats[0].alive && defense?.saved===null);
+}
+
 function due(state: GameState, now: number): boolean {
+  if(waitingForChild(state)) return false;
   if(gentle(state)) {
     // Only the child can end the discussion. Even a citizen gets time to finish the night guess.
     if(state.public.phase==='day') return state.public.nextReady?.[0]===true;
@@ -1031,7 +1047,7 @@ export const REVEAL_STALL_MS = 20000;
 
 /** 방장 시계가 보는 개표 멈춤: 개표 중인데 마지막 진행 뒤 20초가 지났다. */
 export function revealStalled(state: GameState, now: number, movedAt: number): boolean {
-  return state.public.phase === 'reveal' && now - movedAt > REVEAL_STALL_MS;
+  return state.public.phase === 'reveal' && !waitingForChild(state) && now - movedAt > REVEAL_STALL_MS;
 }
 
 export function tick(state: GameState, now: number, rng: () => number): GameState {
@@ -1667,6 +1683,9 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   );
   const m=state.secret.mystery;
   if(m && !m.ballots?.some(b=>b.day===state.public.day && b.runoff===!!state.public.runoff)) {
+    // Keep only my own choice in the private notebook, once per ballot.
+    if (state.secret.votes[0]) (m.myVotes??=[]).push({day:state.public.day,
+      target:state.secret.votes[0].target,runoff:!!state.public.runoff});
     // A closed ballot is anonymous. Keep only the tally everyone just saw.
     (m.ballots??=[]).push({day:state.public.day,runoff:!!state.public.runoff,
       counts:state.public.seats.map((_,i)=>counts.find(c=>c.seat===i)?.count??0)});
@@ -1777,7 +1796,7 @@ function openRevenge(state: GameState, now: number, from: 'night' | 'day' | 'bla
   // 복수의 화신은 정체를 드러내며 쓰러진다.
   state.public.seats[seat].deadRole = 'avenger';
   state.public.caption = '복수의 화신!';
-  state.public.subcaption = `${seatName(state, seat)} 님은 복수의 화신이었습니다! 3초 안에 함께 데려갈 사람을 고릅니다…`;
+  state.public.subcaption = waitingForChild(state)?'마피아라고 생각하는 한 사람을 골라요.':`${seatName(state, seat)} 님은 복수의 화신이었습니다! 3초 안에 함께 데려갈 사람을 고릅니다…`;
   highlight(state, { day: state.public.day, kind: 'avenger', seat, text: `${seatName(state, seat)} 님이 쓰러지며 복수의 화신으로 깨어났습니다.` });
   const wake = now + REVENGE_MS + REVENGE_GRACE_MS;
   if (from === 'night') {

@@ -5,7 +5,7 @@ import { makeOmenFlicker } from './omen-flicker';
 import { ART } from '../assets';
 import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
-import { MansionAudio } from '../audio/mansion';
+import { MansionAudio, type FolioSound } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
 import { roleDef } from '../game/roles';
 import { canMarkSuspect } from '../game/suspect';
@@ -224,7 +224,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
   function caseButton() {
     if (!startSolo || !pub || covered || pub.blackout || pub.revenge) return '';
-    const label=pub.phase==='ended'?'사건 결말':self?.spectate?'마지막 추리':pub.phase==='day'?'사건 수첩':'';
+    const label=pub.phase==='ended'?'미션 결과':self?.spectate?'마지막 추리':pub.phase==='day'?'사건 수첩':'';
     return label ? '<button type="button" data-file="desk" class="tiny case-open">'+label+'</button>' : '';
   }
   function logPanel(): string {
@@ -369,7 +369,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
             : `<p class="nt-big">${esc(ask.name)} 님이 추방되려 합니다.</p>
         <p class="nt-line">변호사인 당신은 한 판에 한 번, 이 사람을 살릴 수 있어요. 마피아일 것 같으면 그냥 두세요.</p>`
         }
-        <p class="nt-line">남은 시간 <b data-clock-defense>${Math.max(0, Math.ceil((pub.defense.endsAt - hostNow()) / 1000))}</b>초</p>
+        ${pub.config.soloLevel==='easy'?'<p class="nt-line">천천히 골라요.</p>':`<p class="nt-line">남은 시간 <b data-clock-defense>${Math.max(0, Math.ceil((pub.defense.endsAt - hostNow()) / 1000))}</b>초</p>`}
         <div class="defense-buttons">
           <button type="button" class="primary" data-act="defense-save">${ask.target === self.seat ? '자기 변론하기' : '변론해서 살리기'}</button>
           <button type="button" data-act="defense-pass">그냥 두기</button>
@@ -390,8 +390,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         .join('');
       return `<div id="pop-revenge-${key}" class="notice-veil revenge-veil is-mine" role="alertdialog" aria-modal="true">
         <div class="notice-card"><p class="nt-title">🔥 복수할 시간!</p>
-          <p class="nt-big"><b data-clock-revenge>${left}</b>초</p>
-          <p class="nt-line">당신은 복수의 화신. 쓰러지기 전에 함께 데려갈 한 명을 누르세요.</p>
+          ${pub.config.soloLevel==='easy'?'<p class="nt-big">천천히 한 명을 골라요.</p>':`<p class="nt-big"><b data-clock-revenge>${left}</b>초</p>
+          <p class="nt-line">함께 떠날 한 명을 누르세요.</p>`}
           <div class="nv-grid revenge-grid">${cards}</div>
         </div></div>`;
     }
@@ -471,6 +471,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const elapsed = cueElapsed(startedAt, hostNow(), ms + 4000);
     if (elapsed > ms - 500) return -1;
     const left = ms - elapsed;
+    audio.cancelCut();
     cut = { kind, pick, line, until: Date.now() + left, startAt: hostNow() - elapsed };
     window.clearTimeout(cutTimer);
     cutTimer = window.setTimeout(() => {
@@ -590,6 +591,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let voicePrev: VoiceSnap | null = null;
   let voiceClock: number | null = null;
 
+  const folioSound=(event:Event)=>{
+    if(phoneMuted) return;
+    audio.wake();
+    audio.cue((event as CustomEvent<FolioSound>).detail);
+  };
+  const preloadBook=()=>{if(!phoneMuted) audio.wake();};
+  if(startSolo) {
+    document.addEventListener('mafia-folio',folioSound);
+    el.addEventListener('pointerdown',preloadBook,{once:true});
+  }
   const onClick = (event: Event) => {
     audio.wake();
     voice.unlock();
@@ -597,6 +608,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!target) return;
     if (target.dataset.act === 'flip-role') {
       if (roleFlipped === gameKey()) return;
+      audio.cue('flip');
       roleFlipped = gameKey();
       flipAt = Date.now();
       // 지금 카드를 그대로 두고 뒤집는 연출을 보여 준 뒤 앞면 화면으로 다시 그린다.
@@ -650,7 +662,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       phoneMuted = !phoneMuted;
       audio.setMuted(phoneMuted);
       localStorage.setItem(PHONE_MUTE, phoneMuted ? '1' : '0');
-      if (!phoneMuted) audio.thunder();
+      if (!phoneMuted) audio.cue('link');
       draw();
       return;
     }
@@ -836,6 +848,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (target.dataset.act === 'cut-close') {
+      audio.cancelCut();
       cut = null;
       window.clearTimeout(cutTimer);
       draw();
@@ -908,6 +921,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (target.dataset.act === 'night-confirm' && self) {
+      audio.cue('pin');
       busy = true;
       resent = 0;
       // 방금 고른 사람이 아직 방장 기기에 닿지 않았으면, 닿은 뒤에 확인을 보낸다(예전 선택이 확정되는 일을 막는다).
@@ -945,6 +959,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         optimistic = { key: phaseKey(), field: 'pick', target: action.target, at: Date.now() };
         resent = 0;
       }
+      audio.cue(kind==='vote'?'ballot':'piece');
       player.submit(action);
       tapFeedback();
       draw();
@@ -1020,12 +1035,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       sayKey = '';
       face = 'self';
       covered = cardOpen = digOpen = notebookOpen = claimOpen = false;
+      audio.cancelCut();
       cut = null;
       window.clearTimeout(cutTimer);
       nightHidden = revealHidden = -1;
       shotPlayedFor = '';
       shownNotices.clear();
       letterBorn.clear();
+      revengeSent = '';
       roleFlipped = '';
       markRoleSeen('');
       omen = null;
@@ -1041,7 +1058,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (objLine && Date.now() - objLine.at < 8000 && state.phase === 'day') {
       lastObjAt = objLine.at;
       objStamp = { text: objLine.obj ?? '', name: state.seats[objLine.seat]?.name ?? '', until: Date.now() + 1500 };
-      if (!phoneMuted) audio.playSfx('slam', { gain: 0.45, rate: 1.7 });
+      if (!phoneMuted && objLine.tag!=='interview') audio.playSfx('slam', { gain: 0.45, rate: 1.7 });
       window.setTimeout(() => draw(), 1550);
     } else if (objLine) lastObjAt = objLine.at;
     if (logHidden) seenWhileHidden += Math.max(0, (state.botTalk?.length ?? 0) - talkBefore);
@@ -1051,6 +1068,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const iDied = prev.seats[seat]?.alive === true && state.seats[seat]?.alive === false && state.phase !== 'lobby';
       // 밤이 끝나는 순간 누군가 사라졌으면 총소리.
       const nightOver = prev.phase === 'night' && state.phase !== 'night' && state.phase !== 'lobby';
+      const gentle=!!startSolo && state.config.soloLevel==='easy';
+      const saved=nightOver && (state.morningText??'').startsWith(SAVED_MORNING_TEXT);
       const nightKill = nightOver && nightHadShot(state.morningText);
       // 복수의 화신이 밤에 쓰러지면 밤이 끝나기 전에 복수 3초가 열린다. 총성은 그 순간에 울린다.
       const nightRevenge = state.phase === 'night' && (state.revenge?.endsAt ?? 0) > 0 && !((prev.revenge?.endsAt ?? 0) > 0);
@@ -1058,7 +1077,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const rouletteShot = state.roulette?.step === 'shot' && prev.roulette?.step !== 'shot';
       // 개표: 표가 하나 열릴 때마다 접힌 종이를 펴는 소리.
       if (state.phase === 'reveal' && (state.revealShown ?? 0) > (prev.phase === 'reveal' ? prev.revealShown ?? 0 : 0) && !phoneMuted) {
-        audio.playSfx('paper', { gain: 0.9, rate: 0.92 + Math.random() * 0.16 });
+        if((state.revealShown??0)%2===0) audio.cue('flip');
+        else audio.playSfx('paper', { gain: 0.64, rate: 0.92 + Math.random() * 0.16 });
       }
       if (rouletteShot && !phoneMuted) audio.gunshot();
       // 정전: 전구가 깨지며 불이 나가고, 어둠 속 총성.
@@ -1071,14 +1091,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       // 마피아가 고르기를 마친 밤의 끝: 문 끼익 → 철컥 → 탕! → 쓰러진 자리(의사가 살렸으면 빈 복도).
       // 컷신은 밤이 끝난 때(방장 시계)에 맞춘다. 늦게 받았으면 지난 만큼 건너뛴 장면에서 합류한다.
       const cutLate = nightKill
-        ? showCut((state.morningText ?? '').startsWith(SAVED_MORNING_TEXT) ? 'night-saved' : 'night-kill', state.day, state.morningText ?? '', undefined, state.phaseAt)
+        ? showCut(saved?'night-saved':gentle?'away':'night-kill', state.day, state.morningText ?? '', undefined, state.phaseAt)
         : 0;
       if ((nightKill || nightRevenge) && shotPlayedFor !== shotKey) {
         shotPlayedFor = shotKey;
         // 소리도 장면에 맞춘다: 조금 늦었으면 문소리를 줄이고, 총성이 지난 뒤면 내지 않는다
-        if (!phoneMuted && cutLate >= 0 && cutLate < 1900) audio.nightShot(Math.max(0, CUT_RELOAD_AT_MS - cutLate));
+        if (!phoneMuted && cutLate >= 0 && cutLate < 1900) {
+          if(saved||gentle) audio.cue(saved?'safe':'depart');
+          else audio.nightShot(Math.max(0, CUT_RELOAD_AT_MS - cutLate));
+        }
       }
-      if (iDied) {
+      if (iDied && !gentle) {
         try {
           navigator.vibrate?.([400, 120, 400, 120, 700]);
         } catch {
@@ -1095,13 +1118,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       }
       // 투표가 끝난 순간: 결과 팝업.
       const voteOver = (prev.phase === 'vote' || prev.phase === 'reveal') && state.phase !== 'vote' && state.phase !== 'reveal' && state.phase !== 'lobby';
+      if (prev.phase!=='night' && state.phase==='night' && !iDied && state.alive===prev.alive) audio.cue('dusk');
       if (voteOver && state.outcome) {
         pushNotice({ key: `vote:${prev.day}`, kind: 'vote', outcome: state.outcome, counts: [...(state.voteCounts ?? [])] });
         // 투표로 누군가 떠났으면: 비명과 함께 끌려 나가는 장면.
         if (state.alive < prev.alive) {
           // 투표가 끝난 때(방장 시계)에 맞춘다. 비명은 장면 첫머리에만 낸다
-          const late = showCut('exile', prev.day, state.outcome, undefined, state.phaseAt);
-          if (!phoneMuted && late >= 0 && late < 1200) audio.scream();
+          const late = showCut(gentle?'farewell':'exile', prev.day, state.outcome, undefined, state.phaseAt);
+          if (!phoneMuted && late >= 0 && late < 1200) {
+            if(gentle) audio.cue('depart');
+            else audio.scream();
+          }
         }
       }
       // 밤이 끝난 순간: 밤사이 일어난 일 팝업(아침 확인 단계는 없다).
@@ -1228,6 +1255,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     document.removeEventListener('visibilitychange', onVisible);
     document.documentElement.classList.remove('has-popup');
     window.clearTimeout(holdTimer);
+    document.removeEventListener('mafia-folio',folioSound);
+    el.removeEventListener('pointerdown',preloadBook);
     el.removeEventListener('click', onClick);
     el.removeEventListener('pointerdown', onDown);
     el.removeEventListener('keydown', onKey);
@@ -1272,6 +1301,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (kind === 'vote') {
       if (pub.runoff && !pub.runoff.cands.includes(seat) && seat !== self.seat) return;
       optimistic = { key: phaseKey(), field: 'vote', target: seat, at: Date.now() };
+      audio.cue('ballot');
       player.submit({ type: 'vote', seat: self.seat, target: seat });
       tapFeedback();
       draw();
@@ -1299,7 +1329,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   /** 다음 단계가 되면 폰에서 번개가 치고 천둥이 울리고 진동한다. */
   function alertPhase() {
-    if (!self?.joined) return;
+    if (!self?.joined || cut) return;
+    if(startSolo && pub?.config.soloLevel==='easy') {
+      if(pub.phase==='vote') audio.cue('flip');
+      return;
+    }
     try {
       navigator.vibrate?.([220, 90, 320]);
     } catch {
@@ -1505,7 +1539,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     el.dataset.laststand = pub?.lastStand && (pub.phase === 'day' || pub.phase === 'vote') ? 'true' : 'false';
     // 마지막 밤 카운트다운·복수의 3초: 폰에서도 심장이 뛴다.
     const racing = el.dataset.laststand === 'true' || (!!pub?.revenge && pub.revenge.endsAt > hostNow());
-    if (self?.joined && racing && !phoneMuted) audio.setHeart(pub?.revenge && pub.revenge.endsAt > 0 ? 150 : 118);
+    if (self?.joined && racing && !phoneMuted && pub?.config.soloLevel!=='easy') audio.setHeart(pub?.revenge && pub.revenge.endsAt > 0 ? 150 : 118);
     else audio.setHeart(0);
     el.dataset.event = pub && (pub.phase === 'day' || pub.phase === 'vote') ? pub.event?.kind ?? '' : '';
     el.dataset.runoff = pub?.runoff && pub.phase === 'vote' ? 'true' : 'false';
@@ -1935,8 +1969,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     // 밤사이 일어난 일
     const text = pub.morningText || '조용한 밤이었습니다.';
-    const tone = text === SAVED_MORNING_TEXT ? 'saved' : /사라졌/.test(text) ? 'kill' : 'calm';
-    const title = tone === 'saved' ? '💉 의사가 살렸습니다!' : tone === 'kill' ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다';
+    const junior=!!startSolo&&pub.config.soloLevel==='easy';
+    const tone = text.startsWith(SAVED_MORNING_TEXT) ? 'saved' : nightHadShot(text) ? 'kill' : 'calm';
+    const title = junior?(tone==='saved'?'의사가 지켰어요!':'아침이 밝았어요'):tone === 'saved' ? '💉 의사가 살렸습니다!' : tone === 'kill' ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다';
     const look = self.role === 'police' && self.investigation && self.investigation.day === pub.day ? self.investigation : null;
     const memo = look
       ? `🔍 내 조사: ${look.name} 님은 ${look.mafia ? '마피아입니다!' : '마피아가 아닙니다.'}`
@@ -1944,7 +1979,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const next = pub.phase === 'ended' ? '게임이 끝났습니다. 결과를 확인하세요.' : self.alive ? '이제 낮 토론! 이야기하고 의심 가는 사람에게 ?를 붙이세요.' : '유령은 조용히 지켜봐요.';
     return `<div id="${popId(item.key)}" class="notice-veil tone-${tone}" role="alertdialog" aria-modal="true" data-notice="dawn">
       <div class="notice-card"><button type="button" class="pop-x" data-act="notice-ok" aria-label="닫기">✕</button><p class="nt-title">${withGun(title)}</p>
-      <p class="nt-big">${esc(text)}</p>
+      <p class="nt-big">${esc(junior&&tone==='saved'?'모두 무사히 아침을 맞았어요.':text)}</p>
       <p class="nt-me"><small>내 메모</small>${esc(memo)}</p>
       <p class="nt-line">${esc(next)}</p>${ok()}</div></div>`;
   }
@@ -1952,9 +1987,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 아래 내 화면: 지금 할 일 한 줄 → 내 선택 → 버튼 → 내 직업 카드. */
   function myPanel(): string {
     if (!pub || !self) return '';
-    if (self.spectate) return `${meHead()}${guideLine()}${toolGrid()}${spectator()}`;
+    const rewards=startSolo&&pub.phase==='ended'?'<button class="case-open" data-file="desk">결말과 업적 보기</button>':'';
+    if (self.spectate) return `${meHead()}${rewards}${guideLine()}${toolGrid()}${spectator()}`;
     // 내 직업 카드를 열면 이름 바로 아래에 펼친다(스크롤하지 않아도 보이게).
     return `${meHead()}
+      ${rewards}
       ${roleMini()}
       ${guideLine()}
       ${choiceEcho()}

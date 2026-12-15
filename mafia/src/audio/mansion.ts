@@ -2,12 +2,14 @@
 /** Gemini로 만든 실제 총소리(리볼버 한 발 + 방 울림). 받지 못하면 합성 총성을 쓴다. */
 export const GUNSHOT_URL = `${import.meta.env.BASE_URL}sfx/gunshot.mp3`;
 
-/** Gemini로 만든 효과음(실제 녹음처럼 들리는 소리). 파일 이름 = sfx/<이름>.mp3 */
-export type SfxName = 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind' | 'slam' | 'giggle' | 'paper';
+/** 수첩과 미션용 종이, 나무, 공명음과 짧은 화음. 모두 앱 안의 sfx 폴더에 포함된다. */
+export const FOLIO_SOUNDS = ['folio','flip','piece1','piece2','write1','write2','pin','link','retry','title','start','solved','award','festival','safe','depart','dusk','ballot'] as const;
+export type FolioSound = (typeof FOLIO_SOUNDS)[number] | 'piece' | 'write';
+export type SfxName = (typeof FOLIO_SOUNDS)[number] | 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind' | 'slam' | 'giggle' | 'paper';
 /** 장전 소리 파일에서 두 번째 딸깍까지의 길이. 그 직후에 총이 울린다. */
 export const RELOAD_LEAD_MS = 1450;
 
-export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind', 'slam', 'giggle', 'paper'];
+export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind', 'slam', 'giggle', 'paper', ...FOLIO_SOUNDS];
 
 /** 밤에 문·구둣발 소리가 한 바퀴 도는 길이(ms). 밤 화면 뒤 장면도 이 박자로 넘어간다. */
 export const PROWL_ROUND_MS = 10000;
@@ -37,6 +39,7 @@ export class MansionAudio {
   }
 
   setMuted(muted: boolean) {
+    if(muted) {this.pendingCue=null; this.cancelCut();}
     this.muted = muted;
     this.applyGain();
   }
@@ -386,7 +389,13 @@ export class MansionAudio {
         .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(String(res.status)))))
         .then((data) => ctx.decodeAudioData(data))
         .then((buffer) => {
+          if(this.ctx!==ctx) return;
           this.bank.set(name, buffer);
+          const cue=this.pendingCue;
+          if(cue?.name===name) {
+            this.pendingCue=null;
+            if(!this.muted && performance.now()<=cue.until) this.playSfx(name,{gain:cue.gain,rate:cue.rate});
+          }
           const want = this.wantLoop.get(name);
           if (want != null) this.startLoop(name, want);
         })
@@ -394,6 +403,45 @@ export class MansionAudio {
           /* 없으면 조용히 넘긴다 */
         })
         .finally(() => this.bankLoading.delete(name));
+    }
+  }
+
+  private cutTimer=0;
+  private cutLive: Array<{src: AudioBufferSourceNode;gain:GainNode}>=[];
+  private variation={piece:0,write:0};
+  private lastCue=-Infinity;
+  // A restored session may open the reward sheet on the very first tap.
+  // Retain just that tap briefly while decoding, never queue successive sounds.
+  private pendingCue:{name:SfxName;gain:number;rate:number;until:number}|null=null;
+
+  cue(which:FolioSound) {
+    if(this.muted || !this.ctx) return;
+    const now=this.ctx.currentTime;
+    if(now-this.lastCue<.055 && (which==='write'||which==='piece')) return;
+    this.lastCue=now;
+    const name=which==='piece'||which==='write'?
+      (which+(1+this.variation[which]++%2)) as SfxName:which;
+    if(!(FOLIO_SOUNDS as readonly string[]).includes(name)) return;
+    this.pendingCue=null;
+    const cut=which==='safe'||which==='depart';
+    const quiet=which==='piece'||which==='write'||which==='pin'||which==='flip';
+    const gain=cut ? .72 : quiet ? .58 : .62;
+    const rate=quiet ? .96+Math.random()*.08 : 1;
+    const options={gain,rate,track:cut?this.cutLive:undefined};
+    if(!this.playSfx(name,options)&&!cut) {
+      const grace=which==='award'||which==='festival'?850:180;
+      this.pendingCue={name,gain,rate,until:performance.now()+grace};
+    }
+  }
+
+  cancelCut() {
+    this.pendingCue=null;
+    window.clearTimeout(this.cutTimer);
+    for(const {src,gain} of this.cutLive.splice(0)) {
+      const t=gain.context.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setTargetAtTime(0,t,.012);
+      try {src.stop(t+.055);} catch { /* already stopped */ }
     }
   }
 
@@ -453,9 +501,9 @@ export class MansionAudio {
    * 장전 소리 파일이 없어도 총성은 같은 순간에 울려, 컷신의 섬광과 맞는다. 총성까지 걸린 시간(ms)을 돌려준다.
    */
   execute(lead = 0): number {
-    this.playSfx('reload', { gain: 1, delay: lead / 1000 });
+    this.playSfx('reload', { gain: 1, delay: lead / 1000,track:this.cutLive });
     const wait = lead + RELOAD_LEAD_MS;
-    window.setTimeout(() => this.gunshot(), wait);
+    this.cutTimer=window.setTimeout(() => {if(!this.muted&&this.ctx) this.gunshot();}, wait);
     return wait;
   }
 
@@ -465,13 +513,13 @@ export class MansionAudio {
    */
   nightShot(lead = 0): number {
     if (this.ctx && !this.bank.has('door')) this.loadSfx(['door', 'reload']);
-    this.playSfx('door', { gain: 1, rate: 1.08, trim: Math.max(0.6, lead / 1000 + 0.15) }) || this.playSfx('slam', { gain: 0.9 });
+    this.playSfx('door', { gain: 1, track:this.cutLive, rate: 1.08, trim: Math.max(0.6, lead / 1000 + 0.15) }) || this.playSfx('slam', { gain: 0.9 });
     return this.execute(lead);
   }
 
   /** 투표로 떠날 때의 비명. 파일이 없으면 조용히 넘어간다. */
   scream(): boolean {
-    return this.playSfx('scream', { gain: 1 });
+    return this.playSfx('scream', { gain: .8,track:this.cutLive });
   }
 
   hasSfx(name: SfxName): boolean {
@@ -583,6 +631,7 @@ export class MansionAudio {
   }
 
   stop() {
+    this.cancelCut();
     this.stopProwl();
     for (const name of [...this.loops.keys()]) this.stopLoop(name);
     this.wantLoop.clear();
