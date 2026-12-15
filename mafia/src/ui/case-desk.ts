@@ -14,7 +14,7 @@ import type { GameState } from '../game/types';
 import { collection,equippedName } from '../game/collection';
 import { goalById,occupations,type Category } from '../game/missions';
 import type { RoleId } from '../game/roles';
-import { categories, goalHint,lobbyMissions,missionBoard,missionReceipt,type MissionTab } from './mission-view';
+import { awardResults, categories, goalHint,lobbyMissions,missionBoard,missionReceipt,type MissionTab } from './mission-view';
 import { readArchive,wearTitle } from '../sync/case-archive';
 import type { LocalHost } from '../sync/local';
 import { iconImage, seatIcon } from './icons';
@@ -28,16 +28,45 @@ export function soloLobby(level:SoloLevel,profile:string) {
   const daily=makePlan('daily');
   const next=stories.findIndex((_,i)=>!a.chapters.includes(i));
   return `<div class="case-lobby">
-    <small class="job-title">${equippedName(progress)??'마피아 하우스'}　·　혼자 하기</small>
-    <h1>저택의 비밀</h1>
-    ${levelPicker(level)}
-    <button class="case-go" data-act="solo-start"><b>빠른 한 판</b><span>나와 AI ${levels[level].bots}명　·　새 사건</span></button>
-    ${lobbyMissions(progress)}
-    ${act('chapters','<b>이야기 모드</b><span>'+(next<0?'열 가지 사건 해결':(next+1)+'장　'+stories[next][0])+'</span>')}
-    ${act('daily','<b>오늘의 사건</b><span>'+(a.daily===daily.date?'해결 완료　':'')+stories[daily.chapter][0]+'</span>')}
-    <div>${act('custom','자유 설정')}${act('album','인물과 기록')}</div>
+    <header class="house-title">
+      <small class="job-title">${equippedName(progress)??'마피아 하우스'}　·　혼자 하기</small>
+      <h1>저택의 비밀</h1>
+    </header>
+    <section class="case-start" aria-label="한 판 시작">
+      ${levelPicker(level)}
+      <button class="case-go" data-act="solo-start">
+        <i aria-hidden="true" class="relic key"></i>
+        <span><b>빠른 한 판</b><small>나와 AI ${levels[level].bots}명 · 새 사건</small></span>
+        <span class="arrow" aria-hidden="true">›</span>
+      </button>
+    </section>
+    <section class="case-paths" aria-label="다른 사건과 도전">
+      <div class="case-modes">
+        ${act('chapters','<i aria-hidden="true" class="relic novel"></i><span><b>이야기 모드</b><small>'+(next<0?'모두 해결':(next+1)+'장 · '+stories[next][0])+'</small></span>')}
+        ${act('daily','<i aria-hidden="true" class="relic watch"></i><span><b>오늘의 사건</b><small>'+(a.daily===daily.date?'✓ 해결 완료':stories[daily.chapter][0])+'</small></span>')}
+      </div>
+      ${lobbyMissions(progress)}
+    </section>
+    <footer class="case-options">
+      ${act('custom','자유 설정')}${act('album','인물과 기록')}
+    </footer>
     ${profile}
   </div>`;
+}
+
+// Only already discovered information belongs in the sidebar. Never render the
+// hidden culprit, the ledger solution, or the outcome of an unannounced action.
+export function caseStatus(s:GameState|null) {
+  const m=s?.secret.mystery;
+  if(!s || !m || s.public.phase!=='day') return '';
+  const heard=new Set(m.notes.filter(n=>n.kind==='where').map(n=>n.seat));
+  const found=m.suspects.filter(i=>heard.has(i)).length;
+  const title=m.solved?'✓ 거짓말 발견':'들은 말 '+found+' / '+m.suspects.length;
+  const goal=goalById(m.plan.goal);
+  return `<aside class="case-status">
+    <div><small>${levels[m.plan.level??'normal'].name} · ${title}</small><b>${stories[m.plan.chapter][0]}</b></div>
+    <p><b>${goal?.name??'내 목표'}</b>${goal?.text??mission[s.secret.roles[0]!]}</p>
+  </aside>`;
 }
 
 type Page='missions'|'chapters'|'album'|'ask'|'book'|'end'|'ghost';
@@ -47,6 +76,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
   dialog.className='case-desk';
   dialog.setAttribute('aria-label','사건 수첩');
   document.body.append(dialog);
+  let query='';
   let tab:MissionTab='today', job:RoleId='doctor', group:Category='doctor', won=false;
   let lastDate=localDate(), lastReward='', awaitingEnd=false;
   const sound=(name:FolioSound)=>document.dispatchEvent(new CustomEvent('mafia-folio',{detail:name}));
@@ -175,7 +205,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     let title='',body='';
     if(page==='missions') {
       title='미션과 업적';
-      body=missionBoard(tab,job,group,won,s.public.config.soloLevel??'normal');
+      body=missionBoard(tab,job,group,won,s.public.config.soloLevel??'normal',query);
     } else if(page==='album'||page==='chapters') {
       title=page==='album'?'인물과 기록':'저택의 비밀';
       body=archive();
@@ -203,6 +233,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       }
     } else return;
     if(m&&tabs.includes(page)) body=goalHint(s)+body;
+    dialog.dataset.page=page;
     dialog.setAttribute('aria-label',title);
     dialog.innerHTML='<header><div><small>'+(tabs.includes(page)?levels[m?.plan.level??'normal'].name+' · 시간 멈춤':'마피아 하우스')+'</small><h2>'+esc(title)+'</h2></div>'+act('close',tabs.includes(page)?m?.plan.level==='easy'?'돌아가기':'토론으로':'닫기')+'</header><div class="case-content">'+body+'</div>';
     if(!dialog.open) dialog.showModal();
@@ -242,7 +273,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       return;
     }
     if(key==='board' && (n==='today'||n==='jobs'||n==='awards')) {
-      tab=n; sound('folio'); return open('missions');
+      query=''; tab=n; sound('folio'); return open('missions');
     }
     if(s.public.phase==='lobby') {
       if(key==='job' && occupations.includes(n as RoleId)) {job=n as RoleId; sound('piece'); return open('missions');}
@@ -363,6 +394,13 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     if(['q','why','fetch','link','peer','compare'].includes(key)) dialog.querySelector(key==='compare'?'.case-feedback':'.case-answer')?.scrollIntoView({block:'nearest'});
   }
   const cancel=(e:Event)=>{ e.preventDefault(); close(); };
+  // Keep the search control mounted while the Korean IME is composing.
+  dialog.addEventListener('input',e=>{
+    if(!(e.target instanceof HTMLInputElement) || !e.target.matches('.award-search')) return;
+    query=e.target.value;
+    const results=dialog.querySelector('.award-results');
+    if(results) results.innerHTML=awardResults(collection(readArchive()),group,won,query);
+  });
   dialog.addEventListener('cancel',cancel);
   dialog.addEventListener('click',click);
   el.addEventListener('click',click);

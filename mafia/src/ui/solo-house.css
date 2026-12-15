@@ -1,0 +1,493 @@
+/* The solo casebook travels with the offline pack, including the title face. */
+@font-face {
+  font-family: 'Gowun Batang';
+  src: url('/fonts/gowun-batang-korean-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+.solo-house, .case-desk {
+  --display:'Gowun Batang','AppleMyungjo',serif;
+  --brass:#eac17b;
+  --pearl:#fff3d9;
+  --rim:1px solid #889db44d;
+  --slate:linear-gradient(135deg,#203750f5,#0e1d34fa);
+  --raised:inset 0 1px #fff1,0 3px 12px #03081257;
+  --honey:linear-gradient(114deg,#ffe5a7,#f7c471 60%,#dc9748);
+  font-family:system-ui,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  -webkit-font-smoothing:antialiased;
+  font-smooth:auto;
+}
+.solo-house .screen-player {padding:0;height:100dvh;min-height:0;overflow:auto;background:#061021}
+.solo-house .screen-main>.scan,.solo-house .screen-main>.vignette {display:none}
+.solo-house .screen-main>.rain {opacity:.25}
+.solo-house .player-sheet:has(.case-lobby) {width:100%;padding:0}
+.solo-house .house-art {
+  position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:80% center;
+  pointer-events:none;image-rendering:auto;
+}
+.solo-house .screen-player:has(.house-art)::after {
+  content:'';position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#051125db,#06102399 29%,#040e1c03 66%);
+}
+body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice,
+.solo-house.is-participant .host-fab,.solo-house.is-participant .quick-rematch:not([hidden]) {
+  font:600 14px system-ui,sans-serif;letter-spacing:0;background:#071529d9;
+  color:#ffe1a9;border:1px solid #d9bd8d6b;border-radius:22px;
+  box-shadow:0 2px 12px #02060c4d;min-height:40px;padding:6px 12px;
+  top:max(10px,env(safe-area-inset-top));bottom:auto;
+}
+.solo-house .screen-player button.phone-voice {
+  position:fixed;right:max(12px,env(safe-area-inset-right));left:auto;
+  width:40px;height:40px;padding:0;opacity:1;
+}
+.solo-house.is-participant .host-fab {left:calc(max(10px,env(safe-area-inset-left)) + 72px);right:auto}
+.solo-house.is-participant .quick-rematch:not([hidden]) {left:calc(max(10px,env(safe-area-inset-left)) + 161px)}
+.solo-house.is-sheet-open .host-sheet {padding-top:calc(max(10px,env(safe-area-inset-top)) + 56px);background:#071123fa}
+.solo-house.is-sheet-open .host-sheet button:not([aria-pressed=true]) {border-radius:8px;box-shadow:0 0 0 1px #7893ad;background:#1b3046}
+.solo-house.is-sheet-open .phone-voice {visibility:hidden}
+.case-lobby, .case-desk {
+  --paper:var(--pearl);--gold:#ffda91;--faint:#bdcfe1;
+  --line:#535e71;line-height:1.46;font-size:clamp(16px,1.22vw,21px);color:#f1f5fc;
+}
+.case-lobby {
+  width:clamp(390px,36vw,552px);min-height:100dvh;
+  margin:0 0 0 max(5.5vw,env(safe-area-inset-left));text-align:center;
+  display:grid;align-content:center;grid-template-columns:minmax(0,1fr);gap:clamp(10px,1.8vh,22px);
+  padding:calc(58px + env(safe-area-inset-top)) 0 max(22px,env(safe-area-inset-bottom));
+}
+.house-title {text-align:center;filter:drop-shadow(0 4px 13px #010717)}
+.case-lobby .job-title {font-weight:600;letter-spacing:.17em;color:#f6d9a4;font-size:.85em}
+.case-lobby h1 {
+  margin:5px 0 12px;line-height:1.22;font:700 clamp(53px,4.95vw,88px)/1.24 var(--display);
+  color:#ffebb5;text-shadow:0 2px #6b371b,0 3px 18px #030306;
+  letter-spacing:-.06em;
+}
+.relic {
+  display:block;flex:none;width:3em;aspect-ratio:1;
+  background:url('/art/case-relics.webp') no-repeat 0 0 / 300% 200%;
+  filter:drop-shadow(0 3px 4px #0006);pointer-events:none;
+}
+.relic.hat {background-position:50% 0}
+.relic.medal {background-position:100% 0}
+.relic.novel {background-position:0 100%}
+.relic.watch {background-position:50% 100%}
+.relic.key {background-position:100% 100%}
+.case-lobby button,.case-desk button {
+  min-width:0;white-space:normal;min-height:44px;line-height:1.36;padding:10px 11px;
+  border:var(--rim);border-radius:12px;background:var(--slate);color:var(--pearl);
+  box-shadow:var(--raised);text-shadow:none;touch-action:manipulation;
+  transition:border-color .16s,filter .16s,transform .14s;
+}
+.case-lobby button:active,.case-desk button:enabled:active {transform:translateY(2px);filter:brightness(.93)}
+.case-lobby :focus-visible,.case-desk :focus-visible {outline:3px solid #88e7f6;outline-offset:2px}
+@media (hover:hover) {
+  .case-lobby button:hover,.case-desk button:enabled:hover {border-color:#eec682;filter:brightness(1.14)}
+}
+.case-lobby .case-levels {margin:0;grid-template-columns:repeat(3,1fr) 1.25fr;gap:5px}
+.case-lobby .case-levels button {
+  min-height:58px;flex-direction:column;gap:3px;font-size:.96em;padding:8px 2px;
+  background:#0b1d32eb;color:#e1eaf4;
+}
+.case-lobby small {display:block;color:var(--faint);font-size:.8em;line-height:1.4}
+.case-lobby .case-levels button[aria-pressed=true] {
+  border-color:#ffd893;box-shadow:inset 0 0 12px #daba6933,0 0 12px #ffb35711;
+  background:linear-gradient(#554532,#34291f);color:var(--gold)
+}
+.case-lobby .case-levels button[aria-pressed=true] small {color:#ffe5b2}
+.case-lobby .case-levels p {
+  font-size:.86em;line-height:1.45;margin:6px 0 12px;color:#dbe7f2;text-shadow:0 1px 5px black;
+  min-height:2.9em;display:grid;place-items:center;
+}
+.case-lobby button.case-go {
+  display:flex;justify-content:center;align-items:center;gap:14px;width:100%;position:relative;
+  padding:10px 30px;background:var(--honey);border:1px solid #ffeaaf;
+  box-shadow:inset 0 0 0 3px #ae682754,0 3px 0 #874317,0 6px 22px #c27e3429;
+  color:#291804;text-align:left;border-radius:14px;
+}
+.case-go b {display:block;font:700 1.55em/1.25 var(--display)}
+.case-go .relic {width:3.6em}
+.case-go .arrow {position:absolute;right:6%;font:32px/1 system-ui;color:#784216;top:calc(50% - 18px)}
+.case-go span small {font-weight:600;color:#64350d;margin-top:3px}
+.case-paths {display:grid;gap:10px}
+.case-modes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.case-modes button {
+  display:flex;align-items:center;justify-content:start;gap:10px;text-align:left;
+  padding:14px 12px;background:linear-gradient(110deg,#522737f7,#241d33f7);border-color:#d091775e;
+}
+.case-modes button[data-file=daily] {background:linear-gradient(110deg,#15424cf7,#122537f7);border-color:#76bdc45e}
+.case-modes small {margin-top:4px;text-wrap:pretty;color:#d1dbe4;overflow-wrap:anywhere;font-size:.77em}
+.case-modes .relic {width:24%;max-width:60px}
+.case-modes b {font-size:1.05em}
+.case-lobby .mission-shortcuts {gap:10px}
+.case-lobby .mission-shortcuts button {display:grid;justify-items:center;gap:3px;padding:10px 2px;background:var(--slate);border:var(--rim)}
+.mission-shortcuts .relic {width:3.2em;margin-bottom:3px}
+.mission-shortcuts b {color:#fff2d4;font-size:.98em}
+.mission-shortcuts small {margin:0;color:#b1c9e2;font-variant-numeric:tabular-nums}
+.case-options {display:flex;align-items:center;justify-content:center;border-block:1px solid #bdd6ff30}
+.case-options button {position:relative;flex:1;background:none;border:none;box-shadow:none;font-size:.92em;color:#e3eaf3;border-radius:0}
+.case-options button+button::before {content:'';position:absolute;top:30%;left:0;bottom:30%;width:1px;background:#b9cbe85e}
+.case-profile {margin-top:-8px}
+.case-profile summary {font-size:.85em;color:#b1c5dd;min-height:40px}
+.case-profile[open] {background:#10213a;border-radius:14px}
+@media (orientation:portrait), (max-width:845px) and (min-height:560px) {
+  .solo-house .house-art {height:clamp(194px,36dvh,82vw);object-position:88% 30%}
+  .solo-house .screen-player:has(.house-art)::after {
+    height:clamp(194px,36dvh,82vw);
+    background:linear-gradient(0deg,#061021 1%,#061021b5 15%,transparent 50%),linear-gradient(90deg,#02091ac7,transparent 78%);
+  }
+  .case-lobby {
+    margin:auto;width:min(92%,546px);min-height:100dvh;align-content:start;
+    padding:max(0px,env(safe-area-inset-top)) 0 max(16px,env(safe-area-inset-bottom));
+    gap:clamp(10px,1.7dvh,22px);
+  }
+  .house-title {height:clamp(167px,32dvh,71vw);padding:0 0 4vw 1vw;display:grid;align-content:end;text-align:left}
+  .case-lobby h1 {font-size:clamp(37px,10.8vw,66px);margin:2px 0 0}
+  .case-lobby .job-title {letter-spacing:.1em;font-size:.76em}
+  .case-lobby .case-levels p {min-height:0;margin-block:6px 10px}
+  .case-modes button {padding:13px 9px;gap:7px}
+  .case-modes b {font-size:.98em}
+  .case-start,.case-paths {min-width:0}
+}
+@media(max-width:375px) {
+  .case-lobby {font-size:15px}
+  .case-lobby .case-levels button {font-size:14px;min-height:52px}
+  .case-lobby .case-levels small,.case-modes small {font-size:12px}
+  .case-modes button {gap:5px;padding:10px 6px}
+  .case-modes b {font-size:14px}
+  .case-modes,.case-lobby .mission-shortcuts {gap:6px}
+}
+@media (orientation:landscape) and (max-height:559px) {
+  .case-lobby {width:92%;margin:auto;grid-template-columns:1fr 1fr;gap:12px 3vw;align-content:center;padding:54px 0 12px;font-size:14px}
+  .house-title {grid-column:1/-1;text-align:left;display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:16px}
+  .case-lobby h1 {font-size:34px;margin:0}
+  .case-lobby .case-levels p {font-size:13px;margin:4px 0;min-height:2.9em}
+  .case-lobby .case-levels button {min-height:46px;padding:5px 1px}
+  .case-lobby button.case-go {padding:6px 26px}
+  .case-modes button {padding:6px;gap:5px}
+  .case-modes small {font-size:12px}
+  .case-paths {grid-row:2;grid-column:2;gap:8px}
+  .case-lobby .mission-shortcuts button {padding:6px 2px}
+  .case-profile {margin:0;background:#061021e6;border-radius:12px}
+  .case-profile[open] {grid-column:1/-1}
+  .case-options {background:#061021dd}
+  .case-lobby .mission-shortcuts,.case-modes {gap:6px}
+}
+/* The illustration is anchored higher on taller phones. Leave the moon and doorway unobscured. */
+@media (orientation:portrait), (max-width:845px) and (min-height:560px) {
+  .solo-house .screen-player:not(.has-split) button.phone-voice {left:calc(max(10px,env(safe-area-inset-left)) + 72px);right:auto}
+}
+@media (min-width:846px) and (orientation:landscape) and (min-height:560px) and (max-height:700px){
+  .case-lobby {padding:42px 0 8px;margin-left:7vw;gap:9px;font-size:15px}
+  .case-lobby h1 {font-size:46px;margin:3px 0}
+  .case-lobby .case-levels p {min-height:0;margin:3px 0 8px}
+  .case-lobby button.case-go,.case-lobby .mission-shortcuts button,.case-modes button {padding-block:7px}
+}
+
+/* Evidence, collection and daily tasks */
+.case-desk {
+  --bar:72px;
+  width:min(96vw,764px);background:linear-gradient(135deg,#0d2136,#081323 60%);
+  border:1px solid #9d865e;border-radius:20px;scrollbar-color:#576c7e #0d1c30;
+  box-shadow:0 16px 100px #000b;scroll-padding-block:var(--bar) 12px;
+}
+.case-desk::backdrop {background:#020918b8}
+.case-desk header {min-height:var(--bar);background:#0c1b2e;border-bottom:1px solid #97764780}
+.case-desk header small {font-size:.75em;letter-spacing:.06em}
+.case-desk :is(h2,h3) {font-family:var(--display);font-size:1.34em;line-height:1.35}
+.case-desk header button {min-height:40px;padding:6px 14px;border-radius:24px;font-size:.9em}
+.case-desk button.chosen,.case-desk .ledger-grid button[aria-pressed=true] {
+  color:#ffda91;border-color:#e8bd72;background:linear-gradient(120deg,#563d2f,#322b27);box-shadow:inset 0 1px #ffe2a21f;
+}
+.case-desk button.case-gold,.solo-house .role-modal button.primary,.solo-house .split-me button.agree-next,
+.solo-house .split-me button.case-open,.solo-house .split-me button.night-confirm {
+  background:var(--honey);border:1px solid #ffdf9b;color:#261707;
+  font-weight:700;text-shadow:none;box-shadow:inset 0 1px #fff6,0 2px 4px #0004;border-radius:10px;
+}
+.case-desk button.case-gold :is(b,small) {color:#361e0b}
+.case-desk :is(.mission-cover,.case-intro,.job-hint,.job-receipt) {
+  border:1px solid #be965878;border-radius:14px;background:linear-gradient(92deg,#0d192bfc,#0a1b30d9 50%,#0a152547),url('/art/detective-desk.webp') right 62% / cover;
+}
+.case-desk .mission-cover {position:relative;align-items:center}
+.mission-cover .relic {position:absolute;right:12px;top:10px;width:clamp(44px,16vw,64px)}
+.mission-cover:has(.relic) :is(small,h3) {padding-right:clamp(48px,16vw,68px)}
+.case-desk .mission-cover h3 {font-size:1.23em}
+.case-desk .job-head img {width:68px;height:68px}
+.case-desk .job-head {padding:10px 14px}
+.case-desk img {image-rendering:auto;border-radius:10px}
+.case-desk .job-list {gap:8px}
+.case-desk button.job-card,.case-desk .award-card {
+  border:var(--rim);background:linear-gradient(100deg,#162b42,#102139);
+  border-radius:12px;box-shadow:inset 0 1px #fff1;
+}
+.case-desk .job-card.done,.case-desk .award-card.done {background:linear-gradient(105deg,#12393e,#10272d);border-color:#55bfa378}
+.case-desk .job-card b,.case-desk .award-card b {font-size:1.02em;color:var(--pearl)}
+.case-desk .done :is(b,em) {color:#a8edce}
+.case-desk .job-card em {color:#ffda91;text-align:center;font-size:.84em;min-width:3.3em}
+.case-desk .job-card .relic,.case-desk .job-prize .relic {width:2.6em}
+.case-desk .job-prize {border-color:#8e714d;gap:6px}
+.case-desk .job-prize span {flex:auto}
+.case-desk .job-prize button {padding:8px;font-size:.9em}
+.case-desk progress,.case-desk progress::-webkit-progress-bar {background:#071222;border-radius:20px;overflow:hidden}
+.case-desk progress::-webkit-progress-value {background:var(--honey);border-radius:20px}
+.case-desk .job-picker button {display:flex;align-items:center;justify-content:center;gap:6px;padding:6px;min-height:46px}
+.case-desk .job-picker img {width:32px;height:32px;border-radius:6px}
+.case-desk .job-picker,.case-desk .award-tabs {gap:6px}
+.case-desk .award-tabs button {border-radius:22px;font-size:.87em;min-height:40px}
+.case-desk .award-results {display:grid;gap:12px}
+.award-search {width:100%;height:46px;min-width:0;background:#07101f;color:#fff;padding:0 14px;border:1px solid #6a819a;border-radius:10px;font-size:max(16px,1em)}
+.award-search::placeholder {color:#b0c4db}
+.case-desk .case-check,.case-desk .ledger-sticky,.case-desk .mission-tabs {background:#0b182a;top:var(--bar)}
+.case-desk .mission-tabs {position:sticky;z-index:1;padding:6px 0;margin:-6px 0}
+.case-desk .ledger-sticky {border-radius:0 0 12px 12px}
+.case-desk .case-person,.case-desk article {border-color:#435366}
+.case-desk .case-person {color:var(--faint)}
+.case-desk :is(.case-answer,.case-feedback,.case-found) {background:#12393e;box-shadow:inset 3px 0 #73d0bd;border-radius:8px;color:#dcffef}
+.case-desk .case-question {color:#b7daff}
+.case-desk :is(.case-collection>div,.case-evidence>div,.junior-pair p,.ledger-grid section,.ledger-answer div) {background:#16273b;border-radius:12px}
+.case-desk .ledger-grid section,.case-desk .ledger-answer div {border:var(--rim)}
+.case-desk .case-chapters button:not(:disabled) {background:linear-gradient(90deg,#173043,#12263aeb 56%,#0b1b2bb0),url('/art/moonlit-house.webp') center 47%/cover;border-color:#b39169}
+.case-desk .case-chapters button:disabled {opacity:.7}
+.case-desk .case-chapters b {font:700 1.15em var(--display)}
+.case-desk .case-faces button {padding:5px 2px}
+.case-desk .case-tabs button {padding:8px 3px;font-size:.93em}
+@media(max-width:480px) {
+  .case-desk {--bar:64px;font-size:15px}
+  .case-desk header {padding:7px 12px}
+  .case-desk header h2 {font-size:1.26em}
+  .case-desk .mission-cover {padding:12px}
+  .case-desk .job-card img {width:40px;height:40px}
+  .case-desk .job-picker img {width:28px;height:28px}
+  .case-desk .job-picker button {font-size:13px;padding:5px 4px}
+  .case-desk .job-prize .relic {width:2em}
+  .case-desk .award-tabs button {padding:6px 8px}
+}
+@media(max-height:500px) {
+  .case-desk {--bar:56px}
+  .case-desk header {padding-block:5px}
+  .case-desk header>div {display:flex;gap:12px;align-items:center}
+  .case-desk .mission-tabs,.case-desk .case-check {position:static}
+}
+
+/* The card artwork leaves a quiet area below the keyhole. */
+.solo-house .role-modal {
+  background:radial-gradient(ellipse at center,#133044de,#030918fa 80%);gap:20px;
+}
+.solo-house .role-modal .whisper {animation:none;color:#ffe8bf;text-shadow:0 1px 4px #000;font:700 1.1rem var(--display)}
+.solo-house .role-modal:not(.is-flipped) .rm-side {display:none}
+.solo-house .role-modal .flip-back,.solo-house .role-modal .flip-front {
+  outline:none;border-radius:12px;box-shadow:0 12px 38px #010712c9;overflow:hidden;
+}
+.solo-house .role-modal .flip-back {
+  background:#082a33 url('/art/secret-card.webp') center / 100% 100% no-repeat;
+  padding:63% 14% 11%;align-content:center;animation:none;
+}
+.solo-house .role-modal .flip-back em {font:700 clamp(17px,5vmin,28px) var(--display);color:#ffe7a5}
+.solo-house .role-modal .flip-back small {color:#cdd9e1;line-height:1.45;text-wrap:balance;font-size:clamp(12px,3vmin,16px)}
+.solo-house .role-modal .flip-front {
+  border:2px solid #c69a52;background-image:linear-gradient(152deg,#779bba30,#020b1abc);
+  box-shadow:inset 0 0 0 5px #091423,inset 0 0 0 6px #bba47d89,0 10px 36px #0008;
+  padding:18px;overflow:auto;
+}
+.solo-house .flip-front .role-name {font:700 clamp(27px,8vmin,50px)/1.25 var(--display)}
+.solo-house .flip-front .job-face {width:min(42%,128px);aspect-ratio:1;border:1px solid #c79a58;border-radius:16px;image-rendering:auto}
+.solo-house .role-modal.is-mafia .job-face {display:none}
+.solo-house .role-modal .rs-line {border-radius:8px;line-height:1.5}
+.solo-house .role-modal .rm-side .primary {width:min(100%,340px)}
+.solo-house .modal-veil .pop-x {border-radius:50%;box-shadow:none;background:#122338;border:var(--rim);color:#f4d69d}
+@media (prefers-reduced-motion:no-preference) {
+  .solo-house .role-modal .flip-inner {transition:transform .69s cubic-bezier(.25,.75,.22,1)}
+}
+@media(max-height:460px) {
+  .solo-house .role-modal .flip-back {padding:66% 12% 9%;gap:2px}
+  .solo-house .role-modal .flip-back small {font-size:11px}
+  .solo-house .role-modal .flip-front .job-face {width:60px}
+  .solo-house .role-modal.is-flipped .whisper {display:none}
+}
+
+/* Round table. Reserve a strip above the seats for home, sound and game settings. */
+.solo-house .split {height:100dvh;padding-top:0}
+.solo-house .split-board {
+  padding-top:calc(max(10px,env(safe-area-inset-top)) + 40px);min-height:0;
+  background:#081629;
+}
+.solo-house .split-board::after {background:linear-gradient(#050d1fb8,#06102430 44%,#040c18a1)}
+.solo-house .split-board .backdrop-art {image-rendering:auto;object-fit:cover}
+.solo-house .split-board>.round-table {margin:15px 8px 17px}
+.solo-house .table-top.has-art {width:min(62%,80cqh);height:min(62%,80cqw);padding:0 min(7cqw,8cqh);gap:.12em}
+.solo-house .table-top.has-art::before {image-rendering:auto;inset:0;filter:drop-shadow(0 6px 14px #030711cc)}
+.solo-house .table-top .sky {display:none}
+.solo-house .table-top .table-chandelier {bottom:88%;width:20%;margin-left:-10%}
+.solo-house .table-top b {font:700 clamp(15px,5.4cqmin,34px)/1.3 var(--display);color:var(--pearl)}
+.solo-house .table-top .todo {font-size:clamp(12px,3.9cqmin,22px);text-wrap:balance}
+.solo-house .table-top small {font-size:clamp(10px,3.2cqmin,17px);color:#c4dadc}
+.solo-house .table-top em {font-size:clamp(16px,5cqmin,32px);font-weight:700;color:var(--brass)}
+.solo-house .table-top em.is-low {color:#ff937a}
+.solo-house .round-table .seat-card {min-height:0;border-image-width:5px;border-width:5px;padding:1px 1px 3px}
+.solo-house .seat-card span {font-size:clamp(11px,2.8cqmin,18px);font-weight:600;line-height:1.3}
+.solo-house .seat-card .face img {image-rendering:auto}
+.solo-house .seat-card:has(.is-talking):not(.is-pick) {box-shadow:0 0 0 2px #ffedb4,0 0 18px #ffb350}
+.solo-house .seat-card.is-pick {box-shadow:0 0 0 2px #9af9ff,0 0 14px #13c4fa}
+.solo-house .round-table .seat-card {width:clamp(46px,17cqmin,116px)}
+.solo-house .round-table.is-mid .seat-card {width:clamp(44px,14cqmin,96px)}
+.solo-house .round-table.is-tight .seat-card {width:clamp(42px,12cqmin,80px)}
+@container table (max-height:328px) {
+  .solo-house .table-top.has-art {height:70%;width:min(61%,90cqh)}
+  .solo-house .table-top .todo {font-size:12px}
+  .solo-house .table-top b {font-size:15px}
+  .solo-house .table-top small {font-size:10px}
+  .solo-house .round-table .seat-card {border-image-width:4px;border-width:4px}
+}
+.solo-house .split-board .phase-banner {border:1px solid #cfa763;border-radius:16px;background:#071528f0;box-shadow:0 5px 24px #020915b0}
+.solo-house .phase-banner b {font-family:var(--display);font-weight:700}
+.solo-house .obj-stamp {background:none;inset:18% 0 auto}
+.solo-house .obj-stamp b {font:700 clamp(22px,7vmin,44px) var(--display);border-radius:6px;box-shadow:0 0 0 2px var(--pearl),0 0 0 5px #942a23,0 8px 22px #160105bb}
+.solo-house .obj-stamp small {padding-top:8px}
+.solo-house .split-me {
+  padding:0;background:#0c1b30;color:#f5f5fc;border:0;border-top:1px solid #b89b67;
+  height:48dvh;
+}
+.solo-house .split-me:not(.is-log-hidden) {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.solo-house .split-me button,.solo-house .screen-player .me-log button.log-speed-btn,.solo-house .screen-player .me-head button.me-role {
+  border:var(--rim);border-radius:8px;box-shadow:none;background:#1e344e;
+  color:#e8f2ff;text-shadow:none;white-space:normal;touch-action:manipulation;
+}
+.solo-house .split-me button:enabled:active {filter:brightness(1.22)}
+.solo-house .split-me .me-log {border-right:var(--rim);background:#071223}
+.solo-house .me-log>header {background:#10223a;padding:6px;gap:5px;flex-wrap:wrap}
+.solo-house .me-log>header button,.solo-house .screen-player .me-log button.log-speed-btn {
+  min-height:34px;font-size:clamp(12px,1.15vw,16px);padding:3px 6px;white-space:nowrap;
+}
+.solo-house .me-log>header button.case-open {flex:1;font-weight:700}
+.solo-house .me-log>header b {font-size:13px;color:#eed5ab}
+.solo-house .log-feed {gap:7px;padding:8px}
+.solo-house .log-feed li {font-size:clamp(14px,1.22vw,19px);line-height:1.5}
+.solo-house .log-feed .log-talk {background:#12253d;border-radius:8px;padding:6px 8px;color:#f5f9ff;position:relative}
+.solo-house .log-feed .log-talk.is-obj {background:#3d2030}
+.solo-house .log-feed .log-talk b {font-weight:700;color:#ffda91}
+.solo-house .log-feed .log-talk img {width:1.7em;height:1.7em;image-rendering:auto;border-radius:5px;vertical-align:-.42em}
+.solo-house .log-feed .log-sys {background:#0f2636;border-left:2px solid #56999b;color:#bdddde}
+.solo-house .split-me .log-talk button.pin-talk {min-height:28px;width:28px;background:#253f56;color:#ffc978;font-weight:700;vertical-align:middle}
+.solo-house .log-feed .pin-talk:disabled {opacity:1;color:#7be8c8}
+.solo-house .split-me .me-info {gap:8px;padding:8px 7px max(10px,env(safe-area-inset-bottom))}
+.solo-house .me-info .me-head {justify-content:space-between}
+.solo-house .me-info .me-name {padding:0;box-shadow:none;background:none;max-width:50%}
+.solo-house .me-name img {border-radius:6px;image-rendering:auto}
+.solo-house .screen-player .me-head button.me-role {min-height:34px;font-size:clamp(12px,1.15vw,16px);padding:3px 9px}
+.solo-house .step-track {grid-template-columns:repeat(3,minmax(0,1fr))}
+.solo-house .step-track li {background:#1c2f46;color:#b4c6dc;border-radius:5px;font-size:clamp(11px,1vw,16px)}
+.solo-house .step-track li.is-on {color:#ffecb7;background:#6e4a29}
+.solo-house .me-info .guide {font-size:clamp(14px,1.2vw,19px);line-height:1.5;color:#e7f1fd;background:none;padding:2px}
+.solo-house .guide b {display:none}
+.solo-house .split-me button.agree-next {padding:7px 2px}
+.solo-house .split-me .agree-next b {font-size:clamp(14px,1.2vw,20px)}
+.solo-house .split-me .agree-next small {color:#593008;font-size:clamp(12px,1vw,16px)}
+.solo-house .me-info .echo {background:#154347;color:#b6f9ea;box-shadow:none;border-radius:8px}
+.solo-house .me-info .echo.is-empty {background:#162b41;color:#d2deed}
+.solo-house .split-me .target.is-on {border-color:#e5c680;color:#ffe19a}
+.case-tools summary {cursor:pointer;color:#d2e2f5;text-align:center;font-size:clamp(13px,1.2vw,17px);padding:10px 0}
+.solo-house .me-info .tool-grid {grid-template-columns:1fr}
+.solo-house .split-me .say-bar {
+  background:#0c1b30;border-top:var(--rim);padding:7px 8px max(8px,env(safe-area-inset-bottom));gap:5px;
+  max-height:29dvh;overflow:auto;
+}
+.solo-house .say-bar h3 {font-size:clamp(13px,1.1vw,18px);color:#ffdf9d}
+.solo-house .screen-player .say-bar button.say-opt {
+  display:block;min-height:37px;padding:6px 8px;font-size:clamp(14px,1.22vw,18px);
+  line-height:1.4;background:var(--slate);overflow:visible;-webkit-line-clamp:unset;line-clamp:unset;
+}
+.solo-house .say-opt em {background:#31516b;color:#ffeac5;border-radius:5px;padding:2px 6px;font-size:.85em;margin-right:7px}
+.solo-house .say-opt:nth-of-type(2) em {background:#195254;color:#c4fff3}
+.solo-house .say-opt:nth-of-type(3) em {background:#4d3a59;color:#f2dcff}
+.solo-house .screen-player .say-bar button.claim-toggle {padding:3px 8px;font-size:.95em;min-height:30px}
+.solo-house .say-bar .trust {font-size:clamp(12px,1vw,16px)}
+@media (orientation:portrait) {
+  .solo-house .split:has(.say-bar) .split-me {height:55dvh;max-height:55dvh}
+  .solo-house .split:has(.say-bar) .split-board {min-height:0}
+}
+@media (orientation:landscape) and (min-width:520px) {
+  .solo-house .split {grid-template-columns:minmax(0,1fr) clamp(335px,45vw,720px)}
+  .solo-house .split .split-me {height:100%;max-height:none;border-top:0;border-left:1px solid #b89b67;padding-top:env(safe-area-inset-top)}
+  .solo-house .screen-player.has-split .phone-voice {right:auto;left:calc(max(10px,env(safe-area-inset-left)) + 165px)}
+  .solo-house:has(.quick-rematch:not([hidden])) .screen-player.has-split .phone-voice {left:calc(max(10px,env(safe-area-inset-left)) + 288px)}
+  .solo-house .split-me .say-bar {max-height:40dvh}
+}
+@media (orientation:landscape) and (min-width:520px) and (max-width:744px) {
+  .solo-house:has(.quick-rematch:not([hidden])) .split .split-me {padding-top:54px}
+}
+@media(max-width:365px),(orientation:landscape) and (max-height:505px) {
+  .solo-house .split-me .me-info {padding:5px;gap:5px}
+  .solo-house .me-info .me-name,.solo-house .me-info .step-track {display:none}
+  .solo-house .screen-player .me-head button.me-role {width:100%}
+  .solo-house .me-log>header {padding:4px;gap:3px}
+  .solo-house .me-log>header button,.solo-house .screen-player .me-log button.log-speed-btn {padding:3px;min-height:30px}
+  .solo-house .me-info .guide,.solo-house .log-feed li {font-size:13px;line-height:1.42}
+  .solo-house .log-feed {padding:5px;gap:4px}
+  .solo-house .split-me .say-bar {padding:4px;gap:3px}
+  .solo-house .screen-player .say-bar button.say-opt {min-height:32px;font-size:13px;padding:5px}
+}
+.case-status {
+  min-height:max-content;
+  overflow:hidden;border:var(--rim);border-radius:12px;
+  background:#12263c;font-size:clamp(13px,1.12vw,18px);line-height:1.5;
+}
+.case-status div {padding:36px 10px 10px;background:linear-gradient(transparent,#091525ec 72%),url('/art/detective-desk.webp') right center / cover}
+.case-status small {color:#cce5f6;font-size:.89em}
+.case-status div b {display:block;font:700 1.18em var(--display);color:var(--pearl)}
+.case-status p {margin:0;padding:10px;color:#e3edf4}
+.case-status p b {display:block;color:var(--brass);margin-bottom:3px}
+.solo-house .split.is-card:has(.role-face) .split-me {grid-template-columns:minmax(0,1fr)}
+.solo-house .split.is-card:has(.role-face) :is(.me-log,.say-bar) {display:none}
+.solo-house .split.is-card .me-info:has(.role-face) .me-head {position:sticky;top:0;background:#0c1b30;z-index:1;padding-block:4px}
+.solo-house .me-info .role-face {background:var(--slate);border:1px solid #b59355;border-radius:12px;box-shadow:none}
+.solo-house .me-info .role-face .role-name {font-family:var(--display);font-weight:700}
+.solo-house .me-info .role-face .rs-line {border-radius:7px}
+.solo-house .me-info .news {background:#172c42;border-radius:9px;box-shadow:none}
+.solo-house .split-me button.case-open {font-weight:700}
+.solo-house .case-profile .icon-grid button.is-mine {background:#57422e;border-color:#ffda91}
+@media (max-height:410px) and (orientation:landscape) {
+  .solo-house .split-me .say-bar {max-height:45dvh}
+  .solo-house .screen-player .say-bar button.claim-toggle {min-height:26px}
+}
+/* The same goal is in the casebook on phones. Keep the action row in view. */
+.solo-house .me-info {container:info / size}
+@container info (max-height:390px) {
+  .case-status {display:none}
+}
+.solo-house .screen-player .me-log button.log-speed-btn {min-width:35px}
+@container table (max-height:255px) {
+  .solo-house .round-table.is-roomy .seat-card {width:43px;padding:0 0 1px}
+  .solo-house .table-top.has-art {gap:0}
+  .solo-house .table-top b {font-size:14px}
+}
+@container table (max-height:205px) or (max-width:245px) {
+  .solo-house .table-top small {display:none}
+  .solo-house .table-top .todo {font-size:11px;line-height:1.2}
+}
+@media (orientation:landscape) and (max-height:345px) {
+  .case-lobby {padding:47px 0 4px;gap:6px 2vw;width:95%}
+  .case-lobby h1 {font-size:28px}
+  .case-lobby .mission-shortcuts .relic {width:2.3em}
+  .case-lobby .case-levels button {font-size:13px}
+  .case-lobby .case-levels p {margin:3px 0}
+  .case-lobby .case-modes button {padding:4px;gap:3px}
+  .case-lobby button.case-go {padding-block:4px}
+  .case-lobby .mission-shortcuts button {padding:4px 1px;gap:1px}
+  .case-modes small {margin-top:1px}
+  .solo-house .split-me .say-bar {max-height:51dvh}
+}
+
+.solo-house [data-phase=ended] .split-me:not(.is-log-hidden) {grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr)}
+.solo-house .me-info .news {grid-template-columns:minmax(0,1fr)}
+.solo-house .news .reveal-roles {grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+.solo-house .news .reveal-roles li {gap:6px;padding:4px 1px;border-bottom:1px solid #b0cbee21;align-items:center}
+.solo-house .news .reveal-roles :is(span,em),.solo-house .me-info .votes span {
+  font-size:clamp(13px,1.1vw,17px);white-space:normal;overflow-wrap:anywhere;min-width:0;
+}
+.solo-house .news .reveal-roles em {text-align:right}
+.solo-house .me-info .replay {background:#12263c;box-shadow:none;border-radius:10px;overflow-wrap:anywhere}
+.solo-house .me-info .guess-board li {grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
+.solo-house .me-info .guess-rounds {grid-row:2;grid-column:1/-1}
+@media (max-width:355px) {
+  .solo-house.is-participant .quick-rematch:not([hidden]) {padding-inline:7px;font-size:13px}
+  .solo-house [data-phase=ended] .me-log header b {font-size:12px}
+}

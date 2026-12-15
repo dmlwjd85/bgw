@@ -1,8 +1,4 @@
 .case-lobby .mission-shortcuts,.mission-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.case-lobby .mission-shortcuts button {background:linear-gradient(#43302a,#261b21);padding:9px 4px;border-color:#c59556}
-.mission-shortcuts b {color:var(--gold)}
-.mission-shortcuts small {margin-top:3px}
-.case-lobby .job-title {color:var(--gold)}
 .case-desk .mission-tabs button {padding:8px 2px}
 .mission-cover,.job-hint,.job-receipt {padding:14px 16px;display:grid;gap:6px;background:linear-gradient(90deg,#22141de8,#17131bb8),url('/art/day-hall.webp') center 52%/cover;border:1px solid #785338}
 .job-head {grid-template-columns:auto 1fr;gap:15px;align-items:center}

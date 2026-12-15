@@ -1,7 +1,7 @@
 import { seekAnimations } from '../clock';
 import type { LocalHost } from '../sync/local';
 import { makePlan } from '../game/casebook';
-import { mountDesk } from './case-desk';
+import { caseStatus, mountDesk } from './case-desk';
 import { tabIdentity } from '../sync/identity';
 import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
@@ -436,7 +436,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   /** 참가 모드: 방장도 학생 화면으로 같은 자리에 앉는다. 진행 단추는 "방장 메뉴" 안에 있다. */
   function ensureParticipant(code: string) {
     if (playerSlot) return;
-    el.className = 'screen screen-host is-participant';
+    el.className = 'screen screen-host is-participant' + (solo ? ' solo-house' : '');
     el.innerHTML = `<div class="participant-me" data-player-slot></div>
       <button type="button" class="host-fab" data-act="host-sheet">방장 메뉴</button>
       ${rematchButton}
@@ -447,7 +447,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (slot && solo) {
       stopPlayer = mountPlayer(slot, solo.player, code, true, undefined, () => {
         solo.host.startMystery(makePlan('quick'));
-      });
+      }, () => caseStatus(solo.host.getState()));
       return;
     }
     void connectPlayer().then(({ player, returning }) => {
