@@ -118,7 +118,15 @@ export function boot(root: HTMLElement) {
   let draftName = load(NAME_KEY, '');
   let showOptions = false;
   let joinCode = params.get('join') ?? '';
-  if (joinCode) screen = 'join';
+  if (joinCode && navigator.onLine) screen = 'join';
+  // A late room lookup must never replace a local game the player has started.
+  let resumeAllowed = true;
+  function connectionChanged() {
+    if (!navigator.onLine) resumeAllowed = false;
+    if (!table && !room && screen !== 'busy') render();
+  }
+  window.addEventListener('offline', connectionChanged);
+  window.addEventListener('online', connectionChanged);
 
   const paint = (html: string) => {
     const next = document.createElement('div');
@@ -174,12 +182,13 @@ export function boot(root: HTMLElement) {
           <div class="field"><span>컴퓨터 실력</span><div class="segs">${levelSegs()}</div></div>
           <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         </div>
-        <div class="split"><span>친구들과 함께</span></div>
+        ${navigator.onLine ? `<div class="split"><span>친구들과 함께</span></div>
         <div class="two">
           <button class="btn" data-act="host-phones">방 만들기<small>각자 휴대폰으로</small></button>
           <button class="btn" data-act="to-join">방 들어가기<small>방 번호 5자리</small></button>
         </div>
-        <button class="btn" data-act="host-tv">TV로 방 만들기<small>이 화면에는 게임판만 보여요</small></button>
+        <button class="btn" data-act="host-tv">TV로 방 만들기<small>이 화면에는 게임판만 보여요</small></button>` :
+          '<p class="tag">오프라인 · 컴퓨터와 놀 수 있어요. 친구와 하려면 인터넷에 연결해 주세요.</p>'}
         <div class="two">
           <button class="btn ghost" data-act="home-help">규칙 보기</button>
           <button class="btn ghost" data-act="vol">소리 설정<small>${soundOn() ? `음악 ${Math.round(volume('bgm') * 100)} · 말 ${voiceOn() ? Math.round(volume('voice') * 100) : '끔'}` : '꺼짐'}</small></button>
@@ -197,7 +206,7 @@ export function boot(root: HTMLElement) {
       <p class="tag">방 번호 다섯 자리를 넣어 주세요</p>
       <label class="field"><span>방 번호</span><input id="code" inputmode="numeric" maxlength="5" value="${esc(joinCode)}" placeholder="예) 48213" autocomplete="off" /></label>
       ${nameField()}
-      <button class="btn go big" data-act="join">방 들어가기</button>
+      <button class="btn go big" data-act="join" ${navigator.onLine ? '' : 'disabled'}>${navigator.onLine ? '방 들어가기' : '인터넷에 연결해 주세요'}</button>
       <button class="btn ghost" data-act="home">돌아가기</button>
     </div></div>`;
   }
@@ -511,6 +520,11 @@ export function boot(root: HTMLElement) {
   }
 
   async function withNet<T>(text: string, work: () => Promise<T>): Promise<T | null> {
+    if (!navigator.onLine) {
+      toast('친구와 함께하려면 인터넷에 연결해 주세요.');
+      return null;
+    }
+    resumeAllowed = false;
     screen = 'busy';
     busyText = text;
     render();
@@ -545,6 +559,7 @@ export function boot(root: HTMLElement) {
   }
 
   function startSolo(tutorial = false) {
+    resumeAllowed = false;
     const name = myName();
     const bots = tutorial ? 1 : Math.min(3, Math.max(1, Number(load(BOTS_KEY, '2'))));
     const level: BotLevel = tutorial ? 1 : savedLevel();
@@ -684,6 +699,7 @@ export function boot(root: HTMLElement) {
         case 'host-tv':
           return void host('tv');
         case 'to-join':
+          resumeAllowed = false;
           screen = 'join';
           return render();
         case 'join':
@@ -923,7 +939,7 @@ export function boot(root: HTMLElement) {
 
   // 방장 기기 새로고침 → 판 되살리기, 참가자 → 자리로 돌아가기
   async function resume() {
-    if (joinCode) return; // 초대 링크를 열면 예전 방으로 자동 이동하지 않는다.
+    if (!navigator.onLine || joinCode) return; // 초대 링크를 열면 예전 방으로 자동 이동하지 않는다.
     const hostCode = savedHostCode();
     let guestCode = '';
     try {
@@ -934,13 +950,22 @@ export function boot(root: HTMLElement) {
     if (!hostCode && !guestCode) return;
     try {
       const net = await getNet();
+      if (!resumeAllowed || !navigator.onLine) return;
       if (hostCode) {
         const r = await HostRoom.resume(net, hostCode);
+        if (!resumeAllowed || !navigator.onLine) {
+          r?.detach();
+          return;
+        }
         if (r) return attach(r);
         saveHost(null);
       }
       if (guestCode) {
         const r = await GuestRoom.join(net, guestCode, load(NAME_KEY, '손님')).catch(() => null);
+        if (!resumeAllowed || !navigator.onLine) {
+          r?.detach();
+          return;
+        }
         if (r) return attach(r);
         try {
           localStorage.removeItem(guestKey);

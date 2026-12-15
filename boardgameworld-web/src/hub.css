@@ -337,3 +337,26 @@
   .row-go {padding:0 6px;min-width:52px}
   .hub-update-ver, .hub-install-sub {font-size:10px}
 }
+
+.offline-pack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .4rem .85rem;
+  text-align: center;
+  font-size: .9rem;
+  line-height: 1.35;
+  color: #e2cfb4;
+}
+.offline-pack button {
+  font: inherit;
+  min-height: 44px;
+  background: #32261b;
+  color: #ffd083;
+  border: 2px solid #ad8b53;
+  padding: .5rem .9rem;
+  cursor: pointer;
+}
+.offline-pack button:disabled { opacity: .7; cursor: default; }
+.offline-pack button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

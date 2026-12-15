@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { games, comingSoon, hubRows } from './games.js';
 import './hub.css';
 import UpdateButton from './UpdateButton.jsx';
 import InstallButton from './InstallButton.jsx';
 import ResumeBanner from './ResumeBanner.jsx';
+import OfflinePack from './OfflinePack.jsx';
 
 function Thumb({ row }) {
   if (row.images?.length) {
@@ -46,6 +47,16 @@ function Row({ row }) {
 
 export default function Hub() {
   const [mode, setMode] = useState('all');
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const refresh = () => setOnline(navigator.onLine);
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('offline', refresh);
+    };
+  }, []);
   return (
     <main className="hub">
       <header className="hub-head">
@@ -53,7 +64,8 @@ export default function Hub() {
         <UpdateButton />
         <h1>보드게임 월드</h1>
       </header>
-      <ResumeBanner />
+      <OfflinePack online={online} />
+      {online && <ResumeBanner />}
       <nav className="hub-filters" aria-label="몇 명이 놀까요?">
         {Object.entries({ all: '모두', solo: '혼자', pair: '둘이', group: '3명 이상' }).map(
           ([key, label]) => (

@@ -93,6 +93,16 @@ function preload(stage) {
   return Promise.all([scene.image, ...scene.layers].map(warm));
 }
 function App() {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const refresh = () => setOnline(navigator.onLine);
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('offline', refresh);
+    };
+  }, []);
   const [joining, setJoining] = useState(false);
   const [stage, setStage] = useState(fromHash),
     [mode, setMode] = useState('solo');
@@ -284,6 +294,7 @@ function App() {
     }
   }
   async function connect(join) {
+    if (!navigator.onLine) return setError('온라인 방은 인터넷에 연결한 뒤 사용할 수 있어요.');
     if (join && !/^\d{6}$/.test(code)) return setError('방 번호 여섯 자리를 입력하세요.');
     const id = ++request.current;
     setBusy('방에 연결하는 중');
@@ -560,14 +571,15 @@ function App() {
             <strong>무엇을 찾을까요?</strong>
             <button
               className="join-toggle"
+              disabled={!online}
               aria-expanded={joining}
               aria-controls="join-room"
               onClick={() => setJoining(!joining)}
             >
-              {joining ? '입력 닫기' : '방 들어가기'}
+              {!online ? '오프라인 · 한 화면 놀이' : joining ? '입력 닫기' : '방 들어가기'}
             </button>
           </div>
-          {joining && (
+          {online && joining && (
             <form
               id="join-room"
               onSubmit={(e) => {
@@ -661,7 +673,7 @@ function App() {
                     ? '한 화면에서 같이 시작'
                     : '한 화면에서 마주 보고 시작'}
               </button>
-              {mode !== 'solo' && (
+              {online && mode !== 'solo' && (
                 <button className="host-room" onClick={() => connect(false)}>
                   방 만들기 · 각자 휴대폰으로 {mode === 'duel' ? '2' : '2~4'}명
                 </button>

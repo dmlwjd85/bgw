@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Generate a fixed asset list from the final build, including hashed lazy chunks.
-// The Android build already ships these files and doesn't register a worker.
+// Each Vite build runs before the site is assembled. Only the six catalog games
+// belong here. The invitation-only build and native bundles need no web cache.
 export function offlineBuild(game) {
   return {
     name: 'bgw-offline-' + game,
@@ -14,26 +14,39 @@ export function offlineBuild(game) {
       handler() {
         if (process.env.VITE_BGW_APP === '1') return;
         const root = 'dist';
-        const files = [];
+        const paths = [];
         function walk(prefix) {
           for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
             const name = prefix + entry.name;
             if (entry.isDirectory()) {
-              if (game === 'hub' && !['assets', 'hub'].includes(name)) continue;
+              if (!prefix && game === 'hub' && !['assets', 'hub', 'hockey', 'aquarium', 'lens'].includes(name)) continue;
+              if (game === 'gems' && name === 'invite-assets') continue;
               walk(name + '/');
             } else if (entry.isFile() && name !== 'sw.js' && !name.endsWith('.map')) {
-              if (game === 'hub' && name.startsWith('assets/') && !/\.(js|css|woff2?)$/.test(name)) continue;
-              files.push(name);
+              if (game === 'gems' && name === 'index.html') continue;
+              paths.push(name);
             }
           }
         }
         walk('');
-        files.sort();
         const digest = createHash('sha256');
-        for (const name of files) digest.update(name).update(readFileSync(join(root, name)));
+        const files = [];
+        const media = [];
+        for (const path of paths.sort()) {
+          const data = readFileSync(join(root, path));
+          const hash = createHash('sha256').update(data).digest('hex').slice(0, 24);
+          digest.update(path).update(hash);
+          // Keep the initial hub light. Save the picture library and soundtracks
+          // on request. The other two builds also have hundreds of font subsets.
+          const deferred = game === 'hub'
+            ? (path.startsWith('lens/') && !path.endsWith('.html')) || path.endsWith('.mp3')
+            : game !== 'mafia' && !/\.(html|css|js|webmanifest|svg)$/.test(path);
+          if (deferred) media.push([path, data.length, hash]);
+          else files.push(path);
+        }
         const revision = digest.digest('hex').slice(0, 20);
         const source = readFileSync(new URL('./offline-worker.js', import.meta.url), 'utf8');
-        const config = JSON.stringify({ game, revision, files });
+        const config = JSON.stringify({ game, revision, files, media });
         writeFileSync(join(root, 'sw.js'), 'const manifest = ' + config + ';\n' + source);
       },
     },

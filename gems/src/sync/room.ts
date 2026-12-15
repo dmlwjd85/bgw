@@ -352,11 +352,18 @@ export class HostRoom implements Room {
     void this.publish();
   }
 
-  leave() {
-    if (this.closed) return;
+  /** Cancel a stale resume locally. Keep the remote room and its saved seat. */
+  detach() {
     this.closed = true;
     this.ref?.stop();
-    this.stops.forEach((s) => s());
+    this.stops.splice(0).forEach(stop => stop());
+    this.watchers.clear();
+    this.stateListeners.clear();
+  }
+
+  leave() {
+    if (this.closed) return;
+    this.detach();
     saveHost(null);
     const base = roomPath(this.code);
     void (async () => {
@@ -370,8 +377,6 @@ export class HostRoom implements Room {
         void this.net.remove(`${base}/hostUid`).catch(() => {});
       }, 5000);
     })();
-    this.watchers.clear();
-    this.stateListeners.clear();
   }
 
   private onGame(state: GameState) {
@@ -551,8 +556,14 @@ export class GuestRoom implements Room {
     void this.net.set(`${roomPath(this.code)}/joinRequests/${this.net.uid}`, { name: cleanName(name), at: Date.now() });
   }
 
+  detach() {
+    this.stops.splice(0).forEach(stop => stop());
+    this.watchers.clear();
+    this.stateListeners.clear();
+  }
+
   leave() {
-    this.stops.forEach((s) => s());
+    this.detach();
     // 대기실이나 판이 끝난 뒤 나가면 자리를 비운다 (다음 판에 빠진다)
     if (this.status() === 'lobby' || this.view?.phase === 'over') void this.net.remove(`${roomPath(this.code)}/joinRequests/${this.net.uid}`).catch(() => {});
     try {
@@ -560,8 +571,6 @@ export class GuestRoom implements Room {
     } catch {
       /* 무시 */
     }
-    this.watchers.clear();
-    this.stateListeners.clear();
   }
 
   private onPublic(raw: unknown) {

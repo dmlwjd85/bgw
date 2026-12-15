@@ -18,7 +18,9 @@ window.addEventListener('vite:preloadError', (event) => {
 // connection drops. Native builds carry these assets inside the application.
 if (import.meta.env.PROD && import.meta.env.VITE_BGW_APP !== '1' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    const base = import.meta.env.BASE_URL + 'mafia/';
+    const root = import.meta.env.BASE_URL;
+    void navigator.serviceWorker.register(root + 'sw.js', { scope: root }).catch(() => {});
+    const base = root + 'mafia/';
     void navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch(() => {});
   });
 }
