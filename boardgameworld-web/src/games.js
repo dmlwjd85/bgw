@@ -43,7 +43,7 @@ export const games = [
   {
     id: 'aquarium',
     name: '물빛정원',
-    blurb: '물고기를 키우고 밥을 줘요',
+    blurb: '매일 돌보며 새 친구를 만나요',
     play: ['solo'],
     href: './aquarium/',
     theme: 'aquarium',

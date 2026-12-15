@@ -17,6 +17,7 @@ export const kinds = [
   {
     name: '네온테트라',
     extra: true,
+    sheet: 1,
     left: 68,
     span: 894,
     y: 223,
@@ -30,6 +31,7 @@ export const kinds = [
   {
     name: '구피',
     extra: true,
+    sheet: 1,
     left: 74,
     span: 880,
     y: 635,
@@ -43,6 +45,7 @@ export const kinds = [
   {
     name: '아기 거북',
     extra: true,
+    sheet: 1,
     turtle: true,
     left: 63,
     span: 855,
@@ -54,6 +57,23 @@ export const kinds = [
     size: 0.122,
     start: [0.8, 0.76, -1.91],
   },
+  // Each atlas is 1024 x 1536. Each row has its own centre line, fin span and tail hinge.
+  { name: '흰동가리', sheet: 2, left: 68, span: 894, top: 26, bottom: 370, y: 200, height: 0.39,
+    tail: 0.76, size: 0.163, pace: 1.45, start: [0.19, 0.28, 0.8] },
+  { name: '단정금붕어', sheet: 2, left: 68, span: 900, top: 380, bottom: 765, y: 570, height: 0.44,
+    tail: 0.53, size: 0.216, pace: 0.88, start: [0.44, 0.83, -1.24] },
+  { name: '골든몰리', sheet: 2, left: 70, span: 911, top: 774, bottom: 1067, y: 929, height: 0.35,
+    tail: 0.63, size: 0.133, pace: 1.75, start: [0.78, 0.18, 2.56] },
+  { name: '하프문 베타', sheet: 2, left: 65, span: 916, top: 1070, bottom: 1525, y: 1297, height: 0.51,
+    tail: 0.56, size: 0.20, pace: 1.04, start: [0.59, 0.45, -0.56] },
+  { name: '레드 아로와나', sheet: 3, left: 14, span: 980, top: 64, bottom: 375, y: 220, height: 0.33,
+    tail: 0.83, size: 0.31, pace: 0.86, start: [0.51, 0.24, 0.08] },
+  { name: '제브라 플레코', sheet: 3, left: 83, span: 877, top: 383, bottom: 854, y: 620, height: 0.55,
+    tail: 0.72, size: 0.17, pace: 0.78, start: [0.16, 0.71, -0.4] },
+  { name: '플래티넘 가아', sheet: 3, left: 9, span: 1007, top: 880, bottom: 1155, y: 1020, height: 0.29,
+    tail: 0.81, size: 0.32, pace: 0.86, start: [0.79, 0.62, -1.43] },
+  { name: '갤럭시 다니오', sheet: 3, left: 68, span: 918, top: 1195, bottom: 1502, y: 1354, height: 0.34,
+    tail: 0.79, size: 0.11, pace: 1.98, start: [0.54, 0.76, -2.04] },
 ];
 export const capacity = 18;
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
@@ -74,6 +94,7 @@ export class Pond {
     };
     this.fish.forEach(scale);
     this.food.forEach(scale);
+    if (this.beacon) scale(this.beacon);
     this.w = w;
     this.h = h;
     this.unit = Math.min(Math.sqrt(w * h) * 1.31, Math.min(w, h) * 1.76);
@@ -134,6 +155,14 @@ export class Pond {
       f.speed = Math.max(f.speed, 0.39 + impact * 0.5);
     }
   }
+  // A gentle invitation. Unlike a tap it won't startle nearby fish.
+  call(x, y) {
+    const margin = Math.min(this.w, this.h) * 0.12;
+    const target = { x: clamp(x, margin, this.w - margin), y: clamp(y, margin, this.h - margin) };
+    this.invite(target);
+    this.beacon = target;
+    this.disturb(target.x, target.y, 0.5);
+  }
   feed(x, y) {
     this.disturb(x, y, 0.47);
     // A few nearby mouths per feeding spot. Reassign if their owners are removed.
@@ -187,7 +216,12 @@ export class Pond {
     f.bite = Math.max(0, f.bite - dt);
     let food = -1,
       dist = Infinity;
-    if (!f.fear)
+    const target = this.beacon;
+    const calling = target && target.guests.includes(f);
+    if (calling) {
+      dist = Math.hypot(target.x - mx, target.y - my);
+      f.fear = 0;
+    } else if (!f.fear)
       for (let i = 0; i < this.food.length; i++) {
         const p = this.food[i];
         if (!p.group.guests.includes(f)) continue;
@@ -201,18 +235,19 @@ export class Pond {
     let speed = 0.132 + 0.06 * Math.sin(0.89 * t + f.seed),
       agility = 1.05;
     let depth = 0.32 + 0.2 * Math.cos(t * 0.75 + f.seed);
-    if (kind.extra) speed *= kind.turtle ? 1.15 : 2.15;
+    speed *= kind.pace ?? (kind.turtle ? 1.15 : kind.extra ? 2.15 : 1);
     if (f.fear > 0) {
       goal = f.away;
       speed = 0.24 + 0.98 * f.fear;
       agility = 7.9;
       depth = 0.75;
-    } else if (food >= 0) {
-      const p = this.food[food];
+    } else if (calling || food >= 0) {
+      const p = calling ? target : this.food[food];
       goal = Math.atan2(p.y - f.y, p.x - f.x);
       const d = Math.hypot(p.x - f.x, p.y - f.y);
 
       speed = f.bite > 0 ? 0.05 : clamp((dist / L) * 1.2, 0.115, 0.84);
+      if (calling) speed = Math.min(speed, 0.14 + this.unit * 0.17 / L);
       // 너무 가까운 먹이는 입을 맞출 공간을 만든 뒤 접근한다.
       if (d < nose * 0.91) {
         speed = -0.145;
@@ -220,10 +255,15 @@ export class Pond {
       } else if (Math.abs(wrap(goal - f.a)) > 0.8) speed = 0.035;
       depth = 0.035;
       agility = 3.8;
-      if (dist < Math.max(9, L * 0.074) && !f.bite) {
+      if (calling && dist < Math.max(18, L * 0.11)) {
+        this.beacon = null;
+        this.disturb(mx, my, 0.45);
+        this.onMeet?.(f);
+      } else if (!calling && dist < Math.max(9, L * 0.074) && !f.bite) {
         this.food.splice(food, 1);
         this.disturb(mx, my, 0.25);
         f.bite = 0.38;
+        this.onEat?.(f);
       }
     }
     let ax = 0,
@@ -252,9 +292,9 @@ export class Pond {
       sy = f.y < this.h / 2 ? 1 : -1;
     const nearX = xGap < 0.48,
       nearY = yGap < 0.48;
-    if (food >= 0 || (xGap > 0.59 && yGap > 0.59)) f.escape = null;
+    if (calling || food >= 0 || (xGap > 0.59 && yGap > 0.59)) f.escape = null;
     if (
-      food < 0 &&
+      !calling && food < 0 &&
       !f.escape &&
       ((nearX && nearY) ||
         (nearX && (ca * sx < -0.08 || xGap < 0.28)) ||
@@ -273,7 +313,7 @@ export class Pond {
       const alignment = Math.cos(goal - f.a);
       speed = alignment < 0 ? 0.055 : 0.16 + 0.29 * alignment;
       if (t >= f.escape.until) f.escape = null;
-    } else if (food < 0) {
+    } else if (!calling && food < 0) {
       const avoid = f.fear ? 0.32 : 1.35;
       const shoal = f.fear ? 0 : 1;
       goal = Math.atan2(
@@ -284,7 +324,7 @@ export class Pond {
     if (kind.turtle) {
       agility = Math.min(agility, 2.1);
       speed = Math.min(speed, 0.68) * (1 + 0.15 * Math.sin(2 * f.phase));
-    } else if (kind.extra && (food >= 0 || f.fear)) speed *= 1.6;
+    } else if (kind.extra && (calling || food >= 0 || f.fear)) speed *= 1.6;
     let delta = wrap(goal - f.a);
     if (Math.abs(delta) > 2.84 && Math.abs(f.turn) > 0.18) delta = Math.sign(f.turn) * Math.abs(delta);
     const steer = clamp(delta * 3, -agility, agility);

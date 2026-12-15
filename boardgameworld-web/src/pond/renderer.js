@@ -101,7 +101,7 @@ void main(){
  }else c=vec4(.92,1.,.89,opacity*max(0.,1.-r));
 }`;
 
-export function renderer(gl, bed, atlas, mini) {
+export function renderer(gl, bed, sheets) {
   const { canvas } = gl;
   function program(vs, fs) {
     const id = gl.createProgram();
@@ -145,8 +145,7 @@ export function renderer(gl, bed, atlas, mini) {
     return id;
   }
   const floor = texture(bed),
-    scales = texture(atlas),
-    small = texture(mini),
+    textures = sheets.map(texture),
     scene = texture(),
     gradient = texture();
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -202,8 +201,8 @@ export function renderer(gl, bed, atlas, mini) {
     gl.uniform1f(fish.time, time);
     for (const f of pond.fish) {
       const k = kinds[f.type];
-      gl.bindTexture(T, k.extra ? small : scales);
-      gl.uniform1f(fish.extra, k.extra ? 1 : 0);
+      gl.bindTexture(T, textures[k.sheet ?? 0]);
+      gl.uniform1f(fish.extra, k.sheet ?? 0);
       skin(f);
       gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STREAM_DRAW);
       gl.uniform1f(fish.depth, f.depth);

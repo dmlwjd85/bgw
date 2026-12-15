@@ -1,6 +1,7 @@
 import test from 'node:test';
 import { readFileSync, statSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { care, friends, growth, legacyTank, newDay, restoreGarden } from './garden.js';
 import { Pond, capacity, kinds } from './simulation.js';
 import { Surface } from './water.js';
 import { joints, pose, skin, vertices } from './body.js';
@@ -140,5 +141,80 @@ test('물빛정원 배경음악 3곡이 웹에 올릴 만한 크기의 mp3로 �
     assert.ok(size > 500000 && size < 3 * 1024 * 1024, 'bgm-' + n + ' 크기 ' + size);
     const head = readFileSync(url).subarray(0, 4);
     assert.ok(head[0] === 0xff && (head[1] & 0xe0) === 0xe0, 'bgm-' + n + ' mp3 머리 확인');
+  }
+});
+
+test('작은 어항에서 시작해 함께한 날만 세고, 쉬거나 날짜를 되돌려도 다시 받지 않는다', () => {
+  const day = 20261201;
+  const g = restoreGarden(null, day);
+  assert.deepEqual(g.fish, [0, 7, 7]);
+  assert.equal(g.days, 0);
+  assert.equal(care(g, 'feed', day).arrival, 9);
+  assert.equal(care(g, 'feed', day), null);
+  assert.equal(care(g, 'unknown', day), null);
+  const saved = restoreGarden(JSON.parse(JSON.stringify(g)), day);
+  assert.deepEqual(saved, g);
+  assert.equal(newDay(saved, day - 1), false);
+  assert.equal(care(saved, 'feed', day - 1), null);
+  assert.equal(newDay(saved, day + 10), true);
+  assert.deepEqual(saved.done, []);
+  assert.equal(saved.points, 1);
+  assert.deepEqual(saved.fish, [0, 7, 7, 9]);
+  care(saved, 'feed', day + 10);
+  assert.equal(saved.days, 2);
+  assert.equal(saved.points, 2);
+});
+
+test('14일 동안 17종이 모두 찾아오고, 꽉 찬 어항에서도 새 친구가 사라지지 않는다', () => {
+  const g = restoreGarden(null, 20261201);
+  assert.deepEqual([...friends].sort((a,b) => a-b), kinds.map((_,i) => i));
+  for (let day = 20261201; day <= 20261214; day++) {
+    for (const task of ['feed', 'bubbles', 'call']) {
+      care(g, task, day);
+      const current = growth(g.points);
+      assert.equal(g.fish.length, current.limit);
+      assert.deepEqual(new Set(g.fish), new Set(current.unlocked));
+      assert.equal(care(g, task, day), null);
+    }
+  }
+  assert.equal(g.days, 14);
+  assert.equal(g.points, 42);
+  assert.equal(g.fish.length, capacity);
+  assert.equal(growth(g.points).next, undefined);
+  assert.equal(new Set(g.fish).size, kinds.length);
+  assert.deepEqual(restoreGarden(g, 20261214), g);
+  care(g, 'call', 20261215);
+  assert.equal(g.fish.length, capacity);
+});
+
+test('이전 어항과 성장 기록은 독립적이고 잘못된 저장은 안전하게 복구한다', () => {
+  const original = [2, 1, 1, 8];
+  const copy = legacyTank(original);
+  copy.pop();
+  assert.deepEqual(original, [2, 1, 1, 8]);
+  assert.deepEqual(legacyTank([]), []);
+  assert.equal(legacyTank([null, -2]), null);
+  assert.deepEqual(restoreGarden({ points: -1, fish: [15, 99] }).fish, [0, 7, 7]);
+  assert.deepEqual(restoreGarden({ points: 1, fish: [9] }).fish, [9]);
+});
+
+test('먹이를 실제로 먹을 때와 부른 위치에 도착할 때만 돌봄 이벤트가 발생한다', () => {
+  for (const [i, k] of kinds.entries()) {
+    const pond = new Pond(390, 844);
+    const f = pond.add(i, true);
+    let meets = 0, bites = 0;
+    pond.onMeet = fish => { assert.equal(fish, f); meets++; };
+    pond.onEat = () => bites++;
+    pond.call(12, 803);
+    pond.resize(844, 390);
+    assert.equal(meets, 0);
+    assert.equal(pond.food.length, 0);
+    for (let j = 0; j < 1200; j++) pond.step(1 / 60);
+    assert.equal(meets, 1, k.name);
+    assert.equal(bites, 0);
+    pond.feed(422, 195);
+    assert.equal(bites, 0);
+    for (let j = 0; j < 1200 && !bites; j++) pond.step(1 / 60);
+    assert.ok(bites > 0, k.name);
   }
 });

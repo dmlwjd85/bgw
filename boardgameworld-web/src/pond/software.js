@@ -12,9 +12,11 @@ function pixels(im, w, h, rotate) {
   ctx.drawImage(im, 0, 0, rotate ? h : w, rotate ? w : h);
   return ctx.getImageData(0, 0, w, h);
 }
-function raster(target, w, h, textures, f, ratio) {
-  const mip = f.length * ratio > 520 ? 0 : f.length * ratio > 226 ? 1 : f.length * ratio > 118 ? 2 : 3;
-  const tex = textures[mip];
+function mipLevel(length) {
+  return length > 520 ? 0 : length > 226 ? 1 : length > 118 ? 2 : 3;
+}
+function raster(target, w, h, tex, f, ratio) {
+  const mip = mipLevel(f.length * ratio);
   const k = kinds[f.type],
     fade = Math.min(1, f.age * 4);
   const step = f.length * ratio < 470 ? 2 : 1;
@@ -108,11 +110,15 @@ function raster(target, w, h, textures, f, ratio) {
   }
 }
 
-export function software(canvas, bed, atlas, mini) {
+export function software(canvas, bed, sheets) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  const [tex, small] = [atlas, mini].map((im) =>
-    [0, 1, 2, 3].map((i) => pixels(im, 1024 >> i, 1536 >> i, false).data)
-  );
+  const textures = sheets.map(() => []);
+  // Only materialise a mip level when a visible fish actually needs it.
+  function texture(f, ratio) {
+    const index = kinds[f.type].sheet ?? 0;
+    const i = mipLevel(f.length * ratio);
+    return textures[index][i] ??= pixels(sheets[index], 1024 >> i, 1536 >> i, false).data;
+  }
   let w, h, base, frame, raw, tmp;
   return (pond, field, theme) => {
     if (canvas.width !== w || canvas.height !== h) {
@@ -129,7 +135,7 @@ export function software(canvas, bed, atlas, mini) {
     }
     const ratio = w / pond.w;
     frame.data.set(base.data);
-    for (const f of pond.fish) raster(frame.data, w, h, kinds[f.type].extra ? small : tex, f, ratio);
+    for (const f of pond.fish) raster(frame.data, w, h, texture(f, ratio), f, ratio);
     if (field.life > 0) {
       tmp.set(raw);
       const cw = w / field.cols,
