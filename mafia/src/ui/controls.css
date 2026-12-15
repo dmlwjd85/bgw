@@ -1,0 +1,66 @@
+/* Action labels use the pixel face. The words a player will say stay in the reading face. */
+:is(.solo-house,.case-desk) button:not(:where(.seat-card)) :is(b,em),
+.solo-house .screen-player .split-me button,
+.case-desk button.case-gold,.solo-house .role-modal button.primary {
+  font-weight:400;
+}
+:is(.case-lobby,.case-desk,.host-sheet) button small,
+.log-feed,.say-opt>span,.bot-chat,.round-table .talk-bubble {
+  font-family:var(--reading-face);
+  -webkit-font-smoothing:antialiased;
+  font-synthesis:none;
+  letter-spacing:normal;
+  text-shadow:none;
+}
+.log-feed,.bot-chat {font-weight:500}
+.log-feed li {flex:none;font-size:clamp(14px,1.25vw,20px);line-height:1.5}
+.split .log-feed .log-talk.is-fluster {font-style:normal}
+.split .log-feed .obj-tag {font-family:var(--pixel-face)}
+.screen-player .say-bar button.say-opt>span {font-size:max(14px,1em);font-weight:550}
+.screen-player .say-bar button.say-opt:disabled {opacity:.72}
+.screen-player .say-bar button.say-opt em {font-size:max(12px,.86em)}
+.case-desk :is(.case-question,.case-answer p,article,.ledger-grid p,.junior>b) {
+  font-weight:520;line-height:1.55;
+}
+
+/* Stepped edges and a raised lip on controls. Illustrated cards and map targets
+   have their own frames. Clipping those would also cut off the speech bubbles. */
+:is(.solo-house .screen-player .split-me,.solo-house .host-sheet,.case-lobby,.case-desk)
+  button:not(:where(.icon-choice,.clue-grid button,.clue-peek,.me-name,.case-options button)),
+.solo-house .screen-player :is(button.phone-voice,.role-modal button.primary,.claim-sheet button,.defense-buttons button),
+.solo-house.is-participant :is(button.host-fab,button.quick-rematch),body:has(.solo-house)>button.mafia-home {
+  clip-path:polygon(0 5px,2px 5px,2px 2px,5px 2px,5px 0,
+    calc(100% - 5px) 0,calc(100% - 5px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 5px,100% 5px,
+    100% calc(100% - 5px),calc(100% - 2px) calc(100% - 5px),calc(100% - 2px) calc(100% - 2px),
+    calc(100% - 5px) calc(100% - 2px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 2px),
+    2px calc(100% - 2px),2px calc(100% - 5px),0 calc(100% - 5px));
+  border-radius:0;
+  border-color:var(--key-line,#516d87);
+  box-shadow:inset 0 2px var(--key-shine,#92c6ff38),inset 2px 0 #cef0ff12,
+    inset 0 -3px var(--key-shade,#050e2099),inset -2px 0 #050a1844;
+  touch-action:manipulation;transition:filter 90ms;
+  font-family:var(--pixel-face);
+  &:enabled:active {
+    transform:translateY(2px);filter:brightness(.95);
+    box-shadow:inset 0 3px var(--key-shade,#050e2099),inset 0 -1px var(--key-shine,#92c6ff38);
+  }
+  &:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
+}
+:is(.solo-house,.case-desk) button:is(.case-go,.case-gold,.case-open,.agree-next,.night-confirm),
+.solo-house .role-modal button.primary {
+  --key-line:#ffdc94;--key-shine:#fff0be;--key-shade:#aa5b23;
+}
+:is(.case-lobby,.case-desk,.solo-house .host-sheet,.solo-house .split-me)
+  button:is(.chosen,[aria-pressed=true],.is-on) {
+  --key-line:#f5bf6d;--key-shine:#fbb65e69;--key-shade:#351d17b0;
+}
+.case-lobby button.case-go,.case-desk button.case-gold,.solo-house .role-modal button.primary {
+  background:linear-gradient(#ffdc93,#ffd081 51%,#fac16d 51%,#efad52);
+}
+.case-lobby .case-modes button[data-file=chapters] {--key-line:#a77168;--key-shine:#ffbda733}
+.case-lobby .case-modes button[data-file=daily] {--key-line:#408081;--key-shine:#8ce5d533}
+.case-lobby button b {font-family:var(--pixel-face)}
+.case-lobby .case-levels button b {font-size:1.08em}
+.case-lobby .case-options button {font-family:var(--pixel-face)}
+.solo-house .split .say-bar button.say-opt {--key-line:#405972;--key-shine:#9bc5f01c}
+.solo-house .split-me .log-talk button.pin-talk {--key-line:#53728b;--key-shade:#0c192b}

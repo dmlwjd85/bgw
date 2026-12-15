@@ -1,3 +1,15 @@
+/* Both typefaces ship with the offline game. */
+@font-face {
+  font-family: "NeoDunggeunmo";
+  src: url("/fonts/neodgm.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pretendard Variable";
+  src: url("/fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --ink: #fff6ea;
@@ -6,7 +18,9 @@
   --candle-hot: #ffd0a8;
   --edge: #f0d2b4;
   --panel: #140e12;
-  font-family: "NeoDunggeunmo", "DungGeunMo", "Apple SD Gothic Neo", sans-serif;
+  --pixel-face: "NeoDunggeunmo", "DungGeunMo", sans-serif;
+  --reading-face: "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  font-family: var(--pixel-face);
   -webkit-font-smoothing: none;
   font-smooth: never;
 }
@@ -21,6 +35,7 @@ html, body {
   max-width: 100%;
 }
 button, input { font: inherit; color: inherit; }
+button {font-family:var(--pixel-face)}
 body, button, input, p, h1, h2, h3, li, span, label, small, em, b {
   word-break: keep-all;
   line-break: strict;
@@ -952,7 +967,7 @@ img { max-width: 100%; }
   animation: chat-in 0.25s steps(3, end);
 }
 .bot-chat img { width: 1.6em; height: 1.6em; }
-.bot-chat b { color: var(--candle-hot); font-weight: 400; white-space: nowrap; }
+.bot-chat b { color: var(--candle-hot); font-weight: 720; white-space: nowrap; }
 .bot-chat span { color: #f2e6d4; }
 @keyframes chat-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 폰: 내 화면 안의 대화 목록 */
@@ -1259,7 +1274,7 @@ img { max-width: 100%; }
 .log-feed .log-me { color: #fff; padding: 0.2rem 0.35rem; background: rgba(20, 40, 70, 0.7); border-left: 3px solid #8fd0ff; }
 .log-feed .log-talk { color: #efe4d4; }
 .log-feed .log-talk img { width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin-right: 0.2em; }
-.log-feed .log-talk b { font-weight: 400; color: var(--candle-hot); }
+.log-feed .log-talk b { font-weight: 720; color: var(--candle-hot); }
 .me-log.is-hidden { display: grid; grid-template-rows: none; place-items: stretch; }
 .log-toggle { position: relative; min-height: 0; height: 100%; width: 100%; padding: 0.3rem 0.1rem; font-size: 0.72rem; line-height: 1.3; writing-mode: horizontal-tb; background: rgba(20, 12, 14, 0.95); }
 .log-toggle i { position: absolute; top: 0.3rem; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 0.66rem; padding: 0 0.3em; background: #d2453a; color: #fff; }
@@ -2431,7 +2446,7 @@ body:has(.cutscene) > .mafia-home,.screen-host:has(.cutscene) :is(.host-fab,.qui
   padding:6px 9px;background:var(--paper);color:#20191a;
   border:1px solid var(--edge);border-radius:3px;
   box-shadow:0 0 0 2px #1b1420,0 4px 0 #120f19aa;
-  font:600 clamp(13px,3.45cqmin,19px)/1.35 system-ui,'Apple SD Gothic Neo',sans-serif;
+  font:610 clamp(14px,3.65cqmin,20px)/1.4 var(--reading-face);
   word-break:normal;overflow-wrap:anywhere;white-space:normal;
   animation:portrait-say .14s steps(4,end);
 }
@@ -2454,7 +2469,7 @@ body:has(.cutscene) > .mafia-home,.screen-host:has(.cutscene) :is(.host-fab,.qui
   position:absolute;top:calc(50% + var(--speech-clock));left:50%;transform:translateX(-50%);white-space:nowrap;
 }
 @container table (max-width:330px) or (max-height:240px) {
-  .round-table .talk-bubble.discussion {font-size:12px;padding:4px 6px;line-height:1.26}
+  .round-table .talk-bubble.discussion {font-size:13px;padding:4px 6px;line-height:1.32}
 }
 @keyframes portrait-say {from {opacity:.4;translate:0 3px} to {opacity:1;translate:0 0}}
 @media (prefers-reduced-motion:reduce) {

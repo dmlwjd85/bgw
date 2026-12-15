@@ -13,7 +13,7 @@
   --slate:linear-gradient(135deg,#203750f5,#0e1d34fa);
   --raised:inset 0 1px #fff1,0 3px 12px #03081257;
   --honey:linear-gradient(114deg,#ffe5a7,#f7c471 60%,#dc9748);
-  font-family:system-ui,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  font-family:var(--reading-face);
   -webkit-font-smoothing:antialiased;
   font-smooth:auto;
 }
@@ -31,7 +31,7 @@
 }
 body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice,
 .solo-house.is-participant .host-fab,.solo-house.is-participant .quick-rematch:not([hidden]) {
-  font:600 14px system-ui,sans-serif;letter-spacing:0;background:#071529d9;
+  font:400 14px var(--pixel-face);letter-spacing:0;background:#071529d9;
   color:#ffe1a9;border:1px solid #d9bd8d6b;border-radius:22px;
   box-shadow:0 2px 12px #02060c4d;min-height:40px;padding:6px 12px;
   top:max(10px,env(safe-area-inset-top));bottom:auto;
@@ -43,7 +43,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .solo-house.is-participant .host-fab {left:calc(max(10px,env(safe-area-inset-left)) + 72px);right:auto}
 .solo-house.is-participant .quick-rematch:not([hidden]) {left:calc(max(10px,env(safe-area-inset-left)) + 161px)}
 .solo-house.is-sheet-open .host-sheet {padding-top:calc(max(10px,env(safe-area-inset-top)) + 56px);background:#071123fa}
-.solo-house.is-sheet-open .host-sheet button:not([aria-pressed=true]) {border-radius:8px;box-shadow:0 0 0 1px #7893ad;background:#1b3046}
+.solo-house.is-sheet-open .host-sheet button:not([aria-pressed=true]) {background:#1b3046}
 .solo-house.is-sheet-open .phone-voice {visibility:hidden}
 .case-lobby, .case-desk {
   --paper:var(--pearl);--gold:#ffda91;--faint:#bdcfe1;
@@ -104,7 +104,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   box-shadow:inset 0 0 0 3px #ae682754,0 3px 0 #874317,0 6px 22px #c27e3429;
   color:#291804;text-align:left;border-radius:14px;
 }
-.case-go b {display:block;font:700 1.55em/1.25 var(--display)}
+.case-go b {display:block;font:400 1.55em/1.25 var(--pixel-face)}
 .case-go .relic {width:3.6em}
 .case-go .arrow {position:absolute;right:6%;font:32px/1 system-ui;color:#784216;top:calc(50% - 18px)}
 .case-go span small {font-weight:600;color:#64350d;margin-top:3px}
@@ -247,7 +247,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .case-desk .ledger-grid section,.case-desk .ledger-answer div {border:var(--rim)}
 .case-desk .case-chapters button:not(:disabled) {background:linear-gradient(90deg,#173043,#12263aeb 56%,#0b1b2bb0),url('/art/moonlit-house.webp') center 47%/cover;border-color:#b39169}
 .case-desk .case-chapters button:disabled {opacity:.7}
-.case-desk .case-chapters b {font:700 1.15em var(--display)}
+.case-desk .case-chapters b {font:400 1.15em var(--pixel-face)}
 .case-desk .case-faces button {padding:5px 2px}
 .case-desk .case-tabs button {padding:8px 3px;font-size:.93em}
 @media(max-width:480px) {
@@ -348,7 +348,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 }
 .solo-house .split-me:not(.is-log-hidden) {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
 .solo-house .split-me button,.solo-house .screen-player .me-log button.log-speed-btn,.solo-house .screen-player .me-head button.me-role {
-  border:var(--rim);border-radius:8px;box-shadow:none;background:#1e344e;
+  border:var(--rim);background:#1e344e;
   color:#e8f2ff;text-shadow:none;white-space:normal;touch-action:manipulation;
 }
 .solo-house .split-me button:enabled:active {filter:brightness(1.22)}
@@ -357,16 +357,16 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .solo-house .me-log>header button,.solo-house .screen-player .me-log button.log-speed-btn {
   min-height:34px;font-size:clamp(12px,1.15vw,16px);padding:3px 6px;white-space:nowrap;
 }
-.solo-house .me-log>header button.case-open {flex:1;font-weight:700}
+.solo-house .me-log>header button.case-open {flex:1}
 .solo-house .me-log>header b {font-size:13px;color:#eed5ab}
 .solo-house .log-feed {gap:7px;padding:8px}
-.solo-house .log-feed li {font-size:clamp(14px,1.22vw,19px);line-height:1.5}
+.solo-house .log-feed li {font-size:clamp(15px,1.25vw,20px);line-height:1.52}
 .solo-house .log-feed .log-talk {background:#12253d;border-radius:8px;padding:6px 8px;color:#f5f9ff;position:relative}
 .solo-house .log-feed .log-talk.is-obj {background:#3d2030}
-.solo-house .log-feed .log-talk b {font-weight:700;color:#ffda91}
+.solo-house .log-feed .log-talk b {color:#ffda91}
 .solo-house .log-feed .log-talk img {width:1.7em;height:1.7em;image-rendering:pixelated;border-radius:5px;vertical-align:-.42em}
 .solo-house .log-feed .log-sys {background:#0f2636;border-left:2px solid #56999b;color:#bdddde}
-.solo-house .split-me .log-talk button.pin-talk {min-height:28px;width:28px;background:#253f56;color:#ffc978;font-weight:700;vertical-align:middle}
+.solo-house .split-me .log-talk button.pin-talk {float:right;margin:0 0 2px 5px;min-height:28px;width:28px;background:#253f56;color:#ffc978}
 .solo-house .log-feed .pin-talk:disabled {opacity:1;color:#7be8c8}
 .solo-house .split-me .me-info {gap:8px;padding:8px 7px max(10px,env(safe-area-inset-bottom))}
 .solo-house .me-info .me-head {justify-content:space-between}
@@ -392,8 +392,8 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 }
 .solo-house .say-bar h3 {font-size:clamp(13px,1.1vw,18px);color:#ffdf9d}
 .solo-house .screen-player .say-bar button.say-opt {
-  display:block;min-height:37px;padding:6px 8px;font-size:clamp(14px,1.22vw,18px);
-  line-height:1.4;background:var(--slate);overflow:visible;-webkit-line-clamp:unset;line-clamp:unset;
+  display:block;min-height:37px;padding:6px 8px;font-size:clamp(15px,1.25vw,20px);
+  line-height:1.45;background:var(--slate);overflow:visible;-webkit-line-clamp:unset;line-clamp:unset;
 }
 .solo-house .say-opt em {background:#31516b;color:#ffeac5;border-radius:5px;padding:2px 6px;font-size:.85em;margin-right:7px}
 .solo-house .say-opt:nth-of-type(2) em {background:#195254;color:#c4fff3}
@@ -420,10 +420,11 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   .solo-house .screen-player .me-head button.me-role {width:100%}
   .solo-house .me-log>header {padding:4px;gap:3px}
   .solo-house .me-log>header button,.solo-house .screen-player .me-log button.log-speed-btn {padding:3px;min-height:30px}
-  .solo-house .me-info .guide,.solo-house .log-feed li {font-size:13px;line-height:1.42}
+  .solo-house .me-info .guide {font-size:13px;line-height:1.42}
+  .solo-house .log-feed li {font-size:14px;line-height:1.45}
   .solo-house .log-feed {padding:5px;gap:4px}
   .solo-house .split-me .say-bar {padding:4px;gap:3px}
-  .solo-house .screen-player .say-bar button.say-opt {min-height:32px;font-size:13px;padding:5px}
+  .solo-house .screen-player .say-bar button.say-opt {min-height:32px;font-size:14px;padding:4px 5px}
 }
 .case-status {
   min-height:max-content;
@@ -496,20 +497,19 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
    face for short labels and the table, including the in-game notebook. */
 .solo-house .split,
 .case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
-  --display:'NeoDunggeunmo','Apple SD Gothic Neo',sans-serif;
+  --display:var(--pixel-face);
 }
-.solo-house .split :is(.table-top,.table-top b,.seat-card span,.me-log>header,.me-name,.step-track,.log-talk b,
+.solo-house .split :is(.table-top,.table-top b,.seat-card span,.me-log>header,.me-name,.step-track,
   .case-open,.me-role,.agree-next b,.say-opt em,.phase-banner b,.role-name),
 .case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost])
   :is(h2,h3,.case-tabs button,.case-faces span,.case-person b,.clue-open b,.clue-grid button,.junior-pair b) {
   font-family:var(--display);font-weight:400;
 }
-.solo-house .screen-player .split-me :is(button,.log-talk,.step-track li,.say-opt em) {border-radius:3px}
+.solo-house .screen-player .split-me :is(.log-talk,.step-track li,.say-opt em) {border-radius:3px}
 .solo-house .split-me :is(button.agree-next,button.case-open,button.night-confirm) {
   background:linear-gradient(#ffe7a3 0 8%,#ffd37f 8% 54%,#f6ba64 54% 92%,#d18c43 92%);
   box-shadow:inset 0 -2px #b87334,0 2px #080e1e;
 }
-.solo-house .split-me .say-bar button.say-opt {border-radius:3px;box-shadow:inset 0 2px #29415a,inset 0 -2px #0a172a}
 .solo-house .split-board .phase-banner {border-radius:4px;box-shadow:0 0 0 2px #0d1625,0 0 0 3px #86633c,0 6px 20px #010512}
 .case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
   border-radius:6px;box-shadow:0 0 0 2px #081426,0 0 0 3px #956d3e,0 16px 80px #000b;

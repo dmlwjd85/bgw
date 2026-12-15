@@ -150,6 +150,8 @@ export function watchSpeech(root: HTMLElement) {
     css = bubble.style.cssText;
     apply(bubble);
   }
+  // A slow first font load can change the line breaks without resizing the table.
+  document.fonts?.addEventListener('loadingdone',fit);
   const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
   if (!observer) window.addEventListener('resize',fit);
   return {
@@ -165,6 +167,7 @@ export function watchSpeech(root: HTMLElement) {
       else { current=bubble; fit(); }
     },
     dispose() {
+      document.fonts?.removeEventListener('loadingdone',fit);
       observer?.disconnect();
       if (!observer) window.removeEventListener('resize',fit);
     },

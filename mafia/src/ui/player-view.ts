@@ -219,9 +219,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     for (const button of el.querySelectorAll<HTMLElement>('.pin-talk[data-saved]')) savedLines.add(Number(button.dataset.at));
     for (const line of pub?.botTalk ?? []) {
       const seat = pub!.seats[line.seat];
+      const pin = startSolo && line.seat && pub?.phase==='day' && !self?.spectate
+        ? `<button class="pin-talk" data-file="pin-${line.seat}" data-at="${line.at}" aria-label="수첩에 저장" ${savedLines.has(line.at)?'disabled':''}>${savedLines.has(line.at)?'✓':'＋'}</button>` : '';
       rows.push({
         at: line.at,
-        html: `<li class="log-talk ${line.obj ? 'is-obj' : ''} ${line.tag === 'fluster' ? 'is-fluster' : ''}"><img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${line.obj ? `<em class="obj-tag">${esc(line.obj)}</em> ` : ''}${esc(line.text)}${startSolo && line.seat && pub?.phase==='day' && !self?.spectate ? `<button class="pin-talk" data-file="pin-${line.seat}" data-at="${line.at}" aria-label="수첩에 저장" ${savedLines.has(line.at)?'disabled':''}>${savedLines.has(line.at)?'✓':'＋'}</button>`:''}</li>`,
+        html: `<li class="log-talk ${line.obj ? 'is-obj' : ''} ${line.tag === 'fluster' ? 'is-fluster' : ''}">${pin}<img src="${seatIcon(seat, line.seat)}" alt=""><b>${esc(seat?.name ?? '')}</b> ${line.obj ? `<em class="obj-tag">${esc(line.obj)}</em> ` : ''}${esc(line.text)}</li>`,
       });
     }
     return rows.sort((a, b) => a.at - b.at).slice(-60);
