@@ -1,3 +1,4 @@
+import { startIncident, testify, incidents, premise } from './witness';
 import { beginHearing } from './hearing';
 import { varyStoryRoles, type StoryDeal } from './story-deal';
 import { padList } from '../sync/fb-clean';
@@ -247,6 +248,13 @@ export function randomRoomCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+// New multiplayer rooms opt in. Restored rooms without this setting keep their original rules.
+export function createWitnessRoom(code: string): GameState {
+  const state=createRoom(code);
+  state.public.config.witness=true;
+  return state;
+}
+
 export function createRoom(code: string): GameState {
   const state: GameState = {
     seatTokens: Array(SEAT_COUNT).fill(null),
@@ -387,6 +395,7 @@ export interface ConfigPatch {
   lovers?: boolean;
   detective?: number;
   avenger?: number;
+  witness?: boolean;
   slips?: boolean;
 }
 
@@ -433,7 +442,14 @@ export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   if (patch.lovers != null) config.lovers = patch.lovers === true;
   if (patch.detective != null) config.detective = patch.detective ? 1 : 0;
   if (patch.avenger != null) config.avenger = patch.avenger ? 1 : 0;
-  if (patch.slips != null) config.slips = patch.slips === true;
+  if (patch.witness != null) {
+    config.witness=patch.witness;
+    if(patch.witness) config.slips=false;
+  }
+  if (patch.slips != null) {
+    config.slips = patch.slips === true;
+    if(patch.slips) config.witness=false;
+  }
   if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
   if (patch.nightStepSeconds != null) {
     config.nightStepSeconds = clampInt(patch.nightStepSeconds, LIMITS.night.min, LIMITS.night.max, config.nightStepSeconds);
@@ -782,6 +798,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.public.voteCast = 0;
   next.public.nightCast = 0;
   next.secret.directive = next.public.config.soloLevel==='easy'?null:createDirective(next, rng, startAt === 'night');
+  startIncident(next,joined,rng,state.secret.lastIncident);
   if (startAt === 'night') beginNight(next, now);
   else {
     enterDay(next, now);
@@ -789,6 +806,11 @@ export function startGame(state: GameState, rng: () => number, now: number, star
     next.public.phaseDurationMs += FIRST_DAY_EXTRA_MS;
     next.public.phaseEndsAt = now + next.public.phaseDurationMs;
     next.public.caption = '직업을 확인하고, 낮 토론을 시작하세요.';
+    if(next.public.incident){
+      const [title,opening]=incidents[next.public.incident.story];
+      next.public.caption='「'+title+'」';
+      next.public.subcaption=opening+' '+premise;
+    }
   }
   refreshRoster(next);
   return { state: next };
@@ -2042,6 +2064,10 @@ function replayOf(state: GameState): ReplayRow[] {
 
 function enterEnded(state: GameState, win: PendingWin, _now: number): GameState {
   state.public.phase = 'ended';
+  if(state.public.incident && state.secret.backstage) {
+    const {sender,truth}=state.secret.backstage;
+    state.public.incident.reveal={sender,truth};
+  }
   state.public.nightStep = null;
   state.public.phaseEndsAt = null;
   state.public.phaseDurationMs = 0;
@@ -2116,6 +2142,7 @@ export function applySuspectPick(state: GameState, seat: number, target: number)
 
 export function returnToLobby(state: GameState): GameState {
   const next = createRoom(state.public.roomCode);
+  if(state.public.incident) next.secret.lastIncident=state.public.incident.story;
   next.seatTokens = [...state.seatTokens];
   // 누가 어떤 직업을 몇 번 했는지는 다음 판으로 넘긴다(마피아 골고루). 나머지 기록은 모두 지운다.
   if (state.secret.roleHistory) next.secret.roleHistory = clone(state.secret.roleHistory);
@@ -2132,7 +2159,10 @@ export function returnToLobby(state: GameState): GameState {
 }
 
 export function publicSnapshot(state: GameState): PublicState {
-  return clone(state.public);
+  const pub=clone(state.public);
+  // Neither the internal id range nor the answer flag belongs on a live phone.
+  if(pub.slipPublic&&pub.phase!=='ended') pub.slipPublic=pub.slipPublic.map((r,id)=>({...r,id,forged:false}));
+  return pub;
 }
 
 export function buildPrivate(state: GameState, seat: number): PrivateState {
@@ -2282,6 +2312,10 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     suspect: canSeeSuspect ? state.secret.suspects[seat] : null,
     vote: vote ? vote.target : null,
     ...slipPrivate(state, seat, role),
+    ...(state.public.incident&&state.secret.backstage?.cards['s'+seat]?{memory:{
+      ...state.secret.backstage.cards['s'+seat],token:state.public.incident.token,
+      ...(role==='mafia'?{sender:state.secret.backstage.sender}:{})
+    }}:{}),
   };
 }
 
@@ -2411,6 +2445,8 @@ export interface SlipPick {
 
 /** 폰이 보낸 쪽지 동작. 틀린 답은 열지 않는다. */
 export function applySlipPick(state: GameState, seat: number, pick: SlipPick): ActionResult {
+  if (state.public.incident&&pick.kind==='reveal'&&pick.choice>=0)
+    return testify(state,seat,pick.id,pick.choice,Date.now());
   if (!state.public.config.slips || !state.secret.slips) return { state, error: '추리 쪽지 모드가 아닙니다.' };
   if (!state.public.seats[seat]?.joined) return { state, error: '자리에 앉아 있지 않습니다.' };
   const next = clone(state);

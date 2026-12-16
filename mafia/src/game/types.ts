@@ -64,6 +64,7 @@ export interface RoomConfig {
   /** 복수의 화신 수(0 또는 1). */
   avenger?: number;
   /** 추리 쪽지 모드. 없으면 꺼짐. */
+  witness?: boolean;
   slips?: boolean;
 }
 
@@ -124,6 +125,7 @@ export interface RoulettePublic {
 }
 
 export interface PublicState {
+  incident?: import('./witness').Incident;
   phase: Phase;
   nightStep: NightStep | null;
   roomCode: string;
@@ -328,6 +330,8 @@ export interface PendingWin {
 }
 
 export interface SecretState {
+  backstage?: import('./witness').Backstage;
+  lastIncident?: number;
   mystery?: import('./casebook').Mystery;
   roles: (RoleId | null)[];
   directive: Directive | null;
@@ -456,6 +460,7 @@ export interface Dossier {
 }
 
 export interface PrivateState {
+  memory?: import('./witness').MemoryCard & {token:number;sender?:number};
   seat: number;
   joined: boolean;
   role: RoleId | null;

@@ -1,3 +1,4 @@
+import { witnessSuspicion,witnessTurn,pending as pendingQuestion } from './witness';
 import { strategyLine,pressure,abandonAlly } from './strategy';
 import { pastSupport,privateFindings,remember } from './case-memory';
 /**
@@ -789,6 +790,7 @@ function suspicion(c: Ctx, i: number): number {
   // 대화에서 뽑은 단서. 마피아를 잡는 데 한몫한 사람은 믿는다. 시민은 단서를 더 무겁게 본다.
   w += clueWeight(c, i) * (c.role === 'mafia' ? 1 : 2.4);
   w += slipSuspicion(c.state, c.seat, i);
+  if(pub.incident) w+=witnessSuspicion(c.state,c.seat,i);
   // 사람 참가자의 말: 신뢰도가 높을수록 그 사람이 의심한 사람을 더 의심한다(시민 AI만).
   if (c.role !== 'mafia') {
     const trust = c.state.public.trust ?? [];
@@ -1451,6 +1453,10 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
   const mineLast = c.mine[c.mine.length - 1];
   const cooldown = (OWN_COOLDOWN[c.persona] * jitterOf(state, seat) * (urgent ? 0.35 : 1)) / speed;
   if (!forced && mineLast && mineLast.key === key && now - mineLast.at < cooldown) return state;
+  if(!forced&&phase==='day'&&state.public.incident&&elapsedMs(state,now)>5500) {
+    const testifying=witnessTurn(state,seat,now,rng);
+    if(testifying!==state) return testifying;
+  }
   if (!forced && phase==='day' && state.secret.mystery && !pendingAccusation(c)) {
     const m=state.secret.mystery;
     const findings=privateFindings(state,seat);
@@ -1886,6 +1892,9 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
         const found = next.secret.investigations.find((inv) => inv.seat === seat && inv.mafia && next.public.seats[inv.target]?.alive);
         const told = found && (next.public.botTalk ?? []).some((line) => line.seat === seat && line.tag === 'police-mafia' && line.to === found.target && line.key === `day:${next.public.day}`);
         if (found && !told) chance = Math.max(chance, 0.25);
+      }
+      if(phase==='day'&&next.public.incident&&pendingQuestion(next.public.incident,seat,next.public.day)) {
+        urgent=true;chance=Math.max(chance,.55);
       }
       if (rng() < chance) next = talk(next, seat, now, rng, urgent);
     }

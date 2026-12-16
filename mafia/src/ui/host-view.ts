@@ -180,6 +180,10 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (act === 'cfg-detective') host.setConfig({ detective: (host.getState()?.public.config.detective ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-avenger') host.setConfig({ avenger: (host.getState()?.public.config.avenger ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-lovers') host.setConfig({ lovers: host.getState()?.public.config.lovers !== true });
+    if (act === 'cfg-witness') {
+      const cfg=host.getState()?.public.config;
+      host.setConfig({witness:!cfg?.witness||!!cfg?.slips});
+    }
     if (act === 'cfg-slips') host.setConfig({ slips: host.getState()?.public.config.slips !== true });
     if (act === 'start') {
       const playing = host.getState();

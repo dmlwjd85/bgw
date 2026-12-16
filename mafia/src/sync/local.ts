@@ -20,6 +20,7 @@ import {
   buildPrivate,
   chooseSeatIcon,
   createRoom,
+  createWitnessRoom,
   joinSeat,
   leaveGame,
   publicSnapshot,
@@ -138,7 +139,7 @@ export class LocalHost implements HostHandle {
   async createRoom(): Promise<void> {
     this.touch();
     this.keys.clear();
-    this.state = createRoom(randomRoomCode());
+    this.state = createWitnessRoom(randomRoomCode());
     this.enqueue();
   }
 
@@ -732,8 +733,8 @@ export class LocalPlayer implements PlayerHandle {
     this.sendSlip('hint', id, -1);
   }
 
-  revealSlip(id: number): void {
-    this.sendSlip('reveal', id, -1);
+  revealSlip(id: number, choice=-1): void {
+    this.sendSlip('reveal', id, choice);
   }
 
   forgeSlip(choice: number): void {

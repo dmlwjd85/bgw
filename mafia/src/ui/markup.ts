@@ -1,3 +1,4 @@
+import { incidentPublic } from './witness-view';
 import { levelPicker } from './level-picker';
 import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
@@ -134,6 +135,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${voteCastHtml(pub)}
     ${agreeCastHtml(pub)}
     ${pub.phase === 'roulette' ? rouletteSceneHtml(pub) : ''}
+    ${incidentPublic(pub)}
     ${hostSlipHtml(pub)}
     ${(pub.slipScores ?? []).map((row) => `<p class="quiet">${esc(pub.seats[row.seat]?.name ?? '')} 쪽지 점수 ${row.score}</p>`).join('')}
     ${guessBoardHtml(pub)}
@@ -213,6 +215,7 @@ export function settingsHtml(pub: PublicState,solo=false): string {
       <button type="button" data-act="cfg-lovers" aria-pressed="${config.lovers === true}" class="${config.lovers ? 'is-on' : ''}">연인 ${config.lovers ? '있음' : '없음'}</button>
     </div>
     <p class="quiet">대부는 마피아가 3명 이상이면 저절로 한 명 생깁니다(경찰 조사에 시민으로 나옴).</p>
+    ${solo?'':'<div class="cfg-row" role="group" aria-label="현장 증언"><button type="button" data-act="cfg-witness" aria-pressed="'+(config.witness===true&&!config.slips)+'" class="'+(config.witness===true&&!config.slips?'is-on':'')+'">현장 증언 '+(config.witness===true&&!config.slips?'켜짐':'꺼짐')+'</button></div><p class="quiet">같은 사건을 다른 자리에서 보고 서로 증언해요. 추리 쪽지와 하나만 켜거나 둘 다 끌 수 있어요.</p>'}
     <div class="cfg-row" role="group" aria-label="추리 쪽지">
       <button type="button" data-act="cfg-slips" aria-pressed="${config.slips === true}" class="${config.slips ? 'is-on' : ''}">추리 쪽지 모드 ${config.slips ? '켜짐' : '꺼짐'}</button>
     </div>
