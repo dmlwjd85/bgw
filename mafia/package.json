@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "check:stories": "vite-node scripts/check-stories.ts"
+    "check:stories": "vite-node scripts/check-stories.ts",
+    "check:difficulty": "vite-node scripts/check-difficulty.ts"
   },
   "dependencies": {
     "firebase": "^11.10.0",

@@ -85,7 +85,7 @@ export function voteHtml(pub: PublicState): string {
   return `<div class="votes"><h3>드러난 표</h3>${progress}<ul>${rows}</ul></div>`;
 }
 
-export function survivorHtml(pub: PublicState, withRelease = false): string {
+export function survivorHtml(pub: PublicState, withRelease = false, solo = false): string {
   const seated = pub.seats.filter((seat) => seat.joined);
   const readyN = seated.filter((seat) => seat.ready).length;
   const rows = pub.seats
@@ -95,17 +95,17 @@ export function survivorHtml(pub: PublicState, withRelease = false): string {
       const gone = pub.phase !== 'lobby' && !seat.alive;
       const release = withRelease && pub.phase === 'lobby';
       const lobbyReady = pub.phase === 'lobby' ? `<em class="${seat.ready ? 'is-ready' : ''}">${seat.ready ? '준비완료' : '대기'}</em>` : '';
-      const status = release ? lobbyReady : `<em>${pub.phase === 'lobby' ? (seat.ready ? '준비완료' : '대기') : gone ? (seat.deadRole ? `떠남 · ${esc(roleName(seat.deadRole))}` : '떠남') : '남음'}</em>`;
+      const status = solo ? '' : release ? lobbyReady : `<em>${pub.phase === 'lobby' ? (seat.ready ? '준비완료' : '대기') : gone ? (seat.deadRole ? `떠남 · ${esc(roleName(seat.deadRole))}` : '떠남') : '남음'}</em>`;
       const name = release
-        ? `<span class="name-row"><input id="name-${index}" data-name-seat="${index}" maxlength="${NAME_MAX}" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off"><button type="button" class="tiny" data-name-commit="${index}">정하기</button></span>`
+        ? `<span class="name-row"><input id="name-${index}" data-name-seat="${index}" maxlength="${NAME_MAX}" value="${esc(seat.name)}" aria-label="${index + 1}번 이름" autocomplete="off"><button type="button" class="tiny" data-name-commit="${index}">${solo?'이름 저장':'정하기'}</button></span>`
         : `<span>${esc(seat.name)}</span>`;
-      const button = release
+      const button = release && !solo
         ? `<button type="button" class="tiny" data-release="${index}" aria-label="${esc(seat.name)} 빼기">빼기</button>`
         : '';
       return `<li class="${gone ? 'is-gone' : ''}"><img src="${seatIcon(seat, index)}" alt="">${name}${suspectMarksHtml(pub, index)}${button}${status}</li>`;
     })
     .join('');
-  const heading =
+  const heading = solo ? '함께할 사람 이름 바꾸기' :
     pub.phase === 'lobby'
       ? `이 밤의 사람들 <b>${pub.alive}</b><small class="ready-count">${readyN}/${seated.length} 준비</small>`
       : `이 밤의 사람들 <b>${pub.alive}</b>`;
@@ -198,7 +198,7 @@ export function settingsHtml(pub: PublicState,solo=false): string {
   const citizens = citizenCount(n, pub.config);
   const { config } = pub;
   return `<form class="settings" data-settings>
-    <h3>오늘 밤 설정</h3>
+    ${solo?'<h3>난이도</h3>'+levelPicker(config.soloLevel??'normal',true)+'<h3>직업 수와 시간</h3>':'<h3>오늘 밤 설정</h3>'}
     <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="${SEAT_COUNT}" value="${config.mafia}"></label>
     <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="${SEAT_COUNT}" value="${config.police}"></label>
     <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="${SEAT_COUNT}" value="${config.doctor}"></label>
@@ -216,12 +216,12 @@ export function settingsHtml(pub: PublicState,solo=false): string {
     <div class="cfg-row" role="group" aria-label="추리 쪽지">
       <button type="button" data-act="cfg-slips" aria-pressed="${config.slips === true}" class="${config.slips ? 'is-on' : ''}">추리 쪽지 모드 ${config.slips ? '켜짐' : '꺼짐'}</button>
     </div>
-    ${solo?levelPicker(config.soloLevel??'normal',true):`<div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
+    ${solo?'':`<div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
       <span>마피아 AI</span>
       ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}
     </div>`}
-    <button type="button" data-act="recommend">추천 적용</button>
-    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : `<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 시민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 시민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
+    <button type="button" data-act="recommend">${solo?'인원에 맞게 직업 수 정하기':'추천 적용'}</button>
+    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : solo?'':`<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 시민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 시민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
   </form>`;
 }
 

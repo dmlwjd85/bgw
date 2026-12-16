@@ -11,9 +11,13 @@ describe('혼자 하기 화면', () => {
   it('난이도에 맞는 인원과 선택 상태를 표시한다', () => {
     const html=soloLobby('easy','');
     expect(html).toContain('data-file="level-easy" aria-pressed="true"');
-    expect(html).toContain('나와 AI 4명');
+    expect(html).toContain('AI 4명과 새 사건 · 직업 뽑기');
+    expect(html).toContain('하루 한 사건');
+    expect(html).toContain('오늘 목표 0 / 5');
+    expect(html).toContain('직업 고르기');
+    expect(html).toContain('인원과 시간 설정');
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    for(const name of ['chapters','daily','board-today','board-jobs','board-awards','album','custom'])
+    for(const name of ['guide','chapters','daily','board-today','board-jobs','board-awards','album','custom'])
       expect(html).toContain('data-file="'+name+'"');
   });
   it('목표 카드에는 실제로 들은 사람 수만 표시하고 정답을 미리 알리지 않는다', () => {

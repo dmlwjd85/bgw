@@ -1,3 +1,4 @@
+import { varyStoryRoles, type StoryDeal } from './story-deal';
 import { padList } from '../sync/fb-clean';
 import { createDirective, directiveSucceeds, livingIndexes, livingMafia, NIGHT_DIRECTIVE_KINDS } from './directives';
 import { citizenGuesses, guessScoresFromLog, pickDetectiveKings } from './guess';
@@ -666,7 +667,7 @@ function isLiving(state: GameState, seat: number): boolean {
  * 게임을 시작한다. 직업을 나눈 뒤 첫 낮 토론부터 한다(역할 확인 → 낮 토론 → 투표 → 밤 → 낮 …).
  * startAt 'night'은 밤 처리만 따로 시험할 때 쓰는 옛 흐름이다.
  */
-export function startGame(state: GameState, rng: () => number, now: number, startAt: 'day' | 'night' = 'day', soloRole?:RoleId): ActionResult {
+export function startGame(state: GameState, rng: () => number, now: number, startAt: 'day' | 'night' = 'day', soloRole?:RoleId, lastStory?:StoryDeal): ActionResult {
   const blocked = startBlockReason(state);
   if (blocked) return { state, error: blocked };
   const next = clone(ensureIcons(state));
@@ -710,6 +711,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
     }
   }
   for (const seat of pool) next.secret.roles[seat] = 'citizen';
+  if(lastStory && next.public.config.soloLevel && !soloRole) varyStoryRoles(next.secret.roles,joined,lastStory,rng);
   // Only a local mission supplies a role. Swap before any team, history,
   // private information or first-day decisions are derived from the deal.
   if(soloRole && next.public.config.soloLevel && next.secret.roles[0]!==soloRole) {

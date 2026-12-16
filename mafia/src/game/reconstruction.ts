@@ -52,6 +52,10 @@ const files: readonly (readonly Riddle[])[] = [
 export function episodeIndex(plan:Plan) {
   return plan.variation ?? Math.floor(randomFor(plan.seed^0x33ca572f)()*files[plan.chapter].length);
 }
+export function alternateEpisode(chapter:number,seed:number,previous:number) {
+  const options=files[chapter].map((_,i)=>i).filter(i=>i!==previous);
+  return options[Math.floor(randomFor(seed^0xd2303c5b)()*options.length)];
+}
 export function episode(m:Mystery) {
   const [title,first,second,question,answer,b,c,clue,solution]=files[m.plan.chapter][episodeIndex(m.plan)];
   const options=shuffled(m.plan.level==='easy'?[answer,b]:[answer,b,c],randomFor(m.plan.seed^0xe321b75));

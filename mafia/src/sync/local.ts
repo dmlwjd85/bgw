@@ -3,7 +3,8 @@ import { makePlan, type Plan, type Choice } from '../game/casebook';
 import { dealEpisode } from '../game/reconstruction';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
 import { goalById, MISSION_BOTS } from '../game/missions';
-import { recordEnd } from './case-archive';
+import { completedStory, type StoryDeal } from '../game/story-deal';
+import { readArchive, recordEnd } from './case-archive';
 import { stampPhase } from './phase-stamp';
 import { steadyInterval } from './ticker';
 import { prepareRematch } from '../game/rematch';
@@ -165,6 +166,8 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
+  private readonly storyDeals=new Map<number,StoryDeal>();
+
   startMystery(plan:Plan) {
     if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby') return;
     let lobby=this.state;
@@ -185,7 +188,9 @@ export class LocalHost implements HostHandle {
       plan=deal.plan;
       deck=deal.history;
     }
-    const res=startCase(lobby,plan,Date.now(),crypto.randomUUID());
+    const previous=plan.mode==='story'?
+      this.storyDeals.get(plan.chapter) ?? readArchive().storyDeals?.[plan.chapter]:undefined;
+    const res=startCase(lobby,plan,Date.now(),crypto.randomUUID(),previous);
     if(res.error) return this.tell(res.error);
     if(deck) try { localStorage.setItem(key,JSON.stringify(deck)); } catch { /* session only */ }
     this.state=res.state;
@@ -199,10 +204,13 @@ export class LocalHost implements HostHandle {
     if(!m || this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='ended') return;
     this.rematch(this.state.seatTokens[0]!);
     const lobby=this.state;
-    lobby.secret.roleHistory=m.openingHistory;
+    const plan=m.plan.mode==='story'
+      ? {...makePlan('story',m.plan.chapter),level:m.plan.level,goal:m.plan.goal}
+      : m.plan;
+    if(plan.mode!=='story') lobby.secret.roleHistory=m.openingHistory;
     // Send the lobby snapshot first so the player's previous role and vote UI reset.
     await this.queue;
-    if(this.state===lobby) this.startMystery(m.plan);
+    if(this.state===lobby) this.startMystery(plan);
   }
 
   study(open:boolean) {
@@ -276,7 +284,7 @@ export class LocalHost implements HostHandle {
   }
 
   release(seat: number): void {
-    if (!this.state) return;
+    if (!this.state || (this.sessionKey===SOLO_SESSION && seat===0)) return;
     this.state = releaseSeat(this.state, seat);
     this.enqueue();
   }
@@ -300,6 +308,9 @@ export class LocalHost implements HostHandle {
 
   rematch(hostToken?: string): void {
     if (this.state?.public.phase !== 'ended') return;
+    // Also works with storage blocked, or when replaying a save from an older build.
+    const last=completedStory(this.state);
+    if(last) this.storyDeals.set(this.state.secret.mystery!.plan.chapter,last);
     this.state = prepareRematch(this.state, hostToken);
     this.enqueue();
   }

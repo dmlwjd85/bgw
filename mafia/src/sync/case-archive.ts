@@ -1,3 +1,4 @@
+import { completedStory, type StoryDeal } from '../game/story-deal';
 import { localDate, missionDone, stories, type Mystery } from '../game/casebook';
 import type { GameState } from '../game/types';
 
@@ -5,6 +6,7 @@ import { collect, collection, type Progress } from '../game/collection';
 import { goalById } from '../game/missions';
 
 export interface Archive {
+  storyDeals?: Record<number,StoryDeal>;
   progress?:Progress;
   receipt?:Mystery['rewards'];
 
@@ -16,7 +18,20 @@ export function readArchive(): Archive {
   try {
     const a=JSON.parse(localStorage.getItem(key) ?? 'null');
     if(a && ['games','wins','solved','missions'].every(k=>Number.isSafeInteger(a[k])) &&
-      ['chapters','portraits','recent'].every(k=>Array.isArray(a[k])) && a.roles) return a;
+      ['chapters','portraits','recent'].every(k=>Array.isArray(a[k])) && a.roles) {
+      if(a.storyDeals!=null) {
+        const valid:Record<number,StoryDeal>={};
+        for(let i=0;i<stories.length;i++) {
+          const deal=a.storyDeals[i];
+          if(deal && Number.isInteger(deal.seed) && Number.isInteger(deal.variation) &&
+            typeof deal.player==='string' && Array.isArray(deal.mafia) && deal.mafia.every(Number.isInteger) &&
+            Array.isArray(deal.portraits) && deal.portraits.length<=2 && deal.portraits.every(Number.isInteger))
+            valid[i]=deal;
+        }
+        a.storyDeals=valid;
+      }
+      return a;
+    }
   } catch { /* storage unavailable */ }
   return {games:0,wins:0,solved:0,missions:0,chapters:[],portraits:[],daily:'',recent:[],roles:{}};
 }
@@ -27,6 +42,8 @@ export function updateArchive(a:Archive,s:GameState,date=localDate()) {
   const next=structuredClone(a);
   next.progress=collection(next);
   const win=s.public.winner===(role==='mafia'?'mafia':'town');
+  const deal=completedStory(s);
+  if(deal) (next.storyDeals??={})[m.plan.chapter]=deal;
   next.games++;
   next.wins+=Number(win);
   next.missions+=Number(missionDone(s));

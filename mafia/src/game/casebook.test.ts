@@ -139,9 +139,10 @@ describe('저택의 비밀',()=>{
     expect(archive.chapters).toEqual([0]);
     expect(updateArchive(archive,s)).toBe(archive);
     const restart=prepareRematch(s,'test');
-    const again=startCase(restart,m.plan,now+7,'next').state;
-    expect(again.secret.roles).toEqual(s.secret.roles);
-    expect(again.secret.mystery!.truth).toEqual(m.truth);
+    const again=startCase(restart,m.plan,now+7,'next',archive.storyDeals?.[0]).state;
+    expect(again.secret.roles[0]).not.toBe(s.secret.roles[0]);
+    expect(again.secret.mystery!.plan.chapter).toBe(m.plan.chapter);
+    expect(episode(again.secret.mystery!).title).not.toBe(episode(m).title);
     expect(again.secret.mystery!.notes).toEqual([]);
   });
 });

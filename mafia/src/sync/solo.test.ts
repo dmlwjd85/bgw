@@ -11,6 +11,8 @@ describe('인터넷 없이 혼자 하기', () => {
       const lobby = host.getState()!;
       expect(lobby.public.joined).toBe(6);
       expect(lobby.seatTokens[0]).toBe(token);
+      host.release(0);
+      expect(host.getState()!.seatTokens[0]).toBe(token);
       expect(botSeats(lobby)).toEqual([1, 2, 3, 4, 5]);
       expect(startBlockReason(lobby)).toBeNull();
       expect(await player.watch(lobby.public.roomCode)).toBeNull();

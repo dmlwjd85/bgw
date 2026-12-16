@@ -21,9 +21,9 @@ export type MissionTab='today'|'jobs'|'awards';
 export const categories:Category[]=[...occupations,...Object.keys(groups) as (keyof typeof groups)[]];
 export function lobbyMissions(p:Progress) {
   const n=todayCount(p,localDate());
-  return '<div class="mission-shortcuts">'+button('board-today','<i class="relic letter" aria-hidden="true"></i><b>일일 미션</b><small>'+n+' / 5</small>')+
-    button('board-jobs','<i class="relic hat" aria-hidden="true"></i><b>직업 도전</b><small>직업 7개</small>')+
-    button('board-awards','<i class="relic medal" aria-hidden="true"></i><b>업적</b><small>'+count(p)+' / '+goals.length+'</small>')+'</div>';
+  return '<div class="mission-shortcuts">'+button('board-today','<i class="relic letter" aria-hidden="true"></i><b>일일 미션</b><small>오늘 목표 '+n+' / 5</small>')+
+    button('board-jobs','<i class="relic hat" aria-hidden="true"></i><b>직업 고르기</b><small>의사·경찰 등 7개</small>')+
+    button('board-awards','<i class="relic medal" aria-hidden="true"></i><b>업적 보기</b><small>모은 업적 '+count(p)+'/'+goals.length+'</small>')+'</div>';
 }
 
 function playCard(g:Goal,p:Progress,today:boolean,date:string) {
@@ -39,7 +39,7 @@ function daily(p:Progress,date:string,level:SoloLevel) {
   const streak=p.date&&dayNumber(date)-dayNumber(p.date)<=1?p.streak:0;
   return '<div class="mission-cover"><i class="relic letter" aria-hidden="true"></i><small>'+padDate(date)+'　·　'+streak+'일 연속 참여</small><h3>'+
     (n===5?'오늘 미션을 다 해냈어요!':'오늘의 미션　'+n+' / 5')+'</h3>'+meter(n,5)+'</div>'+
-    '<p>한 판에서 여러 미션을 함께 깰 수 있어요. 끝까지 하면 자동으로 기록돼요.</p>'+
+    '<p>미션을 누르면 바로 시작해요. 한 판에서 여러 개를 깨도 되고, 여러 판에 나눠서 해도 돼요.</p>'+
     '<small>'+levels[level].name+'　·　기기 시간으로 밤 12시에 바뀌어요.</small>'+
     '<div class="job-list">'+dailyGoals(date).map(g=>playCard(g,p,true,date)).join('')+'</div>'+
     '<small>직업 미션은 나와 AI '+MISSION_BOTS+'명이 함께해요. 마피아는 2명이에요. 자정을 넘긴 판은 끝난 날에 집계해요.</small>';
@@ -88,8 +88,8 @@ export function awardResults(p:Progress,group:Category,onlyEarned:boolean,query:
 }
 export function missionBoard(tab:MissionTab,role:RoleId,group:Category,won:boolean,level:SoloLevel,query='') {
   const p=collection(readArchive());
-  return '<div class="mission-tabs">'+button('board-today','일일 미션',tab==='today')+button('board-jobs','직업 도전',tab==='jobs')+
-    button('board-awards','업적',tab==='awards')+'</div>'+
+  return '<div class="mission-tabs">'+button('board-today','일일 미션',tab==='today')+button('board-jobs','직업 고르기',tab==='jobs')+
+    button('board-awards','업적 보기',tab==='awards')+'</div>'+
     (tab==='today'?daily(p,localDate(),level):tab==='jobs'?jobs(p,role,level):awards(p,group,won,query));
 }
 

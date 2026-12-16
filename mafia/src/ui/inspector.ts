@@ -21,7 +21,7 @@ export function firstLook(m:Mystery) {
   return field(m)?'<p class="first-lead"><b>'+r.title+'</b>　'+r.first+'</p>':'';
 }
 export function tools(m:Mystery) {
-  return '<div class="study-tools"><button data-file="inspect">인물과 기록</button>'+
+  return '<div class="study-tools"><button data-file="inspect">인물별 발언</button>'+
     (m.solved&&field(m)?'<button data-file="reveal" class="case-gold">'+(m.reconstruction?.complete?'내 풀이 보기':'사건 풀기')+'</button>':'')+'</div>';
 }
 function tag(s:GameState,i:number) {

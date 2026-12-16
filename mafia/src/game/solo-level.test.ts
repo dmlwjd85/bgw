@@ -8,6 +8,7 @@ import { makePlan,randomFor } from './casebook';
 import { discrepancy,holds,possibleOrders } from './case-ledger';
 import { auditReply } from './case-language';
 import { plausibleVote,voteEvidence } from './case-reasoning';
+import { completedStory } from './story-deal';
 import { prepareRematch } from './rematch';
 
 const now=1720000000000;
@@ -35,9 +36,15 @@ describe('혼자 하기 난이도',()=>{
       ended.public.phase='ended';
       const again=prepareRematch(ended,'me');
       again.secret.roleHistory=m.openingHistory;
-      const replay=startCase(again,m.plan,now+5000,'two').state;
-      expect(replay.secret.mystery!.ledger).toEqual(m.ledger);
-      expect(replay.secret.roles).toEqual(s.secret.roles);
+      const replay=startCase(again,m.plan,now+5000,'two',completedStory(ended)).state;
+      expect(replay.secret.mystery!.plan.level).toBe(level);
+      if(mode==='story') {
+        expect(replay.secret.roles[0]).not.toBe(s.secret.roles[0]);
+        expect(replay.secret.mystery!.plan.seed).not.toBe(m.plan.seed);
+      } else {
+        expect(replay.secret.mystery!.ledger).toEqual(m.ledger);
+        expect(replay.secret.roles).toEqual(s.secret.roles);
+      }
     }
   });
   it('쉬움은 AI 모두가 동의해도 기다리고 투표나 밤 선택을 재촉하지 않는다',()=>{

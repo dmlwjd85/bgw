@@ -28,29 +28,31 @@ export function soloLobby(level:SoloLevel,profile:string) {
   const a=readArchive();
   const progress=collection(a);
   const daily=makePlan('daily');
-  const next=stories.findIndex((_,i)=>!a.chapters.includes(i));
+  const cleared=stories.filter((_,i)=>a.chapters.includes(i)).length;
   return `<div class="case-lobby">
+    ${act('guide','게임 방법','solo-help')}
     <header class="house-title">
       <small class="job-title">${equippedName(progress)??'마피아 하우스'}　·　혼자 하기</small>
       <h1>저택의 비밀</h1>
     </header>
     <section class="case-start" aria-label="한 판 시작">
+      <h2 class="choose-level">난이도 선택</h2>
       ${levelPicker(level)}
       <button class="case-go" data-act="solo-start">
         <i aria-hidden="true" class="relic key"></i>
-        <span><b>빠른 한 판</b><small>나와 AI ${levels[level].bots}명 · 새 사건</small></span>
+        <span><b>바로 시작</b><small>AI ${levels[level].bots}명과 새 사건 · 직업 뽑기</small></span>
         <span class="arrow" aria-hidden="true">›</span>
       </button>
     </section>
     <section class="case-paths" aria-label="다른 사건과 도전">
       <div class="case-modes">
-        ${act('chapters','<i aria-hidden="true" class="relic novel"></i><span><b>이야기 모드</b><small>'+(next<0?'모두 해결':(next+1)+'장 · '+stories[next][0])+'</small></span>')}
-        ${act('daily','<i aria-hidden="true" class="relic watch"></i><span><b>오늘의 사건</b><small>'+(a.daily===daily.date?'✓ 해결 완료':stories[daily.chapter][0])+'</small></span>')}
+        ${act('chapters','<i aria-hidden="true" class="relic novel"></i><span><b>이야기 고르기</b><small>차례로 풀기 '+cleared+'/'+stories.length+'</small></span>')}
+        ${act('daily','<i aria-hidden="true" class="relic watch"></i><span><b>오늘의 사건</b><small>'+(a.daily===daily.date?'✓ 내일 새 사건':'하루 한 사건')+'</small></span>')}
       </div>
       ${lobbyMissions(progress)}
     </section>
     <footer class="case-options">
-      ${act('custom','자유 설정')}${act('album','인물과 기록')}
+      ${act('custom','규칙 정하기<small>인원과 시간 설정</small>')}${act('album','내 기록 보기<small>승리 횟수와 만난 사람</small>')}
     </footer>
     ${profile}
   </div>`;
@@ -71,7 +73,32 @@ export function caseStatus(s:GameState|null) {
   </aside>`;
 }
 
-type Page='missions'|'chapters'|'album'|'ask'|'book'|'end'|'ghost';
+function soloGuide() {
+  return `<section class="case-intro">
+    <h3>처음엔 쉬움으로 해 봐요</h3>
+    <ol>
+      <li><b>직업 확인</b>　카드를 눌러 내가 어느 편인지 봐요.</li>
+      <li><b>사건 수첩</b>　사람들의 말과 기록을 비교해요. 수첩을 열면 시간이 멈춰요.</li>
+      <li><b>토론과 투표</b>　거짓말한 사람도 시민일 수 있어요. 다른 말도 듣고 한 명을 골라요.</li>
+      <li><b>밤</b>　의사는 한 명을 지키고 경찰은 한 명을 조사해요. 아침에는 밤에 일어난 일을 확인해요.</li>
+    </ol>
+    <p>시민 팀은 마피아를 모두 찾아 추방하면 이겨요. 마피아 팀은 정체를 숨기고 시민 팀과 수가 같아지도록 해요. 지령이 있으면 꼭 지켜요.</p>
+    ${act('learn','쉬움으로 시작','case-gold')}
+  </section>
+  <h3>어떤 걸 누를까요?</h3>
+  <dl class="mode-guide">
+    <dt>바로 시작</dt><dd>새 사건과 내 직업을 뽑아요.</dd>
+    <dt>이야기 고르기</dt><dd>한 장씩 풀어요. 다시 하면 내 직업과 마피아가 바뀌어요.</dd>
+    <dt>오늘의 사건</dt><dd>오늘은 같은 난이도에서 같은 문제를 여러 번 풀 수 있어요. 밤 12시에 새로 바뀌어요.</dd>
+    <dt>일일 미션</dt><dd>오늘 할 목표 5개예요. 여러 판에 걸쳐 하나씩 해내도 돼요.</dd>
+    <dt>직업 고르기</dt><dd>맡고 싶은 직업을 고른 뒤 목표를 누르면 시작해요.</dd>
+    <dt>업적 보기</dt><dd>모은 업적에서 내 칭호를 골라요.</dd>
+    <dt>규칙 정하기</dt><dd>몇 명이 얼마나 오래 토론할지 직접 정해요.</dd>
+    <dt>내 기록 보기</dt><dd>직업별로 몇 판 이겼는지 보고 만난 사람을 다시 봐요.</dd>
+  </dl>`;
+}
+
+type Page='guide'|'missions'|'chapters'|'album'|'ask'|'book'|'end'|'ghost';
 const tabs:Page[]=['ask','book'];
 export function mountDesk(el:HTMLElement,host:LocalHost) {
   const dialog=document.createElement('dialog');
@@ -94,10 +121,10 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
   };
   function archive() {
     const a=readArchive();
-    if(page==='chapters') return `<p>거짓말을 찾아내고 게임을 끝내면 다음 장이 열려요. 팀이 져도 괜찮아요.</p>
+    if(page==='chapters') return `<p>거짓말을 찾아내고 게임을 끝내면 다음 장이 열려요. 팀이 져도 괜찮아요. 같은 장을 다시 하면 내 직업과 마피아가 바뀌어요.</p>
       <div class="case-chapters">${stories.map(([title,story],i)=>{
         const locked=i>0&&!a.chapters.includes(i-1);
-        return '<button data-file="chapter-'+i+'" '+(locked?'disabled':'')+'><b>'+(i+1)+'장　'+title+'</b><small>'+(locked?'앞 장을 먼저 해결해요':a.chapters.includes(i)?'✓ 해결 · 다시 도전':host.getState()?.public.config.soloLevel==='easy'?juniorStories[i]:story)+'</small></button>';
+        return '<button data-file="chapter-'+i+'" '+(locked?'disabled':'')+'><b>'+(i+1)+'장　'+title+'</b><small>'+(locked?'앞 장을 먼저 해결해요':a.chapters.includes(i)?'✓ 해결 · 직업 바꿔 다시 하기':host.getState()?.public.config.soloLevel==='easy'?juniorStories[i]:story)+'</small></button>';
       }).join('')}</div>`;
     const tier=['첫 방문자','사건 기록원','저택 탐정','명탐정'][a.solved>=20?3:a.solved>=7?2:a.solved>=1?1:0];
     return `<h3>${tier}</h3><p>완주 ${a.games}판　승리 ${a.wins}판　모순 발견 ${a.solved}회　개인 목표 ${a.missions}회</p>
@@ -205,7 +232,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       <p>${missionDone(s)?'✓ 개인 목표 달성':'개인 목표 미완료'}　·　잘못 지적한 횟수 ${m.mistakes}</p>
       ${m.final!=null?'<p>마지막 추리　'+name(s,m.final)+' · '+(s.secret.roles[m.final]==='mafia'?'정답!':'아쉬워요')+'</p>':''}
       ${m.plan.mode==='story' && m.solved?'<p>'+ (m.plan.chapter===stories.length-1?'저택의 비밀을 모두 풀었어요.':'다음 이야기가 열렸어요.')+'</p>':''}
-      <div class="case-choices">${act('again','새 판 고르기','case-gold')}${act('retry','같은 사건 다시 풀기')}</div>
+      <div class="case-choices">${act('again','혼자 하기 메뉴로','case-gold')}${act('retry',m.plan.mode==='story'?'직업 바꿔 다시 하기':'같은 사건 다시 풀기')}</div>
       ${m.notes.length?'<h3>내가 남긴 말과 단서</h3>'+m.notes.map(n=>'<article><small>'+esc(transcript(s,n))+'　'+esc(n.question)+'</small>'+esc(n.text)+'</article>').join(''):''}`;
   }
 
@@ -214,14 +241,17 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     if(!s) return;
     const m=s.secret.mystery;
     let title='',body='';
-    if(page==='missions') {
+    if(page==='guide') {
+      title='혼자 하는 법';
+      body=soloGuide();
+    } else if(page==='missions') {
       title='미션과 업적';
       body=missionBoard(tab,job,group,won,s.public.config.soloLevel??'normal',query);
     } else if(page==='album'||page==='chapters') {
-      title=page==='album'?'인물과 기록':'저택의 비밀';
+      title=page==='album'?'내 기록 보기':'이야기 고르기';
       body=archive();
     } else if(m && panel && tabs.includes(page)) {
-      title=panel==='inspect'?'인물과 기록':panel==='reveal'?'결정적 단서':panel==='witness'?'익명의 목격자':'사건 풀기';
+      title=panel==='inspect'?'인물별 발언':panel==='reveal'?'결정적 단서':panel==='witness'?'익명의 목격자':'사건 풀기';
       body=panel==='inspect'?inspector(s,focus):reveal(s,panel);
     } else if(m && atlas!=null) {
       title=clueTitle(m.trail);
@@ -327,7 +357,11 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
         sound('start'); close(); host.startMystery({...makePlan(mode,next),goal:n});return;
       }
       if((key==='level'||key==='setting')&&isLevel(n)) return host.setSoloLevel(n);
-      if(key==='album'||key==='chapters') return open(key);
+      if(key==='guide'||key==='album'||key==='chapters') return open(key);
+      if(key==='learn') {
+        sound('start'); close();
+        return host.startMystery({...makePlan('quick'),level:'easy'});
+      }
       if(key==='custom') return el.querySelector<HTMLButtonElement>('.host-fab')?.click();
       if(key==='daily'||key==='chapter') {
         close();

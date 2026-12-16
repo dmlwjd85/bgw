@@ -10,7 +10,7 @@ import QRCode from 'qrcode';
 import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
-import { readyTally, startBlockReason, talkSpeedOf, TALK_SPEEDS, tensionOf, validateSeatName, type ConfigPatch, SAVED_MORNING_TEXT, nightHadShot } from '../game/engine';
+import { MIN_PLAYERS, SEAT_COUNT, readyTally, startBlockReason, talkSpeedOf, TALK_SPEEDS, tensionOf, validateSeatName, type ConfigPatch, SAVED_MORNING_TEXT, nightHadShot } from '../game/engine';
 import { roleName } from '../game/roles';
 import { connectPlayer } from '../sync';
 import { mountPlayer } from './player-view';
@@ -74,7 +74,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     leaving = true;
     void host.endGame().finally(home);
   }
-  const offHome = guardHome(el, () => host.getState() ? END_GAME_CONFIRM : null, endAndReturn);
+  const leavePrompt = solo ? '혼자 하기를 끝낼까요? 진행 중인 판은 저장되지 않아요.' : END_GAME_CONFIRM;
+  const offHome = guardHome(el, () => host.getState() ? leavePrompt : null, endAndReturn);
   let lastPhase = '';
   let volume = Number(localStorage.getItem(VOLUME_KEY) ?? '70');
   if (!Number.isFinite(volume)) volume = 70;
@@ -114,7 +115,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   let lastNarration = '';
   const nameDrafts = new Map<number, string>();
   const manual = new ManualSession();
-  const rematchButton = '<button type="button" class="primary quick-rematch" data-act="rematch">↻ 다시 하기</button>';
+  const rematchLabel = solo ? '메뉴로' : '다시 하기';
+  const rematchButton = `<button type="button" class="primary quick-rematch" data-act="rematch">${solo?'':'↻ '}${rematchLabel}</button>`;
 
   audio.onFlash = () => {
     el.querySelector('[data-flash]')?.classList.add('is-on');
@@ -190,7 +192,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     }
     if (act === 'skip') host.skip();
     if (act === 'end-game') {
-      if (typeof window.confirm === 'function' && !window.confirm(END_GAME_CONFIRM)) return;
+      if (typeof window.confirm === 'function' && !window.confirm(leavePrompt)) return;
       // 방장이 나가면 방을 없애고(폭파) 처음 화면으로 돌아간다.
       endAndReturn();
       return;
@@ -505,15 +507,32 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (pub.phase === 'lobby') {
       const blocked = startBlockReason(state);
       const tally = readyTally(state);
+      if(solo) {
+        const bots=botSeats(state);
+        return `<section class="host-sheet-card solo-rules">
+          <h2>규칙 정하기</h2>
+          <p class="quiet">나와 AI ${bots.length}명이 함께해요. 내 직업은 뽑기로 정해져요.</p>
+          <div class="bot-buttons">
+            <button type="button" data-release="${bots[bots.length-1]}" ${pub.joined<=MIN_PLAYERS?'disabled':''}>AI 한 명 빼기</button>
+            <button type="button" data-act="add-bot" ${pub.joined>=SEAT_COUNT?'disabled':''}>AI 한 명 추가</button>
+          </div>
+          <button class="primary big${blocked?' is-blocked':''}" data-act="start" ${blocked?'aria-disabled="true"':''}>이 규칙으로 시작</button>
+          ${blocked?`<p class="warning" data-start-block>${esc(blocked)}</p>`:''}
+          ${notice?`<p class="warning">${esc(notice)}</p>`:''}
+          ${settingsHtml(pub,true)}
+          ${talkSpeedHtml(state)}
+          ${survivorHtml(pub,true,true)}
+        </section>`;
+      }
       return `<section class="host-sheet-card">
-        <p class="phase">${solo ? '혼자 하기 · 오프라인' : '방장 메뉴 · 참가 모드'}</p>
-        ${solo ? '' : `<div class="sheet-code"><div><small>방 번호</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>`}
-        <p class="quiet">${solo ? '한 기기에서 AI와 함께해요. AI가 3명 이상이면 시작할 수 있어요.' : blocked ? '참가자는 각자 내 화면에서 준비를 눌러 주세요.' : '모두 준비됐어요. 설정을 확인하고 시작하세요.'}</p>
+        <p class="phase">방장 메뉴 · 참가 모드</p>
+        <div class="sheet-code"><div><small>방 번호</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
+        <p class="quiet">${blocked ? '참가자는 각자 내 화면에서 준비를 눌러 주세요.' : '모두 준비됐어요. 설정을 확인하고 시작하세요.'}</p>
         <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
         ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
         ${survivorHtml(pub, true)}
-        ${settingsHtml(pub,!!solo)}
+        ${settingsHtml(pub)}
         ${botControlsHtml(state)}
         <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
         ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
@@ -521,10 +540,10 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     }
     return `<section class="host-sheet-card">
       <p class="phase">${solo ? '혼자 하기 · 오프라인' : '방장 메뉴 · 참가 모드'}</p>
-      <p class="quiet">${solo ? '지금 단계를 끝내려면 넘어가기를 누르세요.' : '방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.'}</p>
-      ${pub.phase === 'ended' ? '<button class="primary big" data-act="rematch">다시 하기</button>' : '<button class="big" data-act="skip">넘어가기</button>'}
+      <p class="quiet">${solo ? (pub.phase==='ended'?'다음 판은 메뉴에서 골라요.':'지금 단계를 끝내려면 넘어가기를 누르세요.') : '방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.'}</p>
+      ${pub.phase === 'ended' ? `<button class="primary big" data-act="rematch">${rematchLabel}</button>` : '<button class="big" data-act="skip">넘어가기</button>'}
       ${botSeats(state).length ? talkSpeedHtml(state) : ''}
-      <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
+      <button type="button" class="leave-room" data-act="end-game">${solo ? '혼자 하기 종료' : '방 닫기'}</button>
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
     </section>`;
   }
