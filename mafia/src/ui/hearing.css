@@ -1,0 +1,27 @@
+.case-desk button.trial-open,.case-desk button.cross-examine {
+  display:flex;gap:12px;align-items:center;text-align:left;background:linear-gradient(105deg,#532537,#182137);width:100%;padding:8px 12px;
+  --key-line:#ad735e;
+}
+.trial-open span,.cross-examine span {flex:1}
+.case-desk button.trial-open small,.case-desk button.cross-examine small {display:block;color:#f1daca;line-height:1.5;font-size:14px;margin-top:3px}
+.trial-open .relic {width:46px}
+.trial-proof {display:grid;gap:10px;line-height:1.56;word-break:keep-all;overflow-wrap:anywhere}
+.trial-proof h3 {margin:5px 0 0;font:400 18px var(--pixel-face)}
+.trial-proof p {margin:0;font:500 16px/1.58 var(--reading-face)}
+.trial-proof .trial-roster {text-align:center;color:var(--gold);padding:8px 3px;border-block:1px solid #bd955c66}
+.trial-proof .trial-people {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.trial-proof .trial-people button {display:grid;justify-items:center;padding:8px 1px;gap:5px}
+.trial-proof .trial-people button:disabled {opacity:.72}
+.case-desk .trial-proof button.receipt {display:flex;align-items:center;text-align:left;gap:12px;line-height:1.4;word-break:keep-all}
+.case-desk .trial-proof button.receipt span {font:500 16px/1.5 var(--reading-face)}
+.trial-proof .receipt b {font-size:18px;flex:0 0 1.3em;text-align:center}
+.case-desk .trial-proof button[aria-pressed=true] {background:#58412a;color:#ffedba;border-color:#ffe4a0}
+.trial-proof [aria-pressed=true] b::before {content:'✓ '}
+.trial-proof li {padding-block:3px}
+.trial-proof summary {cursor:pointer}
+.trial-proof .drama-frame h3 {font-size:clamp(16px,4vw,22px)}
+.trial-proof[open] {display:block}
+.trial-proof:not([open]):is(details) {display:block}
+.solo-house .say-bar .trial-link {color:#ffdda0;min-height:34px;font-size:.95em;padding:2px 8px}
+.trial-proof .trial-answer {display:grid;gap:6px;padding:12px;border-left:3px solid #bd955c;background:#0b1626}
+.trial-proof .trial-answer b {color:var(--gold)}

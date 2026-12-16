@@ -146,6 +146,7 @@ export interface PublicState {
   voteCast: number;
   /** 살아 있는 사람 가운데 밤 확인을 누른 수. 누구를 골랐는지는 없다. */
   nightCast: number;
+  hearing?:'open'|'proved'|'failed';
   /** 사람 참가자의 신뢰도(0~100). 대화 흐름에 맞는 말을 고를수록 오르고, AI가 그 사람 말을 더 믿는다. */
   trust?: number[];
   /** 투표로 떠난 마피아 아닌 사람들(마피아가 아니라는 것만 공개). */

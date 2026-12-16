@@ -1,3 +1,4 @@
+import { beginHearing } from './hearing';
 import { varyStoryRoles, type StoryDeal } from './story-deal';
 import { padList } from '../sync/fb-clean';
 import { createDirective, directiveSucceeds, livingIndexes, livingMafia, NIGHT_DIRECTIVE_KINDS } from './directives';
@@ -1267,6 +1268,7 @@ function enterDay(state: GameState, now: number): GameState {
   clearSuspects(state);
   clearNextReady(state);
   refreshRoster(state);
+  beginHearing(state);
   return state;
 }
 

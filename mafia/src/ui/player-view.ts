@@ -230,7 +230,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
   function caseButton() {
     if (!startSolo || !pub || pub.phase==='ended' || covered || pub.blackout || pub.revenge) return '';
-    const label=self?.spectate?'마지막 추리':pub.phase==='day'?'사건 수첩':'';
+    const label=self?.spectate?'마지막 추리':pub.phase==='day'?(pub.hearing==='open'?'수첩 · 반박':'사건 수첩'):'';
     return label ? '<button type="button" data-file="desk" class="tiny case-open">'+label+'</button>' : '';
   }
   function logPanel(): string {
@@ -285,7 +285,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const easy=pub.config.soloLevel==='easy';
     return `<section class="say-bar ${wait > 0 ? 'is-wait' : ''}" data-say-bar aria-label="말하기">
       ${easy?'':trustHtml()}
-      <h3>${startSolo?'':'💬 '}말하기 <button ${easy?'hidden':''} type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">${startSolo?'':'🎭 '}직업 밝히기·거짓말 잡기</button> <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에` : ''}</small></h3>
+      <h3>${startSolo?'':'💬 '}${startSolo&&pub.hearing==='open'&&pub.phase==='day'&&!pub.blackout&&!pub.revenge?'<button type="button" class="trial-link" data-file="hearing">내 반박</button>':'말하기'} <button ${easy?'hidden':''} type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">${startSolo?'':'🎭 '}직업 밝히기·거짓말 잡기</button> <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에` : ''}</small></h3>
       ${sayOpts.map((opt, i) => `<button type="button" class="say-opt" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
     </section>`;
   }
@@ -1563,8 +1563,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!pub) return codeForm();
     if (self?.joined && pub.phase !== 'lobby') return splitView();
     if (self?.joined && startSolo && pub.phase==='lobby') return soloLobby(pub.config.soloLevel??'normal',
-      '<details class="case-profile" '+(el.querySelector('.case-profile[open]')?'open':'')+'><summary>내 이름과 초상화 바꾸기</summary>'+
-      seatNameField(pub.seats[self.seat].name)+iconPicker()+note()+'</details>');
+      '<details class="case-profile" '+(el.querySelector('.case-profile[open]')?'open':'')+'><summary>내 초상화 바꾸기</summary>'+
+      iconPicker()+note()+'</details>',pub.seats[self.seat].name);
     const acting = effectiveActKind(pub, self) !== 'none';
     const main = face === 'board' ? boardPocket(pub, hostNow(), acting ? '<p class="pip">개인 화면에서 고르세요.</p>' : '') : !self?.joined ? seatPicker() : covered ? cover() : personal();
     return `${viewSwitch()}${main}`;

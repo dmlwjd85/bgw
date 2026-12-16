@@ -1,3 +1,4 @@
+import { beginHearing,currentHearing,canRead,possibleOwners,challenges,registers } from './hearing';
 import type { GameState } from './types';
 import { appendLine, runBots, voteAnswer } from './bots';
 import { answer, confession, followUp, valueOf, who } from './case-talk';
@@ -20,8 +21,6 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string,
   plan={...plan,level};
   state.public.config.soloLevel=level;
   const rng = randomFor(plan.seed);
-  const player=state.public.seats[0];
-  if(player.name==='나') player.name='하늘';
   const role=plan.mode==='quick'?goalById(plan.goal)?.role:undefined;
   if (plan.mode !== 'custom') {
     state = setConfig(state, { ...preset(level),
@@ -30,7 +29,8 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string,
       state=setConfig(state,{rolesCustom:true,mafia:2,police:1,doctor:1,
         lawyer:Number(role==='lawyer'),detective:Number(role==='detective'),avenger:Number(role==='avenger')}).state;
     }
-    const lineup=shuffled(cast.filter(c => c.icon!==state.public.seats[0].icon && c.name!==state.public.seats[0].name && !last?.portraits.includes(c.icon)),rng);
+    const lineup=shuffled(cast.filter(c => c.icon!==state.public.seats[0].icon && !last?.portraits.includes(c.icon)),rng)
+      .filter(c=>c.name!==state.public.seats[0].name);
     for (const [seat,row] of state.public.seats.entries()) if(seat && row.joined) {
       const actor=lineup.pop()!;
       row.name=actor.name; row.icon=actor.icon;
@@ -45,6 +45,7 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string,
     m.openingHistory=state.secret.roleHistory;
     result.state.secret.mystery=m;
     result.state.public.caption='「'+stories[plan.chapter][0]+'」  '+(level==='easy'?'친구 둘의 말을 들어 봐요.':'사건 수첩을 열어 증언을 확인하세요.');
+    beginHearing(result.state);
   }
   return result;
 }
@@ -79,12 +80,49 @@ export function investigate(state: GameState, move: Choice, now: number) {
   const trust = (delta:number) => {
     if (pub.trust) pub.trust[0]=Math.max(0, Math.min(100,pub.trust[0]+delta));
   };
+  if(move.kind==='defend'||move.kind==='exhibit'||move.kind==='identify'||move.kind==='challenge') {
+    const h=currentHearing(s);
+    if(!h||!canRead(m,h)) return state;
+    if(move.kind==='challenge') {
+      const fact=challenges(s).find(c=>c.seat===move.seat);
+      if(!fact||h.rebuttal!=null) return state;
+      // Keep the question, response and strength as they were at the time of the challenge.
+      h.rebuttal=fact.seat;
+      h.exchange=fact;
+      const asked=appendLine(s,0,now-1,{tag:'counter',to:fact.seat,suspect:fact.seat,
+        text:who(s,fact.seat)+', '+fact.text,obj:'반대 심문'});
+      return appendLine(asked,fact.seat,now,{tag:'object',to:0,text:fact.reply});
+    }
+    if(h.result) return state;
+    if(move.kind==='exhibit') {
+      const i=move.index;
+      if(!Number.isInteger(i)||!h.cards[i]) return state;
+      if(h.selected.includes(i)) h.selected=h.selected.filter(j=>j!==i);
+      else if(h.selected.length<3) h.selected.push(i);
+      else return state;
+      return s;
+    }
+    if(move.kind==='identify') {
+      if(move.seat===0||!h.seats.includes(move.seat)) return state;
+      h.target=move.seat;
+      return s;
+    }
+    if(h.target==null||new Set(h.selected).size!==3) return state;
+    const possible=possibleOwners(h,h.selected);
+    const correct=possible.length===1&&possible[0]===h.target;
+    h.result=pub.hearing=correct?'proved':'failed';
+    trust(correct?13:-14);
+    const title=registers[h.register]+' '+(h.slot+1)+'번';
+    const list=h.selected.map(i=>i+1).sort().join('·');
+    const text='영수증 '+list+'번을 대조했어요. '+title+'은 제가 아니라 '+who(s,h.target)+' 차례였어요.';
+    return appendLine(s,0,now,{tag:'defense',text,obj:correct?'기록으로 반박':'입증 실패'});
+  }
   if(move.kind==='writer') {
     if(!m.reconstruction?.complete || m.signature?.identified) return state;
     const puzzle=signature(m);
     if(!puzzle?.seats.includes(move.seat)) return state;
     const progress=m.signature??={rejected:[],identified:false};
-    if(progress.rejected.includes(move.seat)) return state;
+    if((m.ledger?.doubleLie && progress.rejected.length>=1)||progress.rejected.includes(move.seat)) return state;
     if(move.seat!==puzzle.writer) progress.rejected.push(move.seat);
     else {
       progress.identified=true;
@@ -102,6 +140,7 @@ export function investigate(state: GameState, move: Choice, now: number) {
   if(move.kind==='deduce') {
     if(!m.solved || m.reconstruction?.complete || m.trail!==m.plan.chapter) return state;
     const r=episode(m), progress=m.reconstruction??={wrong:[],complete:false};
+    if(m.ledger?.doubleLie && progress.wrong.length>=1) return state;
     if(!Number.isInteger(move.choice) || !r.options[move.choice] || progress.wrong.includes(move.choice)) return state;
     if(move.choice!==r.correct) {
       progress.wrong.push(move.choice);
@@ -111,7 +150,7 @@ export function investigate(state: GameState, move: Choice, now: number) {
     trust(3);
     return appendLine(s,0,now,{tag:'deduction',text:r.solution,obj:'알아냈어요!'});
   }
-  const prompt=(seat:number,question:string)=>appendLine(s,0,now-1,{tag:'interviewer',text:who(s,seat)+', '+question,to:seat});
+  const prompt=(seat:number,question:string)=>appendLine(s,0,now-1,{tag:m.ledger?.doubleLie&&move.kind==='support'?'vouch':'interviewer',text:who(s,seat)+', '+question,to:seat});
   const write=(row:Entry, obj?:string) => {
     m.notes.push(row);
     if(!pub.seats[row.seat].alive) return s; // a departed guest's written statement isn't live chat
@@ -132,13 +171,13 @@ export function investigate(state: GameState, move: Choice, now: number) {
   }
   if(move.kind==='restore') {
     const {order,liar}=move;
-    if(!ledger || m.solved || !m.suspects.includes(liar) || order.length!==m.suspects.length ||
+    if(!ledger || m.solved || (ledger.doubleLie && ledger.attempts>=2) || !m.suspects.includes(liar) || order.length!==m.suspects.length ||
       !m.suspects.every(i=>order.includes(i)&&m.notes.some(n=>n.seat===i && n.kind==='where'))) return state;
     const match=discrepancy(ledger.rows,m.claims,order);
     ledger.attempts++;
-    if(match!==liar || !fits(ledger.clues,ledger.doubleLie,order,liar)) {
+    if(match!==liar || !fits(ledger.clues,ledger.doubleLie,order,liar,ledger.shift)) {
       m.mistakes++;
-      trust(-3);
+      trust(ledger.doubleLie?-12:-3);
       return s;
     }
     m.solved=true;

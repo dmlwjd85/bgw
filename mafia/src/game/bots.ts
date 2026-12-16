@@ -1,3 +1,4 @@
+import { strategyLine,pressure,abandonAlly } from './strategy';
 import { pastSupport,privateFindings,remember } from './case-memory';
 /**
  * 시험용 AI 참가자. 기기 없이 호스트가 대신 움직인다.
@@ -806,6 +807,7 @@ function suspicion(c: Ctx, i: number): number {
     if (i!==0 && !(m.solved && i===m.changed)) w -= lean(m,c.seat,i)*(deep ? 0.2 : 0.8);
     w+=facts.slice(0,3).reduce((a,f)=>a+f.weight,0)*(deep ? 1 : 0.45);
     if(deep) {
+      w+=pressure(c.state,c.seat,i);
       // Do not treat close friends backing the same claim as independent witnesses.
       const voices=[...new Set(c.today.filter(l=>l.to===i&&['accuse','intent','police-mafia'].includes(l.tag??'')).map(l=>l.seat))];
       const independent=voices.filter((j,k)=>!voices.slice(0,k).some(a=>lean(m,a,j)>0));
@@ -1464,6 +1466,10 @@ function talk(state: GameState, seat: number, now: number, rng: () => number, ur
         .sort((a,b)=>b.weight-a.weight).find(f=>!c.today.some(l=>l.tag==='audit'&&l.to===f.i));
       if(issue && rng()<.7) return appendLine(state,seat,now,{text:N(c,issue.i)+'의 말부터 따져 보죠. '+issue.text,tag:'audit',to:issue.i,why:issue.reason});
     }
+    if(m.plan.level==='humanoid') {
+      const argument=strategyLine(state,seat,rng);
+      if(argument) return appendLine(state,seat,now,argument);
+    }
     const text=caseLine(state,seat,rng);
     if(text && !c.recent.has(text)) return appendLine(state,seat,now,{text,tag:'scene'});
   }
@@ -1545,6 +1551,13 @@ function nightTarget(c: Ctx): number | undefined {
       targets.map((i) => {
         let w = 1;
         if (c.claimers.includes(i)) w += 5;
+        if(state.secret.mystery?.plan.level==='humanoid') {
+          const history=state.secret.mystery.history??[];
+          const hostile=history.filter(r=>r.seat===i&&r.to!=null&&isMate(c,r.to)&&
+              ['counter','police-mafia','accuse','intent'].includes(r.tag??''));
+          w+=Math.min(6,hostile.length*2);
+          if(i===0&&state.public.hearing==='proved'&&hostile.length) w+=2;
+        }
         if (c.log.some((line) => line.seat === i && (line.tag === 'accuse' || line.tag === 'police-mafia') && line.to != null && state.secret.roles[line.to] === 'mafia')) w += 3;
         // 뒷조사로 알아낸 경찰·의사·탐정은 먼저 노린다.
         const dug = state.secret.dig;
@@ -1576,6 +1589,10 @@ function voteTarget(c: Ctx): number {
   }
   if(c.state.secret.mystery?.plan.level==='humanoid') {
     const intent=[...c.mineToday].reverse().find(l=>l.tag==='intent')?.to;
+    if(c.role==='mafia') {
+      const ally=abandonAlly(c.state,c.seat,c.others);
+      if(ally!=null) return ally;
+    }
     const ranked=c.others.filter(i=>!isMate(c,i)).map(i=>({
       i,score:suspicion(c,i)+(intent===i?1.4:0)+c.rng()*.7,
     })).sort((a,b)=>b.score-a.score);

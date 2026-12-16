@@ -7,6 +7,7 @@ export interface Ledger {
   clues:Clue[];         // one account per witness (a is the speaker)
   order:number[];       // sealed solution, never shown until solved or game over
   doubleLie:boolean;
+  shift?:number; // offset of the false ordering statement from the false entry (cyclic)
   attempts:number;
   draft?:number[];
   accused?:number;
@@ -54,22 +55,37 @@ export function discrepancy(rows:number[],claims:number[],order:number[]) {
   const wrong=order.filter((i,j)=>claims[i]!==rows[j]);
   return wrong.length===1?wrong[0]:-1;
 }
-export function fits(clues:Clue[],doubleLie:boolean,order:number[],liar:number) {
-  return liar!==-1 && clues.every(c=>holds(c,order)!==(doubleLie && c.a===liar));
+export function falseSpeaker(order:number[],liar:number,shift=0) {
+  return order[(order.indexOf(liar)+shift+order.length)%order.length];
 }
-export function possibleOrders(rows:number[],claims:number[],seats:number[],clues:Clue[],doubleLie:boolean) {
-  return permutations(seats).filter(p=>fits(clues,doubleLie,p,discrepancy(rows,claims,p)));
+export function ruleText(l:Ledger) {
+  if(!l.doubleLie) return '한 명만 내용을 속였어요. 순서는 모두 사실이에요.';
+  const offset=l.shift??0;
+  if(!offset) return '같은 한 명이 내용과 순서를 모두 속였어요. 나머지는 사실이에요.';
+  const who=offset===1?'바로 다음 줄':offset===-1?'바로 앞줄':'두 줄 뒤';
+  return '내용을 속인 사람은 한 명. 장부에서 그 사람의 '+who+'에 있는 사람만 순서를 속였어요. 첫 줄과 끝 줄은 이어져요.';
+}
+export function fits(clues:Clue[],doubleLie:boolean,order:number[],liar:number,shift=0) {
+  const falseSeat=doubleLie?falseSpeaker(order,liar,shift):-1;
+  return liar!==-1 && clues.every(c=>holds(c,order)!==(c.a===falseSeat));
+}
+export function possibleOrders(rows:number[],claims:number[],seats:number[],clues:Clue[],doubleLie:boolean,shift=0) {
+  return permutations(seats).filter(p=>fits(clues,doubleLie,p,discrepancy(rows,claims,p),shift));
 }
 
-export function buildLedger(m:Mystery):Ledger {
-  const rng=randomFor(m.plan.seed^0x52c69e1);
+export function buildLedger(m:Mystery,pass=0):Ledger {
+  const rng=randomFor(m.plan.seed^0x52c69e1^Math.imul(pass,0x9e3779b9));
   const doubleLie=m.plan.level==='humanoid', seats=m.suspects;
   const order=shuffled(seats,rng);
+  const shift=doubleLie&&seats.length>=5&&pass<4?[0,1,-1,2][Math.floor(rng()*4)]:0;
+  const falseSeat=doubleLie?falseSpeaker(order,m.changed,shift):-1;
   const [common,rare,third]=shuffled([0,1,2,3,4,5],rng);
   // The changed value MUST occur elsewhere. Counting the register alone leaves multiple suspects.
   const others=shuffled(seats.filter(i=>i!==m.changed),rng);
+  const pattern=doubleLie&&seats.length>=5?Math.floor(rng()*4):0;
   for(const [index,i] of others.entries()) {
-    m.truth[i]=m.claims[i]=index===0?rare:index===1 && seats.length>=5?third:common;
+    m.truth[i]=m.claims[i]=index===0||index===2&&pattern===1?rare:
+      (index===1&&seats.length>=5&&pattern!==3)||(index===2&&pattern===2)?third:common;
   }
   m.truth[m.changed]=rare;
   m.claims[m.changed]=common;
@@ -85,13 +101,13 @@ export function buildLedger(m:Mystery):Ledger {
           for(const kind of ['nearer','between','earlier','later'] as const) list.push({a,b,c,kind});
       }
     }
-    return list.filter(clue=>holds(clue,order)!==(doubleLie && a===m.changed));
+    return list.filter(clue=>holds(clue,order)!==(a===falseSeat));
   });
   // Discard any single clue that, with just the value counts, identifies the liar.
   // Larger boards also reward deals that require combining more than two clues.
   const viable=(draw:Clue[])=>{
     for(const h of candidates)
-      if(h.liar!==m.changed && fits(draw,doubleLie,h.p,h.liar)) return true;
+      if(h.liar!==m.changed && fits(draw,doubleLie,h.p,h.liar,shift)) return true;
     return false;
   };
   for(let i=0;i<pool.length;i++) {
@@ -105,10 +121,11 @@ export function buildLedger(m:Mystery):Ledger {
     const draw=pool.map(list=>list[Math.floor(rng()*list.length)]);
     let essential=0, unique=true;
     for(const {p,liar} of candidates) {
+      const falseRow=doubleLie?falseSpeaker(p,liar,shift):-1;
       let fails=0;
       for(let i=0;i<draw.length;i++) {
         const c=draw[i];
-        if(holds(c,p)===(doubleLie && c.a===liar)) {
+        if(holds(c,p)===(c.a===falseRow)) {
           if(fails) {fails=-1;break;}
           fails=1<<i;
         }
@@ -124,10 +141,12 @@ export function buildLedger(m:Mystery):Ledger {
     if(score>best) { best=score; clues=draw; }
     if(!shortcut && necessary>=seats.length-1 && kinds>=seats.length-1) break;
   }
+  if(doubleLie && pass<4 && (!clues.length || (seats.length>=5 && best<40)))
+    return buildLedger(m,pass+1);
   if(!clues.length) {
     // Constructive fallback. All honest entries fix their own row. The only false
     // row points to the other rare entry; exchanging those two cannot repair a value.
     clues=seats.map(a=>({kind:'row',a,b:order.indexOf(doubleLie && a===m.changed?others[0]:a)}));
   }
-  return {rows,clues,order,doubleLie,attempts:0};
+  return {rows,clues,order,doubleLie,shift,attempts:0};
 }

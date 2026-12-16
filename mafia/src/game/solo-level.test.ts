@@ -5,7 +5,7 @@ import { NIGHT_CONFIRM_TARGET } from './night';
 import { investigate,startCase } from './investigate';
 import { levels,levelKeys,type SoloLevel } from './solo-level';
 import { makePlan,randomFor } from './casebook';
-import { discrepancy,holds,possibleOrders } from './case-ledger';
+import { discrepancy,holds,possibleOrders,falseSpeaker } from './case-ledger';
 import { auditReply } from './case-language';
 import { plausibleVote,voteEvidence } from './case-reasoning';
 import { completedStory } from './story-deal';
@@ -94,13 +94,13 @@ describe('혼자 하기 난이도',()=>{
     const rng=randomFor(101);
     for(let k=0;k<100;k++) {
       const s=game(level,Math.floor(rng()*2**32)),m=s.secret.mystery!,l=m.ledger!;
-      const answers=possibleOrders(l.rows,m.claims,m.suspects,l.clues,l.doubleLie);
+      const answers=possibleOrders(l.rows,m.claims,m.suspects,l.clues,l.doubleLie,l.shift);
       expect(answers).toEqual([l.order]);
-      const candidates=possibleOrders(l.rows,m.claims,m.suspects,[],l.doubleLie);
+      const candidates=possibleOrders(l.rows,m.claims,m.suspects,[],l.doubleLie,l.shift);
       for(const c of l.clues) {
         const liars=candidates.flatMap(order=>{
           const who=discrepancy(l.rows,m.claims,order);
-          return holds(c,order)!==(l.doubleLie && who===c.a)?[who]:[];
+          return holds(c,order)!==(l.doubleLie && falseSpeaker(order,who,l.shift)===c.a)?[who]:[];
         });
         expect(new Set(liars).size).toBeGreaterThan(1);
       }

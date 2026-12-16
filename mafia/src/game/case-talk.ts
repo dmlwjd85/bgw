@@ -2,7 +2,7 @@ import { episode } from './reconstruction';
 import { privateFindings } from './case-memory';
 import { juniorStatement,explainOrder } from './case-language';
 import { voteEvidence } from './case-reasoning';
-import { clueText } from './case-ledger';
+import { clueText,ruleText,falseSpeaker } from './case-ledger';
 import { ties, meetings } from './case-links';
 import { detail, trace } from './case-scenes';
 import { stories, trails, randomFor, type Mystery } from './casebook';
@@ -44,7 +44,7 @@ const pressure = [
   '그렇게 다그치면 더 헷갈려요.', '의심만으로는 부족해요. 자료를 가져오세요.',
   '왜 자꾸 저예요? 제 얘기 좀 끝까지 들어 봐요.', '근거부터요.', '저한테만 이러는 이유가 뭐죠?', '진정하고 함께 살펴볼까요?',
 ];
-export const who = (s: GameState, i: number) => i === 0 ? '당신' : s.public.seats[i].name + ' 님';
+export const who = (s: GameState, i: number) => s.public.seats[i].name + ' 님';
 export const valueOf = (m: Mystery, n: number) => trails[m.trail][4].split('|')[n];
 
 export function statement(m: Mystery, seat: number, count: number) {
@@ -59,6 +59,14 @@ export function statement(m: Mystery, seat: number, count: number) {
 export function confession(m: Mystery) {
   const i=m.changed;
   if(m.plan.level==='easy') return '맞아요. 다르게 말했어요. '+statement(m,i,0);
+  if(m.ledger?.doubleLie) {
+    const motive=['초대장을 부탁한 사람까지 의심받는 게 싫었어요.','쪽지에 적은 제 사정은 비밀로 하고 싶었어요.',
+      '배지를 빌려준 사람이 곤란해질까 봐요.','남의 금고에 손댄 걸 들키기 싫었어요.',
+      '약속을 어긴 사람이 저라는 걸 감추려 했죠.','통로를 알려 준 사람을 탓할까 봐요.',
+      '그 손님에게 들키지 않겠다고 약속했어요.','자리까지 바꿔 달라고 한 게 창피했어요.',
+      '이름이 공개되면 그 사람은 떠나기로 했어요.','제 몫이 궁금했던 걸 들키고 싶지 않았어요.'];
+    return admit[m.voices[i]]+' '+stories[m.plan.chapter][4]+' '+motive[m.plan.chapter]+' '+statement(m,i,0);
+  }
   return admit[m.voices[i]] + ' ' + stories[m.plan.chapter][4] + ' ' + statement(m,i,0);
 }
 export function answer(s: GameState, i: number, kind: 'where'|'record'|'support'|'press'|'suspect') {
@@ -110,9 +118,12 @@ export function answer(s: GameState, i: number, kind: 'where'|'record'|'support'
   }
   if(kind==='press') {
     if(m.solved && i===m.changed) return '이미 인정했어요. '+stories[m.plan.chapter][4]+' 그 일과 제 직업은 구분해 주세요.';
+    if(m.solved && m.ledger?.shift && falseSpeaker(m.ledger.order,m.changed,m.ledger.shift)===i)
+      return '순서를 다르게 말한 건 저예요. 제 기록은 '+(m.ledger.order.indexOf(i)+1)+'번 줄이 맞아요.';
     if(last?.kind==='support') return '절 믿겠다더니, 왜 벌써 마음이 바뀌었어요? '+pressure[v];
     if(last?.kind==='link' && last.target!=null) return name(last.target)+' 얘기까지 했는데 아직도 절 못 믿겠어요? '+pressure[v];
     const prior = rows.find(r=>r.kind==='where');
+    if(m.ledger && m.solved) return '복원한 장부의 '+(m.ledger.order.indexOf(i)+1)+'번 줄을 보세요. 제 말과 일치해요.';
     if(m.ledger && prior) return pressure[v]+' 장부에 이름은 사라졌어도 적은 순서는 기억해요. '+clueText(m.ledger.clues.find(c=>c.a===i)!,j=>s.public.seats[j].name);
     if(m.ledger) return pressure[v]+' 제 말을 어디까지 들으셨죠?';
     if(prior) return pressure[v]+' 아까도 ‘'+valueOf(m,m.claims[i])+'’ 쪽이라고 했어요. '+(m.compared.includes(i)?'기록도 맞았잖아요.':'사본하고 대조해 봐요.');
@@ -249,7 +260,7 @@ export function caseLine(s: GameState, seat: number, rng: ()=>number) {
   if(m.ledger && !m.solved) {
     const clue=m.ledger.clues.find(c=>c.a===seat);
     if(clue) return statement(m,seat,0)+' '+clueText(clue,i=>s.public.seats[i].name);
-    return m.ledger.doubleLie?'내용을 속인 사람은 순서까지 속였어요. 하나만 틀리면 가설이 잘못된 거예요.':'기록 순서만큼은 모두 사실대로 말했어요.';
+    return ruleText(m.ledger);
   }
   if(prior && !m.solved) return statement(m,seat,1)+' 사본은 '+named(m.witness[seat])+'에게 맡겼어요.';
   if(m.solved) {
@@ -280,7 +291,7 @@ export function followUp(s:GameState, i:number, index:number) {
     }
     if(old.kind==='record') return '제가 본 건 '+name(old.subject!)+'의 기록이에요. '+trails[m.trail][5];
     if(old.kind==='where' && m.solved && m.changed===i && old.value!==m.truth[i])
-      return '그때는 사실을 숨겼어요. '+trace(m,2)+' '+statement(m,i,2)+(m.ledger?.doubleLie?' 순서도 속였어요. 제 자리는 '+(m.ledger.order.indexOf(i)+1)+'번이었어요.':'');
+      return '그때는 사실을 숨겼어요. '+trace(m,2)+' '+statement(m,i,2)+(m.ledger?.doubleLie&&!m.ledger.shift?' 순서도 속였어요. 제 자리는 '+(m.ledger.order.indexOf(i)+1)+'번이었어요.':'');
     if(old.tag==='audit'||old.tag==='audit-response') {
       switch(old.reason) {
         case 'impossible':return '표가 한 장도 없으면 누구도 그쪽에 최종 표를 줬을 수 없어요. 이름을 잘못 댄 건지 일부러 숨긴 건지는 별개죠.';

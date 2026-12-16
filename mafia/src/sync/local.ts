@@ -44,6 +44,7 @@ import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, t
 
 const HOST_SESSION = 'mafia-host-v1';
 const SOLO_SESSION = 'mafia-solo-v1';
+const SOLO_NAME = 'mafia-solo-name-v1';
 
 // Solo traffic stays inside this document, even if another local game is open.
 export async function createSoloGame() {
@@ -112,7 +113,9 @@ export class LocalHost implements HostHandle {
       return current;
     }
     const token = crypto.randomUUID();
-    const joined = joinSeat(createRoom(randomRoomCode()), 0, token, '하늘');
+    let name='하늘';
+    try { name=localStorage.getItem(SOLO_NAME)?.trim()||name; } catch { /* device storage disabled */ }
+    const joined = joinSeat(createRoom(randomRoomCode()), 0, token, name);
     if (joined.error) throw new Error(joined.error);
     let roster = setSeatReady(joined.state, 0, true).state;
     for (let i = 0; i < 5; i++) {
@@ -260,8 +263,33 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
+  // The profile is local to this device. A stage name already used by a bot
+  // may be taken by the player, with that bot taking the old player name.
+  saveSoloName(raw:string) {
+    if(!this.state||this.sessionKey!==SOLO_SESSION||this.state.public.phase!=='lobby') return '시작 전에 이름을 바꿔요.';
+    if(!raw.trim()) return '사용할 이름을 입력해 주세요.';
+    let lobby=this.state;
+    const name=raw.normalize('NFC').trim().replace(/[ 　]+/g,' ');
+    const owner=lobby.public.seats.findIndex((r,i)=>i>0&&r.name===name);
+    if(owner>0 && lobby.public.seats[owner].joined) {
+      lobby=structuredClone(lobby);
+      lobby.public.seats[owner].name=lobby.public.seats[0].name;
+    }
+    const result=renameSeat(lobby,0,name);
+    if(result.error) return result.error;
+    this.state=result.state;
+    this.enqueue();
+    try { localStorage.setItem(SOLO_NAME,this.state.public.seats[0].name); }
+    catch { this.tell('이름이 이번 게임에만 적용돼요.'); }
+    return '';
+  }
+
   rename(seat: number, name: string): void {
     if (!this.state) return;
+    if(this.sessionKey===SOLO_SESSION&&seat===0) {
+      this.tell(this.saveSoloName(name)||NAME_SAVED);
+      return;
+    }
     const res = renameSeat(this.state, seat, name);
     if (res.error) {
       this.tell(res.error);
@@ -484,6 +512,10 @@ export class LocalHost implements HostHandle {
       const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
       if (seat < 0) {
         this.notice(msg.token, '먼저 자리에 앉으세요.');
+        return;
+      }
+      if(this.sessionKey===SOLO_SESSION&&seat===0) {
+        this.notice(msg.token,this.saveSoloName(msg.name)||NAME_SAVED);
         return;
       }
       const res = renameSeat(this.state, seat, msg.name);
