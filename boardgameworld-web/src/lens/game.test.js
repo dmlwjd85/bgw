@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { count, duration, hit, layout, start, play, winner, score, expire, gameOver } from './game.js';
+import { count, remember, duration, hit, layout, start, play, winner, score, expire, gameOver } from './game.js';
 import {
   scenes,
   kindOf,
@@ -12,6 +12,7 @@ import {
   galleryStart,
 } from './scenes.js';
 import { existsSync } from 'node:fs';
+const apart = (p, q) => Math.hypot((p.x - q.x) / (p.hitX + q.hitX), (p.y - q.y) / (p.hitY + q.hitY)) >= 1;
 const game = (mode = 'solo') =>
   start(0, mode, mode === 'solo' ? [0] : mode === 'duel' ? [0, 1] : [0, 1, 2, 3], 1000, 24);
 test('15개 테마 150장, 조선·중세 인물 찾기 40장과 명화 60장에 정답과 원화가 있고, 재도전하면 다른 문제가 나온다', () => {
@@ -19,26 +20,34 @@ test('15개 테마 150장, 조선·중세 인물 찾기 40장과 명화 60장에
   assert.equal(new Set(scenes.map((s) => s.image)).size, 250);
   for (const [stage, scene] of scenes.entries()) {
     for (const src of [scene.image, ...scene.layers]) assert.ok(existsSync('public' + src), src);
-    assert.equal(count(stage), stage >= 150 && stage < 190 ? 5 : 20);
-    assert.ok(scene.spots.length > count(stage));
+    assert.ok(scene.spots.length > (scene.seek ? 5 : 20), scene.title);
+    let last = [];
     let previous = [];
     for (let seed = 0; seed < 30; seed++) {
       const g = start(stage, 'solo', [0], 0, seed, previous);
       const points = layout(g);
       assert.deepEqual(g.indices, start(stage, 'solo', [0], 0, seed, previous).indices);
-      assert.equal(new Set(points).size, count(stage));
+      assert.equal(g.found.length, 5);
+      assert.equal(points.length, count());
+      assert.equal(new Set(points).size, g.found.length);
+      if (!scene.seek) {
+        for (const p of points) for (const q of last)
+          assert.ok(apart(p, q), scene.title);
+        last = points;
+      }
       assert.ok(g.indices.some((i) => !previous.includes(i)));
-      previous = g.indices;
+      previous = JSON.parse(JSON.stringify(remember(g, previous)));
       let current = g;
       for (const [i, point] of points.entries()) {
         const { x, y, hitX, hitY } = point;
         assert.ok(x > 0 && x < 100 && y > 0 && y < 100 && hitX > 0 && hitY > 0);
         assert.equal(hit(g, x, y), i);
         current = play(current, 0, i, 250);
+        assert.equal(current.done, i === 4);
       }
       assert.ok(current.done);
-      assert.equal(current.lastFound, count(stage) - 1);
-      assert.equal(score(current, 0), count(stage));
+      assert.equal(current.lastFound, g.found.length - 1);
+      assert.equal(score(current, 0), g.found.length);
       assert.equal(expire(current, g.end), current);
     }
   }
@@ -93,7 +102,7 @@ test('협동은 하트를 공유하고, 같은 정답을 동시에 찾아도 한
   }
   assert.deepEqual(g.found.slice(0, 4), [0, 1, 2, 3]);
   assert.ok(!g.done);
-  for (let j = 4; j < 20; j++) g = play(g, j % 4, j, 1230);
+  for (let j = 4; j < g.found.length; j++) g = play(g, j % 4, j, 1230);
   assert.ok(g.done);
 });
 test('대결은 개별 하트, 동점일 때 잔여 하트, 생명 소진 시 즉시 패배', () => {
@@ -141,15 +150,48 @@ test('명화는 작가별 10점씩 고유한 출처와 같은 작가의 작품 �
   }
 });
 
-test('명화의 정답은 화면 밖으로 나가거나 서로 겹치지 않고 형태와 명암만 바꾼다', () => {
-  for (const { spots, title } of scenes.slice(galleryStart)) {
-    assert.ok(spots.length >= 30, title);
-    for (const [i, p] of spots.entries()) {
-      assert.ok([0, 3, 4].includes(p.effect), title);
-      assert.ok(p.x >= p.hitX && p.x <= 100 - p.hitX && p.y >= p.hitY && p.y <= 100 - p.hitY, title);
-      for (const q of spots.slice(i + 1)) {
-        assert.ok(Math.hypot((p.x - q.x) / p.hitX, (p.y - q.y) / p.hitY) >= 2, title);
+test('테마와 명화의 윤곽은 원화 범위 안에 있고 한 판에 뽑힌 정답끼리 겹치지 않는다', () => {
+  for (const [stage, scene] of scenes.entries()) {
+    if (scene.seek) continue;
+    for (const p of scene.spots) {
+      if (!scene.procedural) {
+        assert.ok(scene.layers[p.layer]);
+        continue;
+      }
+      const { width, height, left, top, w, h, outline, backdrop } = p.region;
+      assert.ok(left >= 0 && top >= 0 && left + w <= width && top + h <= height);
+      assert.ok(outline.length >= 8 && outline.length % 2 === 0);
+      assert.ok(outline.every((n, i) => n >= 0 && n < (i % 2 ? h : w)));
+      assert.ok(!backdrop || (backdrop.length === 3 && backdrop.every((v) => v >= 0 && v <= 255)));
+    }
+    for (const mode of ['team', 'duel']) {
+      let previous = [];
+      for (let seed = 0; seed < 10; seed++) {
+        const g = start(stage, mode, [0, 1], 0, seed, previous);
+        assert.ok(g.indices.every((i) => !previous.slice(0, 5).includes(i)), scene.title);
+        previous = remember(g, previous);
+        const spots = layout(JSON.parse(JSON.stringify(g)));
+        assert.equal(spots.length, 5);
+        for (const [i, p] of spots.entries())
+          for (const q of spots.slice(i + 1))
+            assert.ok(apart(p, q));
       }
     }
+  }
+});
+
+test('어떤 다섯 곳을 먼저 뽑아도 다음 판에 겹치지 않는 다섯 곳이 남는다', () => {
+  for (const { title, seek, spots } of scenes) {
+    if (seek) continue;
+    // Start with a set of mutually disjoint targets. Overestimate how many of
+    // them ANY five prior answers can block, even counting shared neighbours twice.
+    const blocked = (p, pool) => pool.filter((q) => !apart(p, q)).length;
+    const degree = new Map(spots.map((p) => [p, blocked(p, spots)]));
+    const spaced = [];
+    for (const p of [...spots].sort((a, b) => degree.get(a) - degree.get(b))) {
+      if (spaced.every((q) => apart(p, q))) spaced.push(p);
+    }
+    const worst = spots.map((p) => blocked(p, spaced)).sort((a, b) => b - a).slice(0, 5);
+    assert.ok(spaced.length - worst.reduce((a, b) => a + b, 0) >= 5, title);
   }
 });

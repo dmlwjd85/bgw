@@ -200,7 +200,20 @@ export const stamp = (idx) => (idx < seekStart ? 'spot' + idx : 'seek-v2-' + idx
 export const variantIndex = (idx, n) =>
   idx >= galleryStart ? idx - ((idx - galleryStart) % 10) + n : (idx % themeCount) + n * themeCount;
 
-for (const [i, points] of features.entries()) {
+// Each outline follows one detail in the original, in local grid coordinates.
+function detailsFor([width, height, regions]) {
+  return regions.map(([left, top, w, h, backdrop, outline]) => ({
+    x: (100 * (left + w / 2)) / width,
+    y: (100 * (top + h / 2)) / height,
+    hitX: 1800 / width,
+    hitY: 1800 / height,
+    label: backdrop ? '사라진 부분' : '달라진 색',
+    region: { width, height, left, top, w, h, outline, backdrop },
+  }));
+}
+
+const extraCount = seekStart - scenes.length;
+for (let i = 0; i < extraCount; i++) {
   const id = scenes.length + 1;
   scenes.push({
     title: data[i % themeCount][0] + ' · ' + (2 + Math.floor(i / themeCount)),
@@ -208,14 +221,7 @@ for (const [i, points] of features.entries()) {
     ratio: 1.5,
     layers: [],
     procedural: true,
-    spots: points.map(([x, y, effect]) => ({
-      label: ['모양', '색상', '별빛'][effect],
-      effect,
-      x: x / 5.1,
-      y: y / 3.4,
-      hitX: 21 / 5.1,
-      hitY: 21 / 3.4,
-    })),
+    spots: detailsFor(features[i]),
   });
 }
 for (const [folder, list] of [
@@ -241,11 +247,8 @@ for (const [folder, list] of [
   }
 }
 for (const { artist, works } of paintings) {
-  for (const { title, source, ratio, points } of works) {
+  for (const { title, source, ratio } of works) {
     const id = scenes.length - galleryStart + 1;
-    // Features use a grid where the shorter dimension is 340. Keep each canvas uncropped.
-    const w = Math.round(340 * Math.max(1, ratio)),
-      h = Math.round(340 * Math.max(1, 1 / ratio));
     scenes.push({
       artist,
       title,
@@ -255,15 +258,7 @@ for (const { artist, works } of paintings) {
       thumb: root + 'gallery/t' + id + '.webp',
       procedural: true,
       layers: [],
-      spots: points.map(([x, y, effect]) => ({
-        x: (100 * x) / w,
-        y: (100 * y) / h,
-        painting: true,
-        hitX: 1900 / w,
-        hitY: 1900 / h,
-        effect,
-        label: effect === 0 ? '모양' : '명암',
-      })),
+      spots: detailsFor(features[extraCount + id - 1]),
     });
   }
 }

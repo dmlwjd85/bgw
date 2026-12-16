@@ -1,83 +1,81 @@
 import React, { useLayoutEffect, useRef } from 'react';
 
-// Only draw the active patches. All other pixels, including the entire left board,
-// come from the unmodified artwork. The feature list is relative to a 340-unit short edge.
-export function Alterations({ image, spots, seed }) {
+// Keep the shading of the actual material. Saturated details change hue, while
+// near-neutral details get a warmer highlight or deeper shadow in the same palette.
+function tint(pixels, direction) {
+  const angle = direction * Math.PI * .37;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  let mean = 0;
+  for (let i = 0; i < pixels.length; i += 4)
+    mean += .299 * pixels[i] + .587 * pixels[i + 1] + .114 * pixels[i + 2];
+  const brighten = mean * 4 / pixels.length < 98;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+    // Rotate chroma in YIQ, keeping neutral areas neutral.
+    const y = .299 * r + .587 * g + .114 * b;
+    const u = .596 * r - .274 * g - .322 * b;
+    const v = .211 * r - .523 * g + .312 * b;
+    const a = u * cos - v * sin, c = u * sin + v * cos;
+    const neutral = Math.max(0, 1 - Math.hypot(u, v) / 58);
+    const value = y + (brighten ? 1 : -1) * (9 + 34 * neutral);
+    pixels[i] = value + .956 * a + .621 * c + 9 * neutral;
+    pixels[i + 1] = value - .272 * a - .647 * c;
+    pixels[i + 2] = value - 1.106 * a + 1.703 * c - 12 * neutral;
+  }
+}
+
+// Paint only inside pre-indexed contours. The original and output pixels have
+// identical coordinates. No transform, resampling of neighbours or full-frame read.
+export function renderDetails(canvas, img, spots) {
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  const tile = document.createElement('canvas');
+  const brush = tile.getContext('2d', { willReadFrequently: true });
+  for (const { region } of spots) {
+    const { width, height, left, top, w, h, outline, backdrop } = region;
+    const sx = canvas.width / width, sy = canvas.height / height;
+    const x = Math.floor(left * sx), y = Math.floor(top * sy);
+    tile.width = Math.ceil((left + w) * sx) - x;
+    tile.height = Math.ceil((top + h) * sy) - y;
+    brush.drawImage(img, -x, -y);
+    const path = new Path2D();
+    for (let i = 0; i < outline.length; i += 2) {
+      const px = (left + outline[i] + .5) * sx - x;
+      const py = (top + outline[i+1] + .5) * sy - y;
+      if (i) path.lineTo(px, py);
+      else path.moveTo(px, py);
+    }
+    path.closePath();
+    if (backdrop) {
+      // Only isolated objects with a nearly uniform surround qualify.
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = .93;
+      ctx.fillStyle = ctx.strokeStyle = 'rgb(' + backdrop.join(',') + ')';
+      ctx.lineWidth = 1.6 * Math.min(sx, sy);
+      ctx.lineJoin = 'round';
+      ctx.fill(path);
+      ctx.stroke(path);
+      ctx.restore();
+    } else {
+      const patch = brush.getImageData(0, 0, tile.width, tile.height);
+      tint(patch.data, (left + top) % 2 ? 1 : -1);
+      brush.putImageData(patch, 0, 0);
+      brush.globalCompositeOperation = 'destination-in';
+      brush.fill(path);
+      ctx.drawImage(tile, x, y);
+    }
+  }
+}
+
+export function Alterations({ image, spots }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
-    const node = ref.current;
     const img = new Image();
-    img.onload = () => {
-      node.width = img.naturalWidth;
-      node.height = img.naturalHeight;
-      const ctx = node.getContext('2d');
-      const { width, height } = node;
-      ctx.drawImage(img, 0, 0);
-      const original = ctx.getImageData(0, 0, width, height).data;
-      const patches = ctx.createImageData(width, height);
-      const out = patches.data;
-      spots.forEach(({ x, y, effect, painting }, i) => {
-        const cx = Math.round((width * x) / 100),
-          cy = Math.round((height * y) / 100);
-        const turn = (seed + i) % 2 ? 1 : -1;
-        const unit = Math.min(width, height) / 340;
-        const radius = Math.round(18 * unit);
-        for (let v = -radius; v <= radius; v++)
-          for (let u = -radius; u <= radius; u++) {
-            const d = Math.hypot(u, v) / radius;
-            if (d >= 1) continue;
-            const j = 4 * ((cy + v) * width + cx + u);
-            const w = Math.min(1, (1 - d) * 2.7);
-            const r = original[j],
-              g = original[j + 1],
-              b = original[j + 2];
-            if (effect === 3 || effect === 4) {
-              // Enlarge or shrink the brushwork and modulate light without erasing contours.
-              const influence = (1 - d * d) ** 2;
-              const offset = effect === 4 ? 0 : turn * 0.32 * influence;
-              const p = j + 4 * (Math.round(v * offset) * width + Math.round(u * offset));
-              const light = 1 - turn * 0.29 * influence;
-              out[j] = original[p] * light;
-              out[j + 1] = original[p + 1] * light;
-              out[j + 2] = original[p + 2] * light;
-              out[j + 3] = 255 * w;
-            } else if (effect === 1) {
-              // Shift coloured details while preserving highlights and shadows.
-              const scale =
-                (r * 0.3 + g * 0.59 + b * 0.11) /
-                (turn === 1 ? g * 0.3 + b * 0.59 + r * 0.11 : b * 0.3 + r * 0.59 + g * 0.11);
-              const k = Math.min(1.22, Math.max(0.75, scale || 1));
-              out[j] = (turn === 1 ? g : b) * k;
-              out[j + 1] = (turn === 1 ? b : r) * k;
-              out[j + 2] = (turn === 1 ? r : g) * k;
-              out[j + 3] = w * 245;
-            } else if (effect === 2) {
-              // Dim bright stars without darkening their surrounding sky.
-              out[j] = r * 0.32;
-              out[j + 1] = g * 0.28;
-              out[j + 2] = b * 0.4;
-              out[j + 3] = 255 * w * Math.min(1, Math.max(r, g, b) / 160);
-            } else {
-              // Change a detail's size and position, smoothly anchored at the boundary.
-              const falloff = (1 - d * d) ** 2;
-              const dx = Math.round(
-                (turn * (painting ? 4.6 : 7) * unit - u * (painting ? 0.26 : 0.47)) * falloff
-              );
-              const dy = Math.round(((painting ? 2.8 : 4) * unit - v * (painting ? 0.26 : 0.47)) * falloff);
-              const p = j + 4 * (dy * width + dx);
-              out[j] = original[p];
-              out[j + 1] = original[p + 1];
-              out[j + 2] = original[p + 2];
-              out[j + 3] = 255 * w;
-            }
-          }
-      });
-      ctx.putImageData(patches, 0, 0);
-    };
+    img.onload = () => renderDetails(ref.current, img, spots);
     img.src = image;
-    return () => {
-      img.onload = null;
-    };
-  }, [image, spots, seed]);
+    return () => { img.onload = null; };
+  }, [image, spots]);
   return <canvas className="retouch" aria-hidden="true" ref={ref} />;
 }

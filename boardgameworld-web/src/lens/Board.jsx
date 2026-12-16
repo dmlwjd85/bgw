@@ -2,7 +2,7 @@ import React, { useRef, useState, useMemo, useLayoutEffect } from 'react';
 import { Crowd } from './Crowd.jsx';
 import { Alterations } from './Alterations.jsx';
 import { scenes, number } from './scenes.js';
-import { layout, hit, score, count, duration } from './game.js';
+import { layout, hit, score, duration } from './game.js';
 
 // Reveal only the retouched areas for this round. The original is shared by both views.
 function differenceMask(spots) {
@@ -64,7 +64,7 @@ function Scene({ g, spots, masks, hidden, side, view, setView, onTry, flip, acti
           onPointerCancel={(e) => touches.current.delete(e.pointerId)}
         >
           <img src={scene.image} alt={scene.title} draggable="false" />
-          {side === 1 && scene.procedural && <Alterations image={scene.image} spots={spots} seed={g.seed} />}
+          {side === 1 && scene.procedural && <Alterations image={scene.image} spots={spots} />}
           {side === 1 &&
             masks.map(
               (mask, layer) =>
@@ -213,7 +213,7 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
                 ? '얼굴을 눌러 크게 봐요'
                 : view
                   ? '밀어서 두 그림 함께 이동'
-                  : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}
+                  : '다른 곳 ' + g.found.length + '군데를 찾으세요'}
             </strong>
             {solo && (
               <button

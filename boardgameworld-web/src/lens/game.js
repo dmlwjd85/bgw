@@ -5,7 +5,13 @@ export const duration = (stage) => {
   if (stage >= galleryStart) return 220 - ((number(stage) - 1) % 10) * 7;
   return 235 - (stage % 15) * 4 - Math.floor(stage / 15) * 5;
 };
-export const count = (stage) => (scenes[stage].seek ? 5 : 20);
+export const count = () => 5;
+
+// Remember the last three rounds per picture, including after a page reload.
+export function remember(g, previous = []) {
+  if (scenes[g.stage].seek) return g.indices;
+  return [...new Set([...g.indices, ...previous])].slice(0, count() * 3);
+}
 
 function overlaps(a, b) {
   return Math.hypot((a.x - b.x) / (a.hitX + b.hitX), (a.y - b.y) / (a.hitY + b.hitY)) < 1;
@@ -15,8 +21,12 @@ function overlaps(a, b) {
 // Send the chosen indices to guests so their own replay history cannot change the board.
 function select(stage, seed, previous) {
   const pool = scenes[stage].spots;
+  const target = count();
+  const seek = scenes[stage].seek;
   const recent = new Set(previous);
-  const order = pool.map((_, i) => i);
+  // Multiple edits can cover one object. Exclude its whole hit area, not only its index.
+  const last = seek ? [] : previous.slice(0, target).map((i) => pool[i]).filter(Boolean);
+  const order = pool.map((_, i) => i).filter((i) => !last.some((spot) => overlaps(pool[i], spot)));
   let n = seed >>> 0;
   let best = [];
   let bestFresh = -1;
@@ -28,14 +38,14 @@ function select(stage, seed, previous) {
     }
     // Leave one wildcard so that two consecutive rounds do not force the third
     // to be a repeat when a crowd has exactly twice as many portraits as targets.
-    const wildcard = scenes[stage].seek && recent.size ? order.find((i) => recent.has(i)) : -1;
+    const wildcard = seek && recent.size ? order.find((i) => recent.has(i)) : -1;
     const weight = (i) => Number(recent.has(i) && i !== wildcard);
     order.sort((a, b) => weight(a) - weight(b));
     // Backtrack when a wide edit would crowd out several smaller neighbours.
     const chosen = [];
     function fill(candidates) {
-      if (chosen.length === count(stage)) return true;
-      while (chosen.length + candidates.length >= count(stage)) {
+      if (chosen.length === target) return true;
+      while (chosen.length + candidates.length >= target) {
         const i = candidates.shift();
         chosen.push(i);
         if (fill(candidates.filter((j) => !overlaps(pool[i], pool[j])))) return true;
@@ -43,13 +53,22 @@ function select(stage, seed, previous) {
       }
       return false;
     }
+    // Search fresh combinations before letting a recent answer fill a gap.
+    if (!seek) {
+      // Relax older history only. Nothing here can reintroduce a spot from the last game.
+      for (let keep = previous.length; keep >= 0; keep -= target) {
+        const blocked = new Set(previous.slice(0, keep));
+        if (fill(order.filter((i) => !blocked.has(i)))) return chosen;
+      }
+      break;
+    }
     if (!fill([...order])) break;
     const fresh = chosen.filter((i) => !recent.has(i)).length;
     if (fresh > bestFresh) {
       best = chosen;
       bestFresh = fresh;
     }
-    if (fresh >= (scenes[stage].seek ? 4 : 18)) break;
+    if (fresh >= 4) break;
   }
   if (!best.length) throw Error('장면에 정답을 배치할 수 없어요.');
   return best;
@@ -58,16 +77,17 @@ export function layout(g) {
   return g.indices.map((i) => scenes[g.stage].spots[i]);
 }
 export function start(stage, mode, players, now, seed, previous = [], lives) {
+  const indices = select(stage, seed, previous);
   return {
     stage,
     mode,
     players,
     seed,
-    indices: select(stage, seed, previous),
+    indices,
     begin: now,
     end: now + duration(stage) * 1000,
     lives: lives ? [...lives] : mode === 'duel' ? [3, 3] : [3],
-    found: Array(count(stage)).fill(-1),
+    found: Array(indices.length).fill(-1),
     done: false,
     timedOut: false,
     lastFound: -1,
