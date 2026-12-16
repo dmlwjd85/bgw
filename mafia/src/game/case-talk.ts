@@ -1,3 +1,5 @@
+import { episode } from './reconstruction';
+import { privateFindings } from './case-memory';
 import { juniorStatement,explainOrder } from './case-language';
 import { voteEvidence } from './case-reasoning';
 import { clueText } from './case-ledger';
@@ -49,8 +51,10 @@ export function statement(m: Mystery, seat: number, count: number) {
   const corrected = m.solved && seat === m.changed;
   const value = corrected ? m.truth[seat] : m.claims[seat];
   if(m.plan.level==='easy') return juniorStatement(m,seat,valueOf(m,value));
-  const pick = (m.plan.seed + seat * 7 + count) % 3;
-  return alibi[m.trail][pick].replace('{v}',valueOf(m,value));
+  // Rephrasing can change the location or action implied by the sentence.
+  const pick = (m.plan.seed + seat * 7) % 3;
+  const line=alibi[m.trail][pick].replace('{v}',valueOf(m,value));
+  return count && m.ledger ? line+' '+detail(m,seat) : line;
 }
 export function confession(m: Mystery) {
   const i=m.changed;
@@ -66,7 +70,7 @@ export function answer(s: GameState, i: number, kind: 'where'|'record'|'support'
   const pick=(arr:string[])=>arr[Math.floor(rng()*arr.length)];
   const pre=pick(accents[v]);
   const tr=trails[m.trail];
-  const name=(j:number)=>who(s,j);
+  const name=(j:number)=>s.public.seats[j].name+' 님';
   if(m.plan.level==='easy') {
     if(kind==='where') return (n?'다시 말해 줄게요. ':'')+statement(m,i,0);
     if(kind==='record') {
@@ -115,18 +119,27 @@ export function answer(s: GameState, i: number, kind: 'where'|'record'|'support'
     return pressure[v]+' 아직 제 '+tr[2]+' 얘기도 안 물어보셨잖아요.';
   }
   const pub=s.public;
-  const candidates=m.actors.filter(j=>j!==i && pub.seats[j].alive &&
+  const {clear,found}=privateFindings(s,i);
+  const previous=m.opinion[i];
+  if(found.length) {
+    const target=found.at(-1)!;
+    m.opinion[i]=target;
+    const announced=m.history?.some(h=>h.seat===i && h.tag==='police-mafia' && h.to===target);
+    const lead=previous!=null && previous!==target?name(previous)+' 쪽을 보던 제 판단을 바꿨어요. ':'';
+    return lead+(announced?name(target)+'은 제가 직접 조사했어요. 마피아가 맞아요.':
+      name(target)+'을 먼저 살펴봐요. 이유를 밝히면 제 정체까지 드러날 수 있어요.');
+  }
+  const candidates=[0,...m.actors].filter(j=>j!==i && pub.seats[j].alive && !clear.has(j) &&
     !(s.secret.roles[i]==='mafia' && s.secret.roles[j]==='mafia'));
   const marked=s.secret.suspects[i];
   const rival=ties(m,i).find(t=>t.event[1]<0 && candidates.includes(t.peer));
-  const previous=m.opinion[i];
   const list=(pub.botTalk??[]).slice().reverse();
   const attacker=list.find(l=>l.to===i && candidates.includes(l.seat) && ['accuse','intent','catch'].includes(l.tag??''));
   const evidence=m.ledger?candidates.flatMap(j=>voteEvidence(m,j,name).map(f=>({...f,j}))).sort((a,b)=>b.weight-a.weight)[0]:undefined;
   const t = evidence && evidence.weight>=3?evidence.j:m.solved && candidates.includes(m.changed) ? m.changed :
     attacker?.seat ?? (marked!=null && candidates.includes(marked) ? marked :
-    candidates.includes(previous) ? previous : rival?.peer ?? candidates.sort((a,b)=>(pub.suspectCounts?.[b]??0)-(pub.suspectCounts?.[a]??0))[0]);
-  if(t==null) return '남은 사람 중에 누굴 찍어야 할지 모르겠어요. 당신은요?';
+    candidates.includes(previous) ? previous : rival?.peer ?? candidates.sort((a,b)=>(pub.suspectCounts?.[b]??0)-(pub.suspectCounts?.[a]??0)||Number(a===0)-Number(b===0))[0]);
+  if(t==null) { delete m.opinion[i]; return '지금은 지목할 사람이 없어요. 앞서 나온 말부터 짚어 봐요.'; }
   const opening=previous==null?pre:previous===t?'아직 생각이 같아요.':name(previous)+' 쪽을 보다가 마음이 바뀌었어요.';
   m.opinion[i]=t;
   let reason='확신은 없어요. 한 번 더 물어보고 싶어요.';
@@ -134,7 +147,7 @@ export function answer(s: GameState, i: number, kind: 'where'|'record'|'support'
   else if(m.solved && t===m.changed) reason='기록을 내미니까 말을 고쳤잖아요.';
   else if(attacker?.seat===t) reason='아까 저를 몰아세웠거든요. “'+attacker.text+'” 기억나요?';
   else if(rival?.peer===t) reason='「'+rival.event[0]+'」 일로 마음이 상했어요. 제 감정이 섞였을 수도 있죠.';
-  else if(pub.suspectCounts?.[t]) reason='의심 표시가 '+pub.suspectCounts[t]+'개나 모였어요. 이유를 들어 봐야죠.';
+  else if(pub.suspectCounts?.[t]) reason='의심 표시가 '+pub.suspectCounts[t]+'개예요. 누가 왜 표시했는지 물어보죠.'
   else if(m.suspects.includes(t)) reason='그날 명단에 이름이 있었죠. 그것만으로 단정할 순 없지만요.';
   return opening+' '+name(t)+' 쪽이 신경 쓰여요. '+reason;
 }
@@ -143,9 +156,40 @@ export function answer(s: GameState, i: number, kind: 'where'|'record'|'support'
 export function caseLine(s: GameState, seat: number, rng: ()=>number) {
   const m=s.secret.mystery;
   if (!m || s.public.phase!=='day') return;
-  const story=stories[m.plan.chapter], tr=trails[m.trail];
+  const tr=trails[m.trail];
   const today=(s.public.botTalk??[]).filter(l=>l.key==='day:'+s.public.day);
   const last=today.at(-1);
+  if(last?.tag==='deduction' && m.reconstruction?.complete) {
+    if(m.plan.level==='easy') return '맞아요! 이제 누가 우리 편인지 생각해 봐요.';
+    if(seat===m.changed) return '그 흔적까지 찾다니… 제가 왜 숨겼는지는 아직 말할 수 없어요.';
+    const target=who(s,m.changed);
+    const reactions=[
+      target+'에게도… 말 못 할 사정이 있었을지도 몰라요.',
+      '이제 '+target+'이 숨긴 행동은 알아냈어요. 누구 편인지는 투표 기록도 봐야 해요.',
+      '아, 그래서 그랬구나! 그럼 '+target+'은 누굴 위해서 그랬을까요?',
+      '방법은 알았어요. 동기는 아직이죠.',
+      '잠깐! '+target+'이 한 일을 알아낸 것과 마피아를 찾아낸 건 다른 얘기예요.',
+      '이제야 두 단서가 딱 맞네요. 처음부터 다시 생각해 봐야겠어요.',
+    ];
+    return reactions[m.voices[seat]];
+  }
+  if(m.reconstruction?.complete && last?.tag==='scene' && today.at(-2)?.tag==='deduction' &&
+    m.plan.level!=='easy' && seat!==m.changed && last.seat!==m.changed) {
+    const subject=who(s,m.changed);
+    const reasons=[
+      '한 자리를 더 마련한 건 누구를 위해서였을까요?',
+      '집사를 도운 걸까요, 아니면 자리를 비우게 한 걸까요?',
+      '똑같은 배지 두 개를 나란히 둔 이유가 궁금해요.',
+      '금고를 열었다면, 뭔가 가져갔을까요? 반대로 넣어 뒀을 수도 있잖아요.',
+      '두 사람이 만나면 누가 곤란해질까요?',
+      '불이 꺼진 뒤에도 길을 찾아야 했던 사람은 누구죠?',
+      '누가 벽 뒤에서 기다리고 있었을까요?',
+      '창가에서만 볼 수 있는 게 있었을 거예요.',
+      '그 이름을 지워서 지키려던 사람이 따로 있을지도 몰라요.',
+      '맨 끝장에만 적힌 내용이 뭐였을까요?',
+    ];
+    return subject+'의 기록을 다시 봤어요. '+reasons[m.plan.chapter];
+  }
   const lines=today.filter(l=>l.tag==='scene').length;
   const named=(i:number)=>who(s,i);
   const row=m.notes.filter(n=>n.kind!=='pin').at(-1);
@@ -198,9 +242,8 @@ export function caseLine(s: GameState, seat: number, rng: ()=>number) {
       return '그 기록과 '+named(row.subject)+'의 설명을 나란히 놓고 보죠.';
     }
   }
-  if(s.public.day===1 && !today.length) return story[2];
-  if(s.public.day===1 && last?.text===story[2]) return story[3];
-  if(s.public.day===1 && last?.text===story[3]) return tr[5]+' '+named(m.suspects.find(j=>j!==seat)!)+'부터 확인해 볼까요?';
+  if(s.public.day===1 && !today.length) return episode(m).first;
+  if(s.public.day===1 && last?.tag==='scene' && last.text===episode(m).first && !m.solved) return tr[5]+' '+named(m.suspects.find(j=>j!==seat)!)+'부터 확인해 볼까요?';
   if(lines>=4 || rng()>.24) return;
   const prior=m.notes.find(n=>n.kind==='where' && n.seat===seat);
   if(m.ledger && !m.solved) {
@@ -209,7 +252,14 @@ export function caseLine(s: GameState, seat: number, rng: ()=>number) {
     return m.ledger.doubleLie?'내용을 속인 사람은 순서까지 속였어요. 하나만 틀리면 가설이 잘못된 거예요.':'기록 순서만큼은 모두 사실대로 말했어요.';
   }
   if(prior && !m.solved) return statement(m,seat,1)+' 사본은 '+named(m.witness[seat])+'에게 맡겼어요.';
-  if(m.solved) return m.changed===seat?trace(m,2):named(m.changed)+'의 사정은 들었어요. 마피아인지는 더 지켜보죠.';
+  if(m.solved) {
+    if(m.changed===seat) return trace(m,2);
+    const target=named(m.changed);
+    const announced=m.history?.slice().reverse().find(h=>h.seat===seat && h.to===m.changed && ['police-clear','police-mafia'].includes(h.tag??''));
+    if(announced) return announced.tag==='police-clear'?target+'의 기록이 달랐어도 제 조사 결과는 그대로예요. 우리 편이에요.':
+      target+'을 지목한 건 제가 직접 조사한 결과 때문이에요.';
+    return target+'의 말을 한 번 더 짚어 보죠. 거짓말만으로는 직업을 알 수 없어요.';
+  }
   if(rng()<.5) return trace(m,rng()<.5?0:1);
   if(m.suspects.includes(seat)) return statement(m,seat,0)+' 저도 명단에 있었어요.';
   return named(m.witness.indexOf(seat))+'의 기록은 제가 보관 중이에요.';
@@ -218,7 +268,7 @@ export function caseLine(s: GameState, seat: number, rng: ()=>number) {
 // Revisit the actual statement, even if the table's rolling log no longer contains it.
 export function followUp(s:GameState, i:number, index:number) {
   const m=s.secret.mystery!, old=m.notes[index];
-  const name=(j:number)=>who(s,j);
+  const name=(j:number)=>s.public.seats[j].name+' 님';
   const lead=old.day===s.public.day?'아까':'지난 '+old.day+'일차에';
   const question=lead+' “'+old.text+'” 이렇게 말한 이유는요?';
   const bond=m.bond[i];
@@ -262,6 +312,7 @@ export function followUp(s:GameState, i:number, index:number) {
     if(old.kind==='press') return '다그치니까 괜히 변명하는 것처럼 보일까 봐요. '+detail(m,i);
     if(old.kind==='compare') return '둘 다 같은 얘기였잖아요. 제 기록을 한 번 더 확인해 보세요.';
     const j=old.target;
+    if(j!=null && old.kind==='suspect' && privateFindings(s,i).clear.has(j)) return '그 뒤로 마음이 바뀌었어요. '+name(j)+'은 이제 믿어도 된다고 생각해요.';
     if(j!=null && j!==i && s.public.seats[j]) {
       if(old.kind==='suspect' && m.opinion[i]!==j && m.opinion[i]!=null)
         return '그때는 '+name(j)+' 쪽을 의심했지만 지금은 '+name(m.opinion[i])+' 쪽이 더 걸려요.';

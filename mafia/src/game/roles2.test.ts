@@ -339,7 +339,7 @@ describe('정전(암전·암살)', () => {
     return { state: next, at };
   }
 
-  it('어둠 속에서 마피아 전원이 같은 사람을 겨누면 총성, 불이 들어오면 쓰러져 있다', () => {
+  it('어둠 속에서 마피아 전원이 같은 사람을 겨누면 총성, 불이 들어오면 빈자리가 보인다', () => {
     const { state: dark, at } = darkOf(blackoutDay());
     const mafia = seatsOf(dark, 'mafia');
     const town = dark.public.seats.flatMap((s, i) => (s.alive && dark.secret.roles[i] !== 'mafia' ? [i] : []));
@@ -356,7 +356,7 @@ describe('정전(암전·암살)', () => {
     s = tick(s, s.public.blackout!.lightAt, zero);
     expect(s.public.blackout?.state).toBe('light');
     expect(s.public.seats[town[1]].alive).toBe(false);
-    expect(s.public.subcaption).toMatch(/쓰러져 있습니다/);
+    expect(s.public.subcaption).toContain(s.public.seats[town[1]].name + ' 님의 자리가 비어 있습니다');
     // 어둠 속에서 누른 손이 불 켜진 직후에 닿은 것은 총이 뜨지 않는다.
     s = act(s, mafia[0], town[2], 'night', s.public.blackout!.lightAt + 100);
     expect(s.public.guns ?? []).toEqual([]);

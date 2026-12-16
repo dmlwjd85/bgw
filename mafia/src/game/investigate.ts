@@ -3,6 +3,8 @@ import { appendLine, runBots, voteAnswer } from './bots';
 import { answer, confession, followUp, valueOf, who } from './case-talk';
 import { cast, makeCase, randomFor, shuffled, stories, trails, type Plan, type Choice, type Entry } from './casebook';
 import { juniorQuestions } from './case-language';
+import { signature } from './case-witness';
+import { episode } from './reconstruction';
 import { goalById } from './missions';
 import { preset } from './solo-level';
 import { buildLedger,discrepancy,fits } from './case-ledger';
@@ -15,6 +17,8 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string)
   plan={...plan,level};
   state.public.config.soloLevel=level;
   const rng = randomFor(plan.seed);
+  const player=state.public.seats[0];
+  if(player.name==='나') player.name='하늘';
   const role=plan.mode==='quick'?goalById(plan.goal)?.role:undefined;
   if (plan.mode !== 'custom') {
     state = setConfig(state, { ...preset(level),
@@ -72,6 +76,38 @@ export function investigate(state: GameState, move: Choice, now: number) {
   const trust = (delta:number) => {
     if (pub.trust) pub.trust[0]=Math.max(0, Math.min(100,pub.trust[0]+delta));
   };
+  if(move.kind==='writer') {
+    if(!m.reconstruction?.complete || m.signature?.identified) return state;
+    const puzzle=signature(m);
+    if(!puzzle?.seats.includes(move.seat)) return state;
+    const progress=m.signature??={rejected:[],identified:false};
+    if(progress.rejected.includes(move.seat)) return state;
+    if(move.seat!==puzzle.writer) progress.rejected.push(move.seat);
+    else {
+      progress.identified=true;
+      trust(2);
+    }
+    return s;
+  }
+  if(move.kind==='mark') {
+    if(!m.actors.includes(move.seat) || !['trust','suspect','later'].includes(move.mark)) return state;
+    const marks=m.marks??={};
+    if(marks[move.seat]===move.mark) delete marks[move.seat];
+    else marks[move.seat]=move.mark;
+    return s;
+  }
+  if(move.kind==='deduce') {
+    if(!m.solved || m.reconstruction?.complete || m.trail!==m.plan.chapter) return state;
+    const r=episode(m), progress=m.reconstruction??={wrong:[],complete:false};
+    if(!Number.isInteger(move.choice) || !r.options[move.choice] || progress.wrong.includes(move.choice)) return state;
+    if(move.choice!==r.correct) {
+      progress.wrong.push(move.choice);
+      return s;
+    }
+    progress.complete=true;
+    trust(3);
+    return appendLine(s,0,now,{tag:'deduction',text:r.solution,obj:'알아냈어요!'});
+  }
   const prompt=(seat:number,question:string)=>appendLine(s,0,now-1,{tag:'interviewer',text:who(s,seat)+', '+question,to:seat});
   const write=(row:Entry, obj?:string) => {
     m.notes.push(row);

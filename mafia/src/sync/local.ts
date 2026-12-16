@@ -1,5 +1,6 @@
 import { isLevel,levels,preset,type SoloLevel } from '../game/solo-level';
 import { makePlan, type Plan, type Choice } from '../game/casebook';
+import { dealEpisode } from '../game/reconstruction';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
 import { goalById, MISSION_BOTS } from '../game/missions';
 import { recordEnd } from './case-archive';
@@ -110,7 +111,7 @@ export class LocalHost implements HostHandle {
       return current;
     }
     const token = crypto.randomUUID();
-    const joined = joinSeat(createRoom(randomRoomCode()), 0, token, '나');
+    const joined = joinSeat(createRoom(randomRoomCode()), 0, token, '하늘');
     if (joined.error) throw new Error(joined.error);
     let roster = setSeatReady(joined.state, 0, true).state;
     for (let i = 0; i < 5; i++) {
@@ -172,8 +173,21 @@ export class LocalHost implements HostHandle {
       lobby=clearBots(lobby);
       for(let i=0;i<count;i++) lobby=addBot(lobby).state;
     }
+    let deck:number[]|undefined;
+    const key='mafia-episodes-v1';
+    if(plan.mode==='quick' && plan.variation==null) {
+      let recent:number[]=[];
+      try {
+        const stored:unknown=JSON.parse(localStorage.getItem(key)??'[]');
+        if(Array.isArray(stored) && stored.every(Number.isInteger)) recent=stored;
+      } catch { /* storage may be blocked */ }
+      const deal=dealEpisode(plan,recent);
+      plan=deal.plan;
+      deck=deal.history;
+    }
     const res=startCase(lobby,plan,Date.now(),crypto.randomUUID());
     if(res.error) return this.tell(res.error);
+    if(deck) try { localStorage.setItem(key,JSON.stringify(deck)); } catch { /* session only */ }
     this.state=res.state;
     // Hold the clock until the role is read and the opening notebook closes.
     pauseCase(this.state,true,Date.now());

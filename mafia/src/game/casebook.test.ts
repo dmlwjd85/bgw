@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRoom,joinSeat,setSeatReady,applyRecommendation,publicSnapshot } from './engine';
 import { addBot,appendLine } from './bots';
 import { makePlan,stories,randomFor,type Plan } from './casebook';
+import { episode } from './reconstruction';
 import { caseLine,statement,valueOf } from './case-talk';
 import { meetings, ties, lean } from './case-links';
 import { epilogue } from './case-scenes';
@@ -31,7 +32,8 @@ describe('저택의 비밀',()=>{
       const s=game(makePlan('quick',0,'20261203',Math.floor(rng()*2**32)));
       const m=s.secret.mystery!;
       seen.add(m.actors.map(i=>s.public.seats[i].name).join('/'));
-      combinations.add(m.plan.chapter+'/'+m.trail);
+      expect(m.trail).toBe(m.plan.chapter);
+      combinations.add(episode(m).title+'/'+m.truth[m.changed]);
       for(const seat of m.actors) {
         const a=investigate(s,{kind:'where',seat},now);
         lines.add(a.secret.mystery!.notes[0].text);

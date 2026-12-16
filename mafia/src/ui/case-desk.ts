@@ -21,6 +21,7 @@ import { iconImage, seatIcon } from './icons';
 import { esc } from './text';
 import { clueArt,clueBoard,clueDetail,clueOpener,clueTitle } from './clue-art';
 import './case-desk.css';
+import { inspector, reveal, denouement, tools, firstLook, type Panel } from './inspector';
 
 const act=(key:string,text:string,style='')=>'<button type="button" class="'+style+'" data-file="'+key+'">'+text+'</button>';
 export function soloLobby(level:SoloLevel,profile:string) {
@@ -62,7 +63,7 @@ export function caseStatus(s:GameState|null) {
   if(!s || !m || s.public.phase!=='day') return '';
   const heard=new Set(m.notes.filter(n=>n.kind==='where').map(n=>n.seat));
   const found=m.suspects.filter(i=>heard.has(i)).length;
-  const title=m.solved?'✓ 거짓말 발견':'들은 말 '+found+' / '+m.suspects.length;
+  const title=m.signature?.identified?'✓ 목격자 발견':m.reconstruction?.complete?'✓ 사건 해결':m.solved?'✓ 거짓말 발견':'들은 말 '+found+' / '+m.suspects.length;
   const goal=goalById(m.plan.goal);
   return `<aside class="case-status">
     <div><small>${levels[m.plan.level??'normal'].name} · ${title}</small><b>${stories[m.plan.chapter][0]}</b></div>
@@ -82,6 +83,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
   let lastDate=localDate(), lastReward='', awaitingEnd=false;
   const sound=(name:FolioSound)=>document.dispatchEvent(new CustomEvent('mafia-folio',{detail:name}));
   let page:Page='ask', selected=-1, pair:number[]=[], feedback='', activeId='';
+  let panel:Panel|null=null, focus=-1;
   let atlas:number|null=null, priorTop=0, opener='atlas';
   const name=(s:GameState,i:number)=>esc(s.public.seats[i].name);
   const portrait=(s:GameState,i:number)=>'<img alt="" src="'+seatIcon(s.public.seats[i],i)+'">';
@@ -199,6 +201,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       </div>
       ${m.ledger?ledgerView(s,true):''}
       <p>${stories[m.plan.chapter][4]} ${epilogue(s)}</p>
+      ${denouement(s)}
       <p>${missionDone(s)?'✓ 개인 목표 달성':'개인 목표 미완료'}　·　잘못 지적한 횟수 ${m.mistakes}</p>
       ${m.final!=null?'<p>마지막 추리　'+name(s,m.final)+' · '+(s.secret.roles[m.final]==='mafia'?'정답!':'아쉬워요')+'</p>':''}
       ${m.plan.mode==='story' && m.solved?'<p>'+ (m.plan.chapter===stories.length-1?'저택의 비밀을 모두 풀었어요.':'다음 이야기가 열렸어요.')+'</p>':''}
@@ -217,35 +220,38 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     } else if(page==='album'||page==='chapters') {
       title=page==='album'?'인물과 기록':'저택의 비밀';
       body=archive();
+    } else if(m && panel && tabs.includes(page)) {
+      title=panel==='inspect'?'인물과 기록':panel==='reveal'?'결정적 단서':panel==='witness'?'익명의 목격자':'사건 풀기';
+      body=panel==='inspect'?inspector(s,focus):reveal(s,panel);
     } else if(m && atlas!=null) {
       title=clueTitle(m.trail);
       body=clueBoard(m,s.public.seats,atlas);
     } else if(m) {
       const story=stories[m.plan.chapter], tr=trails[m.trail];
       title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':story[0];
-      const focus=page==='ask'||page==='book';
+      const studying=page==='ask'||page==='book';
       const evidenceCount=new Set(m.notes.filter(n=>n.value!=null).map(n=>[n.subject,n.kind,n.value].join('/'))).size;
       const easy=m.plan.level==='easy';
-      const intro='<div class="case-intro"><b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b><p>'+(easy?juniorStories[m.plan.chapter]:story[1])+'</p>'+
+      const intro='<div class="case-intro"><b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b><p>'+(easy?juniorStories[m.plan.chapter]:story[1])+'</p>'+firstLook(m)+
         '<small>내 목표　·　'+mission[s.secret.roles[0]!]+'</small></div>';
       const clue=m.solved?'<div class="case-found">모순 발견　·　'+name(s,m.changed)+'의 진술이 바뀌었어요. 직업은 아직 비밀이에요.</div>':
         '<p class="case-lead"><b>'+m.suspects.map(i=>name(s,i)).join(' · ')+'</b> 중 한 명이 '+tr[0]+' 남긴 기록과 다르게 말했어요. '+tr[3]+'의 사본은 정확해요.</p>';
       const detail=m.ledger&&!m.solved?'<p class="case-lead">장부에서 이름이 지워졌어요. '+(m.ledger.doubleLie?'단 한 명이 내용과 순서를 모두 속였어요. 나머지는 둘 다 사실이에요.':'내용을 속인 사람은 한 명이에요. 순서 설명은 모두 사실이에요.')+'</p>':clue;
-      const summary=focus && m.notes.length?'<details class="case-summary"><summary>사건 소개와 내 목표</summary>'+intro+'</details>':intro;
-      body=summary+(focus?detail+'<div class="case-tabs">'+tabs.map(t=>act(t,t==='ask'?'직접 묻기':m.ledger?'장부 맞추기 '+m.suspects.filter(i=>m.notes.some(n=>n.kind==='where'&&n.seat===i)).length+'/'+m.suspects.length:'증거 수첩 '+evidenceCount,page===t?'chosen':'')).join('')+'</div>'+
+      const summary=studying && m.notes.length?'<details class="case-summary"><summary>사건 소개와 내 목표</summary>'+intro+'</details>':intro;
+      body=summary+(studying?detail+'<div class="case-tabs">'+tabs.map(t=>act(t,t==='ask'?'직접 묻기':m.ledger?'장부 맞추기 '+m.suspects.filter(i=>m.notes.some(n=>n.kind==='where'&&n.seat===i)).length+'/'+m.suspects.length:'증거 수첩 '+evidenceCount,page===t?'chosen':'')).join('')+'</div>'+
         (feedback?'<p role="status" class="case-feedback">'+esc(feedback)+'</p>':'')+
         (page==='ask'?ask(s):book(s)):report(s));
-      if(focus && easy) {
+      if(studying && easy) {
         const info='<p>두 친구 중 한 명이 기록과 다르게 말했어요.</p>';
         const log=m.notes.map(n=>'<article><b>'+name(s,n.seat)+'</b>　'+esc(n.text)+'</article>').join('');
-        body=info+(feedback?'<p class="case-feedback" role="status">'+esc(feedback)+'</p>':'')+juniorView(s,selected)+
+        body=info+(!m.notes.length?firstLook(m):'')+(feedback?'<p class="case-feedback" role="status">'+esc(feedback)+'</p>':'')+juniorView(s,selected)+
           '<details class="case-summary"><summary>이야기와 내 목표</summary>'+intro+'</details>'+
           (log?'<details class="case-summary"><summary>모아 둔 말</summary>'+log+'</details>':'');
       }
     } else return;
-    if(m&&tabs.includes(page)&&atlas==null) body=clueOpener(m.trail)+goalHint(s)+body;
+    if(m&&tabs.includes(page)&&atlas==null&&!panel) body=clueOpener(m.trail)+tools(m)+goalHint(s)+body;
     dialog.dataset.page=atlas!=null?'atlas':page;
-    const back=atlas!=null?act('back','수첩으로'):act('close',tabs.includes(page)?m?.plan.level==='easy'?'돌아가기':'토론으로':'닫기');
+    const back=atlas!=null||panel?act('back','수첩으로'):act('close',tabs.includes(page)?m?.plan.level==='easy'?'돌아가기':'토론으로':'닫기');
     dialog.setAttribute('aria-label',title);
     dialog.innerHTML='<header><div><small>'+(tabs.includes(page)?levels[m?.plan.level??'normal'].name+' · 시간 멈춤':'마피아 하우스')+'</small><h2>'+esc(title)+'</h2></div>'+back+'</header><div class="case-content">'+body+'</div>';
     if(!dialog.open) dialog.showModal();
@@ -267,12 +273,12 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       sound(m.rewards.complete?'festival':'award');
     }
     atlas=null;
-    page=dest; feedback='';
+    panel=null; page=dest; feedback='';
     paint();
     dialog.scrollTop=0;
   }
   function returnToNotes() {
-    atlas=null;
+    atlas=null; panel=null;
     sound('folio');
     paint();
     dialog.scrollTop=priorTop;
@@ -345,6 +351,58 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       return;
     }
     if(key==='back') return returnToNotes();
+    if(tabs.includes(page)) {
+      if(key==='inspect'||(key==='reveal'&&m.solved&&m.trail===m.plan.chapter)) {
+        priorTop=dialog.scrollTop; opener=key;
+        panel=key; focus=selected;
+        sound('folio'); paint(); dialog.scrollTop=0;
+        return;
+      }
+      if(panel==='inspect') {
+        const top=dialog.scrollTop;
+        if(key==='focus') focus=i;
+        else if(key==='mark'&&(slot==='suspect'||slot==='trust'||slot==='later')) {
+          if(!host.investigate({kind:'mark',seat:i,mark:slot})) return;
+        } else if(key==='cross'||key==='meet') {
+          selected=i;
+          if(key==='cross') {
+            if(!host.investigate({kind:'link',seat:i,source:Number(slot)})) return;
+            sound('link');
+          } else sound('folio');
+          open('ask');
+          dialog.querySelector(key==='cross'?'.case-answer':'.case-interview')?.scrollIntoView({block:'nearest'});
+          return;
+        } else return;
+        sound(key==='mark'?'pin':'piece');
+        paint(); dialog.scrollTop=top;
+        dialog.querySelector<HTMLElement>('[data-file="'+button.dataset.file+'"]')?.focus({preventScroll:true});
+        return;
+      }
+      if(key==='reason'&&panel==='reveal') {
+        panel='reason'; sound('flip'); paint(); dialog.scrollTop=0;
+        return;
+      }
+      if(key==='witness'&&panel==='reason'&&m.reconstruction?.complete) {
+        panel='witness'; sound('folio'); paint(); dialog.scrollTop=0;
+        return;
+      }
+      if(key==='writer'&&panel==='witness') {
+        if(!host.investigate({kind:'writer',seat:i})) return;
+        const done=host.getState()?.secret.mystery?.signature?.identified;
+        sound(done?'solved':'retry'); paint();
+        dialog.querySelector(done?'.deduction-finish':'.riddle')?.scrollIntoView({block:'nearest'});
+        return;
+      }
+      if(key==='deduce'&&panel==='reason') {
+        if(!host.investigate({kind:'deduce',choice:i})) return;
+        const solved=host.getState()?.secret.mystery?.reconstruction?.complete;
+        sound(solved?'award':'retry');
+        paint();
+        if(solved) dialog.scrollTop=0;
+        else dialog.querySelector('.riddle')?.scrollIntoView({block:'nearest'});
+        return;
+      }
+    }
     if(key==='atlas' && tabs.includes(page)) {
       priorTop=dialog.scrollTop;
       opener=button.dataset.file!;
@@ -421,7 +479,14 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       }
     }
     if(feedback && !host.getState()?.secret.mystery?.solved) sound('retry');
-    else if(move && !m.solved && host.getState()?.secret.mystery?.solved) sound('solved');
+    else if(move && !m.solved && host.getState()?.secret.mystery?.solved) {
+      sound('solved');
+      if(m.trail===m.plan.chapter) {
+        panel='reveal'; opener='reveal'; priorTop=0;
+        paint(); dialog.scrollTop=0;
+        return;
+      }
+    }
     else if(key==='slot'||key==='liar'||key==='pick') sound('piece');
     else if(key==='link'||key==='peer') sound('link');
     else if(move) sound('write');
@@ -434,7 +499,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     }
     if(['q','why','fetch','link','peer','compare'].includes(key)) dialog.querySelector(key==='compare'?'.case-feedback':'.case-answer')?.scrollIntoView({block:'nearest'});
   }
-  const cancel=(e:Event)=>{ e.preventDefault(); if(atlas!=null) returnToNotes(); else close(); };
+  const cancel=(e:Event)=>{ e.preventDefault(); if(atlas!=null||panel) returnToNotes(); else close(); };
   // Keep the search control mounted while the Korean IME is composing.
   dialog.addEventListener('input',e=>{
     if(!(e.target instanceof HTMLInputElement) || !e.target.matches('.award-search')) return;

@@ -9,27 +9,27 @@ export const stories = [
   ['한밤의 초대장','빈 의자 위에 초대장이 한 장 더 놓였다. 봉투 안에는 내 이름이 두 번 적혀 있다.','손님을 부른 사람은 따로 있어요.','밀랍이 아직 따뜻하네요.','초대장을 한 장 더 찍은 이유를 숨겼어요.'],
   ['사라진 집사','집사가 식사 종을 울리고 자취를 감췄다. 식탁에는 반쯤 접힌 쪽지가 있다.','접힌 자리에 글씨가 비쳐요.','집사의 장갑 한 짝이 식탁 밑에 있어요.','집사에게 몰래 쪽지를 건넸어요.'],
   ['두 개의 배지','진열장에 똑같은 경찰 배지가 두 개 있다. 둘 중 하나는 어제까지만 해도 없었다.','배지 뒷면의 번호까지 같아요.','한쪽 핀에만 녹이 슬었어요.','진짜 배지를 빌려서 본을 떴어요.'],
-  ['웃고 있는 초상화','저택 주인의 초상화가 바뀌었다. 어제와 달리 입꼬리가 올라가 있다.','그림이 아니라 액자가 움직였어요.','액자 뒤에서 새 물감 냄새가 나요.','초상화 뒤의 금고를 열어 봤어요.'],
+  ['웃고 있는 초상화','저택 주인의 초상화가 바뀌었다. 어제와 달리 입꼬리가 올라가 있다.','어제와 달리 액자도 기울었어요.','액자 뒤에서 새 물감 냄새가 나요.','초상화 뒤의 금고를 열어 봤어요.'],
   ['둘만의 약속','오르골 안에서 반쪽씩 찢긴 약속장이 나왔다. 두 조각의 날짜가 서로 다르다.','날짜만 다른 잉크로 썼어요.','오르골을 감으면 종이 한 장이 더 보여요.','약속 날짜를 몰래 고쳤어요.'],
   ['검은 봉투','검은 봉투에서 저택의 평면도가 나왔다. 비밀 통로 하나만 빨간 실로 수놓았다.','실 끝에 바늘이 그대로 달려 있어요.','옛날 도면에는 저 통로가 없어요.','비밀 통로의 위치를 누군가에게 알려 줬어요.'],
   ['폭풍우 속 저택','모든 창문이 잠긴 저택 안에 젖은 발자국이 나타났다. 끝은 막힌 벽이다.','발자국 사이에 모래가 섞여 있어요.','벽을 두드렸더니 빈 소리가 났어요.','벽 뒤의 통로로 누군가를 들였어요.'],
-  ['배신자의 만찬','저녁 식탁의 이름표가 전부 한 자리씩 밀렸다. 한 사람의 이름표만 뒤집혀 있다.','뒤집힌 카드에 글씨가 두 줄이에요.','의자는 그대로인데 이름만 바뀌었어요.','누가 옆자리에 앉을지 바꾸고 싶었어요.'],
-  ['마지막 증인','축음기 속 목소리가 어느 이름 앞에서 끊긴다. 바늘 밑에 가느다란 흠집이 있다.','같은 소절만 세 번 반복돼요.','끊기기 직전에 문 여는 소리가 들려요.','목소리의 주인을 감추려고 녹음을 끊었어요.'],
+  ['배신자의 만찬','저녁 식탁의 이름표가 전부 한 자리씩 밀렸다. 한 사람의 이름표만 뒤집혀 있다.','뒤집힌 카드에 글씨가 두 줄이에요.','의자는 그대로인데 이름만 바뀌었어요.','누가 창가에 앉을지 바꾸고 싶었어요.'],
+  ['마지막 증인','축음기 속 목소리가 어느 이름 앞에서 끊긴다. 바늘 밑에 가느다란 흠집이 있다.','같은 소절만 세 번 반복돼요.','끊기기 직전에 문 여는 소리가 들려요.','이름이 들리지 않게 녹음을 끊었어요.'],
   ['저택의 주인','유언장의 마지막 장이 사라졌다. 저택을 물려받을 사람의 서명만 유리판에 남았다.','유리에 남은 글씨를 거꾸로 읽어 보세요.','서명 아래에 첫날 그 초대장의 무늬가 있어요.','유언장의 마지막 장을 먼저 읽었어요.'],
 ] as const;
 
-// One exclusive value per guest, measured at one instant. Different chapters use different records.
+// One stable value per guest, measured at one instant. Different chapters use different records.
 export const trails = [
   ['입장할 때','어느 문으로 들어왔어요?', '입구', '문지기의 입장표', '정문|장미문|서쪽 문|온실 문|쪽문|대리석 문', '문으로 들어갈 때 표를 한 장씩 냈죠.'],
   ['식사 종이 울릴 때','어느 방에 있었어요?', '머문 곳', '복도 사진', '서재|온실|식당|음악실|응접실|화랑', '종이 울리자마자 사진기가 번쩍였거든요.'],
   ['기념 촬영 때','무슨 색 리본을 달았어요?', '리본', '단체 사진', '금빛|은빛|보라|빨강|초록|파랑', '사진 속 가슴에 리본이 선명하네요.'],
-  ['작품을 맡길 때','어떤 그림을 맡겼어요?', '작품', '화랑 보관증', '흰 사슴|푸른 달|해바라기|눈 덮인 마을|바다|장미 정원', '보관증은 그림마다 한 장이에요.'],
+  ['작품을 맡길 때','어떤 그림을 맡겼어요?', '작품', '화랑 보관증', '흰 사슴|푸른 달|해바라기|눈 덮인 마을|바다|장미 정원', '같은 그림을 여러 장 찍었대요. 보관증의 이름을 보세요.'],
   ['무도회가 시작될 때','어떤 가면을 썼어요?', '가면', '무도회 사진', '여우|고양이|토끼|부엉이|백조|나비', '첫 곡 때는 가면을 바꿀 수 없었어요.'],
   ['우편물을 받을 때','봉인에 어떤 무늬가 있었어요?', '봉인', '우체부의 사본', '열쇠|초승달|깃털|장미|왕관|닻', '우체부가 봉인마다 본을 떴어요.'],
   ['빗길에서 돌아왔을 때','무슨 색 우산을 맡겼어요?', '우산', '우산 보관표', '검정|분홍|노랑|하늘색|자주색|하양', '물기를 닦기 전에 일단 색부터 적었대요.'],
-  ['만찬 예약 때','처음 예약한 자리는 어디예요?', '예약석', '원본 예약장', '창가|벽난로 옆|상석|기둥 옆|계단 옆|출입문 옆', '식탁 위 카드 말고 원본을 보세요.'],
+  ['만찬 예약 때','처음 예약한 자리는 어디쯤이에요?', '예약석', '원본 예약장', '창가|벽난로 옆|상석|기둥 옆|계단 옆|출입문 옆', '식탁 위 카드 말고 원본을 보세요.'],
   ['신청곡을 적을 때','어떤 곡을 신청했어요?', '신청곡', '연주자의 악보', '봄비|새벽별|눈꽃|밤의 왈츠|달빛 정원|가을 편지', '악보마다 신청한 사람 이름이 있어요.'],
-  ['열쇠를 받을 때','무슨 열쇠를 받았어요?', '열쇠', '금고 대여 장부', '황동 열쇠|상아 열쇠|유리 열쇠|은 열쇠|구리 열쇠|흑단 열쇠', '빌린 사람만 직접 서명할 수 있어요.'],
+  ['열쇠를 받을 때','무슨 열쇠를 받았어요?', '열쇠', '금고 대여 장부', '황동 열쇠|상아 열쇠|유리 열쇠|은 열쇠|구리 열쇠|흑단 열쇠', '같은 모양의 열쇠도 있으니 빌린 사람의 서명을 봐요.'],
 ] as const;
 
 export const personalities: Persona[] = ['timid','sleuth','chatty','cool','hothead','sunny'];
@@ -38,15 +38,20 @@ export const traits = ['조심스러운','꼼꼼한','수다스러운','과묵�
 const names = ['알프','벨','빅터','루나','리오','엘리','휴고','','테오','로라','잭','이브','레오','로즈','한스','미아','에드','조이','노아','아이린','루이','소피','헨리','릴리','아서','마야','제이','에바','톰','루시'];
 export const cast = names.flatMap((name, i) => name ? [{ name, icon: i + 1, voice: (i * 5 + 3) % 6 }] : []);
 export type Mode = 'quick' | 'daily' | 'story' | 'custom';
-export type Plan = { goal?:string; level?:SoloLevel; mode: Mode; seed: number; chapter: number; date: string };
+export type Plan = { variation?:number; goal?:string; level?:SoloLevel; mode: Mode; seed: number; chapter: number; date: string };
 export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote' | 'why' | 'link';
-export type Choice = {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
+export type Mark = 'suspect'|'trust'|'later';
+export type Choice = {kind:'writer';seat:number} | {kind:'deduce';choice:number} | {kind:'mark';seat:number;mark:Mark} | {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
   { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number };
 export interface Entry {
   seat: number; text: string; day: number; question: string;
   kind: Topic | 'compare' | 'pin'; subject?: number; value?: number; target?:number; tag?:string; reason?:string; source?:number; edge?:number;
 }
 export interface Mystery {
+  signature?:{rejected:number[];identified:boolean};
+  history?:import('./case-memory').Memory[];
+  reconstruction?:{wrong:number[];complete:boolean};
+  marks?:Record<number,Mark>;
   myVotes?:{day:number;target:number;runoff:boolean}[];
   rewards?:{date:string;earned:string[];daily:string[];complete:boolean;streak:number};
   ledger?:Ledger;
@@ -80,7 +85,9 @@ export function makePlan(mode: Mode, chapter = 0, date = localDate(), seed = Mat
 export function makeCase(state: GameState, plan: Plan, id: string): Mystery {
   const rng = randomFor(plan.seed ^ 0x96d235);
   const actors = shuffled(state.public.seats.flatMap((s,i) => i && s.joined ? [i] : []), rng);
-  const trail = plan.mode === 'story' ? plan.chapter : Math.floor(rng()*trails.length);
+  const trail = plan.chapter;
+  // Preserve the cast, culprit and ledger for previously dealt quick/daily seeds.
+  if(plan.mode!=='story') rng();
   const suspects = actors.slice(0, levels[plan.level??'normal'].suspects);
   const preferred = suspects.filter(i => state.secret.roles[i] === 'mafia');
   const changed = preferred.length && rng() < 0.64 ? preferred[0] : suspects[Math.floor(rng()*suspects.length)];

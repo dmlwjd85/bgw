@@ -1164,7 +1164,7 @@ function resolveNight(state: GameState, rng: () => number) {
     // 밤에 희생된 사람의 직업도 밝히지 않는다(게임이 끝나면 결과 화면에서 공개).
     markDead(state, chosen, true);
     state.public.morningText = `${seatName(state, chosen)} 님이 밤사이 사라졌습니다.`;
-    highlight(state, { day: state.public.day, kind: 'death', seat: chosen, text: `${seatName(state, chosen)} 님이 밤사이 마피아에게 희생되었습니다.` });
+    highlight(state, { day: state.public.day, kind: 'death', seat: chosen, text: `${seatName(state, chosen)} 님이 밤사이 마피아에게 추방당해 사라졌습니다.` });
     const grief = griefOf(state, chosen);
     if (grief != null) state.public.morningText += ` 그리고 ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
   } else if (chosen != null && saved) {
@@ -1414,9 +1414,9 @@ function lightsOn(state: GameState, now: number): GameState | null {
     return null;
   }
   markDead(state, shot.target, state.secret.roles[shot.target] !== 'mafia');
-  highlight(state, { day: state.public.day, kind: 'blackout', seat: shot.target, text: `정전 속 총성. ${name} 님이 쓰러진 채 발견되었습니다.` });
+  highlight(state, { day: state.public.day, kind: 'blackout', seat: shot.target, text: `불이 다시 켜지자 ${name} 님의 자리가 비어 있었습니다.` });
   const grief = griefOf(state, shot.target);
-  state.public.subcaption = `불이 들어오자 ${name} 님이 쓰러져 있습니다!`;
+  state.public.subcaption = `불이 들어오자 ${name} 님의 자리가 비어 있습니다.`;
   if (grief != null) state.public.subcaption += ` ${seatName(state, grief)} 님도 슬픔을 견디지 못하고 떠났습니다.`;
   state.public.outcome = state.public.subcaption;
   refreshRoster(state);
@@ -2023,7 +2023,7 @@ export function evaluateWinner(state: GameState): PendingWin | null {
         reason: '마피아가 수에서 앞섰지만, 지령이 실패 상태라 그 승리는 무효입니다. 시민의 승리입니다.',
       };
     }
-    return { winner: 'mafia', reason: '마피아가 남은 사람 수 이상이 되었습니다. 마피아의 승리입니다.' };
+    return { winner: 'mafia', reason: '남은 마피아가 시민 팀과 같거나 더 많아졌습니다. 마피아의 승리입니다.' };
   }
   return null;
 }
