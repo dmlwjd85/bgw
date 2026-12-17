@@ -1,3 +1,4 @@
+/* 사건 파일 01 · 자정의 다이아몬드 */
 .df-still,
 .df-solo::before {
   background-image: url('/art/diamond-file.webp');
@@ -57,6 +58,8 @@
   color: #d4e7fa;
   font: 14px/1.4 var(--reading-face);
 }
+
+/* ── 바탕 ── */
 .df {
   color: #f4ecdb;
   word-break: keep-all;
@@ -86,70 +89,24 @@
   background: linear-gradient(140deg, #1c2c43, #0b1525 76%);
   box-shadow: 0 14px 60px #0009;
 }
-.df .df-book > header,
-.df-stage,
-.df-bio,
-.df-social,
-.df-talk,
-.df footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.df .df-book > header,
-.df-stage {
-  padding: 9px 14px;
-  justify-content: space-between;
-  background: #0b1526;
-}
-.df .df-book > header strong,
-.df .df-book > header b {
-  font: 18px var(--pixel-face);
-  color: #ffdfa7;
-}
-.df .df-stage {
-  padding-block: 6px;
-  background: #203550;
-  font-size: 14px;
-  color: #dfedde;
-}
-.df nav,
-.df-tags {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 6px 9px;
-  border-block: 1px solid #49556a;
-}
-.df .df-scroll,
-.df article,
-.df-intro,
-.df.tv-file {
-  display: grid;
-  grid-auto-rows: max-content;
-  align-content: start;
-  gap: 12px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.df .df-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 14px;
-}
 .df p,
 .df h1,
 .df h2,
 .df h3,
-.df ol {
+.df h4,
+.df ol,
+.df ul {
   margin: 0;
+}
+.df :is(ol, ul) {
+  padding: 0;
+  list-style: none;
 }
 .df :is(h1, h2, h3) {
   color: #ffe3ac;
   font: 400 22px/1.3 var(--pixel-face);
   text-align: left;
+  min-width: 0;
 }
 .df h1 {
   font-size: clamp(25px, 5vw, 34px);
@@ -157,12 +114,24 @@
 .df h3 {
   font-size: 19px;
 }
+.df h4 {
+  color: #92dbd0;
+  font: 500 14px/1.4 var(--reading-face);
+  letter-spacing: 0.03em;
+}
 .df b {
   color: #ffdf9c;
 }
+.df i {
+  font-style: normal;
+}
+.df em {
+  font-style: normal;
+}
 .df small,
 .df .df-hint,
-.df .df-eyebrow {
+.df .df-eyebrow,
+.df .df-legend {
   font: 500 14px/1.45 var(--reading-face);
   color: #bccfe3;
 }
@@ -170,6 +139,11 @@
   color: #92dbd0;
   letter-spacing: 0.03em;
 }
+.df .df-legend {
+  text-align: center;
+}
+
+/* ── 단추 ── */
 .df button {
   height: auto;
   max-height: none;
@@ -183,34 +157,47 @@
   border-radius: 3px;
   white-space: normal;
   word-break: keep-all;
+  overflow-wrap: anywhere;
   min-width: 0;
+  cursor: pointer;
 }
 .df button:active {
   transform: translateY(1px);
 }
+.df button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
 .df button small {
   display: block;
-  margin-top: 4px;
-}
-.df nav button,
-.df .df-stage button {
-  font-size: 15px;
-  padding: 5px 1px;
-  min-height: 38px;
-}
-.df .df-stage button {
-  padding-inline: 9px;
-  font-size: 14px;
+  margin-top: 2px;
 }
 .df .df-chosen {
   color: #ffe0a2;
   background: #553720;
   border-color: #daa75c;
 }
+.df button.df-primary {
+  font-size: 18px;
+  min-height: 51px;
+}
+.df button.df-danger {
+  background: linear-gradient(#5b2a3d, #3a1b2b);
+  border-color: #c98490;
+}
+.df button.df-mini {
+  min-height: 36px;
+  padding: 5px 9px;
+  font-size: 14px;
+  justify-self: start;
+}
+
+/* ── 카드 ── */
 .df article,
 .df-bio,
 .df-talk,
-.df-alert {
+.df .df-alert {
   background: #0d1a2c;
   border: 1px solid #364e67;
   border-left: 3px solid #af8951;
@@ -225,106 +212,33 @@
   background: linear-gradient(135deg, #164441, #102a37);
   border-color: #6bb8a7;
 }
-.df .df-primary {
-  font-size: 18px;
-  min-height: 51px;
-}
-.df img {
-  flex: none;
-  width: 41px;
-  height: 46px;
-  border: 1px solid #a18660;
-  object-fit: cover;
-}
-.df-bio img {
-  width: 59px;
-  height: 70px;
-}
-.df .df-person,
-.df-sight {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 9px;
-}
-.df .df-person span {
-  min-width: 0;
-}
-.df-pair,
-.df-grid,
-.df-rooms {
+.df .df-scroll,
+.df article,
+.df-intro,
+.df-movie,
+.df.tv-file,
+.df-stack {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.df-stack {
   gap: 8px;
 }
-.df-rooms {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.df article article,
+.df .df-itemcard {
+  background: #0a1423;
+  border-left-color: #6bb8a7;
 }
-.df-rooms :is(button, div) {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 6px 2px;
-}
-.df-rooms .clue-art {
-  width: min(100%, 110px);
-}
-.df .df-social {
-  gap: 6px;
-  font-size: 15px;
-}
-.df .df-social small {
-  margin-right: auto;
-}
-.df .df-social button {
-  min-height: 40px;
-  padding: 6px;
-}
-.df .df-tags {
-  padding: 7px 0;
-  font-size: 14px;
-}
-.df .df-known {
-  color: #90ead0;
-}
-.df .df-pink {
-  color: #ffb4ac;
-}
-.df .df-talk {
-  align-items: start;
-  padding: 9px 11px;
-}
-.df .df-timeline {
-  display: grid;
-  gap: 10px;
-  padding: 0;
-  list-style: none;
-}
-.df-timeline li {
-  display: grid;
-  grid-template-columns: 52px 1fr;
-  gap: 9px;
-}
-.df.tv-file {
-  overflow: auto;
-  max-height: 78vh;
-  width: min(100%, 640px);
-  margin: auto;
-  background: #0c1729ee;
-  padding: 12px;
-  border: 1px solid #b58e5b;
-}
-.df.tv-file .df-still {
-  max-width: 385px;
-  justify-self: center;
-}
-.df-dark .df-book {
-  box-shadow: 0 0 0 100vw #000c;
-  filter: brightness(0.81) saturate(0.75);
+.df .df-alert.df-msg {
+  background: #3b3320;
+  border-color: #cfa862;
 }
 .df-movie,
 .df-intro,
-.df-alert {
+.df .df-alert {
   animation: df-uncover 0.5s ease-out both;
 }
 @keyframes df-uncover {
@@ -337,6 +251,843 @@
     transform: translateY(0);
   }
 }
+
+/* ── 얼굴과 그림 ── */
+.df img {
+  flex: none;
+  width: 41px;
+  height: 46px;
+  border: 1px solid #a18660;
+  object-fit: cover;
+  image-rendering: pixelated;
+  background: #17283d;
+}
+.df img.is-big {
+  width: 59px;
+  height: 70px;
+}
+.df img.is-tiny {
+  width: 24px;
+  height: 27px;
+}
+.df-art {
+  width: 100%;
+  aspect-ratio: 2.26;
+  background: url('/art/clue-rooms.webp') no-repeat;
+  background-size: 300% auto;
+  box-shadow: 0 0 0 1px #be945c;
+  image-rendering: pixelated;
+}
+.df-art.is-hall {
+  background: url('/art/night-hall.webp') center 62% / cover no-repeat;
+}
+
+/* ── 수첩 틀 ── */
+.df .df-book > header,
+.df.tv-file > header,
+.df-bio,
+.df-talk,
+.df footer,
+.df-me {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.df .df-book > header,
+.df.tv-file > header {
+  padding: 8px 12px;
+  justify-content: space-between;
+  background: #0b1526;
+  min-height: 46px;
+}
+.df .df-book > header strong,
+.df.tv-file > header strong {
+  font: 18px var(--pixel-face);
+  color: #ffdfa7;
+  min-width: 0;
+}
+.df .df-me {
+  gap: 6px;
+  margin-left: auto;
+  font-size: 14px;
+  color: #cfe0f2;
+  white-space: nowrap;
+}
+.df .df-clock {
+  flex: none;
+  min-width: 52px;
+  text-align: right;
+  font: 16px var(--pixel-face);
+  color: #ffdfa7;
+}
+.df .df-stage {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 5px 8px;
+  background: #203550;
+}
+.df .df-stage span {
+  padding: 3px 0;
+  text-align: center;
+  font: 500 13px/1.3 var(--reading-face);
+  color: #9fb4cc;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.df .df-stage .is-done {
+  color: #6f8ba6;
+}
+.df .df-stage .is-on {
+  color: #ffe3ac;
+  border-color: #ffdf9b;
+  font-weight: 700;
+}
+.df nav,
+.df-tags {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 6px 9px;
+  border-block: 1px solid #49556a;
+}
+.df nav button {
+  position: relative;
+  font-size: 15px;
+  padding: 5px 1px;
+  min-height: 40px;
+}
+.df nav button em {
+  position: absolute;
+  top: -5px;
+  right: -2px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #d9534f;
+  color: #fff;
+  font: 700 12px/20px var(--reading-face);
+}
+.df .df-tags {
+  padding: 0;
+  border: 0;
+}
+.df .df-tags button {
+  min-height: 38px;
+  font-size: 14px;
+  padding: 5px;
+}
+.df .df-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+}
+.df footer {
+  gap: 6px;
+  padding: 7px 9px;
+  border-top: 1px solid #49556a;
+  background: #0b1526;
+}
+.df footer .df-help {
+  flex: none;
+  width: 46px;
+  padding: 0;
+  min-height: 46px;
+}
+.df footer .df-next {
+  flex: 1;
+  min-height: 46px;
+  font-size: 17px;
+}
+.df footer .df-wait {
+  flex: 1;
+  text-align: center;
+}
+.df footer .df-leave {
+  flex: none;
+  min-height: 46px;
+  padding-inline: 9px;
+  font-size: 14px;
+  background: #1a2334;
+  color: #c2cedd;
+  border-color: #46566d;
+}
+
+/* ── 사람 ── */
+.df-pair,
+.df-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.df .df-person {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  padding: 6px 8px;
+}
+.df .df-person span {
+  min-width: 0;
+}
+.df-bio > div,
+.df-talk > div {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.df .df-talk {
+  align-items: start;
+  padding: 9px 11px;
+}
+.df .df-asking {
+  border-left-color: #6bb8a7;
+}
+.df .df-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 13px;
+  color: #bccfe3;
+}
+.df .df-dots span {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.df .df-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.df .df-slots button {
+  padding: 6px 1px;
+  font-size: 15px;
+}
+.df .df-slots button small {
+  font-size: 12px;
+}
+
+/* ── 저택 ── */
+.df-map {
+  display: grid;
+  gap: 5px;
+  padding: 6px;
+  background: #08111e;
+  border: 1px solid #ba945f;
+}
+.df-floor {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.df-floor.n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 82%;
+  justify-self: center;
+}
+.df .df-room {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  gap: 2px;
+  min-height: 74px;
+  padding: 5px 6px;
+  text-align: left;
+  border: 1px solid #5f7391;
+  border-radius: 2px;
+  background-color: #1b2c44;
+  background-repeat: no-repeat;
+  background-image: linear-gradient(#0b1525b8, #0b1525e0), url('/art/clue-rooms.webp');
+  background-size: auto, 300% auto;
+  box-shadow: none;
+  image-rendering: pixelated;
+  font: 500 14px/1.3 var(--reading-face);
+  color: #f4ecdb;
+}
+.df .df-room.r0 { background-position: 0 0, 0% 10%; }
+.df .df-room.r1 { background-position: 0 0, 100% 90%; }
+.df .df-room.r2 { background-position: 0 0, 50% 90%; }
+.df .df-room.r4 { background-position: 0 0, 0% 90%; }
+.df .df-room.r6 { background-position: 0 0, 100% 10%; }
+.df .df-room.r3 {
+  background-image: linear-gradient(#0b1525a8, #0b1525d6), url('/art/night-hall.webp');
+  background-size: auto, cover;
+  background-position: 0 0, center 60%;
+}
+.df .df-room.is-plain {
+  background-image: linear-gradient(140deg, #24364f, #142236);
+}
+.df .df-room b {
+  font: 15px/1.25 var(--pixel-face);
+  color: #ffe9bf;
+  text-shadow: 0 1px 2px #000;
+}
+.df .df-room em {
+  font-size: 12px;
+  color: #ffb4ac;
+}
+.df .df-room small {
+  margin: 0;
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #164441;
+  color: #a7ebd5;
+  font-size: 12px;
+}
+.df .df-room.is-here {
+  border-color: #ffdf9b;
+  box-shadow: 0 0 0 2px #ffdf9b, inset 0 0 14px #ffdf9b55;
+}
+.df-heads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 27px;
+  align-items: center;
+}
+.df-heads i {
+  font-size: 12px;
+  color: #cfe0f2;
+}
+.df-heads.is-wide {
+  gap: 10px;
+}
+.df-heads.is-wide span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 96px;
+  text-align: center;
+}
+.df .df-here {
+  gap: 10px;
+}
+.df-spots {
+  display: grid;
+  gap: 6px;
+}
+.df-spot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  background: #13233a;
+  border: 1px solid #33485f;
+  border-radius: 2px;
+}
+.df-spot > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.df-spot em {
+  font-size: 13px;
+  color: #9fb4cc;
+}
+.df-spot p {
+  font-size: 14px;
+  color: #d9e4f0;
+}
+.df-spot button {
+  min-width: 96px;
+}
+.df-spot.s1 {
+  opacity: 0.78;
+}
+.df-spot.s2 {
+  border-color: #daa75c;
+  background: #2c2a25;
+}
+.df-spot.s2 em {
+  color: #ffdf9b;
+}
+.df-spot.s3 {
+  border-color: #3f7b70;
+  background: #10302f;
+}
+.df-spot.s3 em {
+  color: #a7ebd5;
+}
+
+/* ── 말과 기록 ── */
+.df-feed {
+  display: grid;
+  gap: 6px;
+}
+.df-line {
+  font-size: 14px;
+  color: #bccfe3;
+  text-align: center;
+  padding: 2px 6px;
+}
+.df-line.is-talk {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  text-align: left;
+  padding: 0;
+  font-size: 15px;
+  color: #f4ecdb;
+}
+.df-line.is-talk > span {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  background: #16273e;
+  border: 1px solid #364e67;
+  border-radius: 2px 9px 9px 9px;
+}
+.df-line.is-talk b {
+  display: block;
+  font-size: 13px;
+  color: #92dbd0;
+}
+.df-line.is-act {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+}
+.df-line.is-act > span {
+  min-width: 0;
+}
+.df-line.is-ask > span {
+  background: #1e2c47;
+  border-color: #6f86ad;
+}
+.df-line.is-saw > span,
+.df-line.is-show > span {
+  border-color: #6bb8a7;
+}
+.df-line:is(.is-stage, .is-turn) {
+  color: #ffe3ac;
+  font: 14px var(--pixel-face);
+  border-block: 1px dashed #49556a;
+  padding: 4px;
+}
+.df-line:is(.is-arrest, .is-result, .is-void, .is-dark, .is-lock) {
+  color: #ffc9b8;
+}
+.df-line:is(.is-find, .is-lead, .is-check, .is-record) {
+  color: #a7ebd5;
+}
+
+/* ── 알리바이 수첩 ── */
+.df-tablewrap {
+  overflow-x: auto;
+  border: 1px solid #ba945f;
+  background: #08111e;
+}
+.df-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.df-table th,
+.df-table td {
+  padding: 2px;
+  border: 1px solid #263a52;
+  text-align: center;
+  vertical-align: middle;
+}
+.df-table thead th {
+  font: 14px var(--pixel-face);
+  color: #ffdfa7;
+  background: #17283d;
+  padding: 5px 0;
+}
+.df-table thead th:first-child {
+  width: 23%;
+}
+.df-table tr.is-out {
+  opacity: 0.5;
+}
+.df .df-rowhead {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 42px;
+  padding: 3px 4px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  text-align: left;
+  font: 500 13px/1.25 var(--reading-face);
+  color: #f4ecdb;
+}
+.df .df-cell {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  width: 100%;
+  min-height: 42px;
+  padding: 3px 0;
+  background: #101d30;
+  border: 1px solid transparent;
+  box-shadow: none;
+  font: 500 12px/1.25 var(--reading-face);
+  color: #cfe0f2;
+}
+.df .df-cell i {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.df .df-cell.c1 { background: #2e2a1c; }
+.df .df-cell.c2 { background: #12332b; color: #c9f3e4; }
+.df .df-cell.c3 { background: #4a1f2a; color: #ffd6d0; border-color: #c9606a; }
+.df .df-cell.df-chosen {
+  border-color: #ffdf9b;
+  box-shadow: 0 0 0 1px #ffdf9b;
+}
+.df-table.is-tv .df-rowhead {
+  font-size: 15px;
+}
+.df-table.is-tv .df-cell {
+  font-size: 14px;
+}
+.df-list {
+  display: grid;
+  gap: 7px;
+}
+.df-list li {
+  display: grid;
+  gap: 3px;
+  padding-bottom: 7px;
+  border-bottom: 1px dashed #33485f;
+  font-size: 15px;
+}
+.df-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.df-list.is-found li {
+  color: #c9f3e4;
+}
+.df-list.is-missed li {
+  color: #ffd6d0;
+}
+.df-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.df-compare span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px 3px 3px;
+  border: 1px solid #33485f;
+  background: #13233a;
+  font-size: 13px;
+}
+.df-compare .is-yes {
+  border-color: #6bb8a7;
+  background: #12332b;
+}
+.df-compare .is-no {
+  opacity: 0.55;
+}
+.df-compare .is-out {
+  text-decoration: line-through;
+}
+
+/* ── 증거 ── */
+.df .df-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+}
+.df .df-item > i {
+  flex: none;
+  width: 34px;
+  font-size: 26px;
+  line-height: 1;
+  text-align: center;
+}
+.df .df-item > span {
+  flex: 1;
+  min-width: 0;
+}
+.df .df-item.is-new {
+  border-color: #daa75c;
+  box-shadow: inset 3px 0 #ffdf9b, inset 0 -3px #07131f70;
+}
+.df .df-fake,
+.df .df-real {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font: 700 12px/1.6 var(--reading-face);
+}
+.df .df-fake {
+  background: #6d2330;
+  color: #ffd6d0;
+}
+.df .df-real {
+  background: #164441;
+  color: #a7ebd5;
+}
+.df .df-deep {
+  padding: 7px 9px;
+  background: #10302f;
+  border-left: 3px solid #6bb8a7;
+  color: #dff5ec;
+}
+
+/* ── 인물 ── */
+.df .df-timeline {
+  display: grid;
+  gap: 8px;
+}
+.df-timeline li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 9px;
+  padding: 5px 7px;
+  border-left: 2px solid #33485f;
+}
+.df-timeline li b {
+  font: 15px var(--pixel-face);
+}
+.df-timeline li.is-hide {
+  border-left-color: #c98490;
+  background: #2a1b29;
+}
+.df-timeline li.is-hide small {
+  color: #ffc9b8;
+}
+.df-roster {
+  display: grid;
+  gap: 8px;
+}
+.df-roster li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.df-roster li > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.df-roster li.is-out {
+  opacity: 0.55;
+}
+.df-roster li button {
+  flex: none;
+}
+.df-relmap {
+  position: relative;
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+  justify-self: center;
+  background: #08111e;
+  border: 1px solid #33485f;
+}
+.df-relmap svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.df-relmap line {
+  stroke: #8fa6c2;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.df-relmap line.is-on {
+  stroke-width: 2.2;
+  opacity: 1;
+}
+.df-relmap .k0, .df-key.k0 { stroke: #e4b85e; background: #e4b85e; }
+.df-relmap .k1, .df-key.k1 { stroke: #e0707a; background: #e0707a; }
+.df-relmap .k2, .df-key.k2 { stroke: #b08be0; background: #b08be0; }
+.df-relmap .k3, .df-key.k3 { stroke: #f09a5c; background: #f09a5c; }
+.df-relmap .k4, .df-key.k4 { stroke: #6fb4e8; background: #6fb4e8; }
+.df-relmap .k5, .df-key.k5 { stroke: #6bd0a8; background: #6bd0a8; }
+.df-relmap svg line {
+  background: none;
+}
+.df-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  width: 64px;
+  text-align: center;
+}
+.df-node small {
+  font-size: 11px;
+  line-height: 1.2;
+  background: #08111ecc;
+  padding: 0 3px;
+}
+.df-node.is-out {
+  opacity: 0.5;
+}
+.df .df-key {
+  flex: none;
+  width: 22px !important;
+  height: 5px;
+  border-radius: 3px;
+  font-size: 0 !important;
+}
+
+/* ── 작전 ── */
+.df-plan {
+  display: grid;
+  gap: 7px;
+  counter-reset: df-plan;
+}
+.df-plan li {
+  counter-increment: df-plan;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  font-size: 15px;
+}
+.df-plan li::before {
+  content: counter(df-plan);
+  font: 15px var(--pixel-face);
+  color: #ffdf9b;
+}
+.df-plan li > b {
+  grid-column: 2;
+}
+.df-plan li {
+  display: block;
+  padding-left: 26px;
+  position: relative;
+}
+.df-plan li::before {
+  position: absolute;
+  left: 4px;
+  top: 0;
+}
+.df-sab {
+  display: grid;
+  gap: 8px;
+}
+.df-sab li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  background: #13233a;
+  border: 1px solid #33485f;
+}
+.df-sab li > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.df-sab li p {
+  font-size: 14px;
+  color: #d9e4f0;
+}
+.df-sab li > small {
+  max-width: 130px;
+  text-align: right;
+}
+.df-sab li > .df-grid {
+  grid-column: 1 / -1;
+}
+.df-sab li > button {
+  min-height: 40px;
+  font-size: 15px;
+}
+
+/* ── 결말 ── */
+.df .df-result {
+  padding: 10px;
+  color: #a7ebd5;
+  background: #103a38;
+  border: 1px solid #73bca8;
+}
+.df .df-result.is-lost {
+  color: #ffd6d0;
+  background: #3a1f2b;
+  border-color: #bc7781;
+}
+.df-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+.df .df-steps button {
+  min-height: 36px;
+  min-width: 40px;
+  padding: 4px 8px;
+  font-size: 14px;
+}
+.df .df-guide {
+  border-left-color: #6bb8a7;
+}
+
+/* ── TV ── */
+.df.tv-file {
+  overflow: auto;
+  max-height: 78vh;
+  width: min(100%, 860px);
+  margin: auto;
+  background: #0c1729ee;
+  padding: 12px;
+  border: 1px solid #b58e5b;
+}
+.df.tv-file .df-still,
+.df.tv-file .df-art {
+  max-width: 460px;
+  justify-self: center;
+}
+.df.tv-file > header span {
+  margin-left: auto;
+  font-size: 15px;
+}
+.df.tv-file .df-room {
+  min-height: 86px;
+}
+.df-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.df-evidence li {
+  padding: 3px 9px;
+  background: #13233a;
+  border: 1px solid #33485f;
+  font-size: 14px;
+}
+.df-evidence li.is-fake {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.df-dark .df-book,
+.df.tv-file.df-dark {
+  filter: brightness(0.62) saturate(0.6);
+}
+.df-dark .df-book {
+  box-shadow: 0 0 0 100vw #000c;
+}
+
+/* ── 혼자 하기에서 화면 위 단추 자리 ── */
 .screen-host.is-participant:has(.df-shell) .host-fab {
   top: max(8px, env(safe-area-inset-top));
   bottom: auto;
@@ -351,11 +1102,8 @@
   min-height: 35px;
   font-size: 14px;
 }
+
 @media (max-width: 450px) {
-  .df .df-book > header .df-eyebrow,
-  .df-stage > span {
-    display: none;
-  }
   .df .df-scroll {
     padding: 10px;
     gap: 10px;
@@ -364,15 +1112,14 @@
     gap: 9px;
     padding: 10px;
   }
-  .df .df-social img {
-    width: 30px;
-    height: 36px;
-  }
-  .df .df-social small {
-    font-size: 12px;
-  }
   .df .df-book > header strong {
-    font-size: 17px;
+    font-size: 16px;
+  }
+  .df .df-me {
+    font-size: 13px;
+  }
+  .df .df-me img {
+    display: none;
   }
   .df nav {
     padding-inline: 4px;
@@ -382,50 +1129,55 @@
     font-size: 14px;
   }
   .df .df-stage {
-    min-height: 40px;
+    padding-inline: 3px;
+  }
+  .df .df-stage span {
+    font-size: 12px;
+  }
+  .df .df-room {
+    min-height: 68px;
+    padding: 4px;
+  }
+  .df .df-room b {
+    font-size: 14px;
+  }
+  .df .df-rowhead img {
+    display: none;
+  }
+  .df .df-spot button {
+    min-width: 84px;
+  }
+}
+@media (max-width: 345px) {
+  .df .df-stage span:not(.is-on) {
+    font-size: 11px;
+  }
+  .df .df-slots button {
+    font-size: 13px;
   }
 }
 @media (max-height: 520px) and (min-width: 580px) {
   .df .df-book > header {
-    display: none;
-  }
-  .df .df-book > header:has([data-clock]) {
-    display: flex;
-    padding-block: 4px;
+    min-height: 0;
+    padding-block: 3px;
   }
   .df .df-stage,
   .df nav {
-    padding-block: 3px;
+    padding-block: 2px;
   }
-  .df .df-still {
+  .df :is(.df-still, .df-art) {
     max-width: 320px;
+    justify-self: center;
   }
   .df .df-scroll {
     padding-block: 8px;
   }
+  .df footer {
+    padding-block: 3px;
+  }
 }
-.df .df-sight :is(.clue-art, .df-still) {
-  width: min(30%, 110px);
-  flex: none;
-}
-.df .df-sight .df-still {
-  aspect-ratio: 2.26;
-}
-.df .df-scroll button:has(small) {
-  height: auto;
-  min-height: max-content;
-  overflow: visible;
-  line-height: 1.4;
-}
-.df .df-scroll > .df-person {
-  min-height: 65px;
-}
-.df .df-scroll > .df-person small {
-  margin: 0;
-}
-.df .df-sight .clue-art {
-  aspect-ratio: 1;
-}
+
+/* ── 대기실 ── */
 .scene-lobby:has(.df-picker) .lobby-code {
   justify-content: safe center;
 }
@@ -452,66 +1204,9 @@
   color: #ffdfa7;
   font: 16px/1.45 var(--pixel-face);
 }
-.df .df-scroll button.df-news {
-  width: 100%;
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-height: 36px;
-  padding: 6px 10px;
-  background: #172b40;
-  color: #b4e4dd;
-  font: 14px/1.4 var(--reading-face);
-}
-.df .df-book :is(.df-stage, nav) button:not(.tiny):not(.phone-voice) {
-  min-height: 40px;
-}
-.df .df-grid button {
-  overflow-wrap: anywhere;
-}
-.df .df-social b {
-  overflow-wrap: anywhere;
-  flex: 1;
-}
-.df .df-social button {
-  flex: none;
-}
-.df h2,
-.df h3,
-.df-bio > div,
-.df-talk > div {
-  min-width: 0;
-}
-
 .scene-lobby:has(.df-picker strong) .lobby-code .roles-guide-open {
   display: none;
 }
 .scene-lobby:has(.df-picker strong) .lobby-code .sub {
   display: none;
-}
-.df .df-path-index {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-.df .df-path-index span {
-  background: #1d3149;
-  padding: 8px 3px;
-  border-bottom: 2px solid #617790;
-  font-size: 14px;
-  text-align: center;
-  color: #d7e6fb;
-}
-.df .df-path-index .df-ready,
-.df .df-result {
-  color: #a7ebd5;
-  background: #103a38;
-  border-color: #73bca8;
-}
-.df .df-result {
-  padding: 10px;
-}
-.df .df-path p {
-  line-height: 1.6;
 }

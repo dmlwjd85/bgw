@@ -52,3 +52,47 @@ export function fill(text: string, vars: Record<string, string>): string {
 export function listing(names: readonly string[]): string {
   return names.join(', ');
 }
+
+const BASE = 0xac00;
+const isHangul = (code: number) => code >= BASE && code <= 0xd7a3;
+const syllable = (cho: number, jung: number, jong: number) => String.fromCharCode(BASE + (cho * 21 + jung) * 28 + jong);
+/** 밝은 모음(ㅏ, ㅑ, ㅗ)이면 '아', 아니면 '어'로 이어진다. */
+const bright = (jung: number) => jung === 0 || jung === 2 || jung === 8;
+
+/**
+ * "젖은 장갑을 말림"처럼 수첩에 적는 말투를 "젖은 장갑을 말렸어요."처럼 입으로 하는 말로 바꾼다.
+ * '-ㅁ/-음'으로 끝나지 않으면 그대로 돌려준다.
+ */
+export function spoken(act: string): string {
+  const text = act.trim().replace(/\.$/, '');
+  const last = text.charCodeAt(text.length - 1);
+  if (!isHangul(last)) return text + '.';
+  const head = text.slice(0, -1);
+  const at = last - BASE;
+  const cho = Math.floor(at / 588), jung = Math.floor((at % 588) / 28), jong = at % 28;
+  const prev = head.charCodeAt(head.length - 1);
+  const prevJung = isHangul(prev) ? Math.floor(((prev - BASE) % 588) / 28) : -1;
+  const prevJong = isHangul(prev) ? (prev - BASE) % 28 : -1;
+  // 먹음, 닦음, 모음: 앞 글자의 모음에 맞춘다.
+  if (text.endsWith('음') && prevJung >= 0) return head + (bright(prevJung) ? '았어요.' : '었어요.');
+  // 만듦, 빪: ㄹ 받침으로 돌려놓는다.
+  if (jong === 10) return head + syllable(cho, jung, 8) + (bright(jung) ? '았어요.' : '었어요.');
+  if (jong !== 16) return text + '.';
+  const past = (j: number) => head + syllable(cho, j, 20) + '어요.';
+  if (cho === 18 && jung === 0) return head + '했어요.';
+  switch (jung) {
+    case 0: case 1: case 4: case 5: case 6: case 9: case 14: return past(jung);
+    case 8: return past(9);
+    case 13: return past(14);
+    case 20: return past(6);
+    case 18: {
+      // 고르다 → 골랐어요. 앞 글자에 받침이 없을 때만 그렇다. 따르다, 치르다는 따랐어요, 치렀어요.
+      if (cho === 5 && prevJong === 0 && !/[따치]름$/.test(text)) {
+        const p = prev - BASE;
+        return head.slice(0, -1) + String.fromCharCode(BASE + p + 8) + syllable(5, bright(prevJung) ? 0 : 4, 20) + '어요.';
+      }
+      return past(prevJung >= 0 && bright(prevJung) ? 0 : 4);
+    }
+    default: return head + syllable(cho, jung, 0) + '었어요.';
+  }
+}

@@ -1,7 +1,7 @@
 import type { GameState } from '../types';
 import { type Case, guestAt, type Item, label, roleOf } from './case';
-import { HIDES, METHODS, MOTIVES, NOISES, ROLE_NAMES, SIGNALS } from './content';
-import { w } from './ko';
+import { GOALS, HIDES, METHODS, MOTIVES, NOISES, ROLE_NAMES, SIGNALS } from './content';
+import { spoken, w } from './ko';
 import { HALL, ROOMS, SLOTS } from './mansion';
 import { active, allItems, type Arrest, key, placeOf } from './play';
 
@@ -37,6 +37,8 @@ export interface Ending {
   missed: number;
   total: number;
   awards: { icon: string; title: string; seat: number; why: string }[];
+  /** 시민마다의 개인 목표. 팀의 승패와는 따로 센다. */
+  goals: { seat: number; text: string; done: boolean }[];
   arrests: Arrest[];
 }
 
@@ -70,9 +72,9 @@ export function buildEnding(s: GameState, cs: Case): Ending {
     { time: SLOTS[0], room: cs.meet, title: '몰래 만남', who: [...cs.thieves],
       text: `${names(cs.thieves)} 님이 ${ROOMS[cs.meet]}에서 몰래 만나 계획을 맞췄어요.`, ...meeting },
     { time: SLOTS[1], room: cs.cells[0][1], title: '준비', who: [boss],
-      text: `대도 ${label(cs, boss)} 님이 ${ROOMS[cs.cells[0][1]]}에서 준비했어요. (${method.act})`, ...ofScene(0) },
+      text: `대도 ${label(cs, boss)} 님이 ${ROOMS[cs.cells[0][1]]}에서 준비했어요. ${spoken(method.act)}`, ...ofScene(0) },
     { time: SLOTS[1], room: cs.cells[1][1], title: '소동', who: [lookout],
-      text: `같은 시각, 망잡이 ${label(cs, lookout)} 님이 ${ROOMS[cs.cells[1][1]]}에서 소동을 일으켰어요. (${NOISES[cs.noise].act})`, ...ofScene(1) },
+      text: `같은 시각, 망잡이 ${label(cs, lookout)} 님이 ${ROOMS[cs.cells[1][1]]}에서 소동을 일으켰어요. ${spoken(NOISES[cs.noise].act)}`, ...ofScene(1) },
     { time: SLOTS[2], room: cs.cells[2][1], title: '신호', who: [lookout],
       text: `연회장이 비자 ${label(cs, lookout)} 님이 ${ROOMS[cs.cells[2][1]]}에서 '${SIGNALS[cs.signal].name}' 신호를 보냈어요.`, ...ofScene(2) },
     { time: SLOTS[3], room: HALL, title: '자정의 절도', who: [boss],
@@ -131,6 +133,12 @@ export function buildEnding(s: GameState, cs: Case): Ending {
     missed,
     total: genuine.length,
     awards,
+    goals: innocents.map((seat) => {
+      const goal = cs.goal[seat] ?? 0;
+      const kept = !(c.confessed.includes(seat) || c.found.some((f) => f.kind === 'secret' && f.owner === seat));
+      const done = goal === 0 ? kept : goal === 1 ? stat(seat, 0) >= 3 : goal === 2 ? stat(seat, 9) === 0 : stat(seat, 3) >= 4;
+      return { seat, text: GOALS[goal], done };
+    }),
     arrests: [...c.arrests],
   };
 }

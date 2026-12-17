@@ -79,3 +79,21 @@ export function wearTitle(id:string) {
   a.progress=p;
   try { localStorage.setItem(key,JSON.stringify(a));return true; } catch { return false; }
 }
+
+/** 혼자 하는 사건 파일(자정의 다이아몬드)도 끝나면 완주, 승리, 개인 목표를 기록실에 남긴다. */
+export function recordFile(s:GameState) {
+  const f=s.secret.file, role=s.secret.roles[0];
+  if(s.public.phase!=='ended'||!f||!role||f.recorded) return;
+  try {
+    const a=readArchive();
+    const win=s.public.winner===(role==='mafia'?'mafia':'town');
+    a.games++;
+    a.wins+=Number(win);
+    a.missions+=Number(s.public.file?.ending?.goals.some(g=>g.seat===0&&g.done)??false);
+    const scores=a.roles[role]??=[0,0];
+    scores[0]++;
+    scores[1]+=Number(win);
+    localStorage.setItem(key,JSON.stringify(a));
+    f.recorded=true;
+  } catch { /* The game still works without persistent storage. */ }
+}

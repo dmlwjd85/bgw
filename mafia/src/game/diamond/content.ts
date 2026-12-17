@@ -335,7 +335,7 @@ export type AbilityId = (typeof ABILITIES)[number]['id'];
 
 export const SABOTAGE = [
   { name: '가짜 단서', icon: '📄', how: '우리 편의 거짓 알리바이를 증명하는 가짜 기록을 만들어 둬요.' },
-  { name: '장소 봉쇄', icon: '🔒', how: '다음 조사 때 방 하나를 잠가 아무도 정밀 조사를 못 하게 해요.' },
+  { name: '장소 봉쇄', icon: '🔒', how: '이번 조사 동안 방 하나를 잠가 아무도 정밀 조사를 못 하게 해요.' },
   { name: '누명', icon: '🎭', how: '무고한 사람을 가리키는 가짜 흔적을 현장에 남겨요.' },
   { name: '정전', icon: '🕯', how: '불을 끄고 아직 발견되지 않은 증거 하나를 다른 방으로 옮겨요. 비밀 미션을 이뤄야 쓸 수 있어요.' },
 ] as const;

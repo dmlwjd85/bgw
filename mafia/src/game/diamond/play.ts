@@ -7,7 +7,7 @@ import { TRAIT_NOT, TRAIT_SEEN, TRAIT_TRACE } from './cast';
 import * as K from './codec';
 import { ABILITIES, type AbilityId, GOALS, MISSIONS, MOTIVES, ROLE_NAMES, SABOTAGE, STAGES, TURN_TITLES } from './content';
 import { buildEnding, type Ending } from './ending';
-import { w } from './ko';
+import { spoken, w } from './ko';
 import { HALL, near, neighbors, PANTRY, ROOM_COUNT, ROOMS, SLOT_COUNT, SLOTS, SPOT_COUNT, SPOT_IDLE, SPOTS } from './mansion';
 import { type Entry, RED, table } from './notebook';
 import { int, pick, type Rng, seeded } from './rng';
@@ -106,6 +106,8 @@ export interface Diamond {
 export interface Backroom {
   deal: Deal;
   recent: PreviousDeal;
+  /** 혼자 하기에서 이 판의 결과를 기록실에 이미 적었는가. */
+  recorded?: boolean;
   /** 0 쉬움 1 보통 2 어려움 3 휴머노이드 */
   level: number;
   bag: Record<string, number[]>;
@@ -127,7 +129,7 @@ export interface Backroom {
   know: Record<string, Entry[]>;
   notes: Record<string, string[]>;
   bot: Record<string, number>;
-  /** 0 공개한 증거 1 도둑을 지목 2 시민을 지목 3 질문 4 시민 석방 5 도둑 체포 6 지목당함 7 찾은 물건 8 방해 공작 */
+  /** 0 공개한 증거 1 도둑을 지목 2 시민을 지목 3 질문 4 시민 석방 5 도둑 체포 6 지목당함 7 찾은 물건 8 방해 공작 9 시민 체포에 찬성 */
   stats: Record<string, number[]>;
   seq: number;
 }
@@ -210,7 +212,7 @@ export const CERT = 900;
 export const HOLD = 16;
 const SECONDS = [110, 120, 35, 55, 24, 30, 9];
 const ALL_TRAITS = Object.keys(TRAIT_SEEN) as TraitId[];
-const STAT_COUNT = 9;
+const STAT_COUNT = 10;
 
 export const active = (p: PublicState, i: number) => !!(p.seats[i]?.joined && p.seats[i]?.alive);
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -691,7 +693,7 @@ function applyAnswer(s: GameState, cs: Case, ask: Ask, option: Option) {
         break;
       }
       c.claims[k][slot] = room;
-      c.acts[k][slot] = '잠깐 들렀다고 말함';
+      c.acts[k][slot] = '잠깐 들름';
       c.flips[k] = (c.flips[k] ?? 0) + 1;
       text = `다시 생각해 보니 ${time}에는 ${ROOMS[room]}에 있었어요. 아까는 헷갈렸어요.`;
       break;
@@ -725,10 +727,10 @@ function applyAnswer(s: GameState, cs: Case, ask: Ask, option: Option) {
       break;
     }
     case 'insist':
-      text = `저는 정말 ${time}에 ${ROOMS[claim]}에 있었어요. ${c.acts[k][slot]}.`;
+      text = `저는 정말 ${time}에 ${ROOMS[claim]}에 있었어요. ${spoken(c.acts[k][slot])}`;
       break;
     default:
-      text = `${time}에는 ${ROOMS[claim]}에 있었어요. ${c.acts[k][slot]}.`;
+      text = `${time}에는 ${ROOMS[claim]}에 있었어요. ${spoken(c.acts[k][slot])}`;
   }
   ask.a = text;
   ask.open = false;
@@ -1188,7 +1190,7 @@ function arrest(s: GameState, cs: Case, seat: number) {
     role === 0
       ? `${who} 님은 다이아몬드를 훔친 대도였어요!` + (left ? ' 하지만 아직 저택 안에 공범이 남아 있습니다.' : '')
       : role > 0
-        ? `${who} 님은 대도를 도운 ${ROLE_NAMES[role]}였어요!` + (left ? ' 아직 붙잡지 못한 범인이 남아 있어요.' : '')
+        ? `${who} 님은 대도를 도운 ${w(ROLE_NAMES[role], '이었/였')}어요!` + (left ? ' 아직 붙잡지 못한 범인이 남아 있어요.' : '')
         : `${who} 님은 무고한 시민이었어요. 진짜 범인은 아직 이 안에 있어요.`,
     undefined, seat);
   if (role >= 0 && left) lead(s, cs, seat);
@@ -1252,8 +1254,8 @@ function resolveNoms(s: GameState, cs: Case, now: number) {
   }
   const rows = [...counts.entries()].sort((x, y) => y[1] - x[1]);
   let suspect = -1;
-  // 보류가 가장 많은 표와 같거나 더 많으면 아무도 심문하지 않는다.
-  if (rows.length && rows[0][1] > hold) {
+  // 한 사람이라도 지목하면 가장 많이 지목된 사람을 심문한다. 보류는 표를 내지 않는 것일 뿐, 심문을 막지 못한다.
+  if (rows.length) {
     const tied = rows.filter((r) => r[1] === rows[0][1]).map((r) => r[0]);
     if (tied.length === 1) suspect = tied[0];
     else {
@@ -1266,7 +1268,7 @@ function resolveNoms(s: GameState, cs: Case, now: number) {
     }
   }
   if (suspect < 0) {
-    say(s, 'result', rows.length ? '표가 갈리거나 보류가 많아 이번 턴은 아무도 체포하지 않아요.' : '아무도 지목하지 않아 이번 턴은 체포하지 않아요.');
+    say(s, 'result', rows.length ? '표가 똑같이 갈려서 이번 턴은 아무도 심문하지 않아요.' : hold ? '모두 보류해서 이번 턴은 아무도 심문하지 않아요.' : '아무도 지목하지 않아 이번 턴은 심문하지 않아요.');
     b.sab.mission ||= cs.mission === 2;
     c.suspect = -1;
     setStage(s, 6, now);
@@ -1300,6 +1302,7 @@ function resolveVote(s: GameState, cs: Case, now: number) {
     const vote = b.votes[key(v)];
     if (vote === 1 && thief) bump(b, v, 5);
     if (vote === 0 && !thief) bump(b, v, 4);
+    if (vote === 1 && !thief) bump(b, v, 9);
   }
   // 찬성이 자유로운 사람(지목된 사람 포함)의 절반을 넘어야 체포한다. 딱 절반이면 수첩이 정한다.
   const free = voters.length + 1;
@@ -1434,6 +1437,7 @@ export function normalizeFile(p: PublicState, b?: Backroom) {
       }
       e.secrets = list(e.secrets);
       e.awards = list(e.awards);
+      e.goals = list(e.goals);
       e.arrests = list(e.arrests);
     }
   }

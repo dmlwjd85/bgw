@@ -28,7 +28,7 @@ interface Skill {
   follow: number;
 }
 const SKILLS: readonly Skill[] = [
-  { luck: 0.5, noise: 0.3, share: 0.55, press: 0.45, bar: 0.06, cunning: 0.2, follow: 0.2 },
+  { luck: 0.5, noise: 0.3, share: 0.55, press: 0.45, bar: 0.13, cunning: 0.2, follow: 0.2 },
   { luck: 0.62, noise: 0.2, share: 0.7, press: 0.65, bar: 0.02, cunning: 0.5, follow: 0.14 },
   { luck: 0.74, noise: 0.12, share: 0.85, press: 0.8, bar: 0, cunning: 0.75, follow: 0.09 },
   { luck: 0.86, noise: 0.06, share: 0.95, press: 0.95, bar: -0.03, cunning: 0.95, follow: 0.05 },
@@ -393,7 +393,8 @@ function think(state: GameState, cs: Case, seat: number, sk: Skill, now: number,
     for (const [x, v] of scores) mixed.set(x, v + (marks.get(x) ?? 0) + (thief ? (x % 7) * 0.001 : (rng() - 0.5) * sk.noise));
     const [target, value] = top(mixed, (x) => thief && roleOf(cs, x) >= 0);
     const bar = need(s) + (thief ? -0.15 : sk.bar);
-    return act(s, seat, K.NOMINATE, stampNow * 20 + (target >= 0 && value >= bar ? target : HOLD), now);
+    // 보류로는 심문을 막을 수 없으니, 도둑은 언제나 시민 한 사람을 가리켜 표를 흩는다.
+    return act(s, seat, K.NOMINATE, stampNow * 20 + (target >= 0 && (thief || value >= bar) ? target : HOLD), now);
   }
 
   if (n === 3) {
