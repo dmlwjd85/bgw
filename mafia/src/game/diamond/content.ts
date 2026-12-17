@@ -1,4 +1,4 @@
-import { GALLERY, GUEST, HALL, KITCHEN, LAUNDRY, PANTRY, PIANO, STUDY } from './mansion';
+import { GALLERY, GUEST, KITCHEN, LAUNDRY, PANTRY, PIANO, STUDY } from './mansion';
 
 /** 한 턴의 이름. */
 export const TURN_TITLES = ['사라진 보석', '감춰진 거짓말', '공범의 그림자', '마지막 기회'] as const;

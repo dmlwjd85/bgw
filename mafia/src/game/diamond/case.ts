@@ -72,7 +72,7 @@ export interface Deal {
   icons: number[];
   names: string[];
   prev?: PreviousDeal;
-  /** 쉬움: 가짜 알리바이와 시민의 거짓말을 뺀다. */
+  /** 쉬움: 꾸며 낸 알리바이 기록과 헷갈리는 사정(가짜 동기)을 뺀다. */
   simple?: boolean;
 }
 
@@ -272,7 +272,7 @@ function attempt(deal: Deal, seed: number): Case | null {
     const role = roleOf(c, seat);
     const truth = c.path[seat];
     const lies = role === 0 ? [0, 1, 3, 4] : role === 1 ? (c.receiver === 1 ? [0, 1, 2, 4] : [0, 1, 2]) : role === 2 ? [0, 4]
-      : deal.simple ? [] : [c.secretSlot[seat]];
+      : [c.secretSlot[seat]];
     const cost = (slot: number, room: number) => {
       if (!lies.includes(slot)) return room === truth[slot] ? 0 : 1000;
       if (room === truth[slot] || !open(slot, room)) return 1000;
@@ -469,7 +469,7 @@ function attempt(deal: Deal, seed: number): Case | null {
       [{ k: 'motive', who: thief, motive: c.motives[role] }], { owner: thief });
   });
   const spare = shuffle(rng, range(MOTIVES.length).filter((i) => !c.motives.includes(i)));
-  shuffle(rng, innocents).slice(0, n >= 8 ? 2 : n >= 5 ? 1 : 0).forEach((seat, k) => {
+  shuffle(rng, innocents).slice(0, deal.simple ? 0 : n >= 8 ? 2 : n >= 5 ? 1 : 0).forEach((seat, k) => {
     const m = MOTIVES[spare[k]];
     add(motiveRoom(), anySpot(), 1 + k, 'motive', m.item, fill(m.deep, { who: label(c, seat) }),
       [{ k: 'motive', who: seat, motive: spare[k] }], { owner: seat });

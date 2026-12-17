@@ -1,4 +1,4 @@
-import { dealDiamond, fileAction, fileAdvance, fileLeave, handFor, readFilePick } from './diamond';
+import { dealDiamond, fileAction, fileAdvance, fileLeave, fromSlip, handFor } from './diamond';
 import { startIncident, testify, incidents, premise } from './witness';
 import { beginHearing } from './hearing';
 import { varyStoryRoles, type StoryDeal } from './story-deal';
@@ -2464,7 +2464,7 @@ export interface SlipPick {
 
 /** 폰이 보낸 쪽지 동작. 틀린 답은 열지 않는다. */
 export function applySlipPick(state: GameState, seat: number, pick: SlipPick): ActionResult {
-  if(state.public.file)return fileAction(state,seat,pick.kind==='reveal'?readFilePick(state.public,pick.id,pick.choice):-1,Date.now());
+  if(state.public.file)return fileAction(state,seat,fromSlip(pick.kind,pick.id,pick.choice),Date.now());
   if (state.public.incident&&pick.kind==='reveal'&&pick.choice>=0)
     return testify(state,seat,pick.id,pick.choice,Date.now());
   if (!state.public.config.slips || !state.secret.slips) return { state, error: '추리 쪽지 모드가 아닙니다.' };

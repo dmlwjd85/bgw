@@ -1,4 +1,4 @@
-import { fileBots } from './diamond-bots';
+import { fileBots } from './diamond/bots';
 import { witnessSuspicion,witnessTurn,pending as pendingQuestion } from './witness';
 import { strategyLine,pressure,abandonAlly } from './strategy';
 import { pastSupport,privateFindings,remember } from './case-memory';
