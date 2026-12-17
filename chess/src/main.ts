@@ -3,7 +3,7 @@ import '@fontsource/gowun-batang/700.css';
 import './style.css';
 import { freshImport, installStaleGuard } from './stale';
 import { colorOf, inCheck, kingSquare, moveFromUci, moveToUci, sqName, typeOf, type Color, type Move, type PromoType } from './engine';
-import { AI_LEVELS, Engine, aiLevelById, sanitizeAiSeat, shouldBlunder, type AiSeat } from './ai';
+import { AI_LEVELS, Engine, aiLevelById, sanitizeAiSeat, shouldBlunder } from './ai';
 import { layoutFor, type Seating } from './layout';
 import { CLOCK_MODES, Match, modeById, resultText } from './match';
 import { CLASSIC_SPRITE_SVG, PIECE_NAME, PIECE_THEMES, is3dId, pieceSvg } from './pieces';
@@ -26,7 +26,8 @@ const app = document.getElementById('app') as HTMLElement;
 const spriteHost = document.getElementById('sprite') as HTMLElement;
 
 let settings: Settings = loadSettings();
-let match: Match = Match.restore(loadGame(), Date.now()) ?? new Match(modeById(loadNextMode()));
+const savedAi = sanitizeAiSeat(loadAiSeat());
+let match = Match.restore(loadGame(), Date.now(), savedAi) ?? new Match(modeById(loadNextMode()), savedAi);
 let nextMode = loadNextMode();
 let sel: number | null = null;
 let overlay: Overlay | null = null;
@@ -35,20 +36,18 @@ let lastMove: Move | null = match.game.moves[match.game.moves.length - 1] ?? nul
 let announced = !!match.result; // 끝난 판을 복원했을 때 효과음을 다시 내지 않는다
 
 // ───────── AI 대전 ─────────
-/** 지금 두는 판의 AI 상대 (사람끼리면 null) */
-let ai: AiSeat | null = sanitizeAiSeat(loadAiSeat());
 /** 새 게임 창에서 고른 상대('human' 또는 난이도)와 내 색 */
-let nextOpp: string = ai?.level ?? 'human';
-let nextSide: Color = ai ? (ai.color === 'w' ? 'b' : 'w') : 'w';
+let nextOpp: string = match.ai?.level ?? 'human';
+let nextSide: Color = match.ai?.color === 'w' ? 'b' : 'w';
 let aiGen = 0; // 무르기·새 게임으로 판이 바뀌면 늘어난다: 그 전에 시킨 생각은 버린다
 let aiThinking = false;
 let aiBroken = false; // 엔진을 못 불러온 기기
 let engine: Engine | null = null;
-const aiTurn = (): boolean => !!ai && !match.result && match.turn === ai.color;
-const isAiSeat = (c: Color): boolean => !!ai && ai.color === c;
+const aiTurn = (): boolean => !match.result && match.turn === match.ai?.color;
+const isAiSeat = (c: Color): boolean => match.ai?.color === c;
 
 const seatName = (c: Color) => (c === 'w' ? '백' : '흑');
-const seatLabel = (c: Color) => (isAiSeat(c) ? `${seatName(c)} · ${aiLevelById(ai!.level)?.name ?? 'AI'}` : seatName(c));
+const seatLabel = (c: Color) => (isAiSeat(c) ? `${seatName(c)} · ${aiLevelById(match.ai!.level)?.name ?? 'AI'}` : seatName(c));
 
 // ───────── 3D 말(Three.js)은 필요할 때만 불러온다. 못 쓰는 기기에서는 2D 말로 대신한다. ─────────
 let scene: Scene3D | null = null;
@@ -166,22 +165,24 @@ function offerHtml(seat: Seat): string {
 
 function buttonsHtml(seat: Seat): string {
   const busy = !!match.offer;
-  if (isAiSeat(seat)) return `<div class="btns"><p class="hint">${aiLevelById(ai!.level)?.desc ?? ''}</p></div>`;
+  if (isAiSeat(seat)) return `<div class="btns"><p class="hint">${aiLevelById(match.ai!.level)?.desc ?? ''}</p></div>`;
+  const undoLabel = match.undosLeft === null ? '되돌리기' : `무르기 ${match.undosLeft}회`;
+  const undoButton = `<button class="btn" data-act="undo" data-seat="${seat}"${match.canUndo() ? '' : ' disabled'}>${undoLabel}</button>`;
   if (!busy && !match.result && !match.game.moves.length) {
     return `<div class="btns">
       <button class="btn ok" data-act="newgame" data-seat="${seat}">상대 고르기</button>
+      ${match.undosLeft !== null ? undoButton : ''}
       <button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
   }
-  if (ai && !match.result) {
-    // AI와 둘 때: 무르기는 내 차례로 돌아올 때까지 바로 되돌린다. 비기자고 하기은 없다
+  if (match.ai && !match.result) {
     return `<div class="btns">
     <button class="btn warn" data-act="resign" data-seat="${seat}">포기</button>
-    <button class="btn" data-act="undo" data-seat="${seat}"${match.canUndo() ? '' : ' disabled'}>되돌리기</button>
+    ${undoButton}
     <button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
   }
   if (match.result) {
     const undo = match.canUndo()
-      ? `<button class="btn" data-act="undo" data-seat="${seat}"${busy ? ' disabled' : ''}>한 수 되돌리기</button>` : '';
+      ? `<button class="btn" data-act="undo" data-seat="${seat}"${busy ? ' disabled' : ''}>${match.ai ? undoLabel : '한 수 되돌리기'}</button>` : '';
     return `<div class="btns">${undo}<button class="btn ok" data-act="newgame" data-seat="${seat}">새 게임</button><button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
   }
   const canUndo = match.canUndo() && !busy;
@@ -376,6 +377,7 @@ function afterChange(sound?: Sfx): void {
 
 /** AI 차례면 엔진에 다음 수를 시킨다 */
 function queueAi(): void {
+  const ai = match.ai;
   if (!aiTurn() || aiThinking || !ai) return;
   const level = aiLevelById(ai.level);
   if (!level) return;
@@ -446,11 +448,10 @@ function tryMove(from: number, to: number): void {
 
 function startNewGame(): void {
   saveNextMode(nextMode);
-  match = new Match(modeById(nextMode));
   dropAiThought();
-  ai = nextOpp === 'human' ? null : { level: nextOpp, color: nextSide === 'w' ? 'b' : 'w' };
+  match = new Match(modeById(nextMode), nextOpp === 'human' ? null : { level: nextOpp, color: nextSide === 'w' ? 'b' : 'w' });
   aiBroken = false;
-  saveAiSeat(ai);
+  saveAiSeat(match.ai);
   sel = null;
   overlay = null;
   lastMove = null;
@@ -501,8 +502,8 @@ app.addEventListener('click', (ev) => {
     case 'close': overlay = null; render(); break;
     case 'newgame':
       nextMode = match.mode.id;
-      nextOpp = ai?.level ?? 'human';
-      nextSide = ai?.color === 'w' ? 'b' : 'w';
+      nextOpp = match.ai?.level ?? 'human';
+      nextSide = match.ai?.color === 'w' ? 'b' : 'w';
       overlay = { kind: 'newgame', seat };
       resultSeen = true;
       render();
@@ -516,22 +517,9 @@ app.addEventListener('click', (ev) => {
     case 'resign-do': match.resign(seat); announced = false; overlay = null; afterChange(); break;
     case 'draw': if (match.offerDraw(seat)) afterChange('warn'); break;
     case 'undo':
-      if (ai) {
-        // AI와 둘 때: 내 차례가 될 때까지(한 수 또는 두 수) 바로 되돌린다
-        dropAiThought();
-        let did = false;
-        do {
-          if (!match.undo(Date.now())) break;
-          did = true;
-        } while (match.turn === ai.color && match.canUndo());
-        if (did) {
-          lastMove = match.game.moves[match.game.moves.length - 1] ?? null;
-          sel = null;
-          announced = false;
-          afterChange('select');
-        }
-      } else if (settings.undoMode === 'direct') {
+      if (match.ai || settings.undoMode === 'direct') {
         if (match.undo(Date.now())) {
+          if (match.ai) dropAiThought();
           lastMove = match.game.moves[match.game.moves.length - 1] ?? null;
           sel = null;
           announced = false;

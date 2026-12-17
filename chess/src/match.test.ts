@@ -114,6 +114,75 @@ describe('기권·제안·무르기', () => {
   });
 });
 
+describe('컴퓨터 대전 무르기', () => {
+  const hard = { level: 'king', color: 'b' } as const;
+
+  it('어려움에서 응수까지 한 번에 무르고 시계와 내 차례를 복원한다', () => {
+    const m = new Match(mode('5m3s'), hard);
+    mv(m, 'e2e4', 0);
+    mv(m, 'e7e5', 1000);
+    const before = m.serialize();
+    mv(m, 'g1f3', 3000);
+    mv(m, 'b8c6', 5000);
+    expect(m.undo(6000)).toBe(true);
+    expect(m.turn).toBe('w');
+    expect(m.serialize()).toEqual({ ...before, hardUndoUsed: true });
+    expect(m.canUndo()).toBe(false);
+    expect(m.undo(7000)).toBe(false);
+    expect(m.requestUndo('w')).toBe(false);
+    const saved = Match.restore(JSON.parse(JSON.stringify(m.serialize())), 8000, hard)!;
+    mv(saved, 'd2d4', 9000);
+    expect(saved.undosLeft).toBe(0);
+    expect(saved.undo(10000)).toBe(false);
+    expect(saved.game.uciList()).toEqual(['e2e4', 'e7e5', 'd2d4']);
+  });
+
+  it('컴퓨터가 생각하는 동안 첫 수를 무르면 빈 판을 다시 열어도 기회가 생기지 않는다', () => {
+    const m = new Match(undefined, hard);
+    expect(m.undo(0)).toBe(false);
+    expect(m.undosLeft).toBe(1);
+    mv(m, 'e2e4', 1);
+    expect(m.undo(2)).toBe(true);
+    expect(m.game.moves).toHaveLength(0);
+    const restored = Match.restore(m.serialize(), 3, hard)!;
+    mv(restored, 'd2d4', 4);
+    expect(restored.undo(5)).toBe(false);
+    expect(new Match(undefined, hard).undosLeft).toBe(1);
+  });
+
+  it('흑으로 두면 컴퓨터의 첫 수에는 기회를 쓰지 않고 내 수부터 무른다', () => {
+    const m = new Match(undefined, { level: 'king', color: 'w' });
+    mv(m, 'e2e4', 1);
+    expect(m.undo(2)).toBe(false);
+    expect(m.undosLeft).toBe(1);
+    mv(m, 'e7e5', 3);
+    mv(m, 'g1f3', 4);
+    expect(m.undo(5)).toBe(true);
+    expect(m.game.uciList()).toEqual(['e2e4']);
+    expect(m.undosLeft).toBe(0);
+  });
+
+  it('이전 저장본은 한 번 무를 수 있고 체크메이트가 다시 나와도 추가 기회는 없다', () => {
+    const m = new Match();
+    for (const u of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) mv(m, u, 0);
+    const restored = Match.restore(m.serialize(), 1, hard)!;
+    expect(restored.undo(2)).toBe(true);
+    expect(restored.result).toBeNull();
+    mv(restored, 'g2g4', 3);
+    mv(restored, 'd8h4', 4);
+    expect(restored.result?.kind).toBe('checkmate');
+    expect(restored.undo(5)).toBe(false);
+  });
+
+  it.each(['pawn', 'knight'])('%s 단계에서는 계속 무를 수 있다', (level) => {
+    const m = new Match(undefined, { level, color: 'b' });
+    for (const u of ['e2e4', 'e7e5', 'g1f3', 'b8c6']) mv(m, u, 0);
+    expect(m.undo(1)).toBe(true);
+    expect(m.undo(2)).toBe(true);
+    expect(m.game.moves).toHaveLength(0);
+  });
+});
+
 describe('저장과 복원', () => {
   it('저장했다가 같은 판·시계로 복원한다', () => {
     const m = new Match(mode('5m3s'));

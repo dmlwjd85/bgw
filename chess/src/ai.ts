@@ -18,7 +18,7 @@ export interface AiLevel {
 export const AI_LEVELS: AiLevel[] = [
   { id: 'pawn', name: '새내기 폰', desc: '이제 막 배웠어요. 실수도 자주 해요', options: { UCI_LimitStrength: 'false', 'Skill Level': 0 }, go: 'depth 1', blunder: 0.3 },
   { id: 'knight', name: '노련한 나이트', desc: '동아리에서 꽤 두는 실력이에요', options: { UCI_LimitStrength: 'true', UCI_Elo: 1500 }, go: 'movetime 400', blunder: 0 },
-  { id: 'king', name: '무적의 킹', desc: '세계 챔피언도 못 이겨요', options: { UCI_LimitStrength: 'false', 'Skill Level': 20, Hash: 32 }, go: 'movetime 2000', blunder: 0 },
+  { id: 'king', name: '무적의 킹', desc: '한 판에 한 번만 무를 수 있어요.', options: { UCI_LimitStrength: 'false', 'Skill Level': 20, Hash: 32 }, go: 'movetime 2000', blunder: 0 },
 ];
 export const aiLevelById = (id: string): AiLevel | undefined => AI_LEVELS.find((l) => l.id === id);
 
