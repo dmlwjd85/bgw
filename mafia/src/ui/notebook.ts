@@ -1,8 +1,14 @@
 import type { PrivateState, PublicState } from '../game/types';
 import { esc } from './text';
 
-/** 수첩·퍼즐 시트. player-view는 열고 닫기만 맡긴다. */
-export function notebookHtml(pub: PublicState, self: PrivateState, puzzleId: number | null): string {
+/** 지금 퍼즐 시트로 띄울 쪽지. 풀었거나 투표가 시작되어 퍼즐이 사라졌으면 없다. */
+export function puzzleSlip(self: PrivateState | null, puzzleId: number | null) {
+  if (!self || puzzleId == null) return undefined;
+  return (self.mySlips ?? []).find((slip) => slip.id === puzzleId && slip.puzzle);
+}
+
+/** 수첩·퍼즐 시트. player-view는 열고 닫기만 맡긴다. puzzleMsg는 퍼즐 시트 안에 띄울 안내(틀린 답 등)이다. */
+export function notebookHtml(pub: PublicState, self: PrivateState, puzzleId: number | null, puzzleMsg = ''): string {
   if (!pub.config.slips) return '';
   const slips = self.mySlips ?? [];
   const cards = slips
@@ -30,11 +36,11 @@ export function notebookHtml(pub: PublicState, self: PrivateState, puzzleId: num
         .map((option) => `<button type="button" data-act="slip-forge" data-choice="${option.id}">${esc(option.text)}${option.clashesPublic ? ' · 부딪힘' : ' · 통과'}</button>`)
         .join('')}</section>`
     : '';
-  const openPuzzle = slips.find((slip) => slip.id === puzzleId && slip.puzzle);
+  const openPuzzle = puzzleSlip(self, puzzleId);
   const puzzle = openPuzzle?.puzzle
     ? `<div class="claim-veil" data-act="slip-close"><div class="claim-sheet" role="dialog" aria-label="쪽지 퍼즐"><button type="button" class="pop-x" data-act="slip-close" aria-label="닫기">✕</button><p>별 ${openPuzzle.puzzle.star}</p><p>${esc(openPuzzle.puzzle.prompt).split('\n').join('<br>')}</p>${openPuzzle.puzzle.choices
         .map((choice, index) => `<button type="button" data-act="slip-solve" data-id="${openPuzzle.id}" data-choice="${index}">${esc(choice)}</button>`)
-        .join('')}${openPuzzle.puzzle.hint ? `<p>${esc(openPuzzle.puzzle.hint)}</p>` : `<button type="button" data-act="slip-hint" data-id="${openPuzzle.id}">양초 힌트 (${self.hintCandles ?? 0})</button>`}</div></div>`
+        .join('')}${puzzleMsg ? `<p class="warning" role="alert">${esc(puzzleMsg)}</p>` : ''}${openPuzzle.puzzle.hint ? `<p>${esc(openPuzzle.puzzle.hint)}</p>` : `<button type="button" data-act="slip-hint" data-id="${openPuzzle.id}">양초 힌트 (${self.hintCandles ?? 0})</button>`}</div></div>`
     : '';
   // 두 시트는 같은 층이라 나중에 그린 것이 위에 온다. 퍼즐을 수첩 뒤에 붙여야 화면에서 수첩 위에 뜬다.
   return `<div class="claim-veil" data-act="slip-close"><div class="claim-sheet" role="dialog" aria-label="추리 수첩"><button type="button" class="pop-x" data-act="slip-close" aria-label="닫기">✕</button>
