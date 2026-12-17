@@ -1,5 +1,6 @@
 import {Tutor} from './tutor';
-import {readOut} from './voice';
+import {setSpeechSpeed} from './voice';
+import {guideSvg} from './chess-guide';
 import {freshImport} from './stale';
 import { colorOf, inCheck, kingSquare, moveFromUci, moveToUci, sqName, typeOf, type Color, type Move, type PromoType } from './engine';
 import { AI_LEVELS, Engine, aiLevelById, sanitizeAiSeat, shouldBlunder } from './ai';
@@ -14,12 +15,27 @@ import {
 
 const tutor=new Tutor();
 const classes='<a class="btn edu-link" href="#learn">배우기</a><a class="btn" href="#watch">관전</a>';
-function reviewLast(){
+let paintedPosition: ReturnType<typeof displayedPosition> | undefined;
+function reviewLast(auto=true){
  if(match.ai)tutor.review(match.game,match.ai.color==='w'?'b':'w',()=>{
+   // A late engine response must not replace a position under a player's finger.
+   if(sel!==null || drag || overlay) tutor.dismiss();
+   // Moving a highlight must not re-create the board, WebGL canvas or a drag.
+   if (!drag && !overlay && (paintedPosition !== displayedPosition() || !tutor.cue)) {
+     render();
+     return;
+   }
    const el=app.querySelector('[data-teacher]');
    if(el)el.innerHTML=tutor.html();
- });
+   const grid=app.querySelector('.grid');
+   grid?.querySelector('.chess-cues')?.remove();
+   if(tutor.cue && grid){
+     grid.querySelectorAll('.last').forEach(node=>node.classList.remove('last'));
+     grid.insertAdjacentHTML('beforeend', guideSvg(tutor.cue,match.ai?.color==='w'));
+   }
+ },auto);
 }
+const displayedPosition=()=>tutor.cue?.board ?? match.game.pos;
 
 type Seat = Color;
 type Overlay =
@@ -218,7 +234,7 @@ function panelHtml(seat: Seat, side: 'left' | 'right', rot: number): string {
 }
 
 function boardHtml(): string {
-  const pos = match.game.pos;
+  const pos = displayedPosition();
   const legal = sel !== null && settings.hints ? match.game.legal().filter((m) => m.from === sel) : [];
   const targets = new Map<number, Move>();
   for (const m of legal) targets.set(m.to, m);
@@ -230,11 +246,11 @@ function boardHtml(): string {
       const p = pos.board[sq];
       const dark = (row + col) % 2 === 1;
       const cls = ['cell', dark ? 'dk' : 'lt'];
-      if (lastMove && (lastMove.from === sq || lastMove.to === sq)) cls.push('last');
+      if (!tutor.cue && lastMove && (lastMove.from === sq || lastMove.to === sq)) cls.push('last');
       if (sel === sq) cls.push('sel');
       if (targets.has(sq)) cls.push(p || targets.get(sq)?.ep ? 'cap-t' : 'mv-t');
       if (checkSq === sq) cls.push('check');
-      if (p && colorOf(p) === pos.turn && !match.result && !aiTurn()) cls.push('mine');
+      if (!tutor.cue && p && colorOf(p) === pos.turn && !match.result && !aiTurn()) cls.push('mine');
       const flip = p && colorOf(p) === 'b' && settings.flipBlack ? ' flip' : '';
       const rank = col === 0 ? `<i class="co rk">${8 - row}</i>` : '';
       const file = row === 7 ? `<i class="co fl">${'abcdefgh'[col]}</i>` : '';
@@ -339,11 +355,12 @@ function overlayHtml(): string {
 }
 
 function render(): void {
+  paintedPosition=displayedPosition();
   const lay = layoutFor(settings.seating);
   app.innerHTML = `<div class="stage" data-seating="${settings.seating}">
     ${panelHtml('b', lay.panels.b.side, lay.panels.b.rot)}
     ${panelHtml('w', lay.panels.w.side, lay.panels.w.rot)}
-    <main class="board-wrap"><div class="board" style="transform:rotate(${lay.board}deg)"><div class="grid">${boardHtml()}</div></div></main>
+    <main class="board-wrap"><div class="board" style="transform:rotate(${lay.board}deg)"><div class="grid">${boardHtml()}${guideSvg(tutor.cue,match.ai?.color==='w')}</div></div></main>
     ${overlayHtml()}
   </div>
   <div class="portrait-note"><div><b>♞</b><p>둘이 두려면 <strong>가로로</strong> 돌려 주세요</p><section class="portrait-edu">${classes}<a href="#practice">한 수씩 연습</a><a href="#janggi">장기</a></section><a href="../">‹ 게임 목록</a></div></div>`;
@@ -353,7 +370,7 @@ function render(): void {
       grid.appendChild(scene.canvas);
       scene.resize(grid.clientWidth * 1.15);
       const first = scene.hasPieces() === 0;
-      scene.sync(match.game.pos.board, !first);
+      scene.sync(displayedPosition().board, !first);
       scene.setSelected(sel);
     }
   }
@@ -377,6 +394,7 @@ function sfxFor(m: Move): Sfx {
 function afterChange(sound?: Sfx): void {
   persist();
   if (match.result && !announced) {
+    tutor.dismiss();
     announced = true;
     resultSeen = false;
     overlay = null;
@@ -411,6 +429,12 @@ function queueAi(): void {
   void pick().then(async (m) => {
     const wait = 650 - (Date.now() - t0); // 너무 빨리 두면 정신없다
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    // Search in parallel. Show the answer only after the pictured position
+    // has finished being explained. Skipping or undoing releases this wait.
+    while(gen===aiGen && aiTurn() && tutor.holding) {
+      if (match.timed) match.pause();
+      await new Promise(r=>setTimeout(r,70));
+    }
     aiThinking = false;
     if (gen !== aiGen) {
       queueAi();
@@ -510,10 +534,12 @@ app.addEventListener('click', (ev) => {
   const act = el.dataset.act as string;
   const seat = (el.dataset.seat as Seat | undefined) ?? match.turn;
   const val = el.dataset.val ?? '';
+  if (!act.startsWith('tutor') && tutor.holding) tutor.dismiss();
   switch (act) {
-    case 'tutor': tutor.toggle(); if(overlay?.kind!=='newgame')reviewLast();render();break;
-    case 'tutor-read': readOut(tutor.sentence,true);break;
-    case 'tutor-voice': tutor.toggleSound();render();break;
+    case 'tutor': sel=null;tutor.toggle(); if(overlay?.kind!=='newgame')reviewLast();render();break;
+    case 'tutor-read': sel=null;tutor.replay();break;
+    case 'tutor-skip': tutor.dismiss();render();break;
+    case 'tutor-voice': sel=null;tutor.toggleSound();render();break;
     case 'menu': overlay = { kind: 'menu', seat }; render(); break;
     case 'close': overlay = null; render(); break;
     case 'newgame':
@@ -535,7 +561,7 @@ app.addEventListener('click', (ev) => {
     case 'undo':
       if (match.ai || settings.undoMode === 'direct') {
         if (match.undo(Date.now())) {
-          if (match.ai) {dropAiThought();tutor.reset();reviewLast();}
+          if (match.ai) {dropAiThought();tutor.reset();reviewLast(false);}
           lastMove = match.game.moves[match.game.moves.length - 1] ?? null;
           sel = null;
           announced = false;
@@ -604,9 +630,22 @@ function boardDeg(): number {
   return layoutFor(settings.seating).board;
 }
 
+app.addEventListener('change', (event) => {
+  const select=event.target;
+  if(select instanceof HTMLSelectElement && select.hasAttribute('data-speech-speed')){
+    setSpeechSpeed(Number(select.value));
+    tutor.changeSpeed();
+  }
+});
 app.addEventListener('pointerdown', (ev) => {
   const cell = (ev.target as HTMLElement).closest<HTMLElement>('[data-sq]');
   if (!cell || overlay || (match.result && !resultSeen)) return;
+  if (tutor.holding) {
+    const historical=displayedPosition()!==match.game.pos;
+    tutor.dismiss();
+    render();
+    if (historical || aiTurn()) return;
+  }
   unlockAudio();
   if (drag) return;
   const sq = Number(cell.dataset.sq);
@@ -712,6 +751,7 @@ app.addEventListener('contextmenu', (ev) => ev.preventDefault());
 // ───────── 시계 ─────────
 
 function updateClocks(): void {
+  if (match.timed && aiTurn() && tutor.holding) {match.pause(); return;}
   const wasResult = !!match.result;
   match.tick(Date.now());
   if (!wasResult && match.result) {
@@ -740,6 +780,7 @@ setInterval(() => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    if(tutor.holding){tutor.dismiss();render();}
     match.tick(Date.now());
     match.pause();
     persist();
@@ -759,7 +800,7 @@ async function keepAwake(): Promise<void> {
 }
 
 applyTheme();
-reviewLast();
+reviewLast(false);
 render();
 void ensureScene();
 queueAi();

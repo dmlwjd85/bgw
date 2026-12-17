@@ -1,4 +1,7 @@
 import './studio.css';
+import { commentary, moveCue, guideSvg, activeLabel } from './chess-guide';
+import { GuidePlayer } from './guide-player';
+import { speedControl, setSpeechSpeed } from './voice';
 import './janggi-stage.css';
 import { battleCries, trophies } from './janggi-stage';
 import { afterCall, calling, playCalls, prepareCalls, stopCalls } from './janggi-calls';
@@ -149,10 +152,54 @@ const voiceText = () => {
       : side(history[ply - 1]) + ' 수. ' + moveLabel(history[ply - 1], moves[ply - 1]) + '. ';
   return t ? prefix + t.title + '. ' + t.text : '';
 };
-const announce = () => {
-  if (voiceText() && voiceOn()) afterCall(() => readOut(voiceText()));
-};
+const narration = new GuidePlayer();
+function frames() {
+  if (
+    j ||
+    !ply ||
+    !tip ||
+    temporary ||
+    compare ||
+    selected >= 0 ||
+    query.length ||
+    mode === 'study' ||
+    end ||
+    thinking ||
+    !tips[ply - 1]
+  )
+    return [];
+  return commentary(history[ply - 1], moves[ply - 1], pos(), tip);
+}
+function focus() {
+  if (j) return;
+  if (narration.cue) return narration.cue;
+  if (compare && tip?.alternative) return moveCue(history[ply - 1], tip.alternative, 'better');
+  if (showHint && guide && (!temporary || temporary.tone !== 'care')) return moveCue(pos(), guide, 'better');
+  if (!ply || selected >= 0 || temporary || query.length || compare) return;
+  if (mode === 'study' || thinking || end) return moveCue(history[ply - 1], moves[ply - 1]);
+  const suggestion = frames()[1];
+  return suggestion && suggestion.kind !== 'better' ? suggestion : moveCue(history[ply - 1], moves[ply - 1]);
+}
+function announce(force = false) {
+  if (!voiceText() || (!voiceOn() && !force)) return;
+  const parts = frames();
+  if (parts.length) {
+    parts[0].say = side(history[ply - 1]) + ' 수예요. ' + parts[0].say;
+    narration.play(parts, render, force);
+  } else if (!j && /\b[a-h][1-8]\b/i.test(voiceText())) {
+    const cue = focus() ?? {
+      kind: 'move' as const,
+      title: '해설',
+      board: displayed(),
+      rings: [],
+      arrows: [],
+    };
+    narration.play([{ ...cue, board: displayed(), say: voiceText() }], render, force);
+  } else afterCall(() => readOut(voiceText(), force));
+}
+const displayed = () => narration.cue?.board ?? (compare ? history[ply - 1] : pos());
 function stop() {
+  narration.cancel();
   stopCalls();
   document.querySelectorAll('.taken-stone').forEach((el) => el.remove());
   window.clearTimeout(timer);
@@ -270,6 +317,7 @@ function hint() {
   });
 }
 function append(m: Move) {
+  narration.cancel();
   const p = pos(),
     next = apply(p, m);
   animated = m;
@@ -369,7 +417,7 @@ function play(m: Move) {
   void review(ply - 1, stamp, false).then(() => {
     const reply = () => {
       if (epoch !== stamp || !computer()) return;
-      if (document.hidden || settingsOpen || calling() || (voiceOn() && voiceBusy())) {
+      if (document.hidden || settingsOpen || calling() || narration.cue || (voiceOn() && voiceBusy())) {
         timer = window.setTimeout(reply, 450);
         return;
       }
@@ -387,7 +435,7 @@ function schedule(delay = speed) {
     return;
   }
   timer = window.setTimeout(() => {
-    if (document.hidden || settingsOpen || calling() || (voiceOn() && voiceBusy())) {
+    if (document.hidden || settingsOpen || calling() || narration.cue || (voiceOn() && voiceBusy())) {
       schedule(500);
       return;
     }
@@ -488,6 +536,7 @@ function undo() {
 }
 function select(q: number, from = -1) {
   if (!interactive()) return;
+  narration.cancel();
   const p = pos(),
     token = p.board[q],
     own = token && colorOf(token) === p.turn;
@@ -615,13 +664,14 @@ function man(token: string) {
   return `<span class="stone ${id} ${flip ? 'face' : ''}"><img alt="" draggable="false" src="${stonePath(token)}" />${hangul ? `<span>${jName[token]}</span>` : ''}</span>`;
 }
 function board() {
-  const p = compare ? history[ply - 1] : pos();
+  const p = displayed();
   const size = j ? 9 : 8,
     rows = j ? 10 : 8;
-  const last = compare ? undefined : moves[ply - 1];
+  const last = compare || narration.cue ? undefined : moves[ply - 1];
   const checked = check(p) ? p.board.indexOf(p.turn === 'w' ? 'K' : 'k') : -1;
-  const hintMove = compare ? tip?.alternative : showHint ? guide : undefined;
-  const initial = mode === 'study' && !done && !blackStep() && lesson < 5 ? expected()?.from : -1;
+  const hintMove = narration.cue ? undefined : compare ? tip?.alternative : showHint ? guide : undefined;
+  const initial =
+    !narration.cue && mode === 'study' && !done && !blackStep() && lesson < 5 ? expected()?.from : -1;
   const dest = new Set(
     selected < 0
       ? []
@@ -638,9 +688,9 @@ function board() {
       const name = square(p, q);
       const cls = ['cell', j ? 'intersection' : (row + col) % 2 ? 'dk' : 'lt'];
       if (last && (last.from === q || last.to === q)) cls.push('last');
-      if (q === selected) cls.push('sel');
+      if (q === selected && !narration.cue) cls.push('sel');
       if (q === checked) cls.push('check');
-      if (dest.has(q)) cls.push(token ? 'cap-t' : 'mv-t');
+      if (dest.has(q) && !narration.cue) cls.push(token ? 'cap-t' : 'mv-t');
       if (q === hintMove?.from || (initial === q && selected < 0)) cls.push('guide-from');
       if (q === hintMove?.to) cls.push('guide-to');
       const nameBadge =
@@ -653,7 +703,7 @@ function board() {
           (row === 7 ? '<i class="co fl">' + name[0] + '</i>' : '');
       body += `<button type="button" data-at="${q}" aria-label="${name}${token ? ' ' + side(p, colorOf(token)) + ' ' + label(p, token) : ''}" class="${cls.join(' ')}" style="--hue:${180 + col * 9 + row * 8}">${axes}${man(token)}${nameBadge}</button>`;
     }
-  return `<div class="table-space"><div class="${j ? 'j-board' : 'board'}"><div class="grid">${body}</div></div></div>`;
+  return `<div class="table-space"><div class="${j ? 'j-board' : 'board'}"><div class="grid">${body}${guideSvg(focus())}</div></div></div>`;
 }
 function mapHtml() {
   return `<section class="syllabus"><header><div><small>${j ? '장기' : '체스'} 배우기 · ${progress.length} / ${course.length} 완료</small><h1>어디부터 배울까요?</h1></div>${button('map', '닫기')}</header>
@@ -790,12 +840,15 @@ function render() {
             ? '컴퓨터 생각 중'
             : side(pos()) + ' 차례';
   const ordersScroll = shouldReset ? 0 : (root.querySelector('.orders')?.scrollTop ?? 0);
+  const cue = narration.cue;
   const status = j && !compare && !end && !done && check(pos()) ? turn + ' · 장군!' : turn;
   root.innerHTML = `<main class="school mode-${mode} ${j ? 'oriental ' + (war ? 'war' : 'wood') : ''}">
  <header class="school-top">${j ? '<div class="game-links"><a href="../">‹ <span>게임&nbsp;</span>목록</a>' + button('options', '설정') + '</div>' : '<a href="#">‹ 체스</a>'}<nav>${j ? button('setup', '대국', mode === 'setup' || mode === 'match' ? 'active' : '') : ''}${paths.map((l, i) => button(['study', 'practice', 'watch'][i], l, mode === ['study', 'practice', 'watch'][i] ? 'active' : '')).join('')}</nav></header>
  <section class="lesson-space">${j ? camps() : ''}${board()}<section class="lesson-panel">
  <div class="upper"><strong>${status}</strong>${button('letters', hangul ? '이름 켬' : '이름 끔')}${button('voice', voiceOn() ? '음성 켬' : '음성 끔', voiceOn() ? 'chosen' : '')}${mode !== 'setup' ? button('read', '다시 듣기') : ''}</div>
  ${voiceNote()}
+ ${!j || (voiceOn() && mode !== 'setup') ? speedControl() : ''}
+ ${cue ? `<div class="explaining mark-${cue.kind}"><strong>${activeLabel(cue)}</strong><span>${narration.step}</span></div>` : ''}
  ${coachHtml()}</section>
  ${j ? `<section class="orders">${mode === 'setup' ? setupHtml() : '<div class="coach-actions">' + freeControls() + '</div>'}</section>` : ''}
  </section>
@@ -824,11 +877,15 @@ function render() {
     const grid = root.querySelector<HTMLElement>('.grid')!;
     grid.appendChild(scene.canvas);
     scene.resize(grid.clientWidth * 1.15);
-    scene.sync((compare ? history[ply - 1] : pos()).board, scene.hasPieces() > 0);
+    scene.sync(displayed().board, scene.hasPieces() > 0);
     scene.setSelected(selected < 0 ? null : selected);
   }
 }
 function command(code: string) {
+  if (narration.cue) {
+    narration.cancel();
+    render();
+  }
   const [act, param] = code.split('-'),
     i = Number(param);
   switch (act) {
@@ -876,7 +933,7 @@ function command(code: string) {
       if (voiceOn()) announce();
       break;
     case 'read':
-      afterCall(() => readOut(voiceText(), true));
+      announce(true);
       break;
     case 'coach':
       coaching = !coaching;
@@ -988,6 +1045,15 @@ function command(code: string) {
       break;
   }
 }
+root.addEventListener('change', (e) => {
+  const target = e.target;
+  if (target instanceof HTMLSelectElement && target.hasAttribute('data-speech-speed')) {
+    setSpeechSpeed(Number(target.value));
+    if (narration.cue) narration.repeatStep();
+    else if (voiceOn() && !j) announce();
+    else if (voiceOn() && !calling()) announce();
+  }
+});
 root.addEventListener('click', (e) => {
   const button = (e.target as Element).closest<HTMLElement>('[data-go]');
   if (button) {
@@ -1005,6 +1071,14 @@ let drag:
 root.addEventListener('pointerdown', (e) => {
   const node = (e.target as Element).closest<HTMLElement>('[data-at]');
   if (!node || drag || !interactive()) return;
+  if (narration.cue) {
+    const rewind = displayed() !== pos();
+    narration.cancel();
+    if (rewind) {
+      render();
+      return;
+    }
+  }
   unlockAudio();
   drag = { id: e.pointerId, q: Number(node.dataset.at), node, startX: e.clientX, startY: e.clientY };
   root.setPointerCapture(e.pointerId);
@@ -1037,6 +1111,12 @@ function release(e: PointerEvent) {
 root.addEventListener('pointerup', release);
 root.addEventListener('pointercancel', release);
 window.addEventListener('pagehide', stop);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && narration.cue) {
+    narration.cancel();
+    render();
+  }
+});
 if (j)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCalls();

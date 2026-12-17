@@ -7,6 +7,9 @@ export interface Tip {
   text: string;
   tone?: 'nice' | 'care' | 'info';
   alternative?: Move;
+  // The same legal move used by the explanation drives the visual overlay.
+  danger?: Move;
+  explainsAlternative?: boolean;
 }
 export function particle(name: string, closed: string, open: string) {
   return name + ((name.charCodeAt(name.length - 1) - 0xac00) % 28 ? closed : open);
@@ -28,7 +31,8 @@ export function illegalReason(p: Position, from: number, to: number) {
     target = p.board[to],
     dx = Math.abs(fileOf(from) - fileOf(to)),
     dy = Math.abs(rankOf(from) - rankOf(to));
-  if (target && colorOf(target) === p.turn) return '같은 편이 있는 칸에는 갈 수 없어요. 다른 칸을 골라 보세요.';
+  if (target && colorOf(target) === p.turn)
+    return '같은 편이 있는 칸에는 갈 수 없어요. 다른 칸을 골라 보세요.';
   if (t === 'k' && dx === 2 && !dy) {
     if (inCheck(p)) return '체크를 받는 동안에는 캐슬링을 할 수 없어요. 먼저 킹을 지켜요.';
     const key = to > from ? 'K' : 'Q';
@@ -43,10 +47,13 @@ export function illegalReason(p: Position, from: number, to: number) {
       : '이 말이 길을 막아 킹을 지키고 있어요. 비켜 주면 우리 킹이 잡혀요.';
   }
   if (t === 'p') {
-    if ((to - from) * (p.turn === 'w' ? 1 : -1) < 0) return '폰은 뒤로 갈 수 없어요. 앞으로 갈 길을 찾아봐요.';
+    if ((to - from) * (p.turn === 'w' ? 1 : -1) < 0)
+      return '폰은 뒤로 갈 수 없어요. 앞으로 갈 길을 찾아봐요.';
     if (dx === 0 && target) return '폰은 바로 앞의 말을 잡거나 뛰어넘을 수 없어요. 앞쪽 대각선으로만 잡아요.';
-    if (dx === 1 && dy === 1 && !target) return '폰은 상대 말을 잡을 때만 대각선으로 가요. 여기는 빈칸이에요.';
-    if (!dx && dy === 2) return '두 칸 가기는 처음 자리에 있는 폰만 할 수 있어요. 앞의 두 칸이 모두 비어야 해요.';
+    if (dx === 1 && dy === 1 && !target)
+      return '폰은 상대 말을 잡을 때만 대각선으로 가요. 여기는 빈칸이에요.';
+    if (!dx && dy === 2)
+      return '두 칸 가기는 처음 자리에 있는 폰만 할 수 있어요. 앞의 두 칸이 모두 비어야 해요.';
   }
   if ((t === 'q' && (!dx || !dy || dx === dy)) || (t === 'r' && (!dx || !dy)) || (t === 'b' && dx === dy))
     return label(p, p.board[from]) + '의 길에 다른 말이 있어요. 뛰어넘을 수 없어요.';
@@ -78,14 +85,19 @@ function idea(p: Position, m: Move) {
   const threat = check(n);
   const take = m.captured ? '상대 ' + object(label(p, m.captured)) + ' 잡았어요. ' : '';
   if (threat)
-    return take + (j ? '장군이에요. 이번 수로 상대 궁을 노렸어요.' : '체크예요. 상대는 먼저 킹을 지켜야 해요.');
+    return (
+      take + (j ? '장군이에요. 이번 수로 상대 궁을 노렸어요.' : '체크예요. 상대는 먼저 킹을 지켜야 해요.')
+    );
   if (check(p))
     return (
       take +
-      (kind === 'k' ? '공격받던 자리를 벗어났어요.' : '상대 공격에서 우리 ' + (j ? '궁' : '킹') + '을 지켰어요.')
+      (kind === 'k'
+        ? '공격받던 자리를 벗어났어요.'
+        : '상대 공격에서 우리 ' + (j ? '궁' : '킹') + '을 지켰어요.')
     );
   const targets = legal({ ...n, ep: -1, turn: p.turn }).filter((x) => x.from === m.to && x.captured);
-  if (targets.length >= 2) return take + who + ' 하나로 상대 말 두 개를 동시에 노려요. 어느 쪽을 먼저 지킬까요?';
+  if (targets.length >= 2)
+    return take + who + ' 하나로 상대 말 두 개를 동시에 노려요. 어느 쪽을 먼저 지킬까요?';
   if (take)
     return (
       take +
@@ -95,13 +107,17 @@ function idea(p: Position, m: Move) {
     );
   if (targets.length)
     return (
-      where + '에서 상대 ' + object(label(p, targets[0].captured!)) + ' 노려요. 상대가 어떻게 지킬지 생각해 봐요.'
+      where +
+      '에서 상대 ' +
+      object(label(p, targets[0].captured!)) +
+      ' 노려요. 상대가 어떻게 지킬지 생각해 봐요.'
     );
   if (!j && kind === 'p' && [27, 28, 35, 36].includes(m.to))
     return '가운데를 차지했어요. 폰이 앞쪽 대각선 두 칸을 지켜요.';
   if (!j && 'bn'.includes(kind) && [0, 7].includes(rankOf(m.from)))
     return '뒤에 있던 ' + subject(who) + ' 나왔어요. 시작 줄을 비우면 나중에 캐슬링을 준비하기 좋아요.';
-  if (j && kind === 'c') return '다른 말 하나를 다리로 삼아 포를 옮겼어요. 그 말이 사라지면 포의 길도 달라져요.';
+  if (j && kind === 'c')
+    return '다른 말 하나를 다리로 삼아 포를 옮겼어요. 그 말이 사라지면 포의 길도 달라져요.';
   if (j && kind === 's') return '궁성 안에서 사를 옮겼어요. 비워 둔 길로 차가 들어올 수 있는지 살펴요.';
   if (j && kind === 'p') return '졸과 병은 뒤로 돌아갈 수 없어요. 옆의 친구와 서로 지킬 수 있는지 보세요.';
   if (kind === 'r') return '새로 선 줄을 위아래로 살펴보세요. 앞이 비면 멀리 있는 말까지 노릴 수 있어요.';
@@ -130,7 +146,14 @@ export function advice(p: Position, m: Move, before?: Reading | null, after?: Re
   const excellent = before && before.depth > 0 && same(before.best, m);
   const loss = before?.depth && after?.depth && !excellent ? before.score + after.score : 0;
   const alt = before && !excellent ? before.best : undefined;
-  const bad = (title: string, text: string): Tip => ({ title, text, tone: 'care', alternative: alt });
+  const bad = (title: string, text: string, danger?: Move, explainsAlternative = false): Tip => ({
+    title,
+    text,
+    tone: 'care',
+    alternative: alt,
+    danger,
+    explainsAlternative,
+  });
   const reply = after?.best;
   if (reply && reply.from >= 0 && !excellent) {
     const next = apply(n, reply);
@@ -144,11 +167,16 @@ export function advice(p: Position, m: Move, before?: Reading | null, after?: Re
           '예요. 먼저 ' +
           (j ? '궁' : '킹') +
           ' 주변을 지켜요.',
+        reply,
       );
   }
   if (before && before.score > 29000 && loss > 1000)
     return bad('끝낼 기회가 있었어요', mate + '로 이어지는 길이 있었어요. 상대가 도망갈 칸부터 세어 봐요.');
-  const take = reply?.captured ? reply : !after ? replies.find((r) => r.captured && r.to === m.to) : undefined;
+  const take = reply?.captured
+    ? reply
+    : !after
+      ? replies.find((r) => r.captured && r.to === m.to)
+      : undefined;
   if (take?.captured && !excellent) {
     const retake = legal(apply(n, take)).some((r) => r.to === take.to);
     const gain = (m.captured ? worth(p, m.captured) : 0) + (retake ? worth(p, take.piece) : 0);
@@ -164,20 +192,28 @@ export function advice(p: Position, m: Move, before?: Reading | null, after?: Re
           object(label(n, take.captured)) +
           ' 잡을 수 있어요. ' +
           (retake ? '서로 잡으면 우리가 더 큰 말을 잃어요.' : '바로 되잡을 말도 없어요.'),
+        take,
       );
     }
   }
   if (loss >= 115 && alt) {
+    const threat = reply && check(apply(n, reply)) ? reply : undefined;
     if (alt.captured)
       return bad(
         '잡을 기회가 있었어요',
         square(p, alt.to) + '의 ' + object(label(p, alt.captured)) + ' 먼저 잡는 편이 더 유리했어요.',
+        undefined,
+        true,
       );
     return bad(
       '조금 아쉬워요',
-      reply && check(apply(n, reply))
-        ? '이 수 뒤에 상대가 ' + (j ? '장군을' : '체크를') + ' 부를 수 있어요. 먼저 왕을 지킬 방법을 찾아봐요.'
+      threat
+        ? '이 수 뒤에 상대가 ' +
+            (j ? '장군을' : '체크를') +
+            ' 부를 수 있어요. 먼저 왕을 지킬 방법을 찾아봐요.'
         : '다른 길이 더 유리했어요. ' + idea(p, alt),
+      threat,
+      !threat,
     );
   }
   const good =

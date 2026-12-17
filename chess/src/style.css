@@ -318,3 +318,115 @@ body[data-pieces="armor"] .cell.dk { background: var(--cell-d); }
 .tutor b.care {color:#ffb892}
 .tutor p {margin:.25em auto .6em}
 .tutor button {border:1px solid #ffffff48;border-radius:6px;background:#19150f55;color:#fff;font:inherit;font-size:.91em;padding:5px 6px;cursor:pointer}
+
+/* The overlay shares the board transform, so its marks rotate with all 64 squares. */
+.mark-move { --guide: #54cbff; }
+.mark-guard { --guide: #52f5b2; }
+.mark-target { --guide: #ff9b52; }
+.mark-risk { --guide: #ff6859; }
+.mark-better { --guide: #ffda50; }
+.chess-cues {
+  z-index: 8;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px #101315cc) drop-shadow(0 0 1.5px #090e12);
+}
+.chess-cues rect {
+  fill: var(--guide);
+  fill-opacity: .09;
+  stroke: var(--guide);
+  stroke-width: 5;
+}
+.chess-cues .shaft {
+  stroke: var(--guide);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.chess-cues circle, .chess-cues .tip {
+  fill: var(--guide);
+  stroke: #112025;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.chess-cues.mark-risk .shaft {stroke-dasharray: 11 14}
+.chess-cues.mark-guard .shaft {stroke-width:6;}
+.chess-cues.mark-guard rect {stroke-dasharray:32 6;}
+@media (prefers-reduced-motion:no-preference) {
+  .chess-cues {animation: guide-arrive .19s ease-out;}
+  @keyframes guide-arrive { from {opacity:.83} to {opacity:1} }
+}
+.speech-speed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: .93em;
+  font-weight: 600;
+  color: #ffedc5;
+}
+.speech-speed select {
+  color-scheme: dark;
+  min-width:0;
+  font: inherit;
+  padding:.32em;
+  border:1px solid #fff5;
+  border-radius:6px;
+  background:#151d1d;
+  color:#fff;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.tutor .speech-speed {margin-top:.48em}
+.tutor .listen {gap:.42em;}
+.tutor .listen button {flex:1;padding-inline:1px;}
+.tutor .finish-guide {margin-bottom:.4em;width:100%;color:#ffe9ba;}
+.explaining {
+  border-left: .3em solid var(--guide);
+  padding:.23em .55em;
+  background:#070f0f77;
+  margin-top:.4em;
+  color:var(--guide);
+  font-weight:700;
+}
+.tutor .explaining strong {color:var(--guide);}
+.lesson-panel .explaining {display:flex; justify-content:space-between;}
+.lesson-panel .speech-speed {font-size:.87em;}
+.lesson-panel .speech-speed select {min-height:30px;padding:.2em .5em;}
+@media (max-height:490px) {
+  .tutor {padding:2.5cqmin;line-height:1.32}
+  .tutor p {margin-bottom:.34em}
+  .tutor .listen button {min-height:28px;}
+}
+.chess-cues .guide-coordinate rect {
+  fill:#07171b;
+  fill-opacity:.98;
+  stroke-width:2.5;
+  stroke-dasharray:none;
+}
+.guide-coordinate text {
+  fill:#fffbe9;
+  font:800 29px/1 system-ui, sans-serif;
+}
+.chess-cues:has(.guide-coordinate) [data-focus] {
+  stroke-width:7;
+  fill-opacity:.11;
+  stroke-dasharray:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+ .chess-cues:has(.guide-coordinate) [data-focus] { animation: ring-beat .72s ease-in-out infinite alternate; }
+ @keyframes ring-beat {to{fill-opacity:.16;stroke-width:5;}}
+}
+
+.school .lesson-panel > * {flex-shrink:0}
+.school .lesson-panel .teaching {height:auto;min-height:min-content;}
+@media (max-height:490px) {
+  .ai-pile [data-teacher]:has(.tutor) {max-height:100%;}
+  .tutor:has(.explaining) > small {display:none;}
+  .tutor .speech-speed {margin-top:3px;}
+  .school .lesson-panel .explaining {padding-block:0;}
+}
