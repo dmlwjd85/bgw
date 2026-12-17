@@ -1,4 +1,7 @@
 import './studio.css';
+import './janggi-stage.css';
+import { battleCries, trophies } from './janggi-stage';
+import { afterCall, calling, playCalls, prepareCalls, stopCalls } from './janggi-calls';
 import { type Move, type Position, type Color, colorOf, startPosition } from './engine';
 import { Game } from './game';
 import { facing, jName, formations, startJanggi, pass } from './janggi';
@@ -55,6 +58,9 @@ let hangul = readPref(prefix + 'labels', true),
   coaching = readPref('bgw-janggi-coach', true);
 let saved: JSave | undefined;
 let arranging = false;
+let war = readPref(prefix + 'war', true);
+let cries = readPref(prefix + 'cries', settings.sound);
+let settingsOpen = false;
 let animated: Move | undefined;
 let lastMode: Mode | undefined;
 let lastLesson = -1;
@@ -120,6 +126,7 @@ const interactive = () =>
   !end &&
   !compare &&
   !query.length &&
+  !settingsOpen &&
   mode !== 'setup' &&
   mode !== 'watch' &&
   !blackStep() &&
@@ -143,9 +150,11 @@ const voiceText = () => {
   return t ? prefix + t.title + '. ' + t.text : '';
 };
 const announce = () => {
-  if (voiceText()) readOut(voiceText());
+  if (voiceText() && voiceOn()) afterCall(() => readOut(voiceText()));
 };
 function stop() {
+  stopCalls();
+  document.querySelectorAll('.taken-stone').forEach((el) => el.remove());
   window.clearTimeout(timer);
   epoch++;
   reader.stop();
@@ -188,6 +197,7 @@ function resetBoard(initial: Position) {
 function start(to: Mode, resume = false) {
   stop();
   arranging = false;
+  settingsOpen = false;
   mode = to;
   syllabus = false;
   playing = false;
@@ -263,6 +273,7 @@ function append(m: Move) {
   const p = pos(),
     next = apply(p, m);
   animated = m;
+  battle(p, next);
   history.splice(ply + 1, history.length, next);
   moves.splice(ply, moves.length, m);
   tips.length = ply;
@@ -358,7 +369,7 @@ function play(m: Move) {
   void review(ply - 1, stamp, false).then(() => {
     const reply = () => {
       if (epoch !== stamp || !computer()) return;
-      if (document.hidden || (voiceOn() && voiceBusy())) {
+      if (document.hidden || settingsOpen || calling() || (voiceOn() && voiceBusy())) {
         timer = window.setTimeout(reply, 450);
         return;
       }
@@ -376,7 +387,7 @@ function schedule(delay = speed) {
     return;
   }
   timer = window.setTimeout(() => {
-    if (document.hidden || (voiceOn() && voiceBusy())) {
+    if (document.hidden || settingsOpen || calling() || (voiceOn() && voiceBusy())) {
       schedule(500);
       return;
     }
@@ -442,6 +453,7 @@ async function watchStep(dir: number) {
     render();
     return;
   }
+  if (j && dir > 0) battle(history[ply - 1], pos());
   playSfx('move', settings.sound);
   tip = tips[ply - 1] ?? {
     title: moveLabel(history[ply - 1], moves[ply - 1]),
@@ -450,12 +462,14 @@ async function watchStep(dir: number) {
   thinking = true;
   render();
   animateToken(moves[dir < 0 ? ply : ply - 1], dir < 0);
+  if (j && dir > 0) collect(moves[ply - 1]);
   await review(ply - 1, stamp, true);
 }
 function undo() {
   if (!ply) return;
   stop();
-  const count = mode === 'match' && level === 0 ? 1 : pos().turn === (mode === 'practice' ? 'w' : mySide) ? 2 : 1;
+  const count =
+    mode === 'match' && level === 0 ? 1 : pos().turn === (mode === 'practice' ? 'w' : mySide) ? 2 : 1;
   ply = Math.max(0, ply - count);
   history.length = ply + 1;
   moves.length = ply;
@@ -510,7 +524,9 @@ function select(q: number, from = -1) {
         course[lesson][0],
         lessonSteps()[ply][1] +
           ' ' +
-          (p.board[expectedPiece!.to] ? '잡을 수 있는 말에 테두리가 보여요.' : '작은 점은 갈 수 있는 곳이에요.'),
+          (p.board[expectedPiece!.to]
+            ? '잡을 수 있는 말에 테두리가 보여요.'
+            : '작은 점은 갈 수 있는 곳이에요.'),
       );
     else if (mode === 'practice') notice(label(p, token) + '의 움직임', ruleFor(p, token));
     else render();
@@ -521,12 +537,82 @@ const button = (action: string, text: string, cls = '', disabled = false) =>
   `<button type="button" data-go="${action}" class="${cls}" ${disabled ? 'disabled' : ''}>${text}</button>`;
 const pair = (...buttons: string[]) => '<div class="duo">' + buttons.join('') + '</div>';
 const highlight = (m?: Move) => (m ? '<strong>' + moveLabel(pos(), m) + '</strong>' : '');
+function jOptions() {
+  return `<div class="janggi-options">
+    <h3>장기판 고르기</h3>
+    ${pair(button('war', '삼국지', war ? 'chosen' : ''), button('wood', '전통 원목', !war ? 'chosen' : ''))}
+    ${pair(button('cries', '장군·멍군 ' + (cries ? '켬' : '끔'), cries ? 'chosen' : ''), button('sample', '들어보기'))}
+  </div>`;
+}
+
+function camps() {
+  const piles = trophies(moves, compare ? ply - 1 : ply);
+  const camp = (s: Color) => {
+    const captured = piles[s];
+    const name = side(pos(), s);
+    const active = !end && mode !== 'setup' && !done && (compare ? history[ply - 1] : pos()).turn === s;
+    const who = mode === 'match' && level ? (mySide === s ? '나' : '컴퓨터') : '';
+    const title = name + (who ? ' · ' + who : '');
+    const desc = mode === 'setup' ? (s === 'w' ? '먼저 둬요' : '나중에 둬요') : '잡은 말 ' + captured.length;
+    const images = captured
+      .map((t) => `<img draggable="false" src="${stonePath(t)}" alt="${jName[t]}" />`)
+      .join('');
+    return `<aside class="camp ${s} ${active ? 'on-turn' : ''}" aria-label="${name} 진영">
+      <div class="commander"><div class="commander-label"><strong>${title}</strong><span>${desc}</span></div></div>
+      ${mode !== 'setup' ? `<div class="rack" aria-label="${name} 진영이 잡은 말">${images}</div>` : ''}
+    </aside>`;
+  };
+  return `<div class="camps">${camp('w')}${camp('b')}</div>`;
+}
+function stonePath(token: string) {
+  return art + (war ? 'war/' : '') + colorOf(token) + token.toLowerCase() + '.webp';
+}
+
+function collect(m: Move) {
+  if (!m.captured || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const dest = root.querySelector<HTMLImageElement>('.camp.' + colorOf(m.piece) + ' .rack img:last-child');
+  const tile = root.querySelector<HTMLElement>('[data-at="' + m.to + '"]');
+  if (!dest || !tile) return;
+  const box = tile.getBoundingClientRect(),
+    rack = dest.getBoundingClientRect();
+  if (!rack.width || rack.bottom < 0 || box.bottom < 0) return;
+  const dx = rack.left + rack.width / 2 - (box.left + box.width / 2);
+  const dy = rack.top + rack.height / 2 - (box.top + box.height / 2);
+  const copy = dest.cloneNode() as HTMLImageElement;
+  copy.className = 'taken-stone';
+  copy.alt = '';
+  Object.assign(copy.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px' });
+  document.body.appendChild(copy);
+  const duration = 525;
+  const move = copy.animate(
+    [
+      { transform: 'none' },
+      { transform: 'scale(.93)', offset: 0.22 },
+      { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 25}px) scale(1.08) rotate(-14deg)`, offset: 0.6 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${rack.width / box.width})` },
+    ],
+    { duration, easing: 'ease-in-out' },
+  );
+  dest.animate([{ opacity: 0 }, { opacity: 0 }], { duration });
+  move.onfinish = move.oncancel = () => copy.remove();
+}
+
+function battle(before: Position, next: Position) {
+  if (!j) return;
+  const calls = battleCries(before, next);
+  if (calls.length) silence();
+  playCalls(
+    calls.map((call) => ({ side: before.turn, call })),
+    cries,
+  );
+}
+
 function man(token: string) {
   if (!token) return '';
   const id = colorOf(token) + token.toLowerCase();
   if (!j) return scene ? '' : pieceSvg(token);
   const flip = mode === 'match' && !level && colorOf(token) === 'b';
-  return `<span class="stone ${id} ${flip ? 'face' : ''}"><img alt="" draggable="false" src="${art}${id}.webp" />${hangul ? `<span>${jName[token]}</span>` : ''}</span>`;
+  return `<span class="stone ${id} ${flip ? 'face' : ''}"><img alt="" draggable="false" src="${stonePath(token)}" />${hangul ? `<span>${jName[token]}</span>` : ''}</span>`;
 }
 function board() {
   const p = compare ? history[ply - 1] : pos();
@@ -597,10 +683,10 @@ function setupHtml() {
  ${saved?.moves.length ? button('resume', '이어서 두기 · ' + saved.moves.length + '수', 'resume') : ''}
  <h3>상대 선택</h3>${pick(
    'level',
-   levels.map((s, i) => (i ? 'AI ' + s : s)),
+   levels.map((s, i) => (i ? '<span>AI</span><span>' + s + '</span>' : '<span>둘이</span><span>두기</span>')),
    level,
  )}
- ${level ? pick('side', ['초 · 먼저 둬요', '한 · 나중에 둬요'], mySide === 'w' ? 0 : 1) : ''}
+ ${level ? pick('side', ['초 · 먼저', '한 · 나중에'], mySide === 'w' ? 0 : 1) : ''}
  ${button('arrange', arranging ? '차림 접기' : '마와 상 차림 바꾸기', 'arrange')}
  <div class="arrange-panel ${arranging ? 'expanded' : ''}"><h3>초의 차림</h3>${pick('cho', formations, cho)}
  <h3>한의 차림</h3>${pick('han', formations, han)}
@@ -640,11 +726,11 @@ function freeControls() {
  ${end ? button('reset', '새 판 시작', 'go') : pausedPractice() ? button('opponent', thinking ? '방금 둔 수를 보는 중…' : '상대 수 보기　›', 'go', thinking) : ''}
  ${j && !end && !computer() && !pausedPractice() ? button('pass', facing(pos().board) ? '빅장 받아들이기' : '한 수 쉬기', '', check(pos())) : ''}
  ${pair(button('undo', '다시 두기', '', !ply || (!training && level > 0 && mySide === 'b' && ply <= 1)), training ? button('hint', wait ? '생각 중…' : '추천 수 보기', '', !!end || !!wait || pausedPractice()) : button('coach', '훈수 듣기 ' + (coaching ? '켬' : '끔'), coaching ? 'chosen' : ''))}
- ${!training ? pair(button('setup', '새 대국 설정'), button('replay', '내 판 다시 보기', '', !ply)) : button('reset', '처음부터')}
+ ${!training ? pair(button('setup', '새 대국'), button('replay', '다시 보기', '', !ply)) : button('reset', '처음부터')}
  `;
 }
 function coachHtml() {
-  if (mode === 'setup') return setupHtml();
+  if (mode === 'setup') return jOptions();
   const t = currentTip();
   const caption =
     mode === 'study'
@@ -666,7 +752,7 @@ function coachHtml() {
  ${prev ? '<div class="notation">' + side(history[ply - 1]) + '　' + moveLabel(history[ply - 1], prev) + '</div>' : ''}
  <h2 class="${t?.tone || ''}">${t?.title ?? ''}</h2><p>${t?.text ?? ''}</p>
  ${mode === 'study' && !done && temporary && temporary.tone === 'care' ? '<p class="task">' + lessonSteps()[ply][1] + '</p>' : ''}`;
-  return `<small>${caption}</small><div class="teaching" role="status" aria-live="polite">${content}</div><div class="coach-actions">${freeControls()}</div>`;
+  return `<small>${caption}</small><div class="teaching" role="status" aria-live="polite">${content}</div>${j ? '' : '<div class="coach-actions">' + freeControls() + '</div>'}`;
 }
 function animateToken(m: Move, reverse = false) {
   if (scene || m.from < 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -703,18 +789,34 @@ function render() {
           : computer() && thinking
             ? '컴퓨터 생각 중'
             : side(pos()) + ' 차례';
-  root.innerHTML = `<main class="school mode-${mode} ${j ? 'oriental' : ''}">
- <header class="school-top"><a href="${j ? '../' : '#'}">‹ ${j ? '게임 목록' : '체스'}</a><nav>${j ? button('setup', '대국', mode === 'setup' || mode === 'match' ? 'active' : '') : ''}${paths.map((l, i) => button(['study', 'practice', 'watch'][i], l, mode === ['study', 'practice', 'watch'][i] ? 'active' : '')).join('')}</nav></header>
- <section class="lesson-space">${board()}<section class="lesson-panel">
- <div class="upper"><strong>${turn}</strong>${button('letters', hangul ? '이름 켬' : '이름 끔')}${button('voice', voiceOn() ? '음성 켬' : '음성 끔', voiceOn() ? 'chosen' : '')}${mode !== 'setup' ? button('read', '다시 듣기') : ''}</div>
+  const ordersScroll = shouldReset ? 0 : (root.querySelector('.orders')?.scrollTop ?? 0);
+  const status = j && !compare && !end && !done && check(pos()) ? turn + ' · 장군!' : turn;
+  root.innerHTML = `<main class="school mode-${mode} ${j ? 'oriental ' + (war ? 'war' : 'wood') : ''}">
+ <header class="school-top">${j ? '<div class="game-links"><a href="../">‹ <span>게임&nbsp;</span>목록</a>' + button('options', '설정') + '</div>' : '<a href="#">‹ 체스</a>'}<nav>${j ? button('setup', '대국', mode === 'setup' || mode === 'match' ? 'active' : '') : ''}${paths.map((l, i) => button(['study', 'practice', 'watch'][i], l, mode === ['study', 'practice', 'watch'][i] ? 'active' : '')).join('')}</nav></header>
+ <section class="lesson-space">${j ? camps() : ''}${board()}<section class="lesson-panel">
+ <div class="upper"><strong>${status}</strong>${button('letters', hangul ? '이름 켬' : '이름 끔')}${button('voice', voiceOn() ? '음성 켬' : '음성 끔', voiceOn() ? 'chosen' : '')}${mode !== 'setup' ? button('read', '다시 듣기') : ''}</div>
  ${voiceNote()}
- ${coachHtml()}</section></section>
+ ${coachHtml()}</section>
+ ${j ? `<section class="orders">${mode === 'setup' ? setupHtml() : '<div class="coach-actions">' + freeControls() + '</div>'}</section>` : ''}
+ </section>
+ ${settingsOpen ? `<dialog class="janggi-settings"><header><h2>장기 설정</h2>${button('close', '닫기')}</header>${jOptions()}</dialog>` : ''}
  ${syllabus ? mapHtml() : ''}
  ${query.length ? `<div class="promotion"><h2>어떤 말로 바꿀까요?</h2>${pair(...query.map((m) => button('promote-' + m.promo, label(pos(), m.promo!))))}${button('cancel', '취소')}</div>` : ''}
  </main>`;
   root.querySelector('.lesson-space')!.scrollTop = scroll;
   root.querySelector('.lesson-panel')!.scrollTop = panelScroll;
+  if (j) {
+    root.querySelector('.orders')!.scrollTop = ordersScroll;
+    const dialog = root.querySelector('dialog');
+    if (dialog) {
+      dialog.showModal();
+      dialog.oncancel = () => {
+        settingsOpen = false;
+      };
+    }
+  }
   if (animated) {
+    if (j) collect(animated);
     animateToken(animated);
     animated = undefined;
   }
@@ -730,6 +832,34 @@ function command(code: string) {
   const [act, param] = code.split('-'),
     i = Number(param);
   switch (act) {
+    case 'options':
+    case 'close':
+      settingsOpen = act === 'options';
+      render();
+      break;
+    case 'war':
+    case 'wood':
+      war = act === 'war';
+      preference(prefix + 'war', war);
+      render();
+      break;
+    case 'cries':
+      cries = !cries;
+      preference(prefix + 'cries', cries);
+      if (!cries) stopCalls();
+      else prepareCalls();
+      render();
+      break;
+    case 'sample':
+      silence();
+      playCalls(
+        [
+          { side: 'w', call: 'check' },
+          { side: 'b', call: 'escape' },
+        ],
+        true,
+      );
+      break;
     case 'arrange':
       arranging = !arranging;
       render();
@@ -746,7 +876,7 @@ function command(code: string) {
       if (voiceOn()) announce();
       break;
     case 'read':
-      readOut(voiceText(), true);
+      afterCall(() => readOut(voiceText(), true));
       break;
     case 'coach':
       coaching = !coaching;
@@ -862,6 +992,7 @@ root.addEventListener('click', (e) => {
   const button = (e.target as Element).closest<HTMLElement>('[data-go]');
   if (button) {
     unlockAudio();
+    if (j && cries) prepareCalls();
     command(button.dataset.go!);
     return;
   }
@@ -869,7 +1000,8 @@ root.addEventListener('click', (e) => {
   if (cell && e.detail === 0) select(Number(cell.dataset.at));
 });
 let drag:
-  { id: number; q: number; node: HTMLElement; ghost?: HTMLElement; startX: number; startY: number } | undefined;
+  | { id: number; q: number; node: HTMLElement; ghost?: HTMLElement; startX: number; startY: number }
+  | undefined;
 root.addEventListener('pointerdown', (e) => {
   const node = (e.target as Element).closest<HTMLElement>('[data-at]');
   if (!node || drag || !interactive()) return;
@@ -891,7 +1023,8 @@ root.addEventListener('pointermove', (e) => {
     document.body.appendChild(node);
     d.ghost = node;
   }
-  d.ghost.style.transform = 'translate(' + e.clientX + 'px,' + e.clientY + 'px) translate(-50%,-65%) scale(1.12)';
+  d.ghost.style.transform =
+    'translate(' + e.clientX + 'px,' + e.clientY + 'px) translate(-50%,-65%) scale(1.12)';
 });
 function release(e: PointerEvent) {
   const d = drag;
@@ -904,13 +1037,19 @@ function release(e: PointerEvent) {
 root.addEventListener('pointerup', release);
 root.addEventListener('pointercancel', release);
 window.addEventListener('pagehide', stop);
+if (j)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCalls();
+  });
 window.addEventListener('resize', () => {
   if (scene) scene.resize((root.querySelector<HTMLElement>('.grid')?.clientWidth ?? 500) * 1.15);
 });
 document.title = (j ? '장기' : '체스 교실') + ' · 보드게임 월드';
 document.querySelector('#sprite')!.innerHTML = CLASSIC_SPRITE_SVG;
 document.body.dataset.pieces = 'classic';
-start(j ? 'setup' : location.hash === '#practice' ? 'practice' : location.hash === '#watch' ? 'watch' : 'study');
+start(
+  j ? 'setup' : location.hash === '#practice' ? 'practice' : location.hash === '#watch' ? 'watch' : 'study',
+);
 if (!j && is3dId(settings.pieces)) {
   void freshImport(() => import('./scene3d'))
     .then((module) => {

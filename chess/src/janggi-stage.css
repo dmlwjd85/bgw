@@ -1,0 +1,592 @@
+/* Keep the crossings square. The two wings always share the remaining width. */
+.oriental .game-links,
+.janggi-settings header {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.oriental .game-links button:not(.cell) {
+  border-color: #ebd4a83b !important;
+  font-size: 0.9em;
+  min-height: 2.25em;
+}
+.oriental.war {
+  background:
+    radial-gradient(ellipse at 4% 12%, #123634, transparent 48%),
+    radial-gradient(ellipse at 95% 12%, #501915, transparent 51%), #110f0f;
+}
+.war .school-top {
+  background: linear-gradient(180deg, #241c17, #110f0d);
+  box-shadow: 0 1px #c59a5b80;
+}
+.war .j-board {
+  background-image: url('/janggi/war/board.webp');
+  box-shadow:
+    0 0.52vmin #301611,
+    0 0.65vmin 0 0.1vmin #b98d46,
+    0 1.9vmin 3vmin #030102b5;
+}
+.war .stone {
+  filter: drop-shadow(0.09vmin 0.48vmin 0.25vmin #150700cd);
+}
+.war .j-board .cell.mv-t::after {
+  background: #7effdb;
+  box-shadow:
+    0 0 0.4em #5df8c7,
+    0 0 0 2px #122f26;
+}
+.war .j-board .cell.check {
+  box-shadow:
+    inset 0 0 0.65em 0.25em #ff3013,
+    0 0 0 2px #fff6bf;
+}
+.oriental .lesson-panel,
+.oriental .orders,
+.camp,
+.janggi-settings {
+  border-radius: clamp(8px, 1.25vmin, 18px);
+  border: 1px solid #c99e6a82;
+  background: linear-gradient(150deg, #30261e, #201a17 85%);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 1px #fff1c51c,
+    0 0.55em 1.25em #0004;
+  min-width: 0;
+  min-height: 0;
+}
+.war .lesson-panel {
+  background: linear-gradient(145deg, #182f2c, #111d1b 85%);
+}
+.war .orders {
+  background: linear-gradient(145deg, #362120, #221412 85%);
+}
+.oriental .orders,
+.janggi-settings {
+  padding: clamp(10px, 1.8vmin, 24px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.oriental button:not(.cell) {
+  border-radius: 0.44em;
+  padding: 0.46em 0.56em;
+  min-height: clamp(33px, 5.4vmin, 59px);
+}
+.oriental .upper button:not(.cell) {
+  padding: 0.35em 0.44em;
+  min-height: 2.5em;
+}
+.oriental .picks button span + span {
+  margin-left: 0.25em;
+}
+.oriental .picks button:not(.cell) {
+  padding: 0.45em 0.18em;
+}
+.oriental .chosen:not(.cell),
+.war .active:not(.cell) {
+  background: linear-gradient(#286454, #164139);
+  color: #eeffed;
+  border-color: #a1d5af;
+}
+.war .orders button.chosen {
+  background: linear-gradient(#9d3627, #702016);
+  color: #ffefcd;
+  border-color: #ffcc87;
+}
+.oriental button.go,
+.oriental button.resume {
+  background: linear-gradient(#ffecb1, #e1a552);
+}
+.oriental .setup-controls h1 {
+  display: none;
+}
+.oriental .setup-controls h3,
+.janggi-options h3 {
+  font: 700 1.16em var(--serif);
+  color: var(--light);
+}
+.oriental button.arrange {
+  display: block;
+}
+.oriental .arrange-panel:not(.expanded) {
+  display: none;
+}
+.oriental .janggi-settings {
+  width: min(92vw, 420px);
+  max-height: 92dvh;
+  margin: auto;
+  border-color: #eac78b;
+}
+.janggi-settings::backdrop {
+  background: #080604c9;
+}
+.janggi-settings header {
+  justify-content: space-between;
+  padding-bottom: 1em;
+}
+.oriental .janggi-options {
+  display: grid;
+  gap: 0.7em;
+}
+.oriental .janggi-options button {
+  white-space: nowrap;
+}
+.oriental .teaching {
+  min-height: 0;
+  gap: 0.35em;
+}
+.oriental .teaching p {
+  line-height: 1.52;
+}
+.camps {
+  display: contents;
+}
+.camp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  --tint: #143e34;
+  --pale: #acffda;
+  --flank: 0%;
+}
+.camp.b {
+  --tint: #60201a;
+  --pale: #ffc2ab;
+  --flank: 100%;
+}
+.commander {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: linear-gradient(0deg, #120d0ae8, transparent 62%), var(--tint);
+}
+.wood .commander::before {
+  content: '';
+  position: absolute;
+  inset: 4% 0 13%;
+  background: url('/janggi/wk.webp') center / contain no-repeat;
+  filter: drop-shadow(0 6px 4px #0008);
+}
+.wood .b .commander::before {
+  background-image: url('/janggi/bk.webp');
+}
+.war .commander {
+  container-type: size;
+  overflow: hidden;
+}
+/* Each half of this diptych must cover its own window, even on 4:3 tablets. */
+.war .commander::before {
+  content: '';
+  position: absolute;
+  height: 100%;
+  width: max(100cqw, 100cqh);
+  left: 50%;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(0deg, #090706ef, #0a070529 26%, transparent 58%),
+    url('/janggi/war/generals.webp') var(--flank) 32% / 200% auto no-repeat;
+}
+.war .camp {
+  background: #130f0d;
+}
+.camp.on-turn {
+  border-color: #ffdb8c;
+  box-shadow: 0 0 1.05em #ffbc4545;
+}
+.commander-label {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2em;
+  color: #ffebba;
+  padding: 0.48em 0.9em;
+  font-weight: 700;
+  text-shadow:
+    0 2px 4px #000,
+    0 0 8px #000;
+}
+.commander-label strong {
+  font: 700 1.43em/1.15 var(--serif);
+  color: var(--pale);
+}
+.on-turn .commander-label strong::before {
+  content: '';
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  background: #ffda81;
+  box-shadow: 0 0 0.4em #fda335;
+  transform: translateY(-0.14em) rotate(45deg);
+  margin-right: 0.45em;
+}
+.rack {
+  height: var(--rack);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  padding: 0.35em 0.55em;
+  border-top: 1px solid #f3c77d70;
+  background: linear-gradient(150deg, var(--tint), #120f0c 125%);
+  box-shadow: inset 0 0.25em 0.9em #08020099;
+}
+.rack:empty::after {
+  content: '잡은 말이 여기에 놓여요';
+  grid-area: 1 / 1 / -1 / -1;
+  color: #fff2dfb3;
+  font-size: 0.89em;
+}
+.rack img {
+  width: min(100%, calc((var(--rack) - 0.7em) / 3));
+  aspect-ratio: 1;
+  filter: drop-shadow(0 2px 2px #000c);
+}
+.taken-stone,
+.battle-call {
+  z-index: 100;
+  position: fixed;
+  pointer-events: none;
+  filter: drop-shadow(0 0.45em 0.24em #110700ae);
+}
+.battle-call {
+  transform: translate(-50%, -50%) rotate(-8deg);
+  font: 700 clamp(25px, 6.4vmin, 105px)/1.3 var(--serif);
+  color: #fff1b2;
+  text-shadow:
+    0 0.04em #613200,
+    0 0 0.09em #100700,
+    0 0 0.55em #10c49e;
+  white-space: nowrap;
+}
+.battle-call.b {
+  text-shadow:
+    0 0.04em #613200,
+    0 0 0.09em #100700,
+    0 0 0.55em #ff3116;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .battle-call {
+    animation: cry-in 0.93s both;
+  }
+  @keyframes cry-in {
+    0% {
+      scale: 1.42;
+      opacity: 0.1;
+    }
+    16% {
+      scale: 0.95;
+      opacity: 1;
+    }
+    28%,
+    78% {
+      scale: 1;
+      opacity: 1;
+    }
+    100% {
+      translate: 0 -0.25em;
+      opacity: 0;
+    }
+  }
+}
+@media (orientation: landscape) {
+  .school.oriental {
+    --pad: clamp(6px, 1.55vmin, 21px);
+    --S: min(calc(100dvh - var(--bar) - 2 * var(--pad)), 61vw, max(48vw, calc((100vw - 480px) / 0.9)));
+    --rack: 20dvh;
+    font-size: clamp(13px, min(2.15vmin, 1.42vw), 22px);
+    grid-template-rows: var(--bar) minmax(0, 1fr);
+  }
+  .oriental .lesson-space {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.27fr) minmax(0, 1fr);
+    grid-template-areas: 'cho board han' 'info board tools';
+    gap: var(--pad);
+    align-items: stretch;
+  }
+  .oriental .table-space {
+    grid-area: board;
+    align-self: center;
+  }
+  .camp.w {
+    grid-area: cho;
+  }
+  .camp.b {
+    grid-area: han;
+  }
+  .oriental .lesson-panel {
+    grid-area: info;
+    padding: clamp(9px, 1.8vmin, 22px);
+    width: auto;
+    gap: 0.65em;
+  }
+  .oriental .orders {
+    grid-area: tools;
+    container-type: inline-size;
+  }
+  .oriental .setup-controls .picks button {
+    line-height: 1.35;
+  }
+  .oriental .orders .duo button {
+    padding-inline: 0.22em;
+  }
+  .oriental .orders button[data-go='coach'] {
+    letter-spacing: -0.03em;
+  }
+  .oriental .orders .duo button {
+    font-size: 0.92em;
+  }
+  .oriental .game-links a {
+    gap: 0.2em;
+  }
+  .oriental .lesson-panel .upper button {
+    font-size: 0.84em;
+  }
+  .oriental .orders:has(.resume) .setup-controls > h3 {
+    display: none;
+  }
+  .oriental .orders:has(.resume) .setup-controls {
+    gap: 0.36em;
+  }
+  .oriental.mode-setup .upper button {
+    flex: 1;
+  }
+  @container (max-width: 340px) {
+    .oriental .setup-controls .picks:first-of-type button {
+      flex-direction: column;
+    }
+  }
+  .oriental .upper {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .oriental .upper strong {
+    flex: 1 1 100%;
+  }
+  .oriental .upper button:not(.cell) {
+    flex: 1;
+    white-space: nowrap;
+  }
+  .oriental .teaching h2 {
+    font-size: 1.36em;
+  }
+  .oriental .coach-actions,
+  .oriental .watch-controls,
+  .oriental .setup-controls {
+    gap: 0.57em;
+  }
+  .oriental .coach-actions,
+  .oriental .setup-controls {
+    min-height: 100%;
+    align-content: center;
+  }
+  .oriental.mode-setup .game-links button {
+    display: none;
+  }
+  .oriental.mode-setup .lesson-panel {
+    justify-content: safe center;
+  }
+  .oriental.mode-setup .upper strong {
+    display: none;
+  }
+  .oriental.mode-setup .upper {
+    order: 2;
+  }
+}
+@media (orientation: landscape) and (max-height: 680px) {
+  .school.oriental {
+    --rack: 17dvh;
+  }
+  .oriental .lesson-space {
+    grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr);
+  }
+  .oriental .lesson-panel,
+  .oriental .orders {
+    padding: 7px;
+    gap: 5px;
+  }
+  .oriental .upper strong {
+    flex: auto;
+  }
+  .oriental .upper button:not(.cell) {
+    min-height: 28px;
+    flex: 0 1 auto;
+    font-size: 11px;
+  }
+  .oriental .teaching h2 {
+    font-size: 1.18em;
+  }
+  .oriental .teaching p {
+    font-size: 1em;
+    line-height: 1.35;
+  }
+  .commander-label {
+    padding: 0.2em 0.65em;
+  }
+  .commander-label strong {
+    font-size: 1.2em;
+  }
+  .rack {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    padding: 0.2em 0.35em;
+  }
+  .rack img {
+    width: min(100%, calc((var(--rack) - 0.4em) / 2));
+  }
+  .oriental .coach-actions,
+  .oriental .watch-controls,
+  .oriental .setup-controls,
+  .oriental .janggi-options {
+    gap: 5px;
+  }
+  .oriental .setup-controls .picks:first-of-type button:not(.cell) {
+    flex-direction: row;
+  }
+  .oriental .orders button:not(.cell),
+  .oriental .lesson-panel button:not(.cell) {
+    min-height: 30px;
+    padding: 0.3em 0.2em;
+  }
+  .oriental .setup-controls .resume {
+    min-height: 25px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .school.oriental {
+    --S: min(104vw, 50dvh);
+    --rack: clamp(26px, 7.2vw, 52px);
+  }
+  .school.mode-setup.oriental,
+  .school.mode-setup.oriental:has(.resume) {
+    --S: min(104vw, max(265px, calc(100dvh - 432px)));
+  }
+  .oriental .lesson-space {
+    gap: 8px;
+  }
+  .oriental .camps {
+    display: grid;
+    gap: 7px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: 720px;
+    flex: none;
+  }
+  .camp .commander {
+    min-height: clamp(52px, 15.5vw, 110px);
+  }
+  .commander-label {
+    padding: 3px 7px;
+    font-size: 0.82em;
+  }
+  .commander-label strong {
+    font-size: 1.35em;
+  }
+  .rack {
+    display: flex;
+    padding: 0 4px;
+    justify-content: center;
+  }
+  .rack img {
+    width: min(12%, var(--rack));
+  }
+  .rack:empty::after {
+    font-size: 0.75em;
+  }
+  .mode-setup .commander-label {
+    padding: 3px 8px;
+  }
+  .oriental:not(.mode-setup) .lesson-panel {
+    gap: 5px;
+  }
+  .oriental:not(.mode-setup) .teaching h2 {
+    font-size: 1.24em;
+  }
+  .oriental:not(.mode-setup) .teaching .notation {
+    font-size: 0.92em;
+  }
+  .oriental:not(.mode-setup) .coach-actions {
+    gap: 6px;
+  }
+  .oriental:not(.mode-setup) .lesson-panel .teaching {
+    gap: 3px;
+  }
+  .oriental .upper strong {
+    font-size: 0.92em;
+  }
+  .oriental .upper button:not(.cell) {
+    padding: 0.38em;
+  }
+  .oriental .orders .coach-actions:has([data-go='pass']) {
+    grid-template-columns: 0.8fr 2fr;
+  }
+  .oriental .orders [data-go='pass'] {
+    grid-row: 1/3;
+  }
+  .oriental .orders .coach-actions > .duo {
+    gap: 4px;
+  }
+  .oriental .orders .coach-actions .duo button {
+    padding-inline: 0.18em;
+    font-size: 0.92em;
+  }
+  .rack:has(img:nth-child(9)) img + img {
+    margin-left: -5.8%;
+  }
+  .oriental .lesson-panel,
+  .oriental .orders {
+    width: 100%;
+    max-width: 720px;
+    padding: 10px;
+    flex: none;
+  }
+  .oriental .orders {
+    overflow: visible;
+  }
+  .oriental .lesson-panel .janggi-options {
+    display: none;
+  }
+  .oriental .upper {
+    flex-wrap: wrap;
+  }
+  .oriental .upper button:not(.cell) {
+    min-height: 30px;
+  }
+  .oriental.mode-setup .lesson-panel {
+    padding: 5px 10px;
+  }
+  .oriental .game-links {
+    gap: 0;
+  }
+  .oriental .game-links a {
+    gap: 0.23em;
+  }
+  .oriental .game-links a span {
+    display: none;
+  }
+  .oriental .school-top button:not(.cell),
+  .oriental .school-top a {
+    padding: 0.38em;
+    min-height: 34px;
+  }
+  .oriental .orders button:not(.cell) {
+    min-height: 36px;
+  }
+}
+@media (max-width: 365px) {
+  .oriental .school-top {
+    font-size: 12px;
+    padding-inline: 3px;
+    gap: 1px;
+  }
+  .oriental .school-top button:not(.cell),
+  .oriental .school-top a {
+    padding-inline: 4px;
+  }
+}

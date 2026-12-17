@@ -1,7 +1,7 @@
-// 효과음. 소리 파일 없이 브라우저에서 만든다(나무 말 놓는 소리 등). 목소리는 쓰지 않는다.
+// 판 위 효과음과 장기 구호가 같은 오디오 출력을 사용한다.
 let ctx: AudioContext | null = null;
 
-function ac(): AudioContext | null {
+export function boardAudio(): AudioContext | null {
   try {
     if (!ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -17,7 +17,7 @@ function ac(): AudioContext | null {
 
 /** 첫 터치에서 오디오를 깨운다(브라우저 정책) */
 export function unlockAudio(): void {
-  ac();
+  boardAudio();
 }
 
 function thump(c: AudioContext, at: number, freq: number, gain: number, dur: number) {
@@ -66,7 +66,7 @@ export type Sfx = 'move' | 'capture' | 'check' | 'castle' | 'promote' | 'end' | 
 
 export function playSfx(kind: Sfx, enabled: boolean): void {
   if (!enabled) return;
-  const c = ac();
+  const c = boardAudio();
   if (!c) return;
   const t = c.currentTime + 0.005;
   switch (kind) {
