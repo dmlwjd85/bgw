@@ -111,7 +111,8 @@ export function buildEnding(s: GameState, cs: Case): Ending {
   if (actor >= 0)
     awards.push({ icon: '🎭', title: '최고의 연기자', seat: actor,
       why: free.length ? `${stat(actor, 6)}번밖에 지목되지 않고 끝까지 빠져나갔어요.` : '자기 비밀을 끝까지 들키지 않았어요.' });
-  const defender = best(crew, (x) => stat(x, 4));
+  // 도둑이 무고한 사람을 풀어 준 것은 변호가 아니니, 시민 가운데에서 뽑는다.
+  const defender = best(innocents, (x) => stat(x, 4));
   if (defender >= 0) awards.push({ icon: '🛡', title: '최고의 변호인', seat: defender, why: `무고한 사람의 석방에 ${stat(defender, 4)}번 표를 던졌어요.` });
   const collector = best(crew, (x) => stat(x, 0));
   if (collector >= 0) awards.push({ icon: '🔎', title: '증거 수집가', seat: collector, why: `증거 ${stat(collector, 0)}개를 모두에게 공개했어요.` });

@@ -694,11 +694,14 @@ function teamTab(p: PublicState, hand: FileHand, cast: Who[], ui: FileUi) {
   return `<article class="df-danger"><h3>🤫 우리 일당</h3>
       <ul class="df-roster">${mates.map((m) => `<li class="${m.who.free ? '' : 'is-out'}">${face(m.who)}<div><b>${esc(m.who.name)}</b><small>${ROLE_NAMES[m.role]}${m.who.free ? '' : ' · 체포됨'}</small></div></li>`).join('')}</ul>
       <p>나는 <b>${hand.card.roleName}</b>${josa(hand.card.roleName, '이에요/예요')}. 사정: ${esc(team.motive)}</p></article>
-    <article><h3>📋 오늘 밤의 계획</h3><ol class="df-plan">${team.plan.map((line) => `<li>${esc(line)}</li>`).join('')}</ol>
+    <article><h3>📋 오늘 밤 우리가 한 일</h3><ol class="df-plan">${team.plan.map((line) => `<li>${esc(line)}</li>`).join('')}</ol>
       ${team.forged ? `<p>📎 미리 꾸며 둔 기록: <b>${esc(team.forged)}</b>. 누가 찾아 공개하면 우리 말이 초록색이 돼요.</p>` : ''}</article>
     <article><h3>🤝 알리바이 맞추기</h3><p>내가 말한 곳에 일행도 같이 있었다고 말을 맞춰요. 턴마다 한 번, 조사와 토론 때 할 수 있어요.</p>
       ${matchOpen ? btn('tool', T_MATCH, ui.tool === T_MATCH ? '닫기' : '시각 고르기', ui.tool === T_MATCH ? 'df-chosen' : 'df-primary') : `<small>${!free ? '체포돼서 쓸 수 없어요.' : n > 1 ? '조사와 토론 때만 맞출 수 있어요.' : '이번 턴에는 이미 맞췄거나 남은 일행이 없어요.'}</small>`}
-      ${matchOpen && ui.tool === T_MATCH ? `<div class="df-slots">${SLOTS.map((t, slot) => run(K.op(K.MATCH, slot), `${t}<small>${ROOMS[say[slot] ?? 0]}</small>`)).join('')}</div>${hint('서로 말이 같아지지만, 증거가 나오면 둘 다 빨간 칸이 될 수 있어요.')}` : ''}</article>
+      ${matchOpen && ui.tool === T_MATCH ? `<div class="df-slots">${SLOTS.map((t, slot) => {
+        const label = `${t}<small>${ROOMS[say[slot] ?? 0]}</small>`;
+        return team.matchSlots[slot] ? run(K.op(K.MATCH, slot), label) : off(label);
+      }).join('')}</div>${hint('서로 말이 같아지지만, 증거가 나오면 둘 다 빨간 칸이 될 수 있어요.')}${team.matchSlots.every(Boolean) ? '' : hint('흐린 시각은 일행이 앞뒤로 말한 방과 걸어서 이어지지 않아 맞출 수 없어요.')}` : ''}</article>
     <article><h3>👁 가짜 목격담</h3><p>23:59에 무고한 사람을 연회장 가까이에서 봤다고 말해요. 한 판에 한 번이에요. 의사가 지키는 사람에게 하면 들통나요.</p>
       ${lieOpen ? btn('tool', T_LIE, ui.tool === T_LIE ? '닫기' : '사람 고르기', ui.tool === T_LIE ? 'df-chosen' : 'df-primary') : `<small>${!free ? '체포돼서 쓸 수 없어요.' : team.lieLeft ? '토론과 심문 때 말할 수 있어요.' : '이미 썼어요.'}</small>`}
       ${lieOpen && ui.tool === T_LIE ? `<div class="df-grid">${innocents.map((x) => personButton('do', K.op(K.SAW, 1 + x.seat), x)).join('')}</div>` : ''}</article>

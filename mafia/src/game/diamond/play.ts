@@ -1,7 +1,7 @@
 import type { TraitId } from '../portrait-traits';
 import type { ActionResult, GameState, PublicState } from '../types';
 import {
-  buildCase, type Case, type Deal, type Fact, guestAt, type Item, type ItemKind, label, type PreviousDeal, roleOf, thiefCount, traitsAt,
+  buildCase, type Case, cellsOf, type Deal, type Fact, guestAt, type Item, type ItemKind, label, type PreviousDeal, roleOf, thiefCount, traitsAt,
 } from './case';
 import { TRAIT_NOT, TRAIT_SEEN, TRAIT_TRACE } from './cast';
 import * as K from './codec';
@@ -186,6 +186,8 @@ export interface FileHand {
     sabotage: { kind: number; ok: boolean; why: string }[];
     forged: string;
     matchLeft: boolean;
+    /** 시각마다, 지금 일행과 말을 맞출 수 있는가. */
+    matchSlots: boolean[];
     lieLeft: boolean;
   };
   room: number;
@@ -275,7 +277,7 @@ export function placeOf(b: Backroom, item: Item): [number, number] {
   return moved != null ? [Math.floor(moved / 10), moved % 10] : [item.room, item.spot];
 }
 export function maxDigs(cs: Case, seat: number): number {
-  return cs.ability[seat] === 'detective' ? 2 : 1;
+  return (cs.ability[seat] === 'detective' ? 2 : 1) + (cs.seats.length <= 5 ? 1 : 0);
 }
 /** 그 사람이 지금 찾을 수 있는 물건인가. 탐정은 다음 턴의 흔적도 미리 찾는다. */
 function reachable(cs: Case, seat: number, item: Item, day: number): boolean {
@@ -427,6 +429,12 @@ function mateOf(cs: Case, p: PublicState, seat: number): number {
   return cs.thieves.find((t) => t !== seat && active(p, t)) ?? -1;
 }
 
+/** 말을 맞추려면, 내가 말한 방이 일행이 앞뒤 시각에 말한 방과 걸어서 이어져야 한다. */
+function matchFits(c: Diamond, seat: number, mate: number, slot: number): boolean {
+  const room = c.claims[key(seat)][slot], other = c.claims[key(mate)];
+  return !((slot >= 3 && !near(other[slot - 1], room)) || (slot >= 2 && slot < 4 && !near(room, other[slot + 1])));
+}
+
 /** 질문을 받은 사람이 고를 수 있는 대답. */
 export function answerOptions(s: GameState, cs: Case, ask: Ask): Option[] {
   const c = s.public.file!, b = s.secret.file!;
@@ -553,6 +561,7 @@ export function handFor(s: GameState, seat: number): FileHand | undefined {
             sabotage: SABOTAGE.map((_, kind) => ({ kind, ...sabotageState(s, kind) })),
             forged: forged ? `${ROOMS[placeOf(b, forged)[0]]}의 ${forged.name}` : '',
             matchLeft: b.matched[k] !== p.day && mateOf(cs, p, seat) >= 0,
+            matchSlots: range(SLOT_COUNT).map((slot) => mateOf(cs, p, seat) >= 0 && matchFits(c, seat, mateOf(cs, p, seat), slot)),
             lieLeft: !b.lied.includes(seat),
           },
         }
@@ -1077,8 +1086,7 @@ export function fileAction(state: GameState, seat: number, code: number, now: nu
       const room = c.claims[k][arg];
       const mk = key(mate);
       const other = c.claims[mk];
-      if ((arg >= 3 && !near(other[arg - 1], room)) || (arg >= 2 && arg < 4 && !near(room, other[arg + 1])))
-        return reject('일행의 다른 말과 이어지지 않는 방이에요.');
+      if (!matchFits(c, seat, mate, arg)) return reject('일행의 다른 말과 이어지지 않는 방이에요.');
       other[arg] = room;
       c.acts[mk][arg] = c.acts[k][arg];
       b.matched[k] = day;
@@ -1161,19 +1169,25 @@ function lead(s: GameState, cs: Case, seat: number) {
   const p = s.public, c = p.file!, b = s.secret.file!;
   const next = cs.thieves.findIndex((t) => active(p, t));
   if (next < 0) return;
-  const f = freshTrait(cs, b, next);
-  if (!f) return;
+  // 새로 알려 줄 특징이 없으면 아직 공개되지 않은 특징을, 그것도 없으면 아직 공개되지 않은 동선을 적는다.
+  const told = (x: Fact) => c.entries.some((e) => JSON.stringify(e.f) === JSON.stringify(x));
+  const f: Fact | undefined = freshTrait(cs, b, next)
+    ?? allItems(cs, b).flatMap((it) => it.facts).find((x) => x.k === 'trait' && x.role === next && !told(x))
+    ?? cellsOf(cs, next).map(([slot, room]): Fact => ({ k: 'cell', role: next, slot, room })).find((x) => !told(x));
+  if (!f || (f.k !== 'trait' && f.k !== 'cell')) return;
   const who = label(cs, seat);
   const other = ROLE_NAMES[next];
-  const looks = f.has ? TRAIT_SEEN[f.trait] : TRAIT_NOT[f.trait];
+  const trait = f.k === 'trait';
+  const looks = trait ? `${f.has ? TRAIT_SEEN[f.trait] : TRAIT_NOT[f.trait]} 사람이에요` : `${SLOTS[f.slot]}에 ${ROOMS[f.room]}에 있었어요`;
   const item = addExtra(b, HALL, 0, p.day, `${guestAt(cs, seat).title}의 접힌 쪽지`, '📝', '체포된 사람의 주머니에서 나온 쪽지예요.', '',
-    `${who} 님의 주머니에서 접힌 쪽지가 나왔어요. "${other}에게. 끝까지 들키지 마."라고 적혀 있고, 받는 사람이 그려져 있어요. ${looks} 사람이에요.`,
+    `${who} 님의 주머니에서 접힌 쪽지가 나왔어요. "${other}에게. 끝까지 들키지 마."라고 적혀 있고, `
+      + (trait ? `받는 사람이 그려져 있어요. ${looks}.` : `만날 곳이 적혀 있어요. ${w(other, '은/는')} ${looks}.`),
     [f], { kind: 'belonging', owner: seat });
   c.found.push({
     id: item.id, by: -1, day: p.day, kind: item.kind, name: item.name, icon: item.icon, room: HALL, spot: 0, look: item.look, deep: item.deep, owner: seat,
   });
   publish(c, [{ f, item: item.id }]);
-  say(s, 'lead', `${who} 님의 주머니에서 쪽지가 나왔어요. 남은 ${w(other, '은/는')} ${looks} 사람이에요.`, undefined, undefined, item.id);
+  say(s, 'lead', `${who} 님의 주머니에서 쪽지가 나왔어요. 남은 ${w(other, '은/는')} ${looks}.`, undefined, undefined, item.id);
 }
 
 function arrest(s: GameState, cs: Case, seat: number) {
@@ -1476,6 +1490,8 @@ export function restoreHand(h: FileHand): FileHand {
     h.team.mates = list(h.team.mates);
     h.team.plan = list(h.team.plan);
     h.team.sabotage = list(h.team.sabotage);
+    const slots = (h.team.matchSlots ?? {}) as Record<number, boolean>;
+    h.team.matchSlots = range(SLOT_COUNT).map((slot) => slots[slot] === true);
   }
   h.spots = list(h.spots);
   h.bag = list(h.bag);

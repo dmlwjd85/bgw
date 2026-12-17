@@ -4,7 +4,7 @@ import {
   type AbilityId, BREAKERS, FORGED, GOALS, HANDOFF, HIDES, METHODS, MISSIONS, MOTIVES, NOISES, RECORDS, REL_ITEMS,
   RELATIONS, ROLE_NAMES, ROOM_ACTS, SHADOWS, SIGNALS, type Skin,
 } from './content';
-import { fill, listing, w } from './ko';
+import { fill, listing, spoken, w } from './ko';
 import { GALLERY, HALL, KITCHEN, near, neighbors, PANTRY, PIANO, ROOM_COUNT, ROOMS, SLOTS, SPOT_COUNT, STUDY } from './mansion';
 import { suspects } from './notebook';
 import { int, pick, type Rng, seeded, shuffle } from './rng';
@@ -545,12 +545,12 @@ function attempt(deal: Deal, seed: number): Case | null {
 
   // 10. 대도 팀의 계획표.
   c.plan = [
-    `23:15 ${ROOMS[c.meet]} — 몰래 만나 계획 맞추기`,
-    `23:48 ${ROOMS[P]} — 대도: ${method.act}`,
-    `23:48 ${ROOMS[D]} — 망잡이: ${noise.act}`,
-    `23:59 ${ROOMS[S]} — 망잡이: ${signal.name} 신호`,
+    `23:15 ${ROOMS[c.meet]} — 몰래 만나 계획을 맞췄어요.`,
+    `23:48 ${ROOMS[P]} — 대도: ${spoken(method.act)}`,
+    `23:48 ${ROOMS[D]} — 망잡이: ${spoken(noise.act)}`,
+    `23:59 ${ROOMS[S]} — 망잡이: '${signal.name}' 신호를 보냈어요.`,
     `00:00 연회장 — 대도: ${method.replay}`,
-    `00:01 ${ROOMS[H]} — 대도가 ${ROLE_NAMES[c.receiver]}에게 비단 주머니 전달, ${HIDES[c.hide][2]}에 숨김`,
+    `00:01 ${ROOMS[H]} — 대도가 ${ROLE_NAMES[c.receiver]}에게 비단 주머니를 건넸고, ${HIDES[c.hide][2]}에 숨겼어요.`,
   ];
   return c;
 }
