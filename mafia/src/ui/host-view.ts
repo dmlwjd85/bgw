@@ -1,3 +1,4 @@
+import { fileWall } from './diamond-view';
 import { seekAnimations } from '../clock';
 import type { LocalHost } from '../sync/local';
 import { makePlan } from '../game/casebook';
@@ -180,6 +181,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (act === 'cfg-detective') host.setConfig({ detective: (host.getState()?.public.config.detective ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-avenger') host.setConfig({ avenger: (host.getState()?.public.config.avenger ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-lovers') host.setConfig({ lovers: host.getState()?.public.config.lovers !== true });
+    if (act === 'cfg-file') host.setConfig({caseFile:target.dataset.v==='1'});
     if (act === 'cfg-witness') {
       const cfg=host.getState()?.public.config;
       host.setConfig({witness:!cfg?.witness||!!cfg?.slips});
@@ -382,7 +384,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       leaveParticipant();
       el.className = 'screen screen-host';
     }
-    if (state && mode !== 'player') noteTvNotice(state);
+    if (state && !state.public.file && mode !== 'player') noteTvNotice(state);
     patchHtml(
       view,
       (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) +
@@ -395,7 +397,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     );
     if(tvCut) seekAnimations(view.querySelector('.cutscene'),Date.now()+CUT_MS[tvCut.kind]-tvCut.until);
     stamp(state);
-    if (mode !== 'player') syncAudio(state);
+    if (mode !== 'player'&&!state?.public.file) syncAudio(state);
     else tvAmbience.stop();
     if (state) {
       const voiceCovers = mode !== 'player' && captionHasVoice(state.public.caption);
@@ -453,7 +455,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (slot && solo) {
       stopPlayer = mountPlayer(slot, solo.player, code, true, undefined, () => {
         solo.host.startMystery(makePlan('quick'));
-      }, () => caseStatus(solo.host.getState()));
+      }, () => caseStatus(solo.host.getState()),()=>solo.host.startDiamond());
       return;
     }
     void connectPlayer().then(({ player, returning }) => {
@@ -623,7 +625,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     </div>`;
     return masterHtml(state) + stageFrame(
       `<aside class="rail">${survivorHtml(pub)}</aside>
-      ${narrationHtml(pub, now)}
+      ${pub.file?fileWall(pub):narrationHtml(pub, now)}
       <aside class="rail">${nightCastHtml(pub)}${voteCastHtml(pub)}${voteHtml(pub)}${controls}</aside>`,
       pub,
       now,
@@ -640,7 +642,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
         <button type="button" data-act="add-bot" ${state.public.joined >= 15 ? 'disabled' : ''}>컴퓨터 추가</button>
         ${count ? '<button type="button" data-act="clear-bots">AI 모두 빼기</button>' : ''}
       </div>
-      <p class="quiet">AI는 알아서 밤에 고르고, 낮에 말하고, 투표합니다.</p>
+      <p class="quiet">${state.public.config.caseFile?'AI도 자기 카드와 공개된 기록으로 조사하고 증언하고 투표해요.':'AI는 알아서 밤에 고르고, 낮에 말하고, 투표합니다.'}</p>
       ${talkSpeedHtml(state)}
     </div>`;
   }

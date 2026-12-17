@@ -1,3 +1,5 @@
+import { diamondHtml, fileUi } from './diamond-view';
+import { filePick } from '../game/diamond';
 import { hasBook,witnessSheet,type WitnessTab } from './witness-view';
 import { incidentKey,latest as witnessClaim,links,nextQuestion,reconstruct,storyFor,pending as witnessQuestion } from '../game/witness';
 import { currentSpeech, speechHtml, watchSpeech } from './table-speech';
@@ -61,7 +63,7 @@ export const LEAVE_CONFIRM = '이 방에서 나갈까요? 내 자리는 비워�
 /** 방장 기기가 응답하지 않아도 이 시간이 지나면 그냥 나간다. */
 export const LEAVE_WAIT_MS = 1500;
 
-export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void, startSolo?: () => void, soloStatus?: () => string): () => void {
+export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void, startSolo?: () => void, soloStatus?: () => string, startDiamond?: () => void): () => void {
   const ident = startSolo ? { token: '', key: '' } : tabIdentity();
   // 방장 참가 모드의 내 화면이면 나가기 대신 방장 메뉴의 '방 나가기'를 쓴다.
   const inHostSlot = el.hasAttribute('data-player-slot');
@@ -230,6 +232,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     return rows.sort((a, b) => a.at - b.at).slice(-60);
   }
+  const df=fileUi();
   let wiTab:WitnessTab|null=null;
   let wiFilters=[-1,-1,-1];
   let wiMsg='';
@@ -630,6 +633,32 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     voice.unlock();
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect], [data-seat-card]');
     if (!target) return;
+    if(target.dataset.act==='df-start'){audio.cue('start');startDiamond?.();return;}
+    if(pub?.file&&self&&target.dataset.act?.startsWith('df-')){
+      const act=target.dataset.act.slice(3),v=Number(target.dataset.v);
+      df.msg='';
+      if(act==='do'){
+        if(df.previous===v&&Date.now()-df.stamp<300)return;
+        df.previous=v;df.stamp=Date.now();
+        const pick=filePick(pub,v);
+        player.revealSlip(pick.id,pick.choice);
+        df.tool=-1;
+        audio.cue(v>=130&&v<=151?'ballot':'write');
+      }else{
+        if(act==='tab')df.tab=v;
+        if(act==='tool')df.tool=df.tool===v?-1:v;
+        if(act==='open'||act==='close')df.open=act==='open';
+        if(act==='focus')df.focus=v;
+        if(act==='frame'){df.frame=v;df.manual=true;}
+        audio.cue(act==='open'?'flip':'folio');
+      }
+      draw();
+      const panel=el.querySelector<HTMLElement>('.df-scroll');
+      if(panel&&act!=='tool'&&act!=='focus')panel.scrollTop=0;
+      if(act==='tool')panel?.querySelector('.df-chosen + .df-grid, .df-grid:has(.df-person)')?.scrollIntoView({block:'nearest'});
+      if(act==='focus')panel?.querySelector('.df-scroll>.df-person')?.previousElementSibling?.scrollIntoView({block:'start'});
+      return;
+    }
     if(target.dataset.act==='w-close') return wiShow(null);
     if(pub?.incident&&self&&hasBook(pub)){
       const data=target.dataset;
@@ -1074,6 +1103,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
+    if(state.file){
+      const stageChanged=pub?.file?.stage!==state.file.stage||pub.phase!==state.phase;
+      if(!phoneMuted&&state.file.effect?.until&&!pub?.file?.effect?.until)audio.cue('retry');
+      if(stageChanged&&!phoneMuted)audio.cue(state.phase==='ended'?'solved':'link');
+      pub=state;
+      busy=false;
+      draw();
+      const panel=el.querySelector<HTMLElement>('.df-scroll');
+      if(panel&&stageChanged)panel.scrollTop=0;
+      return;
+    }
     // 대기실로 돌아오면(다시 하기) 지난 판의 팝업 기록과 직업 카드 확인을 지운다.
     // 그래야 같은 직업을 또 맡아도 새 판의 직업 카드·투표 결과·밤사이 팝업이 다시 뜬다.
     if (state.phase === 'lobby' && pub?.phase !== 'lobby') {
@@ -1280,6 +1320,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     draw();
   });
   const offNotice = player.onNotice((message) => {
+    if(pub?.file)df.msg=message;
     if(wiTab) wiMsg=message;
     const publicName = self && pub ? pub.seats[self.seat]?.name ?? '' : '';
     nameUi = onNameNotice(nameUi, message, publicName);
@@ -1297,6 +1338,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   };
   window.addEventListener('keydown', onEsc);
   const clock = window.setInterval(() => {
+    if(pub?.file&&pub.phase==='ended'&&!df.manual&&df.id===pub.file.id){
+      const next=Math.max(0,Math.min(3,Math.floor((hostNow()-pub.phaseAt!)/4000)));
+      if(next!==df.frame){df.frame=next;draw();}
+    }
     if (speechUntil && hostNow() >= speechUntil) draw();
     else paintClock();
     paintSay();
@@ -1545,6 +1590,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   function draw() {
+    if(pub?.file&&self?.joined){
+      const {main,top}=frames();
+      el.className='screen screen-player df-player';
+      patch(main,'<section data-diamond>'+diamondHtml(pub,self,df,hostNow(),inHostSlot)+'</section>'+offlineBannerHtml());
+      lastLayer=leaveConfirmHtml();
+      patch(top,lastLayer);
+      document.documentElement.classList.toggle('has-popup',!!lastLayer);
+      stamp();paintClock();
+      return;
+    }
     const oldFeed = el.querySelector<HTMLElement>('[data-log-feed]');
     const stick = !oldFeed || oldFeed.scrollHeight - oldFeed.scrollTop - oldFeed.clientHeight < 40;
     const oldTop = oldFeed?.scrollTop ?? 0;
@@ -2293,7 +2348,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (lobby) {
       // 대기실: 세로는 위아래로, 가로는 왼쪽(이름·준비)과 오른쪽(초상화 전부)으로 나눈다.
       return `<div class="lobby-cols">
-        <div class="lobby-main">${head}${seatNameField(mine?.name ?? '')}${readyToggle(mine?.ready === true)}<div class="lobby-tail">${leaveButton()}${installButtonHtml('is-wide')}</div></div>
+        <div class="lobby-main">${head}${pub.config.caseFile?'<strong class="df-room-title">사건 파일 01 · 자정의 다이아몬드</strong>':''}${seatNameField(mine?.name ?? '')}${readyToggle(mine?.ready === true)}<div class="lobby-tail">${leaveButton()}${installButtonHtml('is-wide')}</div></div>
         <div class="lobby-side">${iconPicker()}</div>
       </div>${note()}`;
     }
@@ -2617,7 +2672,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function paintClock() {
     omenFlicker(pub);
     if (!pub) return;
-    if (pub.config.soloLevel!=='easy' && pub.phaseEndsAt != null && pub.phaseDurationMs > 0) {
+    if (!pub.file && pub.config.soloLevel!=='easy' && pub.phaseEndsAt != null && pub.phaseDurationMs > 0) {
       const left = Math.max(0, pub.phaseEndsAt - hostNow()) / 1000;
       const line = clockLine(pub.phase, left, voiceClock, pub.phaseDurationMs);
       voiceClock = left;

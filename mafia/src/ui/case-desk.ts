@@ -50,6 +50,7 @@ export function soloLobby(level:SoloLevel,profile:string,playerName='하늘') {
       </button>
     </section>
     <section class="case-paths" aria-label="다른 사건과 도전">
+      <button class="df-solo" data-act="df-start"><span>사건 파일　01<small>자정의 다이아몬드 · ${levels[level].bots+1}인 · 4턴</small></span></button>
       <div class="case-modes">
         ${act('chapters','<i aria-hidden="true" class="relic novel"></i><span><b>이야기 고르기</b><small>차례로 풀기 '+cleared+'/'+stories.length+'</small></span>')}
         ${act('daily','<i aria-hidden="true" class="relic watch"></i><span><b>오늘의 사건</b><small>'+(a.daily===daily.date?'✓ 내일 새 사건':'하루 한 사건')+'</small></span>')}

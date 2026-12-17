@@ -42,6 +42,7 @@ export interface SeatPublic {
 }
 
 export interface RoomConfig {
+  caseFile?: boolean;
   soloLevel?: import('./solo-level').SoloLevel;
   daySeconds: number;
   nightStepSeconds: number;
@@ -125,6 +126,7 @@ export interface RoulettePublic {
 }
 
 export interface PublicState {
+  file?: import('./diamond').Diamond;
   incident?: import('./witness').Incident;
   phase: Phase;
   nightStep: NightStep | null;
@@ -330,6 +332,8 @@ export interface PendingWin {
 }
 
 export interface SecretState {
+  file?: import('./diamond').Backroom;
+  previousFile?: import('./diamond').PreviousDeal;
   backstage?: import('./witness').Backstage;
   lastIncident?: number;
   mystery?: import('./casebook').Mystery;
@@ -460,6 +464,7 @@ export interface Dossier {
 }
 
 export interface PrivateState {
+  file?: import('./diamond').FileHand;
   memory?: import('./witness').MemoryCard & {token:number;sender?:number};
   seat: number;
   joined: boolean;

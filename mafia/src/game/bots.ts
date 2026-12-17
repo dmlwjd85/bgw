@@ -1,3 +1,4 @@
+import { fileBots } from './diamond-bots';
 import { witnessSuspicion,witnessTurn,pending as pendingQuestion } from './witness';
 import { strategyLine,pressure,abandonAlly } from './strategy';
 import { pastSupport,privateFindings,remember } from './case-memory';
@@ -1749,6 +1750,7 @@ export function silenceDecay(state: GameState, now: number): GameState {
 export function runBots(state: GameState, now: number, rng: () => number = Math.random): GameState {
   const bots = botSeats(state);
   if (!bots.length) return state;
+  if(state.public.file)return fileBots(state,bots,now,rng);
   const facts = refreshHints(noteFacts(state), now);
   let next = state.secret.mystery ? facts : silenceDecay(facts, now);
   const phase = next.public.phase;

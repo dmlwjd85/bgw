@@ -172,6 +172,33 @@ export class LocalHost implements HostHandle {
 
   private readonly storyDeals=new Map<number,StoryDeal>();
 
+  startDiamond() {
+    if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby')return;
+    let room=this.state;
+    if(!room.secret.previousFile){
+      try{
+        const prev=JSON.parse(localStorage.getItem('mafia-diamond-previous')??'null');
+        if(Array.isArray(prev?.thieves)&&prev.thieves.every(Number.isInteger)&&prev.thieves.length<=3&&
+          Number.isInteger(prev.scenario)&&prev.cards&&Object.values(prev.cards).every(a=>typeof a==='string')){
+          room.secret.previousFile=prev;
+        }
+      }catch{ /* Session-only play */ }
+    }
+    const size=levels[room.public.config.soloLevel??'normal'].bots+1;
+    if(room.public.joined>size)room=clearBots(room);
+    while(room.public.joined<size){
+      const next=addBot(room);
+      if(next.error)return this.tell(next.error);
+      room=next.state;
+    }
+    room=setConfig(room,{caseFile:true}).state;
+    const result=startGame(room,Math.random,Date.now());
+    if(result.error)return this.tell(result.error);
+    this.state=result.state;
+    this.touch();
+    this.enqueue();
+  }
+
   startMystery(plan:Plan) {
     if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby') return;
     let lobby=this.state;
@@ -341,6 +368,7 @@ export class LocalHost implements HostHandle {
     const last=completedStory(this.state);
     if(last) this.storyDeals.set(this.state.secret.mystery!.plan.chapter,last);
     this.state = prepareRematch(this.state, hostToken);
+    if(this.sessionKey===SOLO_SESSION)this.state.public.config.caseFile=false;
     this.enqueue();
   }
 
@@ -412,6 +440,9 @@ export class LocalHost implements HostHandle {
     if (!state) return;
     stampPhase(state, this.phaseStamp, Date.now());
     recordEnd(state);
+    if(this.sessionKey===SOLO_SESSION&&state.public.phase==='ended'&&state.secret.file){
+      try{localStorage.setItem('mafia-diamond-previous',JSON.stringify(state.secret.file.recent));}catch{ /* Session-only play */ }
+    }
     this.persist();
     for (const cb of this.listeners) cb(state);
     const code = state.public.roomCode;

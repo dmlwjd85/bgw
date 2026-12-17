@@ -1,3 +1,4 @@
+import { filePicker } from './diamond-view';
 import { incidentPublic } from './witness-view';
 import { levelPicker } from './level-picker';
 import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
@@ -197,9 +198,10 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
 
 export function settingsHtml(pub: PublicState,solo=false): string {
   const n = pub.joined;
+  if(!solo&&pub.config.caseFile)return filePicker(pub);
   const citizens = citizenCount(n, pub.config);
   const { config } = pub;
-  return `<form class="settings" data-settings>
+  return `${solo?'':filePicker(pub)}<form class="settings" data-settings>
     ${solo?'<h3>난이도</h3>'+levelPicker(config.soloLevel??'normal',true)+'<h3>직업 수와 시간</h3>':'<h3>오늘 밤 설정</h3>'}
     <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="${SEAT_COUNT}" value="${config.mafia}"></label>
     <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="${SEAT_COUNT}" value="${config.police}"></label>
