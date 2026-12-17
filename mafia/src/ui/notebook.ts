@@ -32,17 +32,18 @@ export function notebookHtml(pub: PublicState, self: PrivateState, puzzleId: num
     : '';
   const openPuzzle = slips.find((slip) => slip.id === puzzleId && slip.puzzle);
   const puzzle = openPuzzle?.puzzle
-    ? `<div class="claim-veil" data-act="slip-close"><div class="claim-sheet" role="dialog" aria-label="쪽지 퍼즐"><button type="button" class="pop-x" data-act="slip-close" aria-label="닫기">✕</button><p>별 ${openPuzzle.puzzle.star}</p><p>${esc(openPuzzle.puzzle.prompt)}</p>${openPuzzle.puzzle.choices
+    ? `<div class="claim-veil" data-act="slip-close"><div class="claim-sheet" role="dialog" aria-label="쪽지 퍼즐"><button type="button" class="pop-x" data-act="slip-close" aria-label="닫기">✕</button><p>별 ${openPuzzle.puzzle.star}</p><p>${esc(openPuzzle.puzzle.prompt).split('\n').join('<br>')}</p>${openPuzzle.puzzle.choices
         .map((choice, index) => `<button type="button" data-act="slip-solve" data-id="${openPuzzle.id}" data-choice="${index}">${esc(choice)}</button>`)
         .join('')}${openPuzzle.puzzle.hint ? `<p>${esc(openPuzzle.puzzle.hint)}</p>` : `<button type="button" data-act="slip-hint" data-id="${openPuzzle.id}">양초 힌트 (${self.hintCandles ?? 0})</button>`}</div></div>`
     : '';
-  return `${puzzle}<div class="claim-veil" data-act="slip-close"><div class="claim-sheet" role="dialog" aria-label="추리 수첩"><button type="button" class="pop-x" data-act="slip-close" aria-label="닫기">✕</button>
+  // 두 시트는 같은 층이라 나중에 그린 것이 위에 온다. 퍼즐을 수첩 뒤에 붙여야 화면에서 수첩 위에 뜬다.
+  return `<div class="claim-veil" data-act="slip-close"><div class="claim-sheet" role="dialog" aria-label="추리 수첩"><button type="button" class="pop-x" data-act="slip-close" aria-label="닫기">✕</button>
     <h2>추리 수첩</h2>
     <section><h3>쪽지 상자</h3><p>양초 ${self.hintCandles ?? 0}</p><ul>${cards || '<li>아직 받은 쪽지가 없습니다.</li>'}</ul></section>
     <section><h3>진술 모음</h3><ul>${relic || '<li>공개된 쪽지가 없습니다.</li>'}</ul></section>
     ${rates}
     ${forge}
-  </div></div>`;
+  </div></div>${puzzle}`;
 }
 
 export function hostSlipHtml(pub: PublicState): string {
