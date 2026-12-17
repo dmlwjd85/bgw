@@ -58,6 +58,8 @@ export interface Ask {
   a: string;
   open: boolean;
   at: number;
+  /** 제때 대답하지 않아 처음 말이 그대로 적혔다. */
+  late?: boolean;
 }
 
 export interface Arrest {
@@ -91,6 +93,10 @@ export interface Diamond {
   arrests: Arrest[];
   locked: number;
   dark: number;
+  /** 큰 판에서 한 번 더 지목한 턴. */
+  again: number;
+  /** 지목 때 아무것도 고르지 않고 넘긴 횟수. */
+  idle: Record<string, number>;
   rels: { i: number; a: number; b: number; kind: number; text: string }[];
   shared: number[];
   confessed: number[];
@@ -193,6 +199,8 @@ export interface FileHand {
   vote: number;
   abilityReady: boolean;
   sawLeft: boolean;
+  /** 아직 털어놓지 않은 비밀이 있다. */
+  confessLeft: boolean;
   notes: string[];
 }
 
@@ -367,7 +375,7 @@ export function dealDiamond(s: GameState, seats: number[], rng: () => number, no
     stage: 0,
     crew: sorted.map((seat) => ({ seat, icon: deal.icons[seat] })),
     where: {}, found: [], entries: [], claims: {}, acts: {}, flips: {}, lines: [], asks: [], marks: {},
-    suspect: -1, cast: 0, noms: {}, tally: [], arrests: [], locked: -1, dark: 0,
+    suspect: -1, cast: 0, noms: {}, tally: [], arrests: [], locked: -1, dark: 0, again: 0, idle: {},
     rels: cs.rels.flatMap((r, i) => (r.hidden ? [] : [{ i, a: r.a, b: r.b, kind: r.kind, text: r.text }])),
     shared: [], confessed: [],
   };
@@ -452,12 +460,19 @@ export function answerOptions(s: GameState, cs: Case, ask: Ask): Option[] {
     : [{ text: '사실대로 털어놓기', act: 'confess' }, { text: '내 말이 맞다고 하기', act: 'insist' }];
 }
 
+/** 숨긴 비밀을 아직 털어놓지 않은 시민인가. 털어놓으면 그 칸의 거짓말이 풀린다. */
+export function canConfess(s: GameState, cs: Case, seat: number): boolean {
+  const c = s.public.file!;
+  const slot = cs.secretSlot[seat];
+  return roleOf(cs, seat) < 0 && slot >= 0 && !c.confessed.includes(seat) && c.claims[key(seat)]?.[slot] !== cs.path[seat][slot];
+}
+
 /** 최후의 변론에서 고를 수 있는 말. */
 export function pleaOptions(s: GameState, cs: Case, seat: number): Option[] {
   const c = s.public.file!;
   const out: Option[] = [{ text: '저는 결백해요. 제 말을 믿어 주세요.', act: 'plain' }];
   if (roleOf(cs, seat) < 0) {
-    if (!c.confessed.includes(seat) && c.claims[key(seat)]?.[cs.secretSlot[seat]] !== cs.path[seat][cs.secretSlot[seat]])
+    if (canConfess(s, cs, seat))
       out.push({ text: '숨긴 비밀을 털어놓을게요.', act: 'confess' });
     if (!c.shared.includes(seat)) out.push({ text: '제가 본 것을 말할게요.', act: 'saw' });
   } else out.push({ text: '저보다 더 수상한 사람이 있어요.', act: 'accuse' });
@@ -565,6 +580,7 @@ export function handFor(s: GameState, seat: number): FileHand | undefined {
     vote: b.votes[k] ?? -1,
     abilityReady: !ended && abilityOpen(cs, s, seat),
     sawLeft: role >= 0 ? false : !c.shared.includes(seat),
+    confessLeft: !ended && alive && canConfess(s, cs, seat),
     notes: b.notes[k] ?? [],
   };
 }
@@ -722,7 +738,11 @@ function applyAnswer(s: GameState, cs: Case, ask: Ask, option: Option) {
 /** 대답할 시간이 지났을 때의 대답. 가장 무난한 첫 번째를 고른다. */
 function closeAsks(s: GameState, cs: Case, only?: (a: Ask) => boolean) {
   const c = s.public.file!;
-  for (const ask of c.asks) if (ask.open && (!only || only(ask))) applyAnswer(s, cs, ask, answerOptions(s, cs, ask)[0]);
+  for (const ask of c.asks)
+    if (ask.open && (!only || only(ask))) {
+      if (only) ask.late = true;
+      applyAnswer(s, cs, ask, answerOptions(s, cs, ask)[0]);
+    }
 }
 
 function freshTrait(cs: Case, b: Backroom, role: number): Extract<Fact, { k: 'trait' }> | null {
@@ -1011,6 +1031,13 @@ export function fileAction(state: GameState, seat: number, code: number, now: nu
       return done();
     }
     case K.PLEA: {
+      if (arg === K.CONFESS) {
+        // 지목되기 전에도 토론과 심문 때 스스로 비밀을 털어놓을 수 있다.
+        if (n !== 1 && n !== 3 && n !== 4) return reject('토론 때 털어놓을 수 있어요.');
+        if (!canConfess(s, cs, seat)) return reject('더 털어놓을 비밀이 없어요.');
+        say(s, 'confess', confess(s, cs, seat), seat);
+        return done();
+      }
       if (n !== 4 || c.suspect !== seat || b.pleaded) return reject('지금은 변론할 수 없어요.');
       const option = pleaOptions(s, cs, seat)[arg];
       if (!option) return reject('고를 수 없는 말이에요.');
@@ -1127,6 +1154,26 @@ const reds = (cells: { state: number; hard: boolean }[]) => cells.reduce((sum, c
 
 // ───────────────────────── 진행 ─────────────────────────
 
+/** 범인을 붙잡으면 그 사람의 주머니에서 남은 일당의 단서가 하나 나온다. */
+function lead(s: GameState, cs: Case, seat: number) {
+  const p = s.public, c = p.file!, b = s.secret.file!;
+  const next = cs.thieves.findIndex((t) => active(p, t));
+  if (next < 0) return;
+  const f = freshTrait(cs, b, next);
+  if (!f) return;
+  const who = label(cs, seat);
+  const other = ROLE_NAMES[next];
+  const looks = f.has ? TRAIT_SEEN[f.trait] : TRAIT_NOT[f.trait];
+  const item = addExtra(b, HALL, 0, p.day, `${guestAt(cs, seat).title}의 접힌 쪽지`, '📝', '체포된 사람의 주머니에서 나온 쪽지예요.', '',
+    `${who} 님의 주머니에서 접힌 쪽지가 나왔어요. "${other}에게. 끝까지 들키지 마."라고 적혀 있고, 받는 사람이 그려져 있어요. ${looks} 사람이에요.`,
+    [f], { kind: 'belonging', owner: seat });
+  c.found.push({
+    id: item.id, by: -1, day: p.day, kind: item.kind, name: item.name, icon: item.icon, room: HALL, spot: 0, look: item.look, deep: item.deep, owner: seat,
+  });
+  publish(c, [{ f, item: item.id }]);
+  say(s, 'lead', `${who} 님의 주머니에서 쪽지가 나왔어요. 남은 ${w(other, '은/는')} ${looks} 사람이에요.`, undefined, undefined, item.id);
+}
+
 function arrest(s: GameState, cs: Case, seat: number) {
   const p = s.public, c = p.file!;
   const role = roleOf(cs, seat);
@@ -1144,6 +1191,7 @@ function arrest(s: GameState, cs: Case, seat: number) {
         ? `${who} 님은 대도를 도운 ${ROLE_NAMES[role]}였어요!` + (left ? ' 아직 붙잡지 못한 범인이 남아 있어요.' : '')
         : `${who} 님은 무고한 시민이었어요. 진짜 범인은 아직 이 안에 있어요.`,
     undefined, seat);
+  if (role >= 0 && left) lead(s, cs, seat);
 }
 
 function finish(s: GameState, now: number): GameState {
@@ -1194,14 +1242,18 @@ function resolveNoms(s: GameState, cs: Case, now: number) {
   let hold = 0;
   for (const v of voters) {
     const t = b.noms[key(v)];
-    if (t == null) continue;
+    if (t == null) {
+      c.idle[key(v)] = (c.idle[key(v)] ?? 0) + 1;
+      continue;
+    }
     c.noms[key(v)] = t;
     if (t === HOLD || !active(p, t)) hold++;
     else counts.set(t, (counts.get(t) ?? 0) + 1);
   }
   const rows = [...counts.entries()].sort((x, y) => y[1] - x[1]);
   let suspect = -1;
-  if (rows.length && rows[0][1] >= hold) {
+  // 보류가 가장 많은 표와 같거나 더 많으면 아무도 심문하지 않는다.
+  if (rows.length && rows[0][1] > hold) {
     const tied = rows.filter((r) => r[1] === rows[0][1]).map((r) => r[0]);
     if (tied.length === 1) suspect = tied[0];
     else {
@@ -1249,11 +1301,20 @@ function resolveVote(s: GameState, cs: Case, now: number) {
     if (vote === 1 && thief) bump(b, v, 5);
     if (vote === 0 && !thief) bump(b, v, 4);
   }
-  if (yes > no) {
-    say(s, 'result', `체포 ${yes}표, 석방 ${no}표. ${label(cs, suspect)} 님을 체포합니다.`, undefined, suspect);
+  // 찬성이 자유로운 사람(지목된 사람 포함)의 절반을 넘어야 체포한다. 딱 절반이면 수첩이 정한다.
+  const free = voters.length + 1;
+  // 말끼리 어긋난 것만으로는 부족하다. 물증과 어긋난 칸이 있어야 한다.
+  const proof = publicTable(c, (x) => label(cs, x))[suspect].some((cell) => cell.state === RED && cell.hard);
+  const even = yes * 2 === free;
+  if (yes * 2 > free || (even && proof)) {
+    say(s, 'result', even
+      ? `체포 ${yes}표, 석방 ${no}표. 딱 절반이지만 수첩에 증거와 어긋난 빨간 칸이 있어요. ${label(cs, suspect)} 님을 체포합니다.`
+      : `체포 ${yes}표, 석방 ${no}표. ${label(cs, suspect)} 님을 체포합니다.`, undefined, suspect);
     arrest(s, cs, suspect);
   } else {
-    say(s, 'result', `체포 ${yes}표, 석방 ${no}표. ${label(cs, suspect)} 님은 풀려났어요.`, undefined, suspect);
+    say(s, 'result', even
+      ? `체포 ${yes}표, 석방 ${no}표. 딱 절반인데 증거와 어긋난 빨간 칸이 없어요. ${label(cs, suspect)} 님은 풀려났어요.`
+      : `체포 ${yes}표, 석방 ${no}표. 절반을 넘지 못해 ${label(cs, suspect)} 님은 풀려났어요.`, undefined, suspect);
     b.sab.mission ||= cs.mission === 2;
   }
   setStage(s, 6, now);
@@ -1300,6 +1361,20 @@ export function fileAdvance(state: GameState, now: number, force = false): GameS
   else {
     const free = cs.thieves.some((t) => active(p, t));
     const town = c.crew.some((g) => active(p, g.seat) && roleOf(cs, g.seat) < 0);
+    const last = c.arrests[c.arrests.length - 1];
+    if (free && town && c.count >= 3 && c.again !== p.day && last?.day === p.day && last.role >= 0) {
+      // 세 명이 숨은 큰 판에서는 범인을 붙잡은 턴에 한 번 더 지목한다.
+      c.again = p.day;
+      b.noms = {};
+      b.votes = {};
+      b.pleaded = false;
+      c.suspect = -1;
+      c.noms = {};
+      c.tally = [];
+      setStage(s, 2, now);
+      say(s, 'turn', '범인을 붙잡은 기세를 몰아, 이번 턴에 한 번 더 지목할 수 있어요.');
+      return s;
+    }
     if (!free || !town || p.day >= 4) return finish(s, now);
     openTurn(s, p.day + 1, now);
   }
@@ -1346,6 +1421,8 @@ export function normalizeFile(p: PublicState, b?: Backroom) {
     c.suspect ??= -1;
     c.locked ??= -1;
     c.dark ??= 0;
+    c.again ??= 0;
+    c.idle ??= {};
     if (c.ending) {
       const e = c.ending;
       e.thieves = list(e.thieves);

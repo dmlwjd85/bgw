@@ -5,6 +5,8 @@
 export const GO = 0, LOOK = 1, DIG = 2, HANDLE = 3, SHOW = 4, RECHECK = 5, ASK_WHERE = 6, ASK_WHO = 7, ASK_KNOW = 8,
   ASK_PRESS = 9, PLEA = 10, SAW = 11, ANSWER = 12, MATCH = 13, MARK = 14, NOMINATE = 15, VOTE = 16, READY = 17,
   ABILITY = 18, SABOTAGE_OP = 19;
+/** PLEA의 인자. 지목되지 않았어도 스스로 비밀을 털어놓는다. */
+export const CONFESS = 9;
 
 const SPAN = 2000;
 const KINDS = ['reveal', 'solve', 'hint', 'forge'] as const;

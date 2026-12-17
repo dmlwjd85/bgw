@@ -455,7 +455,7 @@ function attempt(deal: Deal, seed: number): Case | null {
     const forged = add(room, anySpot(), 1, 'forged', [skin[0], skin[1], skin[2], skin[3]],
       fill(skin[4], { time: time(3), room: ROOMS[room], who: label(c, boss) }), [{ k: 'at', who: boss, slot: 3, room }], { fake: true, owner: boss });
     c.forged = forged.id;
-    const b = pick(rng, BREAKERS);
+    const b = BREAKERS[FORGED.indexOf(skin)];
     const breaker = add(pick(rng, range(ROOM_COUNT).filter((r) => r !== room)), anySpot(), 3, 'breaker', [b[0], b[1], b[2], b[3]],
       fill(b[4], { name: forged.name }), [{ k: 'void', item: forged.id }]);
     c.breaker = breaker.id;
