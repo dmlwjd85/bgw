@@ -1,4 +1,5 @@
 // 한 판의 진행 상태: 수 기록 + 대국 시계 + 기권·무승부·무르기 제안 + 저장/복원.
+import type { AiSeat } from './ai';
 import { canMateOpponent, type Color, type Move, type PromoType } from './engine';
 import { Game, type DrawKind } from './game';
 
@@ -41,6 +42,7 @@ export interface Saved {
   remaining: { w: number; b: number };
   result: Result | null;
   offer: Offer | null;
+  hardUndoUsed?: boolean;
 }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
@@ -53,9 +55,10 @@ export class Match {
   snaps: { w: number; b: number }[] = [];
   result: Result | null = null;
   offer: Offer | null = null;
+  private hardUndoUsed = false;
   private lastTick: number | null = null;
 
-  constructor(mode: ClockMode = CLOCK_MODES[0]) {
+  constructor(mode: ClockMode = CLOCK_MODES[0], readonly ai: AiSeat | null = null) {
     this.mode = mode;
     this.remaining = { w: mode.base, b: mode.base };
   }
@@ -132,17 +135,28 @@ export class Match {
     return true;
   }
 
+  /** 제한이 없는 상대는 null. 어려움에서는 한 판에 한 번만 무른다. */
+  get undosLeft(): number | null {
+    if (this.ai?.level !== 'king') return null;
+    return this.hardUndoUsed ? 0 : 1;
+  }
+
   canUndo(): boolean {
-    if (!this.game.moves.length) return false;
+    if (!this.game.moves.length || this.undosLeft === 0) return false;
+    // 컴퓨터가 백으로 첫 수만 둔 경우에는 아직 내 수가 없다.
+    if (this.undosLeft === 1 && this.ai?.color === 'w' && this.game.moves.length === 1) return false;
     const k = this.result?.kind;
     return !k || k === 'checkmate' || k === 'stalemate' || k === 'repetition' || k === 'fifty' || k === 'material' && this.game.outcome() !== null;
   }
 
-  /** 마지막 수 취소. 제안은 따로 받아들이는 쪽에서 처리한다. */
+  /** 컴퓨터가 이미 응수했다면 내 수와 응수를 한 번에 무른다. */
   undo(now: number): boolean {
     if (!this.canUndo()) return false;
-    this.game.undo();
-    this.snaps.pop();
+    do {
+      this.game.undo();
+      this.snaps.pop();
+    } while (this.ai && this.turn === this.ai.color && this.game.moves.length > 0);
+    if (this.undosLeft === 1) this.hardUndoUsed = true;
     const prev = this.snaps[this.snaps.length - 1];
     this.remaining = prev ? { ...prev } : { w: this.mode.base, b: this.mode.base };
     this.result = null;
@@ -152,8 +166,7 @@ export class Match {
   }
 
   requestUndo(by: Color): boolean {
-    if (this.result && !this.canUndo()) return false;
-    if (!this.game.moves.length || this.offer) return false;
+    if (this.ai || !this.canUndo() || this.offer) return false;
     this.offer = { by, kind: 'undo' };
     return true;
   }
@@ -183,14 +196,16 @@ export class Match {
       remaining: { ...this.remaining },
       result: this.result,
       offer: this.offer,
+      ...(this.hardUndoUsed ? { hardUndoUsed: true } : {}),
     };
   }
 
-  static restore(data: unknown, now: number): Match | null {
+  static restore(data: unknown, now: number, ai: AiSeat | null = null): Match | null {
     try {
       const d = data as Saved;
       if (!d || d.v !== 1 || !Array.isArray(d.moves)) return null;
-      const match = new Match(modeById(String(d.mode)));
+      const match = new Match(modeById(String(d.mode)), ai);
+      match.hardUndoUsed = d.hardUndoUsed === true;
       const game = Game.fromUci(d.moves.map(String));
       if (!game) return null;
       match.game = game;
