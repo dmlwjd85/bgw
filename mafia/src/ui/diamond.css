@@ -490,3 +490,28 @@
 .scene-lobby:has(.df-picker strong) .lobby-code .sub {
   display: none;
 }
+.df .df-path-index {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.df .df-path-index span {
+  background: #1d3149;
+  padding: 8px 3px;
+  border-bottom: 2px solid #617790;
+  font-size: 14px;
+  text-align: center;
+  color: #d7e6fb;
+}
+.df .df-path-index .df-ready,
+.df .df-result {
+  color: #a7ebd5;
+  background: #103a38;
+  border-color: #73bca8;
+}
+.df .df-result {
+  padding: 10px;
+}
+.df .df-path p {
+  line-height: 1.6;
+}

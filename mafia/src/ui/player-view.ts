@@ -645,7 +645,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         df.tool=-1;
         audio.cue(v>=130&&v<=151?'ballot':'write');
       }else{
-        if(act==='tab')df.tab=v;
+        if(act==='tab'){df.tab=v;if(v===3)df.panel=0;}
+        if(act==='panel')df.panel=v;
         if(act==='tool')df.tool=df.tool===v?-1:v;
         if(act==='open'||act==='close')df.open=act==='open';
         if(act==='focus')df.focus=v;

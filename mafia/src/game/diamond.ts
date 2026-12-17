@@ -1,3 +1,4 @@
+import { stops, views, heist, beats, passage, altered, moments } from './diamond-banquet';
 import type { ActionResult, GameState, PublicState } from './types';
 import {
   angles,
@@ -8,7 +9,8 @@ import {
   events,
   jobs,
   missions,
-  occupations,
+  offset,
+  position,
   rooms,
   seasons,
   stages,
@@ -40,6 +42,9 @@ export interface RecordLine {
   to?: number;
   kind: string;
   proof?: Proof;
+  stop?: number;
+  side?: 'saw' | 'context';
+  beat?: number;
 }
 interface Reveal extends Guest {
   badge: number;
@@ -51,6 +56,10 @@ interface Reveal extends Guest {
   bonus: boolean;
 }
 export interface Diamond {
+  banquet?: boolean;
+  tampered?: number;
+  accusation?: string;
+  resolution?: string[];
   id: number;
   scenario: number;
   stage: number;
@@ -69,6 +78,11 @@ export interface Diamond {
   finale?: string[];
 }
 interface Card {
+  incident?: number;
+  context?: number;
+  sharedSight?: boolean;
+  sharedContext?: boolean;
+  sharedMidnight?: boolean;
   seat: number;
   badge: number;
   start: number;
@@ -103,11 +117,16 @@ interface Card {
   claimedDay?: number;
 }
 export interface PreviousDeal {
+  path?: number;
   thieves: number[];
   scenario: number;
   cards: Record<string, string>;
 }
 export interface Backroom {
+  path?: number;
+  plan?: number;
+  forged?: boolean;
+  holder?: number;
   thieves: number[];
   cards: Record<string, Card>;
   votes: Record<string, number>;
@@ -120,6 +139,17 @@ export interface Backroom {
   recent: PreviousDeal;
 }
 export interface FileHand extends Card {
+  otherView?: string;
+  glimpse?: string;
+  ring?: {
+    plan?: number;
+    copy?: string;
+    forged: boolean;
+    holder: number;
+    lead: number;
+    task: string;
+    handoff: string;
+  };
   id: number;
   route: string[];
   saw: string;
@@ -213,7 +243,117 @@ function fact(s: GameState, t: number, a: number): Proof {
     i = s.secret.file!.thieves[t];
   return { trail: t, part: a, value: bitAt(guest(c, i).look, a), room: trailRoom(c, t, a) };
 }
+export const opening = (c: Diamond) => (c.banquet ? '21:50' : '23:50');
+export const when = (g: Guest) => (position(g.job) ? stops[position(g.job).stop][0] : '23:57');
+const trueJob = (s: GameState, i: number) => card(s, i).incident ?? guest(s.public.file!, i).job;
+const action = (s: GameState, i: number) => jobs[trueJob(s, i)];
+export function paired(c: Diamond, i: number) {
+  return (
+    c.lines.some((l) => l.kind === 'saw' && l.to === i) && c.lines.some((l) => l.kind === 'context' && l.to === i)
+  );
+}
+export function completeStop(c: Diamond, step: number) {
+  return c.lines.some((l) => l.kind === 'linked' && l.stop === step);
+}
+export function parts(c: Diamond, step: number) {
+  const sources = c.lines.filter((l) => l.stop === step);
+  const first = sources.filter((l) => l.kind === 'saw' || l.side === 'saw'),
+    second = sources.filter((l) => l.kind === 'context' || l.side === 'context');
+  for (const a of first) for (const d of second) if (a.actor !== d.actor || a.side || d.side) return [a, d];
+  return [first[0], first.length ? undefined : second[0]];
+}
+function checkProcess(s: GameState, step: number) {
+  const c = s.public.file!,
+    b = s.secret.file!;
+  if (completeStop(c, step)) return;
+  const [a, d] = parts(c, step);
+  if (!a || !d) return;
+  const line = add(s, 'linked', stops[step][0] + ' · ' + passage(b.path!)[step][2]);
+  line.stop = step;
+  if (b.plan === step && !b.forged) delete b.plan;
+  if (c.tampered === step) {
+    delete c.tampered;
+    add(s, 'record', '두 기록과 맞지 않는 사본을 찾아냈어요. 일당의 거짓 기록이었어요.').stop = step;
+  }
+  replayProofs(s);
+}
+function replayProofs(s: GameState) {
+  const p = s.public,
+    c = p.file!;
+  if (!c.banquet || c.tampered != null || c.lines.filter((l) => l.kind === 'midnight').length < 2) return;
+  const count = stops.filter((_, idx) => completeStop(c, idx)).length;
+  // Restoring the order of the plates lets the police compare the correct
+  // midnight photograph with the guest register. Keep the daily clue cap.
+  if (count >= 2 && p.day >= 2) for (let t = 0; t < c.count; t++) expose(s, fact(s, t, 2));
+  if (count === 4 && p.day >= 3) for (let t = 0; t < c.count; t++) expose(s, fact(s, t, 3));
+}
+function observation(s: GameState, m: Card, extra: boolean) {
+  const target = extra ? m.context! : m.witness,
+    j = trueJob(s, target),
+    role = position(j);
+  const [at, place] = stops[role.stop];
+  const view = role.acts[(j - offset) % 2][extra ? 4 : 3];
+  const fact = passage(s.secret.file!.path!)[role.stop][extra ? 1 : 0];
+  return at + ' · ' + place + '에서 ' + name(s, target) + ' 님을 봤어요. ' + view + ' ' + fact;
+}
+function share(s: GameState, m: Card, extra: boolean) {
+  const target = extra ? m.context! : m.witness;
+  const step = position(trueJob(s, target)).stop;
+  const line = add(s, extra ? 'context' : 'saw', observation(s, m, extra), m.seat, target);
+  line.stop = step;
+  if (extra) m.sharedContext = true;
+  else {
+    m.sharedSight = true;
+    card(s, target).asked = s.public.day;
+  }
+  m.claimedDay = s.public.day;
+  checkProcess(s, step);
+}
+function midnight(s: GameState, m: Card) {
+  const c = s.public.file!,
+    b = s.secret.file!;
+  const angle = m.angle;
+  return (
+    moments[beats[angle]][0] +
+    ' · ' +
+    views[angle] +
+    '에서 본 장면　' +
+    heist(b.path!, c.scenario, c.count).account[angle]
+  );
+}
+function banquetRoute(s: GameState, m: Card) {
+  const c = s.public.file!,
+    b = s.secret.file!,
+    g = guest(c, m.seat),
+    j = action(s, m.seat);
+  const events = stops.map(() => [] as string[]);
+  const story = heist(b.path!, c.scenario, c.count);
+  events[position(g.job).stop].push(j[4] + ' ' + position(g.job).view + ' · ' + j[1]);
+  for (const [target, more] of [
+    [m.witness, false],
+    [m.context!, true],
+  ] as const) {
+    const station = position(trueJob(s, target)).stop;
+    events[station].push(observation(s, m, more).slice(8));
+  }
+  const companions = Object.values(b.cards).filter(
+    (other) =>
+      other.seat !== m.seat &&
+      (other.seat === m.partner || other.partner === m.seat || other.partner === m.partner),
+  );
+  return [
+    rooms[m.start] +
+      '에서 ' +
+      companions.map((other) => name(s, other.seat) + ' 님').join(', ') +
+      '과 초대장을 확인했다.',
+    ...events.map((v, idx) => (v.length ? v.join(' ') : stops[idx][1] + ' 안쪽은 보지 못했다.')),
+    m.thief < 0 ? midnight(s, m) : story.job[m.thief] + ' ' + story.handoff,
+    trait(g.look, 3) + '로 나가 ' + rooms[m.exit] + '에 들렀다.',
+  ];
+}
+
 function route(s: GameState, i: number) {
+  if (s.public.file!.banquet) return banquetRoute(s, card(s, i));
   const c = s.public.file!,
     g = guest(c, i),
     m = card(s, i);
@@ -225,6 +365,7 @@ function route(s: GameState, i: number) {
   ];
 }
 function saw(s: GameState, m: Card) {
+  if (s.public.file!.banquet) return observation(s, m, false);
   const c = s.public.file!,
     target = guest(c, m.witness);
   return (
@@ -243,10 +384,23 @@ export function handFor(s: GameState, i: number): FileHand | undefined {
     id: c.id,
     route: route(s, i),
     saw: saw(s, m),
+    ...(c.banquet ? { otherView: observation(s, m, true), glimpse: midnight(s, m) } : {}),
     sign,
     ...(m.thief >= 0
       ? {
           team: b.thieves.slice(),
+          ...(c.banquet
+            ? {
+                ring: {
+                  ...(b.plan != null ? { plan: b.plan, copy: altered(b.path!, b.plan) } : {}),
+                  forged: !!b.forged,
+                  holder: b.holder!,
+                  lead: b.thieves.find((t) => active(s.public, t)) ?? -1,
+                  task: heist(b.path!, c.scenario, c.count).job[m.thief],
+                  handoff: heist(b.path!, c.scenario, c.count).handoff,
+                },
+              }
+            : {}),
           objective,
           power: !!m.won && !b.used,
           canRemove:
@@ -269,6 +423,7 @@ export function normalizeFile(p: PublicState, b?: Backroom) {
   c.rooms = list(c.rooms);
   c.marks ??= {};
   if (c.reveal) c.reveal = list(c.reveal).map((g) => ({ ...g, route: list(g.route) }));
+  if (c.resolution) c.resolution = list(c.resolution);
   if (c.finale) c.finale = list(c.finale);
   if (!b) return;
   b.thieves = list(b.thieves);
@@ -315,6 +470,7 @@ function openTurn(s: GameState, now: number) {
     c = p.file!,
     b = s.secret.file!;
   delete c.suspect;
+  delete c.accusation;
   delete c.arrest;
   delete c.effect;
   c.marks = {};
@@ -323,16 +479,23 @@ function openTurn(s: GameState, now: number) {
   b.seen = [];
   stage(s, 0, now);
   if (p.day === 1)
-    add(s, 'story', stories[c.scenario][0] + ' 전시함이 열렸어요. 자정의 다이아몬드가 사라졌습니다.');
+    add(
+      s,
+      'story',
+      (c.banquet ? '보석을 실은 수레와 축하용 설탕 모형을 실은 수레가 연회장으로 들어왔어요. ' : '') +
+        stories[c.scenario][0] +
+        ' 전시함이 열렸어요. 자정의 다이아몬드가 사라졌습니다.',
+    );
   const evidence = [
     '전시대 근처에서 리본을 발견했어요. 가면에 얽힌 기록을 찾아보세요.',
     stories[c.scenario][2] + ' 덕에 그날의 가면을 확인했어요. 초대장의 봉인도 조사해요.',
-    '발자국이 두 갈래로 나뉘어요. 통로를 본 사람을 찾거나 남은 방을 조사하세요.',
+    '전시 기록과 자정의 목격담을 연결하세요. 출구가 찍힌 사진을 대조할 수 있어요.',
     '봉인 조각을 복원했어요. 마지막으로 출구 기록과 증언을 대조하세요.',
   ];
   add(s, 'story', seasons[p.day - 1] + ' · ' + evidence[p.day - 1]);
   const part = [0, 1, -1, 2][p.day - 1];
   if (part >= 0) for (let t = 0; t < c.count; t++) expose(s, fact(s, t, part));
+  replayProofs(s);
   for (const m of Object.values(b.cards)) {
     m.markCount = 0;
     delete m.action;
@@ -346,6 +509,13 @@ function openTurn(s: GameState, now: number) {
       m.mission = (m.mission + 1 + (c.scenario % 2)) % missions.length;
       m.missionRoom = (m.missionRoom + 1) % 6;
       if (p.day === 4 && (m.mission === 2 || m.mission === 5)) m.mission = 1;
+      if (
+        m.mission === 3 &&
+        !Object.values(b.cards).some(
+          (o) => o !== m && active(p, o.seat) && o.trail === m.trail && o.first === m.first,
+        )
+      )
+        m.mission = 1;
     }
   }
 }
@@ -355,7 +525,11 @@ export function dealDiamond(s: GameState, seats: number[], rng: () => number, no
     count = thiefCount(n);
   // Rotate the whole crew, even if a deterministic RNG repeats its sequence.
   const order = mix(seats, rng);
-  const thieves = order.filter((i) => !prev?.thieves.includes(i)).slice(0, count);
+  const available = order.filter((i) => !prev?.thieves.includes(i));
+  const thieves = [...available, ...order.filter((i) => !available.includes(i) && i !== prev?.thieves[0])].slice(
+    0,
+    count,
+  );
   const scenario = mix(
     range(stories.length).filter((i) => i !== prev?.scenario),
     rng,
@@ -368,9 +542,18 @@ export function dealDiamond(s: GameState, seats: number[], rng: () => number, no
     range(n).map((k) => outfits[k % styles.length][Math.floor(k / styles.length)]),
     rng,
   );
-  const deck = mix(occupations, rng).map((group) => group[pick(group.length, rng)]);
+  // Deal one principal per stop plus passers-by. Rotating the sorted
+  // roster by a third puts two independent observers at each action.
+  const priority = mix(range(4), rng),
+    decks = range(4).map((g) => [g * 4, ...mix([g * 4 + 1, g * 4 + 2, g * 4 + 3], rng)]);
+  const deck = mix(
+    range(n).map((j) => offset + 2 * decks[priority[j % 4]][Math.floor(j / 4)]),
+    rng,
+  );
+
   const crew = seats.map((seat, j) => ({ seat, job: deck[j], look: looks[j] }));
   const c: Diamond = {
+    banquet: true,
     id: now + pick(10000, rng),
     scenario,
     stage: 0,
@@ -383,17 +566,40 @@ export function dealDiamond(s: GameState, seats: number[], rng: () => number, no
     marks: {},
     cast: 0,
   };
-  const recent: PreviousDeal = { thieves, scenario, cards: {} };
-  const b: Backroom = { thieves, cards: {}, votes: {}, evidence: [], seen: [], recent };
+  const path = mix(
+    range(16).filter((v) => v !== prev?.path),
+    rng,
+  )[0];
+  const recent: PreviousDeal = { thieves, scenario, path, cards: {} };
+  const b: Backroom = {
+    thieves,
+    path,
+    holder: thieves.at(-1)!,
+    cards: {},
+    votes: {},
+    evidence: [],
+    seen: [],
+    recent,
+  };
   p.file = c;
   s.secret.file = b;
   p.day = 1;
   p.alive = n;
   const people = mix(seats, rng),
     start = mix(range(6), rng),
-    views = mix(range(15), rng);
+    views = mix(
+      [
+        ...mix([0, 1, 2, 3], rng),
+        ...mix(
+          range(11).map((v) => v + 4),
+          rng,
+        ),
+      ].slice(0, n),
+      rng,
+    );
   const special = mix([1, 2, ...(n >= 5 ? [3] : []), ...(n >= 6 ? [4] : [])], rng);
   const civilians = order.filter((i) => !thieves.includes(i));
+  const sightings = range(count).map(() => 0);
   people.forEach((i, k) => {
     const g = guest(c, i),
       thief = thieves.indexOf(i);
@@ -412,7 +618,8 @@ export function dealDiamond(s: GameState, seats: number[], rng: () => number, no
     const entry = start[pairIndex % 6];
     let exit = (g.look >> 3) * 3 + pick(3, rng);
     const angle = views[k];
-    let first = ((Math.floor(k / count) + scenario) % 3) + 1;
+    const trail = [1, 0, count - 1][beats[angle]];
+    let first = ((Math.floor(sightings[trail]++ / 2) + scenario + trail) % 3) + 1;
     if (old?.[0] === entry && old[1] === exit) exit = (g.look >> 3) * 3 + ((exit + 1) % 3);
     if (old?.[2] === first) first = (first % 3) + 1;
     recent.cards[key(i)] = [entry, exit, first].join(',');
@@ -425,14 +632,29 @@ export function dealDiamond(s: GameState, seats: number[], rng: () => number, no
       exit,
       witness: people[(k + 1) % n],
       angle,
-      trail: k % count,
+      trail,
       first,
       notes: [],
       mission: (k + scenario) % missions.length,
       missionRoom: start[k % 6],
     };
   });
-  for (const g of crew) recent.cards[key(g.seat)] += ',' + g.job;
+  const byTime = mix(crew, rng).sort((a, b) => position(a.job).stop - position(b.job).stop),
+    gap = n === 5 ? 2 : Math.floor(n / 3);
+  byTime.forEach((g, k) => {
+    const m = card(s, g.seat);
+    m.incident = g.job + pick(2, rng);
+    m.witness = byTime[(k + gap) % n].seat;
+    m.context = byTime[(k + n - gap) % n].seat;
+    recent.cards[key(g.seat)] += ',' + g.job;
+  });
+  // A contradiction mission requires another witness to this exact detail.
+  for (const m of Object.values(b.cards))
+    if (
+      m.mission === 3 &&
+      !Object.values(b.cards).some((o) => o !== m && o.trail === m.trail && o.first === m.first)
+    )
+      m.mission = 1;
   openTurn(s, now);
 }
 
@@ -494,7 +716,17 @@ function note(m: Card, day: number, text: string) {
 function trailRecord(s: GameState, i: number) {
   const m = card(s, i),
     g = guest(s.public.file!, i);
-  return name(s, i) + ' 님 · 23:50 ' + rooms[m.start] + ' / 00:04 ' + trait(g.look, 3) + ' → ' + rooms[m.exit];
+  return (
+    name(s, i) +
+    ' 님 · ' +
+    opening(s.public.file!) +
+    ' ' +
+    rooms[m.start] +
+    ' / 00:04 ' +
+    trait(g.look, 3) +
+    ' → ' +
+    rooms[m.exit]
+  );
 }
 export const dark = (c: Diamond, now: number) => c.effect?.kind === 0 && c.effect.until > now;
 const valid = (c: Diamond, i: number) => c.crew.some((g) => g.seat === i);
@@ -529,8 +761,7 @@ function search(s: GameState, m: Card, op: number, now: number): string | undefi
         note(m, p.day, '돋보기 분석 · ' + describe(m.found));
       }
     }
-    if (m.badge === 4)
-      add(s, 'record', name(s, to) + ' 님의 소지품을 확인했어요. ' + jobs[guest(c, to).job][3], i, to);
+    if (m.badge === 4) add(s, 'record', name(s, to) + ' 님의 소지품을 확인했어요. ' + action(s, to)[3], i, to);
     m.skill = op;
     return;
   }
@@ -566,7 +797,8 @@ function search(s: GameState, m: Card, op: number, now: number): string | undefi
     add(
       s,
       'record',
-      '23:50 ' +
+      opening(c) +
+        ' ' +
         rooms[other.start] +
         ' · ' +
         name(s, to) +
@@ -583,10 +815,12 @@ function search(s: GameState, m: Card, op: number, now: number): string | undefi
       s,
       'ask',
       name(s, to) +
-        ' 님, 23:57에 ' +
-        jobs[g.job][4] +
+        ' 님, ' +
+        when(g) +
+        '에 ' +
+        action(s, to)[4] +
         '에서 이런 일을 했다고요? “' +
-        jobs[g.job][1] +
+        action(s, to)[1] +
         '” 이유를 말해 줄래요?',
       i,
       to,
@@ -597,7 +831,7 @@ function search(s: GameState, m: Card, op: number, now: number): string | undefi
     m.guard = to;
     note(m, p.day, name(s, to) + ' 님을 소동에서 보호해요.');
   } else {
-    note(m, p.day, '보관함 기록 · ' + name(s, to) + ' 님이 맡긴 물건은 ‘' + jobs[guest(c, to).job][3] + '’입니다.');
+    note(m, p.day, '보관함 기록 · ' + name(s, to) + ' 님이 맡긴 물건은 ‘' + action(s, to)[3] + '’입니다.');
   }
   m.action = op;
 }
@@ -647,7 +881,7 @@ export function fileAction(state: GameState, i: number, op: number, now: number)
     !state.public.seats[i]?.joined ||
     !Number.isInteger(op) ||
     op < 0 ||
-    op > 225
+    op > 236
   )
     return reject('지금은 할 수 없어요.');
   if (now >= (state.public.phaseEndsAt ?? 0)) return reject('이미 마감된 단계예요.');
@@ -659,7 +893,7 @@ export function fileAction(state: GameState, i: number, op: number, now: number)
   const day = p.day,
     n = c.stage,
     me = name(s, i),
-    j = jobs[guest(c, i).job],
+    j = action(s, i),
     talk = [0, 2, 3].includes(n);
   const sign = fact(s, m.trail, (m.first + day - 1) % 4);
   const say = (kind: string, text: string, to?: number) => add(s, kind, text, i, to);
@@ -667,14 +901,80 @@ export function fileAction(state: GameState, i: number, op: number, now: number)
     if (op < 175 || op >= 190 || m.report || m.thief >= 0 || !active(p, op - 175) || !talk)
       return reject('현장을 떠나 직접 참여할 수 없어요.');
     const target = op - 175;
-    add(s, 'report', '경찰서 익명 보고서 · ' + trailRecord(s, target) + ' · ' + jobs[guest(c, target).job][3]);
+    add(s, 'report', '경찰서 익명 보고서 · ' + trailRecord(s, target) + ' · ' + action(s, target)[3]);
     m.report = true;
   } else if (op < 2) {
     if (!talk || m.spoken === day) return reject('한 턴에 한 번 증언할 수 있어요.');
     const q = { ...sign, actor: i, day, value: sign.value ^ op };
     c.statements.push(q);
     m.spoken = day;
-    say('tell', angles[m.angle] + '에서 ' + stories[c.scenario][1] + ' 모습을 봤어요. ' + account(q));
+    say(
+      'tell',
+      (c.banquet
+        ? views[m.angle] + '에서 기억나는 거예요. '
+        : angles[m.angle] + '에서 ' + stories[c.scenario][1] + ' 모습을 봤어요. ') + account(q),
+    );
+  } else if (c.banquet && (op === 2 || op === 226)) {
+    if (!talk || m.claimedDay === day || (op === 2 ? m.sharedSight : m.sharedContext))
+      return reject('다른 관점은 다음 턴에 이야기해 주세요.');
+    share(s, m, op === 226);
+  } else if (c.banquet && op >= 227 && op <= 230) {
+    if (
+      n !== 0 ||
+      m.thief < 0 ||
+      b.thieves.find((t) => active(p, t)) !== i ||
+      b.forged ||
+      b.plan != null ||
+      completeStop(c, op - 227) ||
+      b.thieves.filter((t) => active(p, t)).length < 2
+    )
+      return reject('일당이 함께 감출 수 있는 장면을 골라 주세요.');
+    b.plan = op - 227;
+  } else if (c.banquet && op === 231) {
+    if (
+      n !== 0 ||
+      m.thief < 0 ||
+      b.thieves.find((t) => active(p, t)) === i ||
+      b.forged ||
+      b.plan == null ||
+      completeStop(c, b.plan)
+    )
+      return reject('일당의 신호와 전시 기록을 확인해 주세요.');
+    b.forged = true;
+    c.tampered = b.plan;
+    const label = stops[b.plan];
+    add(s, 'rumor', label[0] + ' · 출처 불명의 사본　' + altered(b.path!, b.plan)).stop = b.plan;
+    b.evidence.push(
+      day +
+        '턴 · ' +
+        name(
+          s,
+          b.thieves.find((t) => active(p, t))!,
+        ) +
+        ' 님의 신호로 ' +
+        me +
+        ' 님이 ' +
+        label[2] +
+        ' 기록을 바꿨어요.',
+    );
+  } else if (c.banquet && op >= 232 && op <= 235) {
+    const index = op - 232;
+    if (n !== 0 || m.action != null || dark(c, now) || completeStop(c, index))
+      return reject('아직 맞춰지지 않은 장면을 조사해 주세요.');
+    const [a, d] = parts(c, index);
+    const side = a ? 'context' : 'saw';
+    if (a && d) return reject('이미 조사한 기록이에요.');
+    const line = add(s, 'archive', stops[index][0] + ' · 원본 대조　' + passage(b.path!)[index][a ? 1 : 0], i);
+    line.stop = index;
+    line.side = side;
+    m.action = op;
+    checkProcess(s, index);
+  } else if (c.banquet && op === 236) {
+    if (!talk || m.sharedMidnight) return reject('이미 자정의 장면을 공개했어요.');
+    m.sharedMidnight = true;
+    const line = add(s, 'midnight', midnight(s, m), i);
+    line.beat = beats[m.angle];
+    replayProofs(s);
   } else if (op === 2) {
     if (!talk || m.claimedDay === day) return reject('오늘 본 행동을 이미 말했어요.');
     say('saw', saw(s, m), m.witness);
@@ -690,7 +990,7 @@ export function fileAction(state: GameState, i: number, op: number, now: number)
     else if (op === 4) say('answer', '“' + j[1] + '” 맞아요. 하지만 이유까지 말할 순 없어요.');
     else {
       const elsewhere = rooms[m.start] === j[4] ? rooms[(m.start + 1) % rooms.length] : rooms[m.start];
-      say('answer', '잘못 보신 거예요. 그때 저는 ' + elsewhere + '에 있었어요.');
+      say('denial', '잘못 보신 거예요. 그때 저는 ' + elsewhere + '에 있었어요.');
       b.evidence.push(
         day + '턴 · ' + me + ' 님이 말한 ' + elsewhere + ' 알리바이와 달리, 실제로는 ' + j[4] + '에 있었어요.',
       );
@@ -732,7 +1032,7 @@ export function fileAction(state: GameState, i: number, op: number, now: number)
     say(
       'agree',
       confirm
-        ? '맞아요. 23:50에 ' + rooms[m.start] + '에서 ' + name(s, to) + ' 님과 함께 있었어요.'
+        ? '맞아요. ' + opening(c) + '에 ' + rooms[m.start] + '에서 ' + name(s, to) + ' 님과 함께 있었어요.'
         : name(s, to) + ' 님의 이야기를 믿어요.',
       to,
     );
@@ -753,7 +1053,7 @@ export function fileAction(state: GameState, i: number, op: number, now: number)
     if (op === 149) m.confessed = true;
     const line = [
       '제 물건을 확인해 주세요. ' + j[3] + '도 남아 있어요.',
-      name(s, m.partner) + ' 님, 23:50에 ' + rooms[m.start] + '에서 함께 있었죠? 증언을 부탁해요.',
+      name(s, m.partner) + ' 님, ' + opening(c) + '에 ' + rooms[m.start] + '에서 함께 있었죠? 증언을 부탁해요.',
       conflict
         ? name(s, conflict.actor) +
           ' 님의 증언이 물증과 달라요. “' +
@@ -856,6 +1156,22 @@ function remove(s: GameState, i: number, kind: 'arrest' | 'missing') {
     i,
   );
 }
+function passGem(s: GameState) {
+  const b = s.secret.file!;
+  if (b.holder == null || active(s.public, b.holder)) return;
+  const next = b.thieves.find((i) => active(s.public, i));
+  if (next == null) return;
+  b.evidence.push(
+    s.public.day +
+      '턴 · ' +
+      name(s, b.holder) +
+      ' 님이 현장을 떠나기 직전 ' +
+      name(s, next) +
+      ' 님에게 보석을 넘겼어요.',
+  );
+  b.holder = next;
+  add(s, 'record', '보석이 발견되지 않았어요. 남은 일당을 모두 찾아야 해요.');
+}
 function finish(s: GameState, now: number) {
   const p = s.public,
     c = p.file!,
@@ -868,8 +1184,14 @@ function finish(s: GameState, now: number) {
   p.winner = free.length ? 'mafia' : 'town';
   p.caption = free.length ? '마지막 기차가 떠났다' : '다이아몬드를 되찾았다';
   p.winReason = free.length
-    ? free.map((i) => name(s, i)).join(' · ') + ' 님이 보석을 들고 탈출했어요.'
-    : '도둑 일당을 모두 붙잡았어요.';
+    ? c.banquet
+      ? '대도 팀 승리! ' +
+        ['대도', '망잡이', '운반책'][b.thieves.indexOf(b.holder!)] +
+        ' ' +
+        name(s, b.holder!) +
+        ' 님이 다이아를 들고 마지막 기차에 올랐어요.'
+      : free.map((i) => name(s, i)).join(' · ') + ' 님이 보석을 들고 탈출했어요.'
+    : '시민 팀 승리! 도둑 일당을 모두 붙잡았어요.';
   p.subcaption = p.winReason;
   p.revealedRoles = c.crew.map((g) => ({ seat: g.seat, role: s.secret.roles[g.seat]! }));
   const decisions = c.lines.filter((l) => l.kind === 'arrest' && l.to != null);
@@ -896,6 +1218,7 @@ function finish(s: GameState, now: number) {
               : titles[1];
     return {
       ...g,
+      job: trueJob(s, i),
       badge: m.badge,
       thief: m.thief,
       route: route(s, i),
@@ -906,8 +1229,21 @@ function finish(s: GameState, now: number) {
     };
   });
   const mistakes = c.statements.filter((x) => disagrees(x, fact(s, x.trail, x.part)));
+  if (c.banquet) {
+    const actual = heist(b.path!, c.scenario, c.count);
+    c.resolution = [
+      ...passage(b.path!).map((row, idx) => stops[idx][0] + ' · ' + row[2]),
+      '23:59 · ' + name(s, b.thieves[1]) + ' — ' + actual.job[1],
+      '00:00 · ' + name(s, b.thieves[0]) + ' — ' + actual.job[0],
+      '00:01 · 옆문에서 ' +
+        name(s, b.thieves[0]) +
+        ' 님이 ' +
+        name(s, b.thieves.at(-1)!) +
+        ' 님에게 보석을 넘겼다.',
+    ];
+  }
   c.finale = [
-    ...b.thieves.map((i, t) => duties[t] + ' — ' + name(s, i) + ' · ' + route(s, i)[3]),
+    ...b.thieves.map((i, t) => duties[t] + ' — ' + name(s, i) + ' · ' + route(s, i).at(-1)),
     ...mistakes.map(
       (q) =>
         q.day +
@@ -926,7 +1262,7 @@ function finish(s: GameState, now: number) {
         '턴 · ' +
         name(s, l.to!) +
         ' 님 연행. ' +
-        (b.thieves.includes(l.to!) ? '검거에 성공했어요.' : '무고한 시민이었어요. ' + jobs[guest(c, l.to!).job][2]),
+        (b.thieves.includes(l.to!) ? '검거에 성공했어요.' : '무고한 시민이었어요. ' + action(s, l.to!)[2]),
     ),
     ...b.thieves.map((i, t) => {
       const day = range(p.day)
@@ -953,9 +1289,21 @@ export function fileLeave(s: GameState, now: number) {
       delete c.marks[key(g.seat)];
     }
   c.cast = Object.keys(b.votes).length;
+  passGem(s);
   if (!b.thieves.some((i) => active(p, i)) || !p.alive) return finish(s, now);
   if (c.suspect != null && !active(p, c.suspect) && c.stage !== 5) stage(s, 5, now);
   return s;
+}
+// The police may break a split only when the public record uniquely fits
+// one person. They cannot nominate or arrest without a participant's vote.
+export function documented(c: Diamond, i: number) {
+  return (
+    c.banquet &&
+    range(c.count).some((t) => {
+      const candidates = possible(c, t);
+      return candidates.length === 1 && candidates[0].seat === i;
+    })
+  );
 }
 function resolve(s: GameState, now: number) {
   const p = s.public,
@@ -964,7 +1312,9 @@ function resolve(s: GameState, now: number) {
   let innocent = false;
   if (c.suspect != null && active(p, c.suspect)) {
     const yes = Object.values(b.votes).filter((v) => v === 150).length;
-    const needed = Math.floor((p.alive - 1) / 2) + 1;
+    const backed = yes > 0 && yes * 2 === p.alive - 1 && documented(c, c.suspect);
+    const needed = Math.floor((p.alive - 1) / 2) + 1 - Number(backed);
+    if (backed) add(s, 'record', '체포 표가 반으로 갈렸어요. 현장 물증과 유일하게 일치해 경찰이 찬성했어요.');
     add(
       s,
       'result',
@@ -981,6 +1331,7 @@ function resolve(s: GameState, now: number) {
       remove(s, c.suspect, 'arrest');
     }
   }
+  passGem(s);
   if (!b.thieves.some((i) => active(p, i))) return finish(s, now);
   for (const m of Object.values(b.cards))
     if (m.delay === p.day + 1 && Object.values(b.cards).some((g) => g.guard === m.seat)) {
@@ -1030,18 +1381,23 @@ export function fileAdvance(state: GameState, now: number, force = false): GameS
       .map((i) => ({ i, count: Object.values(b.votes).filter((v) => v === i).length }))
       .filter((x) => x.i === 15 || active(p, x.i))
       .sort((a, b) => b.count - a.count);
-    const best = tally[0];
-    if (!best || best.i === 15 || !best.count || best.count === tally[1]?.count) {
+    const tied = tally.filter((row) => row.count === tally[0].count);
+    const matches = tied.filter((row) => row.i !== 15 && row.count && documented(c, row.i));
+    const decisive = tied.length > 1 && matches.length === 1;
+    const best = decisive ? matches[0] : tally[0];
+    if (decisive) add(s, 'record', '동점자 중 현장 물증과 유일하게 일치한 사람을 심문해요.');
+    if (!best || best.i === 15 || !best.count || (!decisive && tied.length > 1)) {
       add(s, 'result', '표가 갈리거나 보류가 많아 이번 턴은 체포하지 않아요.');
       return resolve(s, now);
     }
     c.suspect = best.i;
+    c.accusation = when(guest(c, best.i)) + ' · ' + action(s, best.i)[1];
     const voters = c.crew.filter((g) => b.votes[key(g.seat)] === best.i).map((g) => name(s, g.seat));
     b.evidence.push(p.day + '턴 · ' + voters.join(' · ') + ' → ' + name(s, best.i) + ' 님 지목');
     add(
       s,
       'nominate',
-      name(s, best.i) + ' 님이 ' + best.count + '표로 지목됐어요. ' + jobs[guest(c, best.i).job][1],
+      name(s, best.i) + ' 님이 ' + best.count + '표로 지목됐어요. ' + c.accusation,
       undefined,
       best.i,
     );

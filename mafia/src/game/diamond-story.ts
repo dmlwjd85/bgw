@@ -1,7 +1,8 @@
+import { sceneJobs, cast } from './diamond-banquet';
 // 사건 파일 01. 직원의 일과 비밀은 소속과 별도로 뽑는다.
 export const rooms = ['서재', '온실', '식당', '음악실', '응접실', '화랑'];
 export const hours = ['23:50', '23:57', '00:00', '00:04'];
-export const jobs = [
+const legacyJobs = [
   [
     '요리사',
     '빈 와인병을 식탁보에 싸서 숨겼다.',
@@ -213,9 +214,10 @@ export const jobs = [
     '응접실',
   ],
 ] as const;
-export const occupations = Array.from(new Set(jobs.map((j) => j[0]))).map((title) =>
-  jobs.flatMap((j, i) => (j[0] === title ? [i] : [])),
-);
+// Existing saved rooms retain their original job indices.
+export const offset = legacyJobs.length;
+export const jobs = [...legacyJobs, ...sceneJobs];
+export const position = (job: number) => cast[Math.floor((job - offset) / 2)];
 export const stories = [
   ['마지막 왈츠가 끝나자', '건반 위로 비친', '음악실 문에 남은 긁힌 자국'],
   ['괘종시계가 열두 번 울리자', '시계 유리에 비친', '멈춰 선 황동 추'],
@@ -241,7 +243,7 @@ export const angles = [
   '고서 너머',
   '맞은편 기둥',
 ];
-export const duties = ['전시함을 연 대도', '문을 지킨 망잡이', '보석을 넘겨받은 운반책'];
+export const duties = ['전시함을 연 대도', '신호를 보낸 망잡이', '보석을 넘겨받은 운반책'];
 export const deed = [
   '유리 덮개를 열고 다이아몬드를 꺼냈다.',
   '문을 붙잡고 대도가 움직일 때 신호를 보냈다.',
@@ -282,5 +284,5 @@ export const events = [
   ['가짜 제보', '익명의 제보가 도착했어요. 확인되지 않은 이야기예요.'],
   ['인파의 소용돌이', '가장 의심받는 시민이 다음 턴 조사를 놓쳐요. 보호로 막을 수 있어요.'],
 ] as const;
-export const thiefCount = (n: number) => (n < 7 ? 1 : n < 11 ? 2 : 3);
+export const thiefCount = (n: number) => (n < 11 ? 2 : 3);
 export const badgeRole = ['citizen', 'police', 'doctor', 'detective', 'lawyer'] as const;

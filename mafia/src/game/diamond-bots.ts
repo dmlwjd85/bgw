@@ -1,6 +1,9 @@
 import type { GameState } from './types';
 import {
   active,
+  paired,
+  completeStop,
+  parts,
   challenge,
   compareWitnesses,
   dark,
@@ -31,6 +34,11 @@ function suspicion(c: Diamond, h: FileHand, i: number) {
     if (visible(c).some((q) => disagrees(q, statement))) value += 2.5;
     if (disagrees(h.sign, statement)) value += 2;
   }
+  if (c.lines.some((l) => l.kind === 'saw' && l.to === i)) {
+    if (paired(c, i)) value -= 0.45;
+    else value += 0.45;
+    if (c.lines.some((l) => l.kind === 'denial' && l.actor === i)) value += 1;
+  }
   if (c.lines.some((l) => l.kind === 'admit' && l.actor === i)) value -= 0.7;
   if (c.lines.some((l) => l.kind === 'agree' && l.to === i)) value -= 0.4;
   return value;
@@ -57,6 +65,14 @@ function choose(s: GameState, h: FileHand, now: number, rng: () => number) {
     return value >= 2 || p.day === 4 || rng() < 0.24 ? 150 : 151;
   }
   if (n === 5) return null;
+  const ring = h.ring;
+  if (n === 0 && ring && !ring.forged && h.team!.filter((x) => active(p, x)).length > 1) {
+    if (ring.lead === i && ring.plan == null) {
+      const step = [3, 2, 1, 0].find((t) => !completeStop(c, t));
+      if (step != null) return 227 + step;
+    }
+    if (ring.lead !== i && ring.plan != null) return 231;
+  }
   if (n === 2 && elapsed > 3000) {
     if (c.suspect !== i && h.question !== p.day && i % 3 === p.day % 3) return 205 + Math.floor(rng() * 3);
     if (c.suspect === i && h.reply !== p.day && c.lines.some((l) => l.kind === 'question' && l.day === p.day))
@@ -65,6 +81,7 @@ function choose(s: GameState, h: FileHand, now: number, rng: () => number) {
   if (n === 3 && c.suspect === i && h.defense !== p.day)
     return h.thief < 0 && !h.confessed && rng() < 0.55 ? 149 : active(p, h.partner) && rng() < 0.5 ? 147 : 146;
   if (h.asked === p.day && h.answer !== p.day && !h.confessed) return h.thief < 0 && rng() < 0.68 ? 3 : 4;
+  if (c.banquet && n === 0 && !h.sharedMidnight && (!ring || elapsed > 10000)) return 236;
   if (h.spoken !== p.day)
     return h.thief >= 0 && !visible(c).some((q) => q.trail === h.trail && q.part === h.sign.part) && rng() < 0.65
       ? 1
@@ -81,7 +98,23 @@ function choose(s: GameState, h: FileHand, now: number, rng: () => number) {
     if (h.power && !c.effect && elapsed >= (p.nextReady.some(Boolean) ? 3000 : 13000))
       return 152 + Math.floor(rng() * (p.day === 4 ? 5 : 6));
     if (h.canRemove && c.effect && c.effect.until > now && target != null) return 160 + target;
+    if (c.banquet && h.claimedDay !== p.day && elapsed > 9000) {
+      const aid = h.context!;
+      if (
+        !h.sharedContext &&
+        (h.team?.includes(aid) || (c.lines.some((l) => l.kind === 'saw' && l.to === aid) && !ring))
+      )
+        return 226;
+      if (!h.sharedSight && !h.team?.includes(h.witness)) return 2;
+      if (!h.sharedContext && !ring) return 226;
+    }
     if (h.action == null && !dark(c, now) && target != null) {
+      if (c.banquet && !ring && elapsed > 12000) {
+        const step = [0, 1, 2, 3].find(
+          (k) => !completeStop(c, k) && (c.tampered === k || (p.day >= 2 && parts(c, k).some(Boolean))),
+        );
+        if (step != null) return 232 + step;
+      }
       if (rng() < 0.34) return 50 + target;
       const room = c.rooms[(p.day + i) % 6];
       return c.effect?.kind === 2 && c.effect.room === room ? 20 + target : 10 + room;
@@ -95,7 +128,7 @@ function choose(s: GameState, h: FileHand, now: number, rng: () => number) {
         (!h.found && c.proofs.filter((q) => q.trail === i % c.count).length < Math.min(p.day + 1, 4)))
     )
       return 190 + (h.badge === 2 ? i : h.badge === 3 ? i % c.count : target);
-    if (h.claimedDay !== p.day && elapsed > 18000 && i % 3 === p.day % 3) return 2;
+    if (!c.banquet && h.claimedDay !== p.day && elapsed > 18000 && i % 3 === p.day % 3) return 2;
     if (!h.markCount && target != null && elapsed > 22000) return 100 + target;
   }
   const ally = c.statements.find(
