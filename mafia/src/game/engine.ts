@@ -2065,8 +2065,8 @@ function replayOf(state: GameState): ReplayRow[] {
 function enterEnded(state: GameState, win: PendingWin, _now: number): GameState {
   state.public.phase = 'ended';
   if(state.public.incident && state.secret.backstage) {
-    const {sender,truth}=state.secret.backstage;
-    state.public.incident.reveal={sender,truth};
+    const {sender,truth,saboteur}=state.secret.backstage;
+    state.public.incident.reveal={sender,truth,...(saboteur!=null?{saboteur}:{})};
   }
   state.public.nightStep = null;
   state.public.phaseEndsAt = null;

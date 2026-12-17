@@ -1,5 +1,5 @@
 import { hasBook,witnessSheet,type WitnessTab } from './witness-view';
-import { incidentKey,incidents,pending as witnessQuestion } from '../game/witness';
+import { incidentKey,latest as witnessClaim,links,nextQuestion,reconstruct,storyFor,pending as witnessQuestion } from '../game/witness';
 import { currentSpeech, speechHtml, watchSpeech } from './table-speech';
 import { juniorRoles } from '../game/case-language';
 import { jobArt } from './mission-view';
@@ -197,7 +197,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (state.phase === 'day' && state.lastStand) pushFeed('sys', '💓 마지막 밤 카운트다운! 시민이 한 명만 더 줄면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.');
       const hint: Partial<Record<string, string>> = {
         night: '📢 밤에는 말하지 마세요. 각자 폰에서 한 명을 고르고 확인을 누르세요.',
-        day: state.incident?'현장 수첩에서 증언을 나누고 의뢰 장부와 비교해 보세요.':startSolo && state.config.soloLevel==='easy'?'친구들의 말을 들어 봐요.':startSolo && state.day===1 && ['hard','humanoid'].includes(state.config.soloLevel??'')?'사건 수첩에서 장부 순서를 맞춰요.':startSolo && state.day===1 ? '사건 수첩에서 증언과 사본을 대조해요.' : '📢 토론 시간! 어젯밤 일을 이야기하고, 의심 가는 사람 카드를 눌러 ?를 붙이세요.',
+        day: state.incident?'현장 수첩에서 증언을 나누고 원본을 가져간 사람을 찾아요.':startSolo && state.config.soloLevel==='easy'?'친구들의 말을 들어 봐요.':startSolo && state.day===1 && ['hard','humanoid'].includes(state.config.soloLevel??'')?'사건 수첩에서 장부 순서를 맞춰요.':startSolo && state.day===1 ? '사건 수첩에서 증언과 사본을 대조해요.' : '📢 토론 시간! 어젯밤 일을 이야기하고, 의심 가는 사람 카드를 눌러 ?를 붙이세요.',
         vote: '📢 투표 시간! 떠나보낼 사람 한 명을 누르세요. 누가 누구를 찍었는지는 비밀이에요.',
         reveal: '📢 표를 하나씩 공개합니다.',
         roulette: '📢 마피아가 지령을 두 번 어겼어요. 러시안 룰렛!',
@@ -243,7 +243,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function caseButton() {
     if(pub?.incident&&self&&!covered&&hasBook(pub)) {
       const reply=pub.phase==='day'&&witnessQuestion(pub.incident,self.seat,pub.day);
-      return '<button type="button" class="tiny wi-open" data-act="w-tab" data-page="'+(reply?'debate':'memory')+'">'+(pub.phase==='ended'?'사건 풀이':reply?'내게 온 질문':'현장 수첩')+'</button>';
+      const showScene=pub.incident.scene&&witnessClaim(pub.incident,self.seat);
+      const damaged=showScene&&reconstruct(pub.incident).steps.some(l=>l.damaged);
+      return '<button type="button" class="tiny wi-open" data-act="w-tab" data-page="'+(reply?'debate':showScene?'scene':'memory')+'">'+(pub.phase==='ended'?'사건 풀이':reply?'내게 온 질문':damaged?'기록 훼손!':'현장 수첩')+'</button>';
     }
     if (!startSolo || !pub || pub.phase==='ended' || covered || pub.blackout || pub.revenge) return '';
     const label=self?.spectate?'마지막 추리':pub.phase==='day'?(pub.hearing==='open'?'수첩 · 반박':'사건 수첩'):'';
@@ -631,8 +633,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if(target.dataset.act==='w-close') return wiShow(null);
     if(pub?.incident&&self&&hasBook(pub)){
       const data=target.dataset;
-      if(data.act==='w-tab'&&(data.page==='memory'||data.page==='debate'||data.page==='book')) {
+      if(data.act==='w-tab'&&(data.page==='memory'||data.page==='debate'||data.page==='scene'||data.page==='book')) {
         audio.cue('folio');return wiShow(data.page);
+      }
+      if(data.act==='w-use'&&pub.incident.scene) {
+        wiFilters=reconstruct(pub.incident).values;
+        audio.cue('piece');return wiShow('book');
       }
       if(data.act==='w-filter'){
         const a=Number(data.axis),v=Number(data.value);
@@ -642,7 +648,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if(data.act==='w-send') {
         if(Date.now()-wiSentAt<400)return;
         wiSentAt=Date.now();
-        wiShow('debate');
+        wiShow(Number(data.choice)>=34?'scene':'debate');
         wiMsg='원탁에 전하는 중…';
         audio.cue('piece');draw();
         player.revealSlip(incidentKey(pub.incident,pub.day),Number(data.choice));
@@ -1093,6 +1099,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       omen = null;
     }
     if(!hasBook(state)||state.phase!==pub?.phase) {wiTab=null;wiMsg='';}
+    else if(wiMsg&&JSON.stringify(state.incident?.scene)!==JSON.stringify(pub?.incident?.scene))wiMsg='';
     else if(state.incident&&self&&state.incident.log?.length!==pub?.incident?.log?.length){
       if(state.incident.log?.at(-1)?.seat===self.seat) wiMsg='';
     }
@@ -1102,6 +1109,23 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     pub = state;
     syncVoice(state);
     noteProgress(state);
+    const incident=state.incident,prior=prev?.incident;
+    if(state.phase==='day'&&incident?.scene&&prior?.scene&&incident.token===prior.token&&
+        (incident.log?.length!==prior.log?.length||incident.scene.damage!==prior.scene.damage||
+          incident.scene.verified?.length!==prior.scene.verified?.length)){
+      const before=reconstruct(prior),after=reconstruct(incident);
+      const verified=incident.scene.verified?.at(-1);
+      if(verified&&incident.scene.verified?.length!==prior.scene.verified?.length){
+        pushFeed('sys','‘'+links[verified.axis]+'’ 확인 완료. '+nextQuestion(incident));
+        if(!phoneMuted)audio.cue('link');
+      } else if(incident.scene.damage!=null&&incident.scene.damage!==prior.scene.damage) {
+        pushFeed('sys','‘'+links[incident.scene.damage]+'’ 기록이 훼손됐어요. 수첩의 복원 탭에서 함께 확인해요.');
+        if(!phoneMuted)audio.cue('retry');
+      } else if(before.count!==after.count||nextQuestion(prior)!==nextQuestion(incident)){
+        pushFeed('sys','현장 복원 '+after.count+'/3 · '+nextQuestion(incident));
+        if(!phoneMuted&&after.count===3)audio.cue('link');
+      }
+    }
     // 결정적 지적이 새로 나오면 화면 가득 "잠깐!"을 찍는다.
     const objLine = [...(state.botTalk ?? [])].reverse().find((line) => line.obj && line.at > lastObjAt);
     if (objLine && Date.now() - objLine.at < 8000 && state.phase === 'day') {
@@ -1863,7 +1887,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<div id="pop-role" class="modal-veil role-modal ${flipped ? 'is-flipped' : ''} ${self.role === 'mafia' ? 'is-mafia' : ''}" data-role-modal role="dialog" aria-modal="true">
       ${flipped ? '<button type="button" class="pop-x" data-act="role-seen" aria-label="닫기">✕</button>' : ''}
       <div class="rm-card">
-      <p class="whisper">${pub?.incident?'오늘의 사건 · '+incidents[pub.incident.story][0]:'아무도 모르게 확인하세요…'}</p>
+      <p class="whisper">${pub?.incident?'오늘의 사건 · '+storyFor(pub.incident)[0]:'아무도 모르게 확인하세요…'}</p>
       <button type="button" class="flip-card" data-act="flip-role" aria-label="직업 카드 뒤집기" ${flipped ? 'disabled' : ''}>
         <span class="flip-inner">
           <span class="flip-back">${startSolo ? '' : '<b>?</b>'}<em>눌러서 뒤집기</em><small>${startSolo?'직업을 확인하면 사건 수첩이 열려요':'옆 사람에게 보이지 않게 손으로 가리세요'}</small></span>
