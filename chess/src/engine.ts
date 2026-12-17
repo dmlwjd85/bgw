@@ -152,7 +152,7 @@ export function inCheck(pos: Position, color: Color = pos.turn): boolean {
 
 const PROMOS: PromoType[] = ['q', 'r', 'b', 'n'];
 
-function pseudoMoves(pos: Position): Move[] {
+export function pseudoMoves(pos: Position): Move[] {
   const { board, turn } = pos;
   const out: Move[] = [];
   const enemy: Color = turn === 'w' ? 'b' : 'w';

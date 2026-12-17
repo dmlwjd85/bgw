@@ -1,7 +1,6 @@
-import '@fontsource/gowun-batang/400.css';
-import '@fontsource/gowun-batang/700.css';
-import './style.css';
-import { freshImport, installStaleGuard } from './stale';
+import {Tutor} from './tutor';
+import {readOut} from './voice';
+import {freshImport} from './stale';
 import { colorOf, inCheck, kingSquare, moveFromUci, moveToUci, sqName, typeOf, type Color, type Move, type PromoType } from './engine';
 import { AI_LEVELS, Engine, aiLevelById, sanitizeAiSeat, shouldBlunder } from './ai';
 import { layoutFor, type Seating } from './layout';
@@ -13,7 +12,14 @@ import {
   loadAiSeat, loadGame, loadNextMode, loadSettings, saveAiSeat, saveGame, saveNextMode, saveSettings, type Settings,
 } from './store';
 
-installStaleGuard();
+const tutor=new Tutor();
+const classes='<a class="btn edu-link" href="#learn">배우기</a><a class="btn" href="#watch">관전</a>';
+function reviewLast(){
+ if(match.ai)tutor.review(match.game,match.ai.color==='w'?'b':'w',()=>{
+   const el=app.querySelector('[data-teacher]');
+   if(el)el.innerHTML=tutor.html();
+ });
+}
 
 type Seat = Color;
 type Overlay =
@@ -165,13 +171,14 @@ function offerHtml(seat: Seat): string {
 
 function buttonsHtml(seat: Seat): string {
   const busy = !!match.offer;
-  if (isAiSeat(seat)) return `<div class="btns"><p class="hint">${aiLevelById(match.ai!.level)?.desc ?? ''}</p></div>`;
+  if (isAiSeat(seat)) return `<div class="btns">${classes}</div>`;
   const undoLabel = match.undosLeft === null ? '되돌리기' : `무르기 ${match.undosLeft}회`;
   const undoButton = `<button class="btn" data-act="undo" data-seat="${seat}"${match.canUndo() ? '' : ' disabled'}>${undoLabel}</button>`;
   if (!busy && !match.result && !match.game.moves.length) {
     return `<div class="btns">
       <button class="btn ok" data-act="newgame" data-seat="${seat}">상대 고르기</button>
       ${match.undosLeft !== null ? undoButton : ''}
+      ${match.ai?'':classes}
       <button class="btn" data-act="menu" data-seat="${seat}">메뉴</button></div>`;
   }
   if (match.ai && !match.result) {
@@ -195,6 +202,7 @@ function buttonsHtml(seat: Seat): string {
 
 function panelHtml(seat: Seat, side: 'left' | 'right', rot: number): string {
   const lead = match.game.lead(seat);
+  if(isAiSeat(seat))rot=layoutFor(settings.seating).panels[seat==='w'?'b':'w'].rot;
   const swap = rot === 90 || rot === 270 ? ' sw' : '';
   const turn = !match.result && match.turn === seat ? ' turn' : '';
   const hint = match.timed && match.game.moves.length === 0 && seat === 'w'
@@ -202,7 +210,7 @@ function panelHtml(seat: Seat, side: 'left' | 'right', rot: number): string {
   return `<aside class="panel ${side}${turn}" data-panel="${seat}" style="grid-column:${side === 'left' ? 1 : 3}">
     <div class="frame r${rot}${swap}"><div class="fbody">
       <div class="f-head"><i class="chip ${seat}"></i><div class="who"><span class="nm">${seatLabel(seat)}</span><div class="status">${statusHtml(seat)}</div></div></div>
-      <div class="f-pile"><div class="tray">${pileHtml(seat)}</div>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}</div>
+      <div class="f-pile${isAiSeat(seat)?' ai-pile':''}">${isAiSeat(seat)?`<div data-teacher>${tutor.html()}</div>`:''}<div class="tray">${pileHtml(seat)}</div>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}</div>
       <div class="f-clock">${clockHtml(seat)}${hint}</div>
       <div class="f-offer">${offerHtml(seat)}</div>
       <div class="f-btns">${buttonsHtml(seat)}</div>
@@ -255,6 +263,7 @@ function menuCard(seat: Seat): string {
   const seating: [Seating, string][] = [['long', '위아래로 앉기'], ['short-wl', '양옆 · 흰색 왼쪽'], ['short-wr', '양옆 · 흰색 오른쪽']];
   return `<div class="card big">
     <h2>메뉴</h2>
+    <div class="row">${classes}<a class="btn" href="#janggi">장기</a></div>
     <h3>앉는 방법</h3>
     <div class="opts">${seating.map(([v, l]) => optBtn('seating', v, l, settings.seating === v)).join('')}</div>
     <h3>말 디자인</h3>
@@ -282,9 +291,11 @@ function newGameCard(): string {
   const inProgress = match.game.moves.length > 0 && !match.result;
   return `<div class="card big">
     <h2>새 게임</h2>
+    <div class="row">${classes}<a class="btn" href="#practice">한 수씩 연습</a></div>
     <h3>상대</h3>
     <div class="opts">${optBtn('pickopp', 'human', '친구랑 둘이', nextOpp === 'human')}${AI_LEVELS.map((l) => optBtn('pickopp', l.id, `컴퓨터 · ${l.id === 'pawn' ? '쉬움' : l.id === 'knight' ? '보통' : '어려움'}`, nextOpp === l.id)).join('')}</div>
     ${nextOpp !== 'human' ? `<p class="hint">${aiLevelById(nextOpp)?.desc ?? ''}</p>
+    <div class="opts"><button class="opt tog${tutor.on?' on':''}" data-act="tutor" aria-pressed="${tutor.on}">훈수 듣기 · ${tutor.on?'켬':'끔'}</button></div>
     <h3>내 말</h3>
     <div class="opts">${optBtn('pickside', 'w', '흰색 · 먼저 둬요', nextSide === 'w')}${optBtn('pickside', 'b', '검은색', nextSide === 'b')}</div>` : ''}
     <h3>생각할 시간</h3>
@@ -335,7 +346,7 @@ function render(): void {
     <main class="board-wrap"><div class="board" style="transform:rotate(${lay.board}deg)"><div class="grid">${boardHtml()}</div></div></main>
     ${overlayHtml()}
   </div>
-  <div class="portrait-note"><div><b>♞</b><p>화면을 <strong>가로로</strong> 돌려 주세요</p><a href="../">‹ 게임 목록</a></div></div>`;
+  <div class="portrait-note"><div><b>♞</b><p>둘이 두려면 <strong>가로로</strong> 돌려 주세요</p><section class="portrait-edu">${classes}<a href="#practice">한 수씩 연습</a><a href="#janggi">장기</a></section><a href="../">‹ 게임 목록</a></div></div>`;
   if (use3d() && scene) {
     const grid = app.querySelector<HTMLElement>('.grid');
     if (grid) {
@@ -428,6 +439,7 @@ function doMove(from: number, to: number, promo?: PromoType): void {
     return;
   }
   lastMove = m;
+  if(match.ai&&match.ai.color!==colorOf(m.piece))reviewLast();
   const sound = sfxFor(m);
   if (match.result) announced = false;
   afterChange(match.result ? undefined : sound);
@@ -447,6 +459,7 @@ function tryMove(from: number, to: number): void {
 }
 
 function startNewGame(): void {
+  tutor.reset();
   saveNextMode(nextMode);
   dropAiThought();
   match = new Match(modeById(nextMode), nextOpp === 'human' ? null : { level: nextOpp, color: nextSide === 'w' ? 'b' : 'w' });
@@ -498,6 +511,9 @@ app.addEventListener('click', (ev) => {
   const seat = (el.dataset.seat as Seat | undefined) ?? match.turn;
   const val = el.dataset.val ?? '';
   switch (act) {
+    case 'tutor': tutor.toggle(); if(overlay?.kind!=='newgame')reviewLast();render();break;
+    case 'tutor-read': readOut(tutor.sentence,true);break;
+    case 'tutor-voice': tutor.toggleSound();render();break;
     case 'menu': overlay = { kind: 'menu', seat }; render(); break;
     case 'close': overlay = null; render(); break;
     case 'newgame':
@@ -519,7 +535,7 @@ app.addEventListener('click', (ev) => {
     case 'undo':
       if (match.ai || settings.undoMode === 'direct') {
         if (match.undo(Date.now())) {
-          if (match.ai) dropAiThought();
+          if (match.ai) {dropAiThought();tutor.reset();reviewLast();}
           lastMove = match.game.moves[match.game.moves.length - 1] ?? null;
           sel = null;
           announced = false;
@@ -743,6 +759,7 @@ async function keepAwake(): Promise<void> {
 }
 
 applyTheme();
+reviewLast();
 render();
 void ensureScene();
 queueAi();

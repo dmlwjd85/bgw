@@ -61,10 +61,19 @@ export const games = [
   {
     id: 'chess',
     name: '체스',
-    blurb: '상대 왕이 못 피하게 막아요',
+    blurb: '배우기 · 대전 · 관전',
     play: ['solo', 'pair'],
     href: './chess/',
     theme: 'chess',
+  },
+  {
+    id: 'janggi',
+    name: '장기',
+    blurb: '초와 한 · 배우기와 대전',
+    play: ['solo', 'pair'],
+    href: './chess/#janggi',
+    theme: 'janggi',
+    images: [siteBase + 'chess/janggi/cover.webp'],
   },
 ];
 

@@ -299,3 +299,22 @@ body[data-pieces="armor"] {
 }
 body[data-pieces="armor"] .cell.lt { background: var(--cell-l), repeating-linear-gradient(45deg, rgba(0,0,0,.05) 0 2px, transparent 2px 6px); }
 body[data-pieces="armor"] .cell.dk { background: var(--cell-d); }
+
+.edu-link {background:linear-gradient(#2b765e,#155440);font-weight:700}
+.portrait-edu {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px auto;max-width:92vw}
+.portrait-edu a {text-decoration:none;border:1px solid #be9a64;border-radius:13px;background:#3a2b22;padding:12px 6px}
+.portrait-edu .edu-link{background:#145744}
+.ai-pile {display:flex;flex-direction:column;gap:2cqmin}
+.ai-pile .tray {position:relative;flex:1;min-height:0}
+.ai-pile [data-teacher] {max-height:90%;overflow:auto;touch-action:pan-y}
+.ai-pile:has(.tutor) .tray {padding:0}
+.ai-pile:has(.tutor) .lead {display:none}
+.btn.tutor-enable {width:100%;font-size:max(13px,6cqmin);background:#205a49}
+.tutor {background:var(--tray-bg);padding:4cqmin;border-radius:3cqmin;font-family:system-ui,sans-serif;font-size:clamp(12px,6cqmin,22px);line-height:1.5;color:#fff8e8}
+.tutor>div {display:flex;justify-content:space-between;align-items:center;gap:2px}
+.tutor small,.tutor b {display:block;margin-top:4px}
+.tutor small {color:#c5e3d6;font-size:.92em}
+.tutor b,.tutor strong {color:#ffdf8a}
+.tutor b.care {color:#ffb892}
+.tutor p {margin:.25em auto .6em}
+.tutor button {border:1px solid #ffffff48;border-radius:6px;background:#19150f55;color:#fff;font:inherit;font-size:.91em;padding:5px 6px;cursor:pointer}

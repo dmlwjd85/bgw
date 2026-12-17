@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { hubRows } from './games.js';
 import { allSaved, saveAll } from './offlinePacks.js';
 
+const gameCount = hubRows().filter((row) => !row.soon).length;
 const web = import.meta.env.PROD && import.meta.env.VITE_BGW_APP !== '1';
 const supported = web && 'serviceWorker' in navigator && 'caches' in window;
 
@@ -41,7 +43,7 @@ export default function OfflinePack({ online }) {
   const ready = state === 'ready';
   const saving = state === 'saving';
   const line = !supported ? '이 브라우저에서는 오프라인 저장을 지원하지 않아요.'
-    : ready ? '게임 6개 저장 완료 · 방 만들기와 입장은 인터넷이 필요해요.'
+    : ready ? `게임 ${gameCount}개 저장 완료 · 방 만들기와 입장은 인터넷이 필요해요.`
     : !online ? '인터넷에 연결하면 남은 게임을 저장할 수 있어요.'
     : saving ? '저장이 끝날 때까지 이 화면을 열어 두세요.'
     : state === 'quota' ? '저장 공간을 비우고 다시 눌러 주세요.'
@@ -51,7 +53,7 @@ export default function OfflinePack({ online }) {
     <section className="offline-pack" aria-label="오프라인 게임">
       {supported && !ready && (
         <button onClick={download} disabled={saving || !online || state === 'checking'}>
-          {saving ? '저장 중 ' + percent + '%' : ['retry', 'quota'].includes(state) ? '이어서 저장' : '게임 6개 모두 저장'}
+          {saving ? '저장 중 ' + percent + '%' : ['retry', 'quota'].includes(state) ? '이어서 저장' : `게임 ${gameCount}개 모두 저장`}
         </button>
       )}
       <span role="status">{line}</span>

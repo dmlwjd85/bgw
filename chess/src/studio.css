@@ -1,0 +1,642 @@
+/* Both boards keep their physical aspect ratio, including on a narrow phone. */
+.school {
+  --pad: clamp(9px, 2.1vmin, 28px);
+  --bar: clamp(46px, 8dvh, 78px);
+  --S: min(calc(100dvh - var(--bar) - 2 * var(--pad)), 57vw);
+  --sea: #a6e7ce;
+  --light: #f8d795;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: var(--bar) 1fr;
+  background:
+    radial-gradient(ellipse at 30% 25%, #4f352394, transparent 70%), linear-gradient(110deg, #100d09aa, #0d1d1bcc);
+  font-family: system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-size: clamp(14px, 2vmin, 23px);
+  line-height: 1.5;
+}
+.school.oriental {
+  --S: min(calc(100dvh - var(--bar) - 2 * var(--pad)), 61vw);
+  background:
+    radial-gradient(ellipse at 45% 55%, #79522a70, transparent 64%), linear-gradient(120deg, #17100a88, #100c0988);
+}
+.school h1,
+.school h2,
+.school h3,
+.school p {
+  margin: 0;
+}
+.school h1,
+.school h2 {
+  font: 700 clamp(22px, 3.6vmin, 46px)/1.32 var(--serif);
+  letter-spacing: -0.035em;
+}
+.school h3 {
+  font-size: 1em;
+}
+.school p {
+  font-size: 1.06em;
+  line-height: 1.65;
+}
+.school button,
+.school a {
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-decoration: none;
+  color: inherit;
+}
+.school button:not(.cell),
+.school a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55em 0.8em;
+  min-height: clamp(40px, 6vmin, 70px);
+  border: 1px solid #ebd4a838;
+  border-radius: 0.65em;
+  background: linear-gradient(180deg, #ffffff0c, #ffffff03), #ffffff08;
+  font-weight: 650;
+  line-height: 1.26;
+  transition:
+    filter 0.12s,
+    transform 0.12s;
+}
+.school button:not(.cell):hover,
+.school a:hover {
+  filter: brightness(1.16);
+  background-color: #ffffff18;
+}
+.school button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.school button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.school button.go,
+.school button.resume {
+  background: linear-gradient(#ffdd98, #e5b56b);
+  color: #2e2113;
+  border-color: #ffe6af;
+  box-shadow:
+    inset 0 1px #fff6,
+    0 3px 0 #a36c32;
+  font-weight: 750;
+}
+.school button.chosen,
+.school button.active {
+  background: #25584a;
+  color: #e2ffef;
+  border-color: #8de5be93;
+}
+.school small,
+.school .steps span {
+  font-size: 0.91em;
+  color: var(--light);
+  font-weight: 650;
+}
+.school-top,
+.syllabus header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.school-top {
+  padding: 0 var(--pad);
+  background: #080e0dea;
+  box-shadow: 0 1px #b89a6752;
+  position: relative;
+  z-index: 2;
+}
+.school-top nav {
+  display: flex;
+  gap: 5px;
+}
+.school-top button:not(.active),
+.school-top a {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+.lesson-space {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vw, 84px);
+  padding: var(--pad);
+}
+.table-space {
+  position: relative;
+  flex: none;
+  --dot: #115e49cc;
+  --ring: #c12317;
+}
+.school .cell {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  outline-offset: -3px;
+  touch-action: none;
+}
+.school .cell.guide-from::before,
+.school .cell.guide-to::before,
+.school .cell.sel:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 max(3px, 0.55vmin) #d9fff0,
+    inset 0 0 0 max(6px, 1vmin) #0e805e;
+  background: #22e49244;
+  z-index: 1;
+  pointer-events: none;
+}
+.school .cell.guide-to::before {
+  background: #ffff9b8c;
+  box-shadow: inset 0 0 0 0.8vmin #ffde54;
+}
+.school .cell.guide-from:not(.sel)::before {
+  animation: pulse-tip 1.45s ease-in-out infinite alternate;
+}
+@keyframes pulse-tip {
+  to {
+    opacity: 0.55;
+  }
+}
+.school .cell .pw {
+  z-index: 2;
+}
+.j-board {
+  height: var(--S);
+  width: calc(var(--S) * 0.9);
+  background: url('/janggi/board.webp') center/100% 100% no-repeat;
+  box-shadow:
+    0 0.8vmin #472414,
+    0 2.6vmin 4.6vmin #0009;
+  border-radius: 0.7vmin;
+}
+.j-board .grid {
+  grid-template: repeat(10, 1fr) / repeat(9, 1fr);
+  box-shadow: none;
+}
+.intersection {
+  background: transparent;
+}
+.stone {
+  display: block;
+  position: absolute;
+  inset: 1%;
+  z-index: 2;
+  filter: drop-shadow(0.07vmin 0.44vmin 0.24vmin #2d170bab);
+  pointer-events: none;
+  transition: translate 0.18s;
+}
+.stone.wp,
+.stone.bp,
+.stone.ws,
+.stone.bs {
+  inset: 7%;
+}
+.stone.wk,
+.stone.bk {
+  inset: -4%;
+}
+.stone img,
+.lesson-drag > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stone span {
+  position: absolute;
+  bottom: -5%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #064e44;
+  color: white;
+  border-radius: 28%;
+  border: 1px solid #fff8ce;
+  text-align: center;
+  padding: 0 0.25em;
+  font: 700 clamp(10px, calc(var(--S) * 0.021), 22px)/1.15 system-ui;
+}
+.stone[class*=' b'] span {
+  background: #921e14;
+}
+.stone.face {
+  transform: rotate(180deg);
+}
+.cell.sel .stone {
+  translate: 0 -10%;
+  filter: drop-shadow(0 0.9vmin 0.4vmin #23120fb3);
+}
+.j-board .cell:is(.last, .sel, .guide-from, .guide-to)::before,
+.j-board .cell.check {
+  border-radius: 22%;
+}
+.j-board .cell.last::before {
+  background: #ffe94882;
+  box-shadow: inset 0 0 0 0.45vmin #ffec75;
+}
+.j-board .cell.cap-t::after {
+  inset: -3%;
+  border: 0.55vmin solid #ce3210;
+  z-index: 3;
+  box-shadow: 0 0 0 1px #ffeac1;
+}
+.j-board .cell.mv-t::after {
+  box-shadow: 0 0 0 2px #f8edb7;
+}
+.lesson-drag {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  aspect-ratio: 1;
+}
+.lesson-panel,
+.syllabus,
+.promotion {
+  background: linear-gradient(145deg, #233d37, #102523 68%, #101f1d);
+  box-shadow:
+    0 1vmin 5vmin #0005,
+    inset 0 1px #ffffff1f;
+  border: 1px solid #b99c6566;
+  border-radius: clamp(14px, 2.2vmin, 30px);
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.lesson-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.8vmin, 21px);
+  padding: clamp(14px, 3vmin, 42px);
+  max-height: 100%;
+  width: min(38vw, 570px);
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.upper,
+.duo,
+.steps {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.upper strong,
+.steps span {
+  margin-right: auto;
+}
+.upper strong {
+  color: var(--sea);
+}
+.upper button:not(.cell) {
+  padding: 0.41em 0.6em;
+  font-size: 0.85em;
+  min-height: 34px;
+}
+.duo > button {
+  flex: 1;
+  align-self: stretch;
+}
+.steps {
+  justify-content: space-between;
+}
+.steps span {
+  margin: 0;
+}
+.school progress {
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  accent-color: #7fd2ac;
+}
+.school progress::-webkit-progress-bar {
+  background: #ffffff19;
+}
+.school progress::-webkit-progress-value {
+  background: #7fd2ac;
+}
+.teaching {
+  display: grid;
+  gap: 0.67em;
+  align-content: start;
+  min-height: clamp(115px, 20vmin, 290px);
+}
+.teaching .nice,
+.notation,
+.school b {
+  color: var(--sea);
+}
+.teaching .care,
+.task {
+  color: #ffcc98;
+}
+.notation {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.coach-actions,
+.watch-controls,
+.setup-controls {
+  display: grid;
+  gap: clamp(8px, 1.5vmin, 20px);
+}
+.line-log {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55em;
+  color: #d7c6a7;
+  font-size: 0.85em;
+}
+.school .picks {
+  display: flex;
+  gap: 5px;
+}
+.picks button:not(.cell) {
+  flex: 1;
+  padding: 0.52em 0.16em;
+  font-size: 0.9em;
+}
+.setup-controls p {
+  color: #dbcaa9;
+  font-size: 0.85em;
+}
+[data-voice-note]:empty {
+  display: none;
+}
+[data-voice-note] {
+  color: #ffc674;
+  font-size: 0.9em;
+}
+.syllabus,
+.promotion {
+  position: fixed;
+  inset: 3vmin;
+  z-index: 22;
+  padding: 3vmin;
+  box-shadow: 0 0 0 120vmax #070c0cd4;
+}
+.syllabus header {
+  position: sticky;
+  top: -3vmin;
+  z-index: 4;
+  background: #19302d;
+  padding: 10px 0;
+}
+.syllabus .chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 1em;
+  margin: 1em 0;
+}
+.chapters article {
+  display: grid;
+  gap: 6px;
+}
+.chapters h3 {
+  color: var(--sea);
+}
+.chapters button:not(.cell) {
+  justify-content: flex-start;
+  gap: 1em;
+  min-height: 44px;
+}
+.chapters b {
+  margin-left: auto;
+}
+.school .promotion {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 540px);
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 600px) {
+  .school {
+    --bar: 40px;
+    --pad: 7px;
+    --S: min(calc(100dvh - 56px), 52vw);
+    font-size: 14px;
+  }
+  .lesson-space {
+    gap: 14px;
+  }
+  .lesson-panel {
+    width: 46vw;
+    max-width: 510px;
+    gap: 6px;
+    padding: 10px 14px;
+  }
+  .teaching {
+    min-height: 0;
+    gap: 4px;
+  }
+  .school h2,
+  .school h1 {
+    font-size: 20px;
+  }
+  .school p {
+    font-size: 14px;
+    line-height: 1.43;
+  }
+  .coach-actions,
+  .watch-controls,
+  .setup-controls {
+    gap: 6px;
+  }
+  .school button:not(.cell),
+  .school a {
+    min-height: 32px;
+    padding: 0.38em 0.48em;
+  }
+  .setup-controls > small,
+  .setup-controls > p,
+  .line-log {
+    display: none;
+  }
+  .school .picks button:not(.cell) {
+    padding: 0.45em 0.15em;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .school,
+  .school.oriental {
+    --bar: 50px;
+    --pad: 9px;
+    --S: min(96vw, 55dvh);
+    font-size: clamp(14px, 3.75vw, 19px);
+  }
+  .school.oriental {
+    --S: min(104vw, 54dvh);
+  }
+  .school-top {
+    font-size: 0.94em;
+  }
+  .school-top nav {
+    gap: 0;
+  }
+  .school-top button:not(.cell),
+  .school-top a {
+    padding: 5px 7px;
+    min-height: 36px;
+  }
+  .lesson-space {
+    flex-direction: column;
+    gap: 14px;
+    padding: var(--pad) var(--pad) 16px;
+    justify-content: flex-start;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  .lesson-panel {
+    width: 100%;
+    max-width: 720px;
+    padding: 14px;
+    gap: 8px;
+    max-height: none;
+    flex: none;
+  }
+  .upper button:not(.cell) {
+    min-height: 34px;
+  }
+  .upper {
+    gap: 4px;
+  }
+  .teaching {
+    gap: 7px;
+    min-height: 0;
+  }
+  .school .teaching p {
+    line-height: 1.47;
+  }
+  .school h2,
+  .school h1 {
+    font-size: 1.43em;
+  }
+  .coach-actions,
+  .setup-controls,
+  .watch-controls {
+    gap: 9px;
+  }
+  .picks button:not(.cell) {
+    font-size: 0.84em;
+  }
+  .syllabus {
+    inset: 8px;
+    padding: 14px;
+  }
+  .school button:not(.cell) {
+    padding: 0.5em;
+  }
+  .school .picks button:not(.cell) {
+    padding: 0.48em 0.12em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .school .cell.guide-from:not(.sel)::before {
+    animation: none;
+  }
+}
+.school {
+  overflow: hidden;
+}
+.school button.arrange {
+  display: none;
+}
+.arrange-panel {
+  display: grid;
+  gap: clamp(8px, 1.4vmin, 16px);
+}
+.j-index {
+  position: absolute;
+  inset: auto 0 0 auto;
+  padding: 1px 2px;
+  font: 650 clamp(10px, 1.4vmin, 15px) system-ui;
+  color: #582f10;
+  background: #f7d6a9c0;
+  z-index: 3;
+  pointer-events: none;
+  display: none;
+}
+.cell:is(.last, .guide-from, .guide-to, .sel) .j-index {
+  display: block;
+}
+@media (max-aspect-ratio: 1/1), (max-height: 680px), (max-width: 920px) {
+  .school button.arrange {
+    display: block;
+  }
+  .arrange-panel:not(.expanded) {
+    display: none;
+  }
+  .mode-setup .setup-controls h1,
+  .mode-setup .setup-controls h3 {
+    display: none;
+  }
+  .mode-setup .setup-controls .arrange-panel h3 {
+    display: block;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .school.mode-setup.oriental {
+    --S: min(104vw, calc(100dvh - 378px));
+  }
+  .school.mode-setup.oriental:has(.resume) {
+    --S: min(102vw, calc(100dvh - 428px));
+  }
+  .school.mode-setup .j-board {
+    min-height: 245px;
+    min-width: 220.5px;
+  }
+}
+.piece-word {
+  position: absolute;
+  bottom: -3%;
+  z-index: 6;
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 1.15;
+  padding: 1px 3px;
+  border-radius: 4px;
+  color: #291507;
+  background: #fff1c9;
+  border: 1px solid #754c25;
+  font-size: clamp(10px, calc(0.02 * var(--S)), 19px);
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.piece-word.b {
+  color: #fff0d1;
+  background: #231e22;
+  border-color: #e5c794;
+}
+.school .table-space {
+  isolation: isolate;
+}
+.school .cell.guide-to .piece-word,
+.school .cell.sel .piece-word {
+  background: #096344;
+  color: white;
+}
+.school .lesson-panel > small[data-voice-note]:empty {
+  display: none;
+}
+@media (max-width: 365px) {
+  .upper button:not(.cell) {
+    font-size: 12px;
+    padding: 0.35em;
+  }
+  .upper strong {
+    font-size: 13px;
+  }
+}
