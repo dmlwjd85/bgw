@@ -1,3 +1,6 @@
+import { normalizeFile,restoreHand } from '../game/diamond';
+import { publicText } from '../game/clues';
+import { restoreIncident } from '../game/witness';
 import {
   createRoom,
   emptySecret,
@@ -101,6 +104,17 @@ export function restoreHostState(
     secret: secretState,
     seatTokens: padList(rawTokens, SEAT_COUNT, null),
   };
+  restoreIncident(publicState.incident);
+  normalizeFile(publicState,secretState.file);
+  if(secretState.previousFile)secretState.previousFile.thieves=Object.values(secretState.previousFile.thieves);
+  // Public ids are display positions. Rebuild original ids from the host-only deck.
+  if(publicState.slipPublic&&secretState.slips){
+    const deck=secretState.slips.filter(r=>r.revealed);
+    for(const row of publicState.slipPublic) {
+      const i=deck.findIndex(r=>r.owner===row.owner&&r.day===row.day&&publicText(r)===row.text);
+      if(i>=0){const [r]=deck.splice(i,1);row.id=r.id;row.forged=r.forged;}
+    }
+  }
   refreshRoster(state);
   return {
     state,
@@ -159,6 +173,8 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
   const src = raw as Partial<PrivateState>;
   if (!Number.isInteger(src.seat)) return null;
   return {
+    ...(src.file?{file:restoreHand(src.file)}:{}),
+    ...(src.memory?{memory:src.memory}:{}),
     seat: src.seat as number,
     joined: src.joined === true,
     role: src.role ?? null,

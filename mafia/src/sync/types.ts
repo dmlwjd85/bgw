@@ -45,7 +45,7 @@ export interface PlayerHandle {
   say(pick: SayPick): void;
   solveSlip(id: number, choice: number): void;
   hintSlip(id: number): void;
-  revealSlip(id: number): void;
+  revealSlip(id: number, choice?:number): void;
   forgeSlip(choice: number): void;
   /** 나가기 요청을 보낸다. 보내기가 끝나면(또는 실패하면) 끝난다. */
   leave(): Promise<void>;

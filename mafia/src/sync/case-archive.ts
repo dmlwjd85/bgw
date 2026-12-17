@@ -1,3 +1,4 @@
+import { clearedStory } from '../game/hearing';
 import { completedStory, type StoryDeal } from '../game/story-deal';
 import { localDate, missionDone, stories, type Mystery } from '../game/casebook';
 import type { GameState } from '../game/types';
@@ -54,7 +55,7 @@ export function updateArchive(a:Archive,s:GameState,date=localDate()) {
   scores[1]+=Number(win);
   next.portraits=[...new Set([...a.portraits,...m.actors.map(i=>s.public.seats[i].icon)])];
   if(m.plan.mode==='daily' && m.solved && m.plan.date===date) next.daily=m.plan.date;
-  if(m.plan.mode==='story' && m.solved && m.plan.chapter<stories.length && !next.chapters.includes(m.plan.chapter))
+  if(m.plan.mode==='story' && clearedStory(s) && m.plan.chapter<stories.length && !next.chapters.includes(m.plan.chapter))
     next.chapters.push(m.plan.chapter);
   next.receipt=collect(next,s,date);
   return next;

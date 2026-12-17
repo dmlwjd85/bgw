@@ -17,7 +17,7 @@ export function notebookHtml(pub: PublicState, self: PrivateState, puzzleId: num
     })
     .join('');
   const relic = (pub.slipPublic ?? [])
-    .map((row) => `<li><b>${row.forged ? '가짜' : row.half ? '반쪽' : '공개'}</b> ${esc(pub.seats[row.owner]?.name ?? '')} · ${esc(row.text)}</li>`)
+    .map((row) => `<li><b>${pub.phase==='ended' && row.forged ? '가짜' : row.half ? '반쪽' : '공개'}</b> ${esc(pub.seats[row.owner]?.name ?? '')} · ${esc(row.text)}</li>`)
     .join('');
   const rates =
     pub.config.difficulty === 'hard'

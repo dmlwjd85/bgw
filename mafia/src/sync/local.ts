@@ -20,6 +20,7 @@ import {
   buildPrivate,
   chooseSeatIcon,
   createRoom,
+  createWitnessRoom,
   joinSeat,
   leaveGame,
   publicSnapshot,
@@ -44,6 +45,7 @@ import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, t
 
 const HOST_SESSION = 'mafia-host-v1';
 const SOLO_SESSION = 'mafia-solo-v1';
+const SOLO_NAME = 'mafia-solo-name-v1';
 
 // Solo traffic stays inside this document, even if another local game is open.
 export async function createSoloGame() {
@@ -112,7 +114,9 @@ export class LocalHost implements HostHandle {
       return current;
     }
     const token = crypto.randomUUID();
-    const joined = joinSeat(createRoom(randomRoomCode()), 0, token, '하늘');
+    let name='하늘';
+    try { name=localStorage.getItem(SOLO_NAME)?.trim()||name; } catch { /* device storage disabled */ }
+    const joined = joinSeat(createRoom(randomRoomCode()), 0, token, name);
     if (joined.error) throw new Error(joined.error);
     let roster = setSeatReady(joined.state, 0, true).state;
     for (let i = 0; i < 5; i++) {
@@ -135,7 +139,7 @@ export class LocalHost implements HostHandle {
   async createRoom(): Promise<void> {
     this.touch();
     this.keys.clear();
-    this.state = createRoom(randomRoomCode());
+    this.state = createWitnessRoom(randomRoomCode());
     this.enqueue();
   }
 
@@ -167,6 +171,33 @@ export class LocalHost implements HostHandle {
   }
 
   private readonly storyDeals=new Map<number,StoryDeal>();
+
+  startDiamond() {
+    if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby')return;
+    let room=this.state;
+    if(!room.secret.previousFile){
+      try{
+        const prev=JSON.parse(localStorage.getItem('mafia-diamond-previous')??'null');
+        if(Array.isArray(prev?.thieves)&&prev.thieves.every(Number.isInteger)&&prev.thieves.length<=3&&
+          Number.isInteger(prev.scenario)&&prev.cards&&Object.values(prev.cards).every(a=>typeof a==='string')){
+          room.secret.previousFile=prev;
+        }
+      }catch{ /* Session-only play */ }
+    }
+    const size=levels[room.public.config.soloLevel??'normal'].bots+1;
+    if(room.public.joined>size)room=clearBots(room);
+    while(room.public.joined<size){
+      const next=addBot(room);
+      if(next.error)return this.tell(next.error);
+      room=next.state;
+    }
+    room=setConfig(room,{caseFile:true}).state;
+    const result=startGame(room,Math.random,Date.now());
+    if(result.error)return this.tell(result.error);
+    this.state=result.state;
+    this.touch();
+    this.enqueue();
+  }
 
   startMystery(plan:Plan) {
     if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='lobby') return;
@@ -260,8 +291,33 @@ export class LocalHost implements HostHandle {
     this.enqueue();
   }
 
+  // The profile is local to this device. A stage name already used by a bot
+  // may be taken by the player, with that bot taking the old player name.
+  saveSoloName(raw:string) {
+    if(!this.state||this.sessionKey!==SOLO_SESSION||this.state.public.phase!=='lobby') return '시작 전에 이름을 바꿔요.';
+    if(!raw.trim()) return '사용할 이름을 입력해 주세요.';
+    let lobby=this.state;
+    const name=raw.normalize('NFC').trim().replace(/[ 　]+/g,' ');
+    const owner=lobby.public.seats.findIndex((r,i)=>i>0&&r.name===name);
+    if(owner>0 && lobby.public.seats[owner].joined) {
+      lobby=structuredClone(lobby);
+      lobby.public.seats[owner].name=lobby.public.seats[0].name;
+    }
+    const result=renameSeat(lobby,0,name);
+    if(result.error) return result.error;
+    this.state=result.state;
+    this.enqueue();
+    try { localStorage.setItem(SOLO_NAME,this.state.public.seats[0].name); }
+    catch { this.tell('이름이 이번 게임에만 적용돼요.'); }
+    return '';
+  }
+
   rename(seat: number, name: string): void {
     if (!this.state) return;
+    if(this.sessionKey===SOLO_SESSION&&seat===0) {
+      this.tell(this.saveSoloName(name)||NAME_SAVED);
+      return;
+    }
     const res = renameSeat(this.state, seat, name);
     if (res.error) {
       this.tell(res.error);
@@ -312,6 +368,7 @@ export class LocalHost implements HostHandle {
     const last=completedStory(this.state);
     if(last) this.storyDeals.set(this.state.secret.mystery!.plan.chapter,last);
     this.state = prepareRematch(this.state, hostToken);
+    if(this.sessionKey===SOLO_SESSION)this.state.public.config.caseFile=false;
     this.enqueue();
   }
 
@@ -383,6 +440,9 @@ export class LocalHost implements HostHandle {
     if (!state) return;
     stampPhase(state, this.phaseStamp, Date.now());
     recordEnd(state);
+    if(this.sessionKey===SOLO_SESSION&&state.public.phase==='ended'&&state.secret.file){
+      try{localStorage.setItem('mafia-diamond-previous',JSON.stringify(state.secret.file.recent));}catch{ /* Session-only play */ }
+    }
     this.persist();
     for (const cb of this.listeners) cb(state);
     const code = state.public.roomCode;
@@ -484,6 +544,10 @@ export class LocalHost implements HostHandle {
       const seat = this.state.seatTokens.findIndex((token) => token === msg.token);
       if (seat < 0) {
         this.notice(msg.token, '먼저 자리에 앉으세요.');
+        return;
+      }
+      if(this.sessionKey===SOLO_SESSION&&seat===0) {
+        this.notice(msg.token,this.saveSoloName(msg.name)||NAME_SAVED);
         return;
       }
       const res = renameSeat(this.state, seat, msg.name);
@@ -700,8 +764,8 @@ export class LocalPlayer implements PlayerHandle {
     this.sendSlip('hint', id, -1);
   }
 
-  revealSlip(id: number): void {
-    this.sendSlip('reveal', id, -1);
+  revealSlip(id: number, choice=-1): void {
+    this.sendSlip('reveal', id, choice);
   }
 
   forgeSlip(choice: number): void {

@@ -46,7 +46,7 @@ for(const level of levelKeys) {
     const seed=(Math.imul(k+1,2654435761)^0x3e802)>>>0;
     const rng=randomFor(seed^72);
     Math.random=rng;
-    let s=setSeatReady(joinSeat(createRoom('7359'),0,'me','나').state,0,true).state;
+    let s=setSeatReady(joinSeat(createRoom('7359'),0,'me',k%2?'별하늘':'하늘').state,0,true).state;
     for(let i=0;i<levels[level].bots;i++) s=addBot(s).state;
     s=startCase(applyRecommendation(s).state,{...makePlan('quick',0,'20261216',seed),level},epoch,'test').state;
     const m=s.secret.mystery!;

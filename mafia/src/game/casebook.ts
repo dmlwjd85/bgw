@@ -41,13 +41,14 @@ export type Mode = 'quick' | 'daily' | 'story' | 'custom';
 export type Plan = { variation?:number; goal?:string; level?:SoloLevel; mode: Mode; seed: number; chapter: number; date: string };
 export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote' | 'why' | 'link';
 export type Mark = 'suspect'|'trust'|'later';
-export type Choice = {kind:'writer';seat:number} | {kind:'deduce';choice:number} | {kind:'mark';seat:number;mark:Mark} | {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
+export type Choice = import('./hearing').DefenseMove | {kind:'writer';seat:number} | {kind:'deduce';choice:number} | {kind:'mark';seat:number;mark:Mark} | {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
   { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number };
 export interface Entry {
   seat: number; text: string; day: number; question: string;
   kind: Topic | 'compare' | 'pin'; subject?: number; value?: number; target?:number; tag?:string; reason?:string; source?:number; edge?:number;
 }
 export interface Mystery {
+  hearings?:import('./hearing').Hearing[];
   signature?:{rejected:number[];identified:boolean};
   history?:import('./case-memory').Memory[];
   reconstruction?:{wrong:number[];complete:boolean};
@@ -90,7 +91,7 @@ export function makeCase(state: GameState, plan: Plan, id: string): Mystery {
   if(plan.mode!=='story') rng();
   const suspects = actors.slice(0, levels[plan.level??'normal'].suspects);
   const preferred = suspects.filter(i => state.secret.roles[i] === 'mafia');
-  const changed = preferred.length && rng() < 0.64 ? preferred[0] : suspects[Math.floor(rng()*suspects.length)];
+  const changed = plan.level!=='humanoid' && preferred.length && rng() < 0.64 ? preferred[0] : suspects[Math.floor(rng()*suspects.length)];
   const truth: number[] = [], claims: number[] = [], witness: number[] = [], voices: number[] = [];
   const chain = shuffled(actors, rng);
   const values = shuffled([0,1,2,3,4,5],rng);

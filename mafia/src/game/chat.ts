@@ -291,6 +291,7 @@ export function sayWaitMs(pub: PublicState, seat: number, now: number): number {
 
 /** 사람이 고른 대사를 대화에 올린다. 낮 토론 중, 살아 있는 사람만, 5초에 한 번. */
 export function applyHumanSay(state: GameState, seat: number, pick: SayPick, now: number): { state: GameState; error?: string } {
+  if(state.public.file)return {state,error:'사건 수첩에서 증언해 주세요.'};
   const pub = state.public;
   if (pub.phase !== 'day') return { state, error: '낮 토론 시간에만 말할 수 있습니다.' };
   if (!pub.seats[seat]?.joined || !pub.seats[seat]?.alive) return { state, error: '지금은 말할 수 없습니다.' };

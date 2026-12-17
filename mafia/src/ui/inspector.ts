@@ -73,6 +73,7 @@ function anonymousNote(s:GameState,report=false) {
   const {seats,writer,rows,required}=puzzle;
   const identified=m.signature?.identified;
   const rejected=m.signature?.rejected??[];
+  const limited=m.plan.level==='humanoid';
   const explain=(i:number)=>rows.flatMap((r,j)=>matches(r,i)?[j+1]:[]);
   const test=explain(writer).join(' · ');
   const previous=rejected.at(-1);
@@ -92,8 +93,8 @@ function anonymousNote(s:GameState,report=false) {
       <div class="case-person">${face(s,writer)}<h3>목격자 · ${name(s,writer)}</h3></div>
       <p>${test}번만 참이 되는 사람은 이 한 명이에요.</p>
       <p>“${witnessPage(m)}”</p></div>${report?'':'<button class="case-gold" data-file="close">원탁으로 돌아가기</button>'}`:
-      `<div class="riddle"><b>누가 글을 남겼을까요?</b>${attempt}
-      <div class="case-faces">${seats.map(i=>'<button data-file="writer-'+i+'" '+(rejected.includes(i)?'disabled':'')+'>'+face(s,i)+'<span>'+name(s,i)+'</span></button>').join('')}</div></div>`}
+      `<div class="riddle"><b>누가 글을 남겼을까요?</b>${attempt}${limited?'<small>'+(rejected.length?'기회를 다 썼어요. 결말에서 풀이를 확인해요.':'지목은 한 번뿐이에요.')+'</small>':''}
+      <div class="case-faces">${seats.map(i=>'<button data-file="writer-'+i+'" '+(rejected.includes(i)||(limited&&rejected.length>0)?'disabled':'')+'>'+face(s,i)+'<span>'+name(s,i)+'</span></button>').join('')}</div></div>`}
   </section>`;
 }
 
@@ -115,7 +116,8 @@ export function reveal(s:GameState,stage:Exclude<Panel,'inspect'>) {
     <p class="confession">“${esc(statement?.text??'제가 숨긴 게 있어요.')}”</p>
     ${firstLook(m)}<button data-file="reason" class="case-gold">${done?'내 풀이 보기':easy?'다음 단서 보기':'두 번째 단서 열기'}</button>
     <small>거짓말만으로 누구 편인지 정할 수는 없어요.</small></section>`;
-  const answers=r.options.map((option,j)=>'<button data-file="deduce-'+j+'" '+(wrong.includes(j)?'disabled':'')+'><b>'+
+  const limited=m.plan.level==='humanoid';
+  const answers=r.options.map((option,j)=>'<button data-file="deduce-'+j+'" '+(wrong.includes(j)||(limited&&wrong.length>0)?'disabled':'')+'><b>'+
     (wrong.includes(j)?'×':j+1)+'</b><span>'+option+'</span></button>');
   return `<section class="deduction ${done?'final-act':wrong.length?'retry-act':'second-act'}">
     ${hero}<p><small>첫 단서</small>${r.first}</p>
@@ -125,7 +127,7 @@ export function reveal(s:GameState,stage:Exclude<Panel,'inspect'>) {
       ${signature(m)?'<button data-file="witness">'+(m.signature?.identified?'목격자의 쪽지 보기':'추가 추리 · 익명의 목격자')+'</button>':''}
       <button data-file="close" class="case-gold">${easy?'친구들 말 듣기':'원탁으로 돌아가기'}</button>`:
       `<div class="riddle"><b>${r.question}</b>
-      ${wrong.length||easy?'<p class="riddle-help" role="status">'+(wrong.length?'다시 볼까요? ':'도움말　')+r.clue+'</p>':''}
+      ${limited?'<p class="riddle-help">'+(wrong.length?'기회를 다 썼어요. 결말에서 정답을 확인해요.':'정답 제출은 한 번뿐이에요.')+'</p>':wrong.length||easy?'<p class="riddle-help" role="status">'+(wrong.length?'다시 볼까요? ':'도움말　')+r.clue+'</p>':''}
       ${answers.join('')}</div>`}
     </section>`;
 }

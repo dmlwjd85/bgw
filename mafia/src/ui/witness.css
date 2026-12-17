@@ -1,0 +1,93 @@
+.wi-veil {
+  position:fixed;inset:0;z-index:82;display:grid;place-items:center;background:#020713c9;
+  padding:max(7px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));
+}
+.wi-sheet {
+  width:min(100%,560px);height:min(100%,850px);min-height:0;min-width:0;display:flex;flex-direction:column;
+  background:linear-gradient(130deg,#18283d,#0b1424 80%);border:3px double #b99561;box-shadow:0 12px 54px #020612;
+  text-align:left;color:#f3f4fb;font:500 16px/1.55 var(--reading-face);word-break:keep-all;overflow-wrap:anywhere;
+}
+.wi-sheet h2,.wi-sheet h3,.wi-cover,.wi-end h3 {font:400 21px/1.3 var(--pixel-face);margin:0;color:#ffe2ac}
+.wi-sheet h3 {font-size:20px}
+.wi-sheet p,.wi-end p,.wi-wall p {margin:0}
+.wi-sheet small {font:530 13px/1.45 var(--reading-face);color:#c7d5e8}
+.wi-sheet button,.me-log button.wi-open,.me-info button.wi-open {
+  font:400 16px/1.25 var(--pixel-face);border:1px solid #587799;border-radius:3px;min-height:43px;
+  background:linear-gradient(#253c58,#172841);color:#ffedc9;box-shadow:inset 0 -3px #101929;white-space:normal;padding:7px 10px;
+}
+.wi-sheet button:active {transform:translateY(1px)}
+.wi-sheet button:focus-visible {outline:2px solid #ffdf92}
+.wi-sheet>header,.wi-line header,.wi-fact,.wi-secret>div,.wi-buttons {display:flex;align-items:center;gap:10px}
+.wi-sheet>header {justify-content:space-between;padding:8px 13px}
+.wi-sheet nav {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;padding:0 11px 10px;border-bottom:1px solid #795e41}
+.wi-sheet nav button {padding:5px 1px}
+.wi-sheet:has([data-tab=scene]) nav [data-page=scene],.wi-sheet:has([data-tab=memory]) nav [data-page=memory],.wi-sheet:has([data-tab=debate]) nav [data-page=debate],.wi-sheet:has([data-tab=book]) nav [data-page=book],.wi-sheet [aria-pressed=true],.me-log button.wi-open,.me-info button.wi-open {
+  background:linear-gradient(#71502e,#422d20);color:#ffe3a9;border-color:#edbc70;box-shadow:inset 0 -2px #271b15
+}
+.wi-body {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:13px;display:grid;align-content:start;grid-template-columns:minmax(0,1fr);gap:12px}
+.wi-cover {display:grid;align-content:end;gap:4px;min-height:125px;padding:18px 14px;border-block:1px solid #b69360;
+  background:linear-gradient(0deg,#081322f5,transparent 95%),url('/art/day-hall.webp') center 43%/cover;text-shadow:1px 2px 3px #000}
+.wi-cover h3 {font-size:25px}
+.wi-sheet .wi-gold,.wi-sheet b,.wi-wall b {color:#ffdf9c}
+.wi-sheet article,.wi-result,.wi-end,.wi-wall {display:grid;gap:8px;padding:12px;background:#0c182b;border:1px solid #394e6a;border-left:3px solid #aa8550}
+.wi-sheet .wi-secret,.wi-result {background:linear-gradient(120deg,#17383e,#122437);border-color:#608b83}
+.wi-sheet .wi-question,.wi-sheet .wi-counter {background:#452033;border-color:#ad6c72}
+.wi-line img {width:42px;height:47px;object-fit:cover;border:1px solid #9b7850}
+.wi-line header small,.wi-fact small {margin-left:auto;color:#f6be94}
+.wi-line .clue-art {width:36px}
+.wi-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.wi-choices button {display:grid;align-content:center;justify-items:center;gap:6px;padding:10px 3px}
+.wi-choices button.wi-truth {border-color:#91c2a6;background:linear-gradient(#23534e,#173537)}
+.wi-sheet [aria-pressed=true] b:before {content:'✓ '}
+.wi-sheet table {border-collapse:collapse;font-size:14px;text-align:center}
+.wi-sheet th,.wi-sheet td {padding:7px 1px;border:1px solid #39506b}
+.wi-sheet th {color:#efcf9b}
+.wi-out {opacity:.53;text-decoration:line-through}
+.wi-buttons button {flex:1}
+.me-log button.wi-open,.me-info button.wi-open {min-height:32px;padding:3px 8px;font-size:14px;white-space:nowrap}
+.wi-end,.wi-wall {margin:8px auto;max-width:38em;font:500 16px/1.45 var(--reading-face);color:#f0f2fc}
+@media(max-height:500px) {
+ .wi-sheet {width:min(100%,760px)}
+ .wi-sheet>header {padding-block:4px}
+ .wi-sheet nav {padding-bottom:4px}
+ .wi-sheet>header button,.wi-sheet nav button {min-height:35px}
+ .wi-cover {min-height:85px}
+}
+body:has(.wi-veil)>.mafia-home,.screen-host:has(.wi-veil) :is(.host-fab,.quick-rematch) {visibility:hidden}
+.wi-sheet header [data-clock] {font:400 18px var(--pixel-face);color:#ffdc9c}
+.wi-sheet .wi-alert {font-size:14px;color:#ffe2ac;border-color:#dd9773}
+.wi-sheet .wi-time {color:#abdacf}
+.wi-angle {
+  width:100%;aspect-ratio:378/250;align-content:end;
+  background-image:url('/art/witness-angles.webp');background-size:406.34921% 409.6%;background-repeat:no-repeat;
+  box-shadow:0 0 0 1px #b69360;image-rendering:pixelated;
+}
+.wi-angle .wi-cover {min-height:0;padding:24px 12px 10px;background:linear-gradient(transparent,#071223f0 84%);border:0}
+.wi-angle .wi-cover small {color:#f7e7cc}
+.wi-overview,.wi-sight {display:grid;grid-template-columns:33% minmax(0,1fr);align-items:center;gap:13px}
+.wi-overview {padding:2px}
+.wi-wall .wi-overview {grid-template-columns:22% minmax(0,1fr)}
+.wi-step>header {display:flex;align-items:center;gap:6px;justify-content:space-between}
+.wi-step>header small {color:#ffddab}
+.wi-sheet .wi-verified,.wi-sheet button.wi-check {background:#143b3b;border-color:#79b8a0}
+.wi-sheet button.wi-spoil {background:#422237;border-color:#d48791;color:#ffdbd1}
+.wi-sight {grid-template-columns:24% minmax(0,1fr);border-top:1px solid #556482;padding:8px 0 2px}
+.wi-sight p {font-size:15px}
+.wi-secret .clue-art {width:43px}
+.wi-secret>div {gap:7px}
+@media(max-width:365px) {
+ .wi-sheet>header {padding:6px 8px}
+ .wi-sheet nav {padding:0 6px 6px;gap:3px}
+ .wi-sheet nav button {font-size:14px}
+ .wi-body {padding:9px;gap:10px}
+ .wi-secret .clue-art {width:34px}
+ .wi-sheet article {padding:9px}
+}
+@media(min-width:650px) and (max-height:500px) {
+ .wi-body[data-tab=memory] {grid-template-columns:43% minmax(0,1fr);align-items:start}
+ .wi-body[data-tab=memory]>.wi-angle {grid-row:span 2}
+ .wi-body[data-tab=memory]>:is(.wi-choices,button,small,[role=status]) {grid-column:1/-1}
+}
+.wi-next {border-left:2px solid #67b5b1;background:#112c35;padding:7px 10px;color:#c8f8ee}
+.wi-wall .wi-next {font-size:14px}
+.wi-sheet .wi-sight b {font-size:14px;color:#ffbaab}

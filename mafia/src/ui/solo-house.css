@@ -573,3 +573,16 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .solo-house .solo-rules .settings :is(input,.citizen-count,.quiet) {font:500 15px/1.5 var(--reading-face)}
 .solo-rules .settings label {gap:8px}
 .case-desk[data-page=end] .case-choices button {word-break:keep-all;text-wrap:balance;padding-inline:5px}
+.case-setup {display:flex;justify-content:space-between;align-items:center;margin:-8px 0 6px}
+.case-setup .choose-level {margin:0}
+.case-lobby .case-setup button {padding:4px 11px;min-height:38px;color:#dceafe;font-size:14px;background:#101f33ee}
+.case-setup button b {color:#ffdc92}
+.solo-name {display:grid;gap:12px;padding:8px;text-align:center}
+.solo-name img {margin:auto;width:70px;height:70px}
+.solo-name input {font:22px var(--reading-face);text-align:center;color:#ffdfad;min-width:0;width:100%;background:#091426;padding:11px;border:1px solid #b3925f}
+.solo-name [role=alert] {color:#ffb999;margin:0}
+.solo-name [role=alert]:empty {display:none}
+@media (orientation:landscape) and (max-height:390px) {
+  .case-lobby .case-setup button {min-height:33px}
+  .case-lobby .case-setup {margin:-3px 0 3px}
+}

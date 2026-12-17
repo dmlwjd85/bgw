@@ -45,6 +45,12 @@ describe('대기실 준비와 나가기', () => {
     await waitUntil(() => host.getState()!.public.seats.every((seat, index) => index >= 4 || seat.ready));
     host.start();
     await waitUntil(() => host.getState()?.public.phase === 'day');
+    const incident=host.getState()!.public.incident!;
+    expect(incident.guests).toHaveLength(4);
+    const view=host.getState()!.secret.backstage!.cards.s0;
+    seated[0].revealSlip((incident.token+1)%100,view.value);
+    await waitUntil(()=>host.getState()?.public.incident?.log?.length===1);
+    expect(host.getState()?.public.incident?.log?.[0]).toMatchObject({seat:0,view:view.view,value:view.value});
   });
 
   it('나가면 자리가 비고 다른 학생이 앉는다', async () => {

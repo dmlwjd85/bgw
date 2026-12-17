@@ -16,7 +16,7 @@ import {
   buildMafiaBoard,
   buildPrivate,
   chooseSeatIcon,
-  createRoom,
+  createWitnessRoom,
   joinSeat,
   leaveGame,
   publicSnapshot,
@@ -284,7 +284,7 @@ export class FirebaseHost implements HostHandle {
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const claimed = await this.claim(code);
       if (!claimed) continue;
-      this.state = createRoom(code);
+      this.state = createWitnessRoom(code);
       this.seatUids = Array(SEAT_COUNT).fill(null);
       writeHostRestore(code);
       this.listen(code);
@@ -1098,8 +1098,8 @@ export class FirebasePlayer implements PlayerHandle {
     this.sendSlip('hint', id, -1);
   }
 
-  revealSlip(id: number): void {
-    this.sendSlip('reveal', id, -1);
+  revealSlip(id: number, choice=-1): void {
+    this.sendSlip('reveal', id, choice);
   }
 
   forgeSlip(choice: number): void {

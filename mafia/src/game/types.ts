@@ -42,6 +42,7 @@ export interface SeatPublic {
 }
 
 export interface RoomConfig {
+  caseFile?: boolean;
   soloLevel?: import('./solo-level').SoloLevel;
   daySeconds: number;
   nightStepSeconds: number;
@@ -64,6 +65,7 @@ export interface RoomConfig {
   /** 복수의 화신 수(0 또는 1). */
   avenger?: number;
   /** 추리 쪽지 모드. 없으면 꺼짐. */
+  witness?: boolean;
   slips?: boolean;
 }
 
@@ -124,6 +126,8 @@ export interface RoulettePublic {
 }
 
 export interface PublicState {
+  file?: import('./diamond').Diamond;
+  incident?: import('./witness').Incident;
   phase: Phase;
   nightStep: NightStep | null;
   roomCode: string;
@@ -146,6 +150,7 @@ export interface PublicState {
   voteCast: number;
   /** 살아 있는 사람 가운데 밤 확인을 누른 수. 누구를 골랐는지는 없다. */
   nightCast: number;
+  hearing?:'open'|'proved'|'failed';
   /** 사람 참가자의 신뢰도(0~100). 대화 흐름에 맞는 말을 고를수록 오르고, AI가 그 사람 말을 더 믿는다. */
   trust?: number[];
   /** 투표로 떠난 마피아 아닌 사람들(마피아가 아니라는 것만 공개). */
@@ -327,6 +332,10 @@ export interface PendingWin {
 }
 
 export interface SecretState {
+  file?: import('./diamond').Backroom;
+  previousFile?: import('./diamond').PreviousDeal;
+  backstage?: import('./witness').Backstage;
+  lastIncident?: number;
   mystery?: import('./casebook').Mystery;
   roles: (RoleId | null)[];
   directive: Directive | null;
@@ -455,6 +464,8 @@ export interface Dossier {
 }
 
 export interface PrivateState {
+  file?: import('./diamond').FileHand;
+  memory?: import('./witness').MemoryCard & {token:number;sender?:number};
   seat: number;
   joined: boolean;
   role: RoleId | null;

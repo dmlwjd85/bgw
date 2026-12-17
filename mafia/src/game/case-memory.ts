@@ -14,7 +14,7 @@ export function privateFindings(s:GameState, seat:number) {
 }
 
 export type Memory = Pick<BotLine,'seat'|'text'|'tag'|'to'|'about'|'key'> & {day:number};
-const kinds=['deduction','police-clear','police-mafia','police-claim','intent','accuse','vouch','agree','vote','ans-vote','catch','audit','audit-response'];
+const kinds=['inquiry','defense','verdict','counter','object','recall','alibi','distance','deduction','police-clear','police-mafia','police-claim','intent','accuse','vouch','agree','vote','ans-vote','catch','audit','audit-response'];
 export function remember(s:GameState,line:BotLine) {
   const m=s.secret.mystery;
   if(!m || !kinds.includes(line.tag??'')) return m;
@@ -32,4 +32,19 @@ export function pastSupport(s:GameState,seat:number) {
   if(!last) return;
   const previous=toMe.slice(0,-1).reverse().find(h=>kind(h)!==kind(last));
   return {backed:kind(last),switched:!!previous,priorDay:previous?.day};
+}
+
+const backing=['alibi','vouch','police-clear'];
+const blaming=['accuse','agree','intent','counter','police-mafia','distance'];
+export function reversal(s:GameState,seat:number) {
+  const m=s.secret.mystery;
+  const words=m?.history?.filter(r=>r.seat===seat&&r.to!=null&&
+    (backing.includes(r.tag??'')||blaming.includes(r.tag??'')))??[];
+  for(let k=words.length-1;k>=0;k--) {
+    const last=words[k];
+    if(last.day<s.public.day-1) break;
+    const was=words.slice(0,k).reverse().find(r=>r.to===last.to);
+    if(was&&backing.includes(was.tag!)!==backing.includes(last.tag!))
+      return {prior:was.day,now:last.day,seat:last.to!,backed:backing.includes(was.tag!)};
+  }
 }
