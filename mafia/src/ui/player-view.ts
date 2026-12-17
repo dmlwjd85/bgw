@@ -48,7 +48,7 @@ import { catchFor, latestClaim, rolesInGame } from '../game/claims';
 import { cueElapsed, hostNow, seekAnimations } from '../clock';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutKind } from './cinema';
 import { withGun } from './gun-icon';
-import { notebookHtml } from './notebook';
+import { notebookHtml, puzzleSlip } from './notebook';
 import { clockLine, isFocusLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
 import { VoicePlayer } from '../voice/player';
 import { loadFirebaseSettings } from '../sync/config';
@@ -314,6 +314,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let claimOpen: false | 'menu' | 'police' = false;
   let notebookOpen = false;
   let puzzleId: number | null = null;
+  /** 퍼즐 창이 떠 있는 동안 온 안내(틀린 답 등). 창 뒤가 아니라 퍼즐 창 안에 보여 준다. */
+  let puzzleMsg = '';
   function claimSheet(): string {
     if (!claimOpen || !pub || !self || pub.phase !== 'day' || !self.alive || self.spectate) return '';
     return `<div class="claim-veil" data-act="claim-close"><div class="claim-sheet" role="dialog" aria-label="직업 밝히기 · 거짓말 잡기">
@@ -777,19 +779,23 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (target.dataset.act === 'notebook') {
       notebookOpen = true;
       puzzleId = null;
+      puzzleMsg = '';
       draw();
       return;
     }
     if (target.dataset.act === 'slip-close') {
       const hit = event.target as HTMLElement;
       if (hit.closest('.claim-sheet') && !hit.closest('[data-act="slip-close"].pop-x')) return;
-      if (puzzleId != null) puzzleId = null;
-      else notebookOpen = false;
+      // 퍼즐 창이 실제로 떠 있을 때만 퍼즐부터 닫는다. 이미 푼 퍼즐 번호가 남아 있어도 수첩은 한 번에 닫힌다.
+      if (!puzzleSlip(self, puzzleId)) notebookOpen = false;
+      puzzleId = null;
+      puzzleMsg = '';
       draw();
       return;
     }
     if (target.dataset.act === 'slip-puzzle') {
       puzzleId = Number(target.dataset.id);
+      puzzleMsg = '';
       draw();
       return;
     }
@@ -1316,7 +1322,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if(wiTab) wiMsg=message;
     const publicName = self && pub ? pub.seats[self.seat]?.name ?? '' : '';
     nameUi = onNameNotice(nameUi, message, publicName);
-    notice = nameUi.notice || message;
+    // 퍼즐 창이 떠 있으면 그 창이 뒤쪽 화면을 가리므로, 안내를 퍼즐 창 안에 띄운다.
+    if (notebookOpen && puzzleSlip(self, puzzleId)) puzzleMsg = message;
+    else notice = nameUi.notice || message;
     busy = false;
     confirmAfterPick = null;
     confirmSentAt = 0;
@@ -1603,7 +1611,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}${claimSheet()}${wiTab&&pub&&self&&!covered&&!needsRoleCheck()?witnessSheet(pub,self,wiTab,wiFilters,wiMsg):''}${notebookOpen && pub && self ? notebookHtml(pub, self, puzzleId) : ''}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}${claimSheet()}${wiTab&&pub&&self&&!covered&&!needsRoleCheck()?witnessSheet(pub,self,wiTab,wiFilters,wiMsg):''}${notebookOpen && pub && self ? notebookHtml(pub, self, puzzleId, puzzleMsg) : ''}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
