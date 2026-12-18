@@ -18,15 +18,12 @@ function Portrait({ src, spot }) {
   );
 }
 
-export function Crowd({ g, spots, flip, active, onTry, hidden, zoom, setZoom }) {
+export function Crowd({ g, spots, flip, active, onTry, hidden }) {
   const scene = scenes[g.stage];
-  const frame = useRef(null),
-    fingers = useRef(new Map());
+  const frame = useRef(null);
   const [area, setArea] = useState([1, 1]);
-  const [center, setCenter] = useState([50, 50]);
   const [miss, setMiss] = useState(null);
   const [detail, setDetail] = useState(-1);
-  const [fit, setFit] = useState(false);
   useLayoutEffect(() => {
     const resize = new ResizeObserver(([entry]) =>
       setArea([entry.contentRect.width, entry.contentRect.height])
@@ -35,84 +32,32 @@ export function Crowd({ g, spots, flip, active, onTry, hidden, zoom, setZoom }) 
     return () => resize.disconnect();
   }, []);
   const [w, h] = area;
-  const base = (fit ? Math.min : Math.max)(w, h * scene.ratio);
-  const width = base * zoom,
-    height = width / scene.ratio;
-  const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
-  const offset = (v, a, b) => (a > b ? clamp(b / 2 - (v * a) / 100, b - a, 0) : (b - a) / 2);
-  const left = offset(center[0], width, w),
-    top = offset(center[1], height, h);
-  const points = () => [...fingers.current.values()];
-  const distance = () => {
-    const [a, b] = points();
-    return Math.hypot(a.x - b.x, a.y - b.y);
-  };
-  const sign = flip ? -1 : 1;
-  function down(e) {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.current.size > 1) points().forEach((p) => (p.moved = true));
-  }
-  function zoomAt(a, b, factor) {
-    const box = frame.current.getBoundingClientRect();
-    const x = flip ? box.right - a : a - box.left;
-    const y = flip ? box.bottom - b : b - box.top;
-    const next = clamp(zoom * factor, 1, 5);
-    setCenter([
-      (100 * (x - left + ((w / 2 - x) * zoom) / next)) / width,
-      (100 * (y - top + ((h / 2 - y) * zoom) / next)) / height,
-    ]);
-    setZoom(next);
-  }
-  function move(e) {
-    const p = fingers.current.get(e.pointerId);
-    if (!p) return;
-    const dx = sign * (e.clientX - p.x),
-      dy = sign * (e.clientY - p.y);
-    if (!p.moved && Math.hypot(dx, dy) < 6) return;
-    p.moved = true;
-    const pinch = fingers.current.size === 2 && distance();
-    p.x = e.clientX;
-    p.y = e.clientY;
-    if (pinch) {
-      const [a, b] = points();
-      zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, distance() / pinch);
-    } else setCenter([(100 * (w / 2 - left - dx)) / width, (100 * (h / 2 - top - dy)) / height]);
-  }
+  // The whole scene stays on screen. Spots are percentages of that picture.
+  const width = Math.min(w, h * scene.ratio);
+  const height = width / scene.ratio;
+  const left = (w - width) / 2;
+  const top = (h - height) / 2;
   function up(e) {
-    const p = fingers.current.get(e.pointerId);
-    fingers.current.delete(e.pointerId);
-    if (!p || p.moved || !active || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return;
-    const box = frame.current.getBoundingClientRect();
-    const x = (100 * ((flip ? box.right - e.clientX : e.clientX - box.left) - left)) / width;
-    const y = (100 * ((flip ? box.bottom - e.clientY : e.clientY - box.top) - top)) / height;
+    if (e.button !== 0 || !active) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    let x = (100 * (e.clientX - box.left)) / box.width;
+    let y = (100 * (e.clientY - box.top)) / box.height;
+    if (flip) {
+      x = 100 - x;
+      y = 100 - y;
+    }
     if (x < 0 || y < 0 || x > 100 || y > 100) return;
     const id = hit(g, x, y);
     if (id < 0) setMiss({ x, y, key: e.timeStamp });
     onTry(id);
   }
-  // Leave the full board visible in review, even when a player finished zoomed in.
   useLayoutEffect(() => {
-    if (g.done || g.hint >= 0) {
-      setFit(true);
-      setZoom(1);
-      setCenter([50, 50]);
-      setDetail(-1);
-    }
+    if (g.done || g.hint >= 0) setDetail(-1);
   }, [g.done, g.hint]);
   return (
     <>
-      <div
-        className="crowd-map"
-        ref={frame}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={(e) => fingers.current.delete(e.pointerId)}
-        onWheel={(e) => zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.002))}
-      >
-        <div className="picture" style={{ left, top, width, height }}>
+      <div className="crowd-map" ref={frame}>
+        <div className="picture" style={{ left, top, width, height }} onPointerUp={up}>
           <img src={scene.image} alt={scene.title} draggable="false" />
           {!hidden &&
             spots.map(({ x, y, hitX, hitY }, i) => {
@@ -150,22 +95,12 @@ export function Crowd({ g, spots, flip, active, onTry, hidden, zoom, setZoom }) 
             key={i}
             className={'portrait ' + (g.found[i] >= 0 ? 'found p' + g.found[i] : '')}
             onClick={() => setDetail(i)}
-            aria-label={i + 1 + '번 인물 확대'}
+            aria-label={i + 1 + '번 인물'}
           >
             <Portrait src={scene.image} spot={spot} />
             <b>{g.found[i] >= 0 ? '✓' : i + 1}</b>
           </button>
         ))}
-        <button
-          className="fit"
-          onClick={() => {
-            setZoom(1);
-            setFit(!fit);
-            setCenter([50, 50]);
-          }}
-        >
-          {fit ? '채우기' : '전체'}
-        </button>
       </div>
       {detail >= 0 && (
         <button className="portrait-popup" onClick={() => setDetail(-1)}>
