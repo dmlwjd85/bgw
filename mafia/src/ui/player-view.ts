@@ -1,5 +1,4 @@
-import { diamondHtml, fileUi } from './diamond-view';
-import { filePick } from '../game/diamond';
+import { diamondHtml, fileBallot, fileClick, fileFrames, fileSync, fileUi, FRAME_MS } from './diamond-view';
 import { hasBook,witnessSheet,type WitnessTab } from './witness-view';
 import { incidentKey,latest as witnessClaim,links,nextQuestion,reconstruct,storyFor,pending as witnessQuestion } from '../game/witness';
 import { currentSpeech, speechHtml, watchSpeech } from './table-speech';
@@ -635,31 +634,20 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     voice.unlock();
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-view], [data-act], [data-seat-pick], [data-icon], [data-target], [data-suspect], [data-seat-card]');
     if (!target) return;
-    if(target.dataset.act==='df-start'){audio.cue('start');startDiamond?.();return;}
+    if(target.dataset.act==='df-start'||target.dataset.act==='df-again'){audio.cue('start');startDiamond?.();return;}
     if(pub?.file&&self&&target.dataset.act?.startsWith('df-')){
-      const act=target.dataset.act.slice(3),v=Number(target.dataset.v);
-      df.msg='';
-      if(act==='do'){
-        if(df.previous===v&&Date.now()-df.stamp<300)return;
-        df.previous=v;df.stamp=Date.now();
-        const pick=filePick(pub,v);
-        player.revealSlip(pick.id,pick.choice);
-        df.tool=-1;
-        audio.cue(v>=130&&v<=151?'ballot':'write');
-      }else{
-        if(act==='tab'){df.tab=v;if(v===3)df.panel=0;}
-        if(act==='panel')df.panel=v;
-        if(act==='tool')df.tool=df.tool===v?-1:v;
-        if(act==='open'||act==='close')df.open=act==='open';
-        if(act==='focus')df.focus=v;
-        if(act==='frame'){df.frame=v;df.manual=true;}
-        audio.cue(act==='open'?'flip':'folio');
-      }
+      const act=target.dataset.act.slice(3);
+      const code=fileClick(df,pub,act,Number(target.dataset.v));
+      if(code>=0){
+        player.fileSlip(code);
+        if(!phoneMuted)audio.cue(fileBallot(code)?'ballot':'write');
+      }else if(act!=='do'&&!phoneMuted)audio.cue(act==='item'||act==='cell'||act==='rel'?'flip':'folio');
       draw();
       const panel=el.querySelector<HTMLElement>('.df-scroll');
-      if(panel&&act!=='tool'&&act!=='focus')panel.scrollTop=0;
-      if(act==='tool')panel?.querySelector('.df-chosen + .df-grid, .df-grid:has(.df-person)')?.scrollIntoView({block:'nearest'});
-      if(act==='focus')panel?.querySelector('.df-scroll>.df-person')?.previousElementSibling?.scrollIntoView({block:'start'});
+      if(panel&&(act==='tab'||act==='intro'||act==='frame'||act==='ask'||act==='askwith'))panel.scrollTop=0;
+      // 눌러서 펼친 내용이 화면 밖에 있으면 따라간다.
+      const opened=act==='cell'?'.df-celldetail':act==='rel'?'.df-relcard':act==='who'?'.df-asking':act==='tool'?'.df-guide':'';
+      if(opened)panel?.querySelector(opened)?.scrollIntoView({block:'nearest'});
       return;
     }
     if(target.dataset.act==='w-close') return wiShow(null);
@@ -1111,11 +1099,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
     if(state.file){
-      const stageChanged=pub?.file?.stage!==state.file.stage||pub.phase!==state.phase;
-      if(!phoneMuted&&state.file.effect?.until&&!pub?.file?.effect?.until)audio.cue('retry');
+      const stageChanged=pub?.file?.stage!==state.file.stage||pub.phase!==state.phase||pub.day!==state.day;
+      if(!phoneMuted&&state.file.dark&&!pub?.file?.dark)audio.cue('retry');
       if(stageChanged&&!phoneMuted)audio.cue(state.phase==='ended'?'solved':'link');
       pub=state;
       busy=false;
+      // 증거를 보여 주며 묻는 질문은 공개가 끝난 뒤에 이어서 보낸다.
+      const follow=fileSync(df,state,self?.file);
+      if(follow>=0)player.fileSlip(follow);
       draw();
       const panel=el.querySelector<HTMLElement>('.df-scroll');
       if(panel&&stageChanged)panel.scrollTop=0;
@@ -1347,8 +1338,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   };
   window.addEventListener('keydown', onEsc);
   const clock = window.setInterval(() => {
-    if(pub?.file&&pub.phase==='ended'&&!df.manual&&df.id===pub.file.id){
-      const next=Math.max(0,Math.min(3,Math.floor((hostNow()-pub.phaseAt!)/4000)));
+    // 여럿이 할 때는 TV와 같은 속도로 결말 장면을 넘긴다. 혼자 할 때는 직접 넘긴다.
+    if(pub?.file&&pub.phase==='ended'&&!pub.config.soloLevel&&!df.manual&&df.id===pub.file.id){
+      const next=Math.max(0,Math.min(fileFrames(pub)-1,Math.floor((hostNow()-pub.phaseAt!)/FRAME_MS)));
       if(next!==df.frame){df.frame=next;draw();}
     }
     if (speechUntil && hostNow() >= speechUntil) draw();

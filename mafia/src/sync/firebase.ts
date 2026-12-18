@@ -1,5 +1,6 @@
 import { steadyInterval } from './ticker';
 import { prepareRematch } from '../game/rematch';
+import { toSlip } from '../game/diamond';
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, packSay, sayText, unpackSay, type SayPick } from '../game/chat';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
@@ -1104,6 +1105,11 @@ export class FirebasePlayer implements PlayerHandle {
 
   forgeSlip(choice: number): void {
     this.sendSlip('forge', 0, choice);
+  }
+
+  fileSlip(code: number): void {
+    const slip = toSlip(code);
+    this.sendSlip(slip.kind, slip.id, slip.choice);
   }
 
   private sendSlip(kind: 'solve' | 'hint' | 'reveal' | 'forge', id: number, choice: number) {

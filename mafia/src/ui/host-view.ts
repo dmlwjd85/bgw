@@ -455,7 +455,10 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (slot && solo) {
       stopPlayer = mountPlayer(slot, solo.player, code, true, undefined, () => {
         solo.host.startMystery(makePlan('quick'));
-      }, () => caseStatus(solo.host.getState()),()=>solo.host.startDiamond());
+      }, () => caseStatus(solo.host.getState()),()=>{
+        if(solo.host.getState()?.public.phase==='ended')void solo.host.replayDiamond();
+        else solo.host.startDiamond();
+      });
       return;
     }
     void connectPlayer().then(({ player, returning }) => {
