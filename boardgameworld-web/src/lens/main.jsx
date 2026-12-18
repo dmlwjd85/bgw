@@ -383,7 +383,7 @@ function App() {
     setStage(collections[key].start);
     window.history.replaceState(null, '', key === 'spot' ? location.pathname : '#' + key);
   };
-  const subheading = seek ? '그림 속 다섯 사람을 찾아보세요' : '두 그림에서 다른 곳 20개를 찾아요';
+  const subheading = seek ? '그림 속 다섯 사람을 찾아보세요' : `두 그림에서 다른 곳 ${count(stage)}개를 찾아요`;
   const eyebrow = seek
     ? (series === 'seek' ? '조선 풍속화' : '중세 유럽') + ' · ' + total + '장'
     : gallery
@@ -641,7 +641,7 @@ function App() {
                 {pad(number(stage) - 1)}　{scene.title}
               </h2>
               <p>
-                {duration(stage)}초　·　♥ 3　·　{seek ? '사람 5명 찾기' : '다른 곳 20개'}
+                {duration(stage)}초　·　♥ 3　·　{seek ? '사람 5명 찾기' : `다른 곳 ${count(stage)}개`}
               </p>
               {!seek && (
                 <div className="variants" aria-label={gallery ? '작품 선택' : '테마 안의 그림 선택'}>
@@ -749,7 +749,7 @@ function App() {
               숨은 그림 찾기는 아래 초상화로 얼굴을 확인하고, 그림에서 같은 사람을 눌러 보세요.
             </p>
             <p>
-              틀린 그림 찾기는 두 그림에서 서로 다른 곳을 찾아 어느 쪽에서든 눌러 보세요. 매번 20곳이 새로
+              틀린 그림 찾기는 두 그림에서 서로 다른 곳을 찾아 어느 쪽에서든 눌러 보세요. 매번 5곳이 새로
               뽑혀요. 오답이나 시간 초과로 하트를 1개씩 잃고, 0개가 되면
               게임 오버예요. 시간이 끝나도 하트가 남으면 다음 장면으로 넘어갈 수 있어요. 완료 별은 모두 찾은
               장면에만 남아요. 마지막에 찾은 곳은 흰 테두리, 놓친 곳은 금색으로 표시돼요.
