@@ -45,6 +45,7 @@ function classroomAssets(): Plugin {
 export default defineConfig({
   base: '/bgw/rr/',
   plugins: [classroomAssets()],
+  build: { sourcemap: false },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

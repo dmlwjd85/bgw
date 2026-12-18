@@ -46,6 +46,7 @@ function classroomAssets(): Plugin {
 export default defineConfig({
   base: '/bgw/mafia/',
   plugins: [classroomAssets(), offlineBuild('mafia')],
+  build: { sourcemap: false },
   server: { port: 5174 },
   preview: { port: 4174 },
   test: {

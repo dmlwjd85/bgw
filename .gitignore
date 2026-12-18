@@ -10,3 +10,5 @@ __pycache__/
 # Capacitor 네이티브 프로젝트는 나중에 깨끗이 생성한다
 /ios/
 /android/
+# Stockfish 런타임은 chess 빌드가 node_modules에서 복사한다
+/chess/public/engine/

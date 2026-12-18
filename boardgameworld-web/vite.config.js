@@ -6,6 +6,7 @@ import { offlineBuild } from '../shared/offline-build.mjs';
 export default defineConfig(({ command }) => ({
   plugins: [react(), offlineBuild('hub')],
   build: {
+    sourcemap: false,
     rollupOptions: { input: ['index.html', 'aquarium/index.html', 'hockey/index.html', 'lens/index.html'] },
   },
   base: command === 'build' ? '/bgw/' : '/',
