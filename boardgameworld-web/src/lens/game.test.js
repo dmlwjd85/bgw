@@ -19,15 +19,22 @@ test('15개 테마 150장, 조선·중세 인물 찾기 40장과 명화 60장에
   assert.equal(new Set(scenes.map((s) => s.image)).size, 250);
   for (const [stage, scene] of scenes.entries()) {
     for (const src of [scene.image, ...scene.layers]) assert.ok(existsSync('public' + src), src);
-    assert.equal(count(stage), stage >= 150 && stage < 190 ? 5 : 20);
+    assert.equal(count(stage), 5);
     assert.ok(scene.spots.length > count(stage));
     let previous = [];
+    const dealt = new Set();
     for (let seed = 0; seed < 30; seed++) {
       const g = start(stage, 'solo', [0], 0, seed, previous);
       const points = layout(g);
       assert.deepEqual(g.indices, start(stage, 'solo', [0], 0, seed, previous).indices);
+      assert.equal(g.found.length, count(stage));
       assert.equal(new Set(points).size, count(stage));
       assert.ok(g.indices.some((i) => !previous.includes(i)));
+      const id = [...g.indices].sort((a, b) => a - b).join(',');
+      if (!scene.seek && previous.length === count(stage)) {
+        assert.notEqual(id, [...previous].sort((a, b) => a - b).join(','));
+      }
+      dealt.add(id);
       previous = g.indices;
       let current = g;
       for (const [i, point] of points.entries()) {
@@ -41,6 +48,27 @@ test('15개 테마 150장, 조선·중세 인물 찾기 40장과 명화 60장에
       assert.equal(score(current, 0), count(stage));
       assert.equal(expire(current, g.end), current);
     }
+    if (!scene.seek) assert.ok(dealt.size > 1, scene.title);
+  }
+});
+test('틀린 그림 찾기는 같은 직전 판을 두고 시드만 바꿔도 다른 5곳이 나오고, 그 조합은 방 안 모든 모드가 공유한다', () => {
+  const id = (xs) => [...xs].sort((a, b) => a - b).join(',');
+  for (const stage of [0, 15, 149, galleryStart, scenes.length - 1]) {
+    assert.equal(scenes[stage].seek, undefined);
+    assert.ok(scenes[stage].spots.length >= 6);
+    const previous = start(stage, 'solo', [0], 0, 7).indices;
+    const dealt = new Set();
+    for (let seed = 0; seed < 16; seed++) {
+      const solo = start(stage, 'solo', [0], 0, seed, previous);
+      const duel = start(stage, 'duel', [0, 1], 0, seed, previous);
+      const team = start(stage, 'team', [0, 1, 2, 3], 0, seed, previous);
+      assert.equal(solo.indices.length, 5);
+      assert.deepEqual(duel.indices, solo.indices);
+      assert.deepEqual(team.indices, solo.indices);
+      assert.notEqual(id(solo.indices), id(previous));
+      dealt.add(id(solo.indices));
+    }
+    assert.ok(dealt.size > 1, scenes[stage].title);
   }
 });
 test('오답과 시간 만료는 각각 한 번만 하트를 쓰고 다음 장면까지 이어진다', () => {
@@ -93,7 +121,7 @@ test('협동은 하트를 공유하고, 같은 정답을 동시에 찾아도 한
   }
   assert.deepEqual(g.found.slice(0, 4), [0, 1, 2, 3]);
   assert.ok(!g.done);
-  for (let j = 4; j < 20; j++) g = play(g, j % 4, j, 1230);
+  for (let j = 4; j < count(0); j++) g = play(g, j % 4, j, 1230);
   assert.ok(g.done);
 });
 test('대결은 개별 하트, 동점일 때 잔여 하트, 생명 소진 시 즉시 패배', () => {
