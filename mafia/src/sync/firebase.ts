@@ -1,3 +1,4 @@
+import type { PartyMode } from '../game/types';
 import { steadyInterval } from './ticker';
 import { prepareRematch } from '../game/rematch';
 import { addBot, clearBots, runBots } from '../game/bots';
@@ -16,7 +17,7 @@ import {
   buildMafiaBoard,
   buildPrivate,
   chooseSeatIcon,
-  createWitnessRoom,
+  createPartyRoom,
   joinSeat,
   leaveGame,
   publicSnapshot,
@@ -278,13 +279,13 @@ export class FirebaseHost implements HostHandle {
     return this.state;
   }
 
-  async createRoom(): Promise<void> {
+  async createRoom(mode?: PartyMode): Promise<void> {
     this.touch();
     for (let i = 0; i < 20; i++) {
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const claimed = await this.claim(code);
       if (!claimed) continue;
-      this.state = createWitnessRoom(code);
+      this.state = createPartyRoom(code, mode);
       this.seatUids = Array(SEAT_COUNT).fill(null);
       writeHostRestore(code);
       this.listen(code);

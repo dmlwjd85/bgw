@@ -1,3 +1,4 @@
+import { gameNames, roomTitle } from './modes';
 import { fileWall } from './diamond-view';
 import { seekAnimations } from '../clock';
 import type { LocalHost } from '../sync/local';
@@ -16,7 +17,7 @@ import { roleName } from '../game/roles';
 import { connectPlayer } from '../sync';
 import { mountPlayer } from './player-view';
 import { seatIcon } from './icons';
-import type { GameState } from '../game/types';
+import type { GameState, PartyMode } from '../game/types';
 import type { HostHandle, PlayerHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import { narrationHtml, nightCastHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
@@ -58,7 +59,7 @@ function roomUrl(code: string): string {
   return url.toString();
 }
 
-export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, solo?: { host: LocalHost; player: PlayerHandle; token: string }): () => void {
+export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, solo?: { host: LocalHost; player: PlayerHandle; token: string }, party: PartyMode = 'classic'): () => void {
   const audio = new MansionAudio();
   // 낮 토론 중 TV에서 바람·창문·접시 소리와 흔들림.
   const tvAmbience = new DayAmbience(audio, () => document.documentElement, () => muted);
@@ -93,7 +94,11 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   let clockLeft: number | null = null;
   let qrCode = '';
   let qrImage = '';
-  let notice = '';
+  const introConfig = { classic: party === 'classic', caseFile: party === 'heist' };
+  const restored = host.getState()?.public.config;
+  let notice = !solo && restored && roomTitle(restored) !== gameNames[party]
+    ? roomTitle(restored) + ' 방이 열려 있어요. 다른 게임을 만들려면 먼저 방을 닫아 주세요.'
+    : '';
   let lastScene = '';
   let lastRoulette = '';
   let lastBlackout = false;
@@ -160,7 +165,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       } catch {
         /* 사생활 보호 모드 */
       }
-      void host.createRoom();
+      void host.createRoom(party);
       return;
     }
     if (act === 'host-sheet') {
@@ -181,7 +186,6 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (act === 'cfg-detective') host.setConfig({ detective: (host.getState()?.public.config.detective ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-avenger') host.setConfig({ avenger: (host.getState()?.public.config.avenger ?? 0) > 0 ? 0 : 1 });
     if (act === 'cfg-lovers') host.setConfig({ lovers: host.getState()?.public.config.lovers !== true });
-    if (act === 'cfg-file') host.setConfig({caseFile:target.dataset.v==='1'});
     if (act === 'cfg-witness') {
       const cfg=host.getState()?.public.config;
       host.setConfig({witness:!cfg?.witness||!!cfg?.slips});
@@ -393,7 +397,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       (state && mode !== 'player' && tvCut && tvCut.until > Date.now() ? cutsceneHtml(tvCut.kind, tvCut.pick, tvCut.line) : '') +
       (newVersion && mode !== 'player' && state?.public.phase !== 'night' ? newVersionBarHtml() : '') +
       (state?.public.phase === 'ended' && mode !== 'player' ? rematchButton : '') +
-      manualDialogHtml(),
+      manualDialogHtml(state?.public.config ?? introConfig),
     );
     if(tvCut) seekAnimations(view.querySelector('.cutscene'),Date.now()+CUT_MS[tvCut.kind]-tvCut.until);
     stamp(state);
@@ -532,7 +536,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       }
       return `<section class="host-sheet-card">
         <p class="phase">방장 메뉴 · 참가 모드</p>
-        <div class="sheet-code"><div><small>방 번호</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
+        <div class="sheet-code"><div><small>${roomTitle(pub.config)} · 방 번호</small><b>${pub.roomCode}</b></div><img data-qr alt="입장 QR" class="qr"></div>
         <p class="quiet">${blocked ? '참가자는 각자 내 화면에서 준비를 눌러 주세요.' : '모두 준비됐어요. 설정을 확인하고 시작하세요.'}</p>
         <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
@@ -563,8 +567,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       <div class="vignette"></div>
       <header class="title-head">
         <p class="eyebrow">방 만들기</p>
-        <h1>마피아<br>하우스</h1>
-        <p>이 화면으로 무엇을 할까요?</p>
+        <h1>${gameNames[party]}</h1>
+        <p>${party === 'classic' ? '낮에는 토론과 투표, 밤에는 각자 직업에 따라 행동해요.' : '도난 사건 현장을 조사하고 4턴 안에 대도와 공범을 모두 잡아요.'}</p>
       </header>
       <div class="title-dock">
         <div class="mode-picks">
@@ -573,7 +577,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
           <button data-act="create-room" data-mode="master"><b>모든 직업 보기</b><small>모두의 직업이 보여요. 혼자만 보세요</small></button>
         </div>
         <div class="dock-tools">
-          ${manualButtonHtml()}
+          ${manualButtonHtml(introConfig)}
           <button type="button" data-act="mute">${muted ? '소리 켜기' : '소리 끄기'}</button>
           <button type="button" class="tiny" data-act="voice" aria-pressed="${voiceOn}">${voiceOn ? '안내 음성 끄기' : '안내 음성 켜기'}</button>
           <button type="button" data-act="rain">${rainLabel()}</button>
@@ -592,7 +596,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       const tally = readyTally(state);
       return stageFrame(
         `<aside class="rail">
-          <p class="phase">대기실</p>
+          <p class="phase">${roomTitle(pub.config)} · 대기실</p>
           <h2>문을 연 사람</h2>
           ${survivorHtml(pub, true)}
           ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
@@ -601,12 +605,12 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
           <p class="phase">방 번호 · ${mode === 'player' ? '참가 모드' : mode === 'master' ? '마스터 모드' : '진행자 모드'}</p>
           <h2 class="code">${pub.roomCode}</h2>
           <img data-qr alt="입장 QR" class="qr">
-          <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
+
           <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
           ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}
           <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
-          ${manualButtonHtml()}
+          ${manualButtonHtml(pub.config)}
         </div>
         <aside class="rail">${settingsHtml(pub)}${botControlsHtml(state)}${soundHtml()}</aside>`,
         pub,
@@ -619,7 +623,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       <button type="button" class="leave-room" data-act="end-game">방 닫기</button>
       ${pub.phase === 'ended' ? '' : '<p class="quiet">화면이 멈추면 이 단추로 다음 단계로 강제 진행합니다.</p>'}
       ${botSeats(state).length ? talkSpeedHtml(state) : ''}
-      ${manualButtonHtml()}
+      ${manualButtonHtml(pub.config)}
       ${soundHtml()}
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
     </div>`;

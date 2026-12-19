@@ -201,8 +201,8 @@ export function settingsHtml(pub: PublicState,solo=false): string {
   if(!solo&&pub.config.caseFile)return filePicker(pub);
   const citizens = citizenCount(n, pub.config);
   const { config } = pub;
-  return `${solo?'':filePicker(pub)}<form class="settings" data-settings>
-    ${solo?'<h3>난이도</h3>'+levelPicker(config.soloLevel??'normal',true)+'<h3>직업 수와 시간</h3>':'<h3>오늘 밤 설정</h3>'}
+  return `<form class="settings" data-settings>
+    ${solo?'<h3>난이도</h3>'+levelPicker(config.soloLevel??'normal',true)+'<h3>직업 수와 시간</h3>':'<h3>직업 수와 시간</h3>'}
     <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="${SEAT_COUNT}" value="${config.mafia}"></label>
     <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="${SEAT_COUNT}" value="${config.police}"></label>
     <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="${SEAT_COUNT}" value="${config.doctor}"></label>
@@ -210,7 +210,7 @@ export function settingsHtml(pub: PublicState,solo=false): string {
     <label>낮 토론(초) <input id="cfg-day" data-cfg="day" type="number" min="30" max="600" value="${config.daySeconds}"></label>
     <label>밤(초) <input id="cfg-night" data-cfg="night" type="number" min="8" max="180" value="${config.nightStepSeconds}"></label>
     <label>투표(초) <input id="cfg-vote" data-cfg="vote" type="number" min="15" max="180" value="${config.voteSeconds}"></label>
-    <div class="cfg-row" role="group" aria-label="특별 직업">
+    ${config.classic ? '' : `<div class="cfg-row" role="group" aria-label="특별 직업">
       <button type="button" data-act="cfg-lawyer" aria-pressed="${(config.lawyer ?? 0) > 0}" class="${(config.lawyer ?? 0) > 0 ? 'is-on' : ''}">변호사 ${(config.lawyer ?? 0) > 0 ? '있음' : '없음'}</button>
       <button type="button" data-act="cfg-detective" aria-pressed="${(config.detective ?? 0) > 0}" class="${(config.detective ?? 0) > 0 ? 'is-on' : ''}">탐정 ${(config.detective ?? 0) > 0 ? '있음' : '없음'}</button>
       <button type="button" data-act="cfg-avenger" aria-pressed="${(config.avenger ?? 0) > 0}" class="${(config.avenger ?? 0) > 0 ? 'is-on' : ''}">복수의 화신 ${(config.avenger ?? 0) > 0 ? '있음' : '없음'}</button>
@@ -220,7 +220,7 @@ export function settingsHtml(pub: PublicState,solo=false): string {
     ${solo?'':'<div class="cfg-row" role="group" aria-label="현장 증언"><button type="button" data-act="cfg-witness" aria-pressed="'+(config.witness===true&&!config.slips)+'" class="'+(config.witness===true&&!config.slips?'is-on':'')+'">현장 증언 '+(config.witness===true&&!config.slips?'켜짐':'꺼짐')+'</button></div><p class="quiet">같은 사건을 다른 자리에서 보고 서로 증언해요. 추리 쪽지와 하나만 켜거나 둘 다 끌 수 있어요.</p>'}
     <div class="cfg-row" role="group" aria-label="추리 쪽지">
       <button type="button" data-act="cfg-slips" aria-pressed="${config.slips === true}" class="${config.slips ? 'is-on' : ''}">추리 쪽지 모드 ${config.slips ? '켜짐' : '꺼짐'}</button>
-    </div>
+    </div>`}
     ${solo?'':`<div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
       <span>마피아 AI</span>
       ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}

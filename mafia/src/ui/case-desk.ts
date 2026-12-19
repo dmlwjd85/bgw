@@ -37,20 +37,20 @@ export function soloLobby(level:SoloLevel,profile:string,playerName='하늘') {
     ${act('guide','게임 방법','solo-help')}
     <header class="house-title">
       <small class="job-title">${equippedName(progress)??'마피아 하우스'}　·　혼자 하기</small>
-      <h1>저택의 비밀</h1>
+      <h1>사라진 다이아</h1>
     </header>
     <section class="case-start" aria-label="한 판 시작">
       <div class="case-setup"><h2 class="choose-level">난이도 선택</h2>
         ${act('profile','<b>'+esc(playerName)+'</b> · 이름 변경')}</div>
-      ${levelPicker(level)}
-      <button class="case-go" data-act="solo-start">
-        <i aria-hidden="true" class="relic key"></i>
-        <span><b>바로 시작</b><small>AI ${levels[level].bots}명과 새 사건 · 직업 뽑기</small></span>
+      ${levelPicker(level, false, level === 'easy' ? '시간을 두 배로 드려요. 천천히 조사해 보세요.' : '물건과 증언을 대조해 4턴 안에 대도와 공범을 찾아요.')}
+      <button class="case-go" data-act="df-start">
+        <i aria-hidden="true" class="diamond-cover"></i>
+        <span><b>사건 시작</b><small>AI ${levels[level].bots}명 · 4턴</small></span>
         <span class="arrow" aria-hidden="true">›</span>
       </button>
     </section>
     <section class="case-paths" aria-label="다른 사건과 도전">
-      <button class="df-solo" data-act="df-start"><span>사건 파일　01<small>자정의 다이아몬드 · ${levels[level].bots+1}인 · 4턴</small></span></button>
+      <button class="df-solo" data-act="solo-start"><span>저택의 비밀<small>AI ${levels[level].bots}명과 새 사건 · 직업 뽑기</small></span></button>
       <div class="case-modes">
         ${act('chapters','<i aria-hidden="true" class="relic novel"></i><span><b>이야기 고르기</b><small>차례로 풀기 '+cleared+'/'+stories.length+'</small></span>')}
         ${act('daily','<i aria-hidden="true" class="relic watch"></i><span><b>오늘의 사건</b><small>'+(a.daily===daily.date?'✓ 내일 새 사건':'하루 한 사건')+'</small></span>')}
@@ -81,7 +81,17 @@ export function caseStatus(s:GameState|null) {
 
 function soloGuide() {
   return `<section class="case-intro">
-    <h3>처음엔 쉬움으로 해 봐요</h3>
+    <h3>사라진 다이아 · 혼자 하기</h3>
+    <ol>
+      <li><b>내 카드</b>　연회장에서 내가 한 일과 목격한 장면을 읽어요.</li>
+      <li><b>조사와 증언</b>　물건을 조사하고 사람들의 말과 맞춰 봐요.</li>
+      <li><b>지목과 투표</b>　의심되는 사람에게 묻고 변론을 들은 뒤 체포할지 정해요.</li>
+    </ol>
+    <p>시민은 4턴 안에 도둑을 모두 잡아요. 대도 팀은 한 명만 빠져나가도 이겨요.</p>
+    ${act('learn','쉬움으로 사건 시작','case-gold')}
+  </section>
+  <section class="case-intro">
+    <h3>다른 이야기 · 저택의 비밀</h3>
     <ol>
       <li><b>직업 확인</b>　카드를 눌러 내가 어느 편인지 봐요.</li>
       <li><b>사건 수첩</b>　사람들의 말과 기록을 비교해요. 수첩을 열면 시간이 멈춰요.</li>
@@ -89,11 +99,10 @@ function soloGuide() {
       <li><b>밤</b>　의사는 한 명을 지키고 경찰은 한 명을 조사해요. 아침에는 밤에 일어난 일을 확인해요.</li>
     </ol>
     <p>시민 팀은 마피아를 모두 찾아 추방하면 이겨요. 마피아 팀은 정체를 숨기고 시민 팀과 수가 같아지도록 해요. 지령이 있으면 꼭 지켜요.</p>
-    ${act('learn','쉬움으로 시작','case-gold')}
   </section>
   <h3>어떤 걸 누를까요?</h3>
   <dl class="mode-guide">
-    <dt>바로 시작</dt><dd>새 사건과 내 직업을 뽑아요.</dd>
+    <dt>저택의 비밀</dt><dd>새 사건과 내 직업을 뽑아요.</dd>
     <dt>휴머노이드</dt><dd>수첩에서 증언을 모으고, 내 이름이 도용된 기록을 영수증 세 장으로 반박하세요. 장부 복원은 두 번, 반박은 하루 한 번이에요.</dd>
     <dt>이야기 고르기</dt><dd>한 장씩 풀어요. 다시 하면 내 직업과 마피아가 바뀌어요.</dd>
     <dt>오늘의 사건</dt><dd>오늘은 같은 난이도에서 같은 문제를 여러 번 풀 수 있어요. 밤 12시에 새로 바뀌어요.</dd>
@@ -387,7 +396,8 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       if(key==='guide'||key==='album'||key==='chapters') return open(key);
       if(key==='learn') {
         sound('start'); close();
-        return host.startMystery({...makePlan('quick'),level:'easy'});
+        host.setSoloLevel('easy');
+        return host.startDiamond();
       }
       if(key==='custom') return el.querySelector<HTMLButtonElement>('.host-fab')?.click();
       if(key==='daily'||key==='chapter') {

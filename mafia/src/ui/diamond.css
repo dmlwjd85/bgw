@@ -1,5 +1,5 @@
 .df-still,
-.df-solo::before {
+.diamond-cover {
   background-image: url('/art/diamond-file.webp');
   background-size: 202% 304%;
   background-repeat: no-repeat;
@@ -46,11 +46,20 @@
   font: 18px/1.2 var(--pixel-face);
   border: 1px solid #c6a16d;
 }
+.diamond-cover {
+  width: 28%;
+  flex: none;
+  aspect-ratio: 1.6;
+  background-size: 282% 304%;
+  background-position: 12% 0.7%;
+}
 .df-solo::before {
   content: '';
-  width: 24%;
+  background: center / cover url('/art/night-hall.webp');
+  box-shadow: 0 0 0 1px #be945c;
+  aspect-ratio: 1.8;
+  width: 22%;
   flex: none;
-  background-position: 0.5% 0.7%;
 }
 .df-solo small {
   display: block;
@@ -426,25 +435,25 @@
 .df .df-sight .clue-art {
   aspect-ratio: 1;
 }
-.scene-lobby:has(.df-picker) .lobby-code {
+.scene-lobby .lobby-code {
   justify-content: safe center;
 }
 @media (min-width: 920px) {
-  .scene-lobby:has(.df-picker) .lobby-code {
+  .scene-lobby .lobby-code {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px 14px;
     justify-items: center;
     align-content: safe center;
   }
-  .scene-lobby:has(.df-picker) .lobby-code :is(.phase, .sub, .ready-count, .warning) {
+  .scene-lobby .lobby-code :is(.phase, .sub, .ready-count, .warning) {
     grid-column: 1/-1;
   }
-  .scene-lobby:has(.df-picker) .lobby-code [data-act='start'] {
+  .scene-lobby .lobby-code [data-act='start'] {
     grid-column: 1/-1;
     min-width: 60%;
   }
-  .scene-lobby:has(.df-picker) .lobby-code .qr {
+  .scene-lobby .lobby-code .qr {
     width: min(100%, 130px);
   }
 }
@@ -484,12 +493,6 @@
   min-width: 0;
 }
 
-.scene-lobby:has(.df-picker strong) .lobby-code .roles-guide-open {
-  display: none;
-}
-.scene-lobby:has(.df-picker strong) .lobby-code .sub {
-  display: none;
-}
 .df .df-path-index {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

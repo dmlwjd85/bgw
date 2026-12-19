@@ -1,3 +1,4 @@
+import { roomTitle } from './modes';
 import { diamondHtml, fileUi } from './diamond-view';
 import { filePick } from '../game/diamond';
 import { hasBook,witnessSheet,type WitnessTab } from './witness-view';
@@ -13,7 +14,7 @@ import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
 import { MansionAudio, type FolioSound } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
-import { roleDef } from '../game/roles';
+import { classicSkills, roleDef, type RoleId } from '../game/roles';
 import { canMarkSuspect } from '../game/suspect';
 import type { Dossier, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
 import { ROOM_ENDED } from '../sync/end-game';
@@ -1628,7 +1629,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ? `<img class="house-art" fetchpriority="high" src="${ART.soloHouse}" alt="">`
       : split ? '' : backdropHtml(key);
     speechUntil = 0;
-    patch(main, `${voiceToggleHtml()}${background}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${offlineBannerHtml()}${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml()}`);
+    patch(main, `${voiceToggleHtml()}${background}<canvas class="rain" data-rain aria-hidden="true"></canvas><div class="flash" data-flash></div><div class="scan"></div><div class="vignette"></div>${pub?.phase === 'day' && self?.joined && !split ? ambienceHtml() : ''}<div class="player-sheet">${body()}</div>${offlineBannerHtml()}${newVersion && pub?.phase !== 'night' ? newVersionBarHtml() : ''}${manualDialogHtml(pub?.config)}`);
     speech.update();
     if (layer !== lastLayer) {
       lastLayer = layer;
@@ -1830,7 +1831,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const tools = `<div class="tool-grid">
       ${role}
       <button type="button" data-act="phone-sound" aria-pressed="${!phoneMuted}">${phoneMuted ? '소리 꺼짐' : '소리 켜짐'}</button>
-      ${manualButtonHtml()}
+      ${manualButtonHtml(pub?.config)}
       ${inHostSlot ? '' : '<button type="button" class="leave-game" data-act="leave-game">나가기</button>'}
     </div>`;
     if(!startSolo) return tools;
@@ -2180,7 +2181,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (myPick() != null) return '아래 확인을 누르세요. 바꾸려면 다른 카드를 누르세요.';
       const tip =
         self.role === 'mafia'
-          ? ' 같은 편과 같은 사람을 고르고, 지령도 지키세요.'
+          ? self.directive ? ' 같은 편과 같은 사람을 고르고, 지령도 지키세요.' : ' 같은 편과 같은 사람을 골라요.'
           : self.role === 'police'
             ? ' 고르면 마피아인지 바로 알려 줘요.'
             : self.role === 'doctor'
@@ -2289,7 +2290,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <button type="button" data-view="board" class="${face === 'board' ? 'is-on' : ''}" aria-pressed="${face === 'board'}">보드 화면</button>
       <button type="button" data-act="rain">${rainLabel()}</button>
           <button type="button" data-act="gfx">${gfxLabel()}</button>
-      ${manualButtonHtml()}
+      ${manualButtonHtml(pub?.config)}
     </nav>`;
   }
 
@@ -2297,7 +2298,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<header class="player-top"><p>방 들어가기</p><h1>방 번호</h1></header>
       <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 번호" placeholder="숫자 4자리">
       <button class="primary big" data-act="enter-code">들어가기</button>
-      ${manualButtonHtml()}
+      ${manualButtonHtml(pub?.config)}
       ${installButtonHtml('is-wide')}
       ${note()}`;
   }
@@ -2357,7 +2358,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (lobby) {
       // 대기실: 세로는 위아래로, 가로는 왼쪽(이름·준비)과 오른쪽(초상화 전부)으로 나눈다.
       return `<div class="lobby-cols">
-        <div class="lobby-main">${head}${pub.config.caseFile?'<strong class="df-room-title">사건 파일 01 · 자정의 다이아몬드</strong>':''}${seatNameField(mine?.name ?? '')}${readyToggle(mine?.ready === true)}<div class="lobby-tail">${leaveButton()}${installButtonHtml('is-wide')}</div></div>
+        <div class="lobby-main">${head}<strong class="df-room-title">${roomTitle(pub.config)}</strong>${seatNameField(mine?.name ?? '')}${readyToggle(mine?.ready === true)}<div class="lobby-tail">${leaveButton()}${installButtonHtml('is-wide')}</div></div>
         <div class="lobby-side">${iconPicker()}</div>
       </div>${note()}`;
     }
@@ -2400,8 +2401,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   /** 직업 카드의 기술 설명: 한 줄에 하나, 쉬운 말로. 버튼 안에도 들어가므로 span으로 만든다. */
-  function skillsHtml(role: { skills: readonly string[] }): string {
-    return `<span class="role-skills">${role.skills.map((line) => `<span class="rs-line">${esc(line)}</span>`).join('')}</span>`;
+  function skillsHtml(role: { id: RoleId; skills: readonly string[] }): string {
+    const skills = pub?.config.classic ? classicSkills[role.id] ?? role.skills : role.skills;
+    return `<span class="role-skills">${skills.map((line) => `<span class="rs-line">${esc(line)}</span>`).join('')}</span>`;
   }
 
   /** 대부·탐정에게만 보이는 줄. */

@@ -1,3 +1,4 @@
+import { roomTitle } from './modes';
 import { stops, banquetHours, moments } from '../game/diamond-banquet';
 import type { PrivateState, PublicState } from '../game/types';
 import {
@@ -73,7 +74,7 @@ const guides = [
 const hero = (i: number) =>
   '<div class="df-still" role="img" aria-label="' +
   [
-    '자정의 다이아몬드',
+    '다이아몬드 전시실',
     '전시함에서 사라진 보석',
     '사건 기록을 살피는 탐정',
     '불이 꺼진 연회장',
@@ -126,40 +127,20 @@ const actorList = (p: PublicState, h: FileHand, base: number, include = false, a
   );
 };
 export function filePicker(p: PublicState) {
-  const on = p.config.caseFile === true;
-  return (
-    '<section class="df-picker"><b>게임 선택</b><div class="cfg-row">' +
-    [false, true]
-      .map(
-        (x) =>
-          '<button type="button" data-act="cfg-file" data-v="' +
-          Number(x) +
-          '" aria-pressed="' +
-          (on === x) +
-          '" class="' +
-          (on === x ? 'is-on' : '') +
-          '">' +
-          (x ? '사건 파일' : '클래식') +
-          '</button>',
-      )
-      .join('') +
-    '</div>' +
-    (on
-      ? hero(0) +
-        '<strong>01 · 자정의 다이아몬드</strong><p>4턴 안에 도둑 일당 ' +
-        thiefCount(p.joined) +
-        '명을 모두 잡아요. 직업과 동선은 다시 할 때 바뀌어요.</p><small>4~15명 · 최대 약 18분 · AI 참가 가능</small>'
-      : '<small>사건 파일을 선택하면 다 함께 한 사건을 추리해요.</small>') +
-    '</section>'
-  );
+  return `<section class="df-picker">
+    <strong>대도 마피아 · 도난 사건 현장</strong>
+    ${hero(0)}
+    <p>4턴 안에 대도와 공범 ${thiefCount(p.joined)}명을 모두 잡아요. 한 명이라도 빠져나가면 대도 팀이 이겨요.</p>
+    <small>4~15명 · AI 참가 가능 · 매번 바뀌는 직업과 동선</small>
+  </section>`;
 }
 function intro(p: PublicState) {
   const c = p.file!;
   return (
     '<div class="df-intro">' +
     hero(0) +
-    anchor('사건 파일　01　·　' + c.crew.length + '인') +
-    '<h1>자정의 다이아몬드</h1>' +
+    anchor((p.config.soloLevel ? '혼자 하기' : '도난 사건 현장') + ' · ' + c.crew.length + '인') +
+    '<h1>' + roomTitle(p.config) + '</h1>' +
     (c.banquet
       ? '<p>오늘 밤 저택에 다이아가 둘 있었어요. 귀족이 빌려준 진품 하나, 주방에서 만든 설탕 장식 하나. 두 수레가 엇갈린 뒤 전시함에 놓인 건 어느 쪽이었을까요?</p>'
       : '') +
@@ -996,7 +977,7 @@ export function fileWall(p: PublicState) {
   return (
     '<div class="df tv-file">' +
     hero(c.effect?.until ? 3 : c.stage === 0 ? 1 : 2) +
-    anchor('사건 파일 01 · 자정의 다이아몬드') +
+    anchor(roomTitle(p.config) + ' · 도난 사건 현장') +
     '<h2>' +
     p.day +
     ' / 4턴　' +
@@ -1081,8 +1062,8 @@ export function diamondHtml(p: PublicState, self: PrivateState, ui: FileUi, now:
     (dark(c, now) ? ' df-dark' : '') +
     '"><section class="df-book">' +
     '<header>' +
-    anchor('사건 파일　01') +
-    '<strong>자정의 다이아몬드</strong>' +
+    anchor(p.config.soloLevel ? '혼자 하기' : '도난 사건 현장') +
+    '<strong>' + roomTitle(p.config) + '</strong>' +
     (ended ? '' : '<b><span data-clock></span>초</b>') +
     '</header>' +
     (ended

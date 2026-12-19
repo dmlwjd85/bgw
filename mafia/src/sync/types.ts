@@ -1,3 +1,4 @@
+import type { PartyMode } from '../game/types';
 import type { ConfigPatch } from '../game/engine';
 import type { Dossier, GameState, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
 import type { SayPick } from '../game/chat';
@@ -6,7 +7,7 @@ import type { SlipPick } from '../game/engine';
 export interface HostHandle {
   readonly mode: 'local' | 'firebase';
   getState(): GameState | null;
-  createRoom(): Promise<void>;
+  createRoom(mode?: PartyMode): Promise<void>;
   setConfig(patch: ConfigPatch): void;
   applyRecommendation(): void;
   start(): void;

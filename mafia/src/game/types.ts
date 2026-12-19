@@ -41,7 +41,11 @@ export interface SeatPublic {
   deadRole?: RoleId | null;
 }
 
+export type PartyMode = 'classic' | 'heist';
+
 export interface RoomConfig {
+  /** 원조 방에서만 켠다. 이전 버전으로 진행 중인 방은 기존 규칙을 유지한다. */
+  classic?: boolean;
   caseFile?: boolean;
   soloLevel?: import('./solo-level').SoloLevel;
   daySeconds: number;

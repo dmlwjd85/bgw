@@ -1,3 +1,4 @@
+import type { PartyMode } from '../game/types';
 import { isLevel,levels,preset,type SoloLevel } from '../game/solo-level';
 import { makePlan, type Plan, type Choice } from '../game/casebook';
 import { dealEpisode } from '../game/reconstruction';
@@ -20,7 +21,7 @@ import {
   buildPrivate,
   chooseSeatIcon,
   createRoom,
-  createWitnessRoom,
+  createPartyRoom,
   joinSeat,
   leaveGame,
   publicSnapshot,
@@ -136,10 +137,10 @@ export class LocalHost implements HostHandle {
     return this.state;
   }
 
-  async createRoom(): Promise<void> {
+  async createRoom(mode?: PartyMode): Promise<void> {
     this.touch();
     this.keys.clear();
-    this.state = createWitnessRoom(randomRoomCode());
+    this.state = createPartyRoom(randomRoomCode(), mode);
     this.enqueue();
   }
 

@@ -40,6 +40,7 @@ import type {
   PlayerAction,
   PrivateState,
   PublicState,
+  PartyMode,
   RoomConfig,
   SecretState,
   VoteBallot,
@@ -249,7 +250,17 @@ export function randomRoomCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
-// New multiplayer rooms opt in. Restored rooms without this setting keep their original rules.
+// Choose before the first snapshot, so an invited phone always sees the same rules.
+export function createPartyRoom(code: string, mode?: PartyMode): GameState {
+  // The older host API had no mode argument and always opened a witness table.
+  if (mode == null) return createWitnessRoom(code);
+  const state = createRoom(code);
+  if (mode === 'heist') state.public.config.caseFile = true;
+  else state.public.config.classic = true;
+  return state;
+}
+
+// Keep the old witness variant for saved tables and custom games.
 export function createWitnessRoom(code: string): GameState {
   const state=createRoom(code);
   state.public.config.witness=true;
@@ -442,18 +453,20 @@ export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   const config = next.public.config;
   if (patch.talkSpeed != null) config.talkSpeed = (TALK_SPEEDS as readonly number[]).includes(patch.talkSpeed) ? patch.talkSpeed : 1;
   if (patch.difficulty != null) config.difficulty = patch.difficulty === 'easy' || patch.difficulty === 'hard' ? patch.difficulty : 'normal';
-  if (patch.lawyer != null) config.lawyer = patch.lawyer ? 1 : 0;
-  if (patch.lovers != null) config.lovers = patch.lovers === true;
-  if (patch.detective != null) config.detective = patch.detective ? 1 : 0;
-  if (patch.avenger != null) config.avenger = patch.avenger ? 1 : 0;
-  if (patch.caseFile != null) config.caseFile=patch.caseFile===true;
-  if (patch.witness != null) {
-    config.witness=patch.witness;
-    if(patch.witness) config.slips=false;
-  }
-  if (patch.slips != null) {
-    config.slips = patch.slips === true;
-    if(patch.slips) config.witness=false;
+  if (!config.classic) {
+    if (patch.lawyer != null) config.lawyer = patch.lawyer ? 1 : 0;
+    if (patch.lovers != null) config.lovers = patch.lovers === true;
+    if (patch.detective != null) config.detective = patch.detective ? 1 : 0;
+    if (patch.avenger != null) config.avenger = patch.avenger ? 1 : 0;
+    if (patch.caseFile != null) config.caseFile=patch.caseFile===true;
+    if (patch.witness != null) {
+      config.witness=patch.witness;
+      if(patch.witness) config.slips=false;
+    }
+    if (patch.slips != null) {
+      config.slips = patch.slips === true;
+      if(patch.slips) config.witness=false;
+    }
   }
   if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
   if (patch.nightStepSeconds != null) {
@@ -750,7 +763,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   }
   // 대부: 마피아가 3명 이상이면 그중 한 명. 경찰 조사에 시민으로 나온다(탐정은 속이지 못한다).
   const mafiaSeats = joined.filter((seat) => next.secret.roles[seat] === 'mafia');
-  next.secret.godfather = mafiaSeats.length >= 3 ? shuffle(mafiaSeats, rng)[0] : null;
+  next.secret.godfather = !next.public.config.classic && mafiaSeats.length >= 3 ? shuffle(mafiaSeats, rng)[0] : null;
   next.secret.pick2 = Array(SEAT_COUNT).fill(null);
   next.secret.pairChecks = [];
   next.secret.revenge = null;
@@ -808,7 +821,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.public.voteCounts = null;
   next.public.voteCast = 0;
   next.public.nightCast = 0;
-  next.secret.directive = next.public.config.soloLevel==='easy'?null:createDirective(next, rng, startAt === 'night');
+  next.secret.directive = quietRules(next) ? null : createDirective(next, rng, startAt === 'night');
   startIncident(next,joined,rng,state.secret.lastIncident);
   if (startAt === 'night') beginNight(next, now);
   else {
@@ -904,6 +917,7 @@ export function applyPlayerAction(state: GameState, action: PlayerAction, now: n
  * 결과는 살아 있는 마피아 모두가 본다. 시민에게는 아무것도 알리지 않는다.
  */
 function applyDig(state: GameState, seat: number, target: number): ActionResult {
+  if (state.public.config.classic) return { state, error: '원조 마피아에서는 뒷조사를 하지 않아요.' };
   if (state.secret.roles[seat] !== 'mafia' || !isLiving(state, seat)) return { state, error: '지금은 할 수 없어요.' };
   if (state.secret.dig) return { state, error: '뒷조사는 이미 썼어요(한 판에 한 번).' };
   if (!Number.isInteger(target) || target === seat || !state.public.seats[target]?.joined) return { state, error: '그 사람은 조사할 수 없어요.' };
@@ -1032,6 +1046,11 @@ function rolesConfirmed(state: GameState): boolean {
 function avengerAlive(state: GameState): boolean {
   if (state.secret.revengeUsed) return false;
   return living(state).some((seat) => state.secret.roles[seat] === 'avenger');
+}
+
+// No special events, orders or roulette penalties.
+function quietRules(state: GameState) {
+  return state.public.config.classic || state.public.config.soloLevel === 'easy';
 }
 
 function gentle(state:GameState) {
@@ -1283,7 +1302,7 @@ function enterDay(state: GameState, now: number): GameState {
   state.public.revenge = null;
   state.public.runoff = null;
   state.public.event = pickEvent(state);
-  state.public.lastStand = !gentle(state) && isLastStand(state);
+  state.public.lastStand = !state.public.config.classic && !gentle(state) && isLastStand(state);
   const event = state.public.event;
   if (event && event.kind !== 'calm') state.public.subcaption = `${event.name} — ${event.text}`;
   if (state.public.lastStand) state.public.subcaption = `마지막 밤이 다가옵니다! 이번 투표를 틀리면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.${event && event.kind !== 'calm' ? ` (${event.name})` : ''}`;
@@ -1324,7 +1343,7 @@ export const MANSION_EVENTS: Record<MansionEvent['kind'], MansionEvent> = {
 /** 둘째 날부터 낮마다 저택 이벤트 하나. 판마다 다른 값(flavor)과 날짜로 고른다. */
 function pickEvent(state: GameState): MansionEvent | null {
   const day = state.public.day;
-  if (day < 2 || state.public.config.soloLevel==='easy') return null;
+  if (day < 2 || quietRules(state)) return null;
   // 첫 이벤트(둘째 날)는 반드시 정전. 그 뒤로는 아래 확률대로.
   if (day === 2) return { ...MANSION_EVENTS.blackout };
   const seed = ((state.secret.flavor ?? 0) + day * 2654435761) >>> 0;
@@ -1461,7 +1480,7 @@ function lightsOn(state: GameState, now: number): GameState | null {
   state.public.outcome = state.public.subcaption;
   refreshRoster(state);
   if (openRevenge(state, now, 'blackout')) return null;
-  state.public.lastStand = !gentle(state) && isLastStand(state);
+  state.public.lastStand = !state.public.config.classic && !gentle(state) && isLastStand(state);
   const win = evaluateWinner(state);
   return win ? enterEnded(state, win, now) : null;
 }
@@ -1979,7 +1998,7 @@ function openNextNight(state: GameState, now: number, rng: () => number): GameSt
   state.secret.rouletteArmed = false;
   state.public.morningText = '';
   state.public.roulette = null;
-  state.secret.directive = state.public.config.soloLevel==='easy'?null:createDirective(state, rng, true);
+  state.secret.directive = quietRules(state) ? null : createDirective(state, rng, true);
   beginNight(state, now);
   refreshRoster(state);
   return state;
@@ -2289,7 +2308,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     revengeAsk,
     blackout,
     dig:
-      role === 'mafia' && state.public.phase !== 'lobby'
+      !state.public.config.classic && role === 'mafia' && state.public.phase !== 'lobby'
         ? {
             ready: !state.secret.dig && alive && state.public.phase === 'day' && !state.public.blackout,
             result: state.secret.dig

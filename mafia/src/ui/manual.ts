@@ -1,3 +1,4 @@
+import type { RoomConfig } from '../game/types';
 import { homeButton } from './home';
 import { rolesGuideButtonHtml } from './roles-guide';
 import { recommendRoles } from '../game/roles';
@@ -36,11 +37,13 @@ export class ManualSession {
   }
 }
 
-export function manualButtonHtml(): string {
-  return `<button type="button" class="manual-open" data-act="manual" aria-label="사용 설명서">설명서</button>${rolesGuideButtonHtml()}`;
+type GuideConfig = Pick<RoomConfig, 'classic' | 'caseFile'>;
+
+export function manualButtonHtml(config?: GuideConfig): string {
+  return `<button type="button" class="manual-open" data-act="manual" aria-label="사용 설명서">설명서</button>${config?.caseFile ? '' : rolesGuideButtonHtml(config?.classic)}`;
 }
 
-export function manualDialogHtml(): string {
+export function manualDialogHtml(config?: GuideConfig): string {
   return `<dialog class="manual-dialog" data-manual closedby="none">
     <div class="manual-sheet">
       <header class="manual-head">
@@ -48,16 +51,37 @@ export function manualDialogHtml(): string {
         <button type="button" class="tiny" data-act="manual-close" aria-label="설명서 닫기">×</button>
       </header>
       <div class="manual-body">
-        ${sections().join('')}
+        ${(config?.classic ? classicGuide() : config?.caseFile ? [diamondGuide()] : sections()).join('')}
       </div>
       <button type="button" class="primary" data-act="manual-close">닫기</button>
     </div>
   </dialog>`;
 }
 
+function classicGuide() {
+  return [
+    block('원조 마피아 · 4~15명', `<p>방장은 TV로 보여 주거나 직접 참가할 수 있어요. 친구들은 QR 또는 네 자리 방 번호로 들어와 이름을 정하고 <strong>준비</strong>를 눌러요. 모두 준비하면 방장이 시작해요.</p>`),
+    block('낮에는 토론과 투표', `<p>내 직업을 확인한 뒤 누가 수상한지 이야기해요. 의심되는 한 명에게 투표하거나 기권해요. 추방된 사람은 남은 경기를 지켜봐요.</p>`),
+    block('밤에는 각자 행동', `<p>마피아는 동료와 한 명을 고르고, 경찰은 한 명을 조사해요. 의사는 자신을 포함해 한 명을 지켜요. 같은 사람은 이틀 연속 지킬 수 없어요. 시민은 마피아를 추측해 추리왕에 도전해요.</p>`),
+    block('누가 이기나요?', `<p>마피아를 모두 찾으면 시민 팀이 이겨요. 마피아가 시민 팀과 수가 같아지거나 더 많아지면 마피아 팀이 이겨요.</p>`),
+  ];
+}
+
+function diamondGuide() {
+  return block('대도 마피아 · 사라진 다이아', `<p>친구와는 <strong>대도 마피아</strong>, 혼자서는 <strong>사라진 다이아</strong>를 골라요. 4~10명은 대도와 망잡이, 11명부터는 운반책도 있어요. <strong>4턴 안에 모두 잡아야 시민이 이겨요. 공범 한 명만 탈출해도 대도 팀 승리예요.</strong></p>
+      <ol>
+        <li><strong>내 카드</strong>를 열어요. 연회장에서 내가 한 행동과 그 이유, 내 말을 뒷받침할 물건을 살펴보세요. 도둑에게도 연회장 직업과 진짜 기억이 있어요.</li>
+        <li><strong>증언</strong>에서 다른 사람이 한 행동이나 주변에서 본 단서를 한 턴에 하나씩 말해요. 자정에 본 장면도 공개해 보세요. 차림이나 통로에 대한 말이 엇갈리면 반박할 수 있어요.</li>
+        <li><strong>단서판 → 사건 순서</strong>에서 같은 장면을 본 두 사람의 이야기를 맞춰요. 빠진 부분은 <strong>조사</strong>에서 원본을 찾아 채워요. 매 턴 조사 한 번과 직업 능력 한 번을 쓸 수 있어요.</li>
+        <li>자정 목격담 두 개와 전시 장면 두 개를 모으면 2턴부터 경찰이 봉인을 대조해요. 네 장면을 다 모으면 3턴부터 통로도 확인해요. <strong>일당 추리</strong>에서 물증과 증언에 맞는 사람을 비교하세요.</li>
+        <li>도둑은 한 명이 신호를 보내고 다른 한 명이 가짜 사본을 끼워 넣을 수 있어요. 그 장면을 복원할 때까지 사진 대조가 멈춰요. 비밀 임무에 성공하면 소동도 일으킬 수 있어요.</li>
+        <li>가장 많이 지목된 한 명에게 질문하고 마지막 변론을 들어요. 본인을 뺀 사람 중 절반이 넘는 사람이 찬성하면 체포해요. 지목이나 체포 투표가 동점이면 공개 물증에 홀로 맞는 사람이 있을 때만 경찰이 그 사람의 심문이나 체포를 결정해요. 연행된 시민은 익명 보고서를 한 번 보낼 수 있어요.</li>
+      </ol>`);
+}
+
 function sections(): string[] {
   return [
-    block('방 만들기', `<p>교실 TV에서 <strong>방 만들기</strong>를 누르고 <strong>TV로 보여 주기</strong>를 고르세요. 네 자리 방 번호와 QR이 나옵니다. 이 화면을 켜 둔 채 수업을 진행하세요.</p>`),
+    block('방 만들기', `<p>첫 화면에서 <strong>원조 마피아</strong> 또는 <strong>대도 마피아</strong>를 누르고 <strong>TV로 보여 주기</strong>를 고르세요. 네 자리 방 번호와 QR이 나옵니다. 이 화면을 켜 둔 채 수업을 진행하세요.</p>`),
     block('입장', `<p>자기 휴대폰에서 <strong>방 들어가기</strong>를 눌러 방 번호를 넣거나 TV의 QR 코드를 찍으세요. 들어가면 자리가 정해져요.</p>`),
     block('방장 모드', `<p>방을 만들 때 방장이 어떻게 함께할지 고릅니다.</p>
     <ul>
@@ -119,15 +143,7 @@ function sections(): string[] {
       <li>밤이 끝나면 아침 확인 없이 바로 낮 토론입니다. <strong>밤사이 일어난 일</strong>이 팝업으로 뜨고, 확인을 눌러야 닫힙니다. 그다음 되풀이합니다.</li>
     </ol>
     <p><strong>마피아 지령</strong> — 마피아에게는 날마다 <strong>마피아 두목이 보낸 메시지</strong>로 지령이 내려옵니다(“너희 중에 배신자가 있다..”). 지령마다 <strong>이렇게 하면 성공</strong>(쉬운 조건 설명)과 <strong>힌트</strong>가 붙습니다. 투표 몰아주기·표 나누기·기권 한 명·마감 직전/시작 직후 투표·물음표 붙이기·밤 지목 맞추기 등 15가지가 섞여 나와, 여러 판을 해도 패턴을 읽기 어렵습니다. 어기면 실패 한 번, 실패가 두 번 쌓이면 <strong>러시안 룰렛</strong>이 돕니다. 모든 화면에 살아 있는 마피아 수만큼 그림자가 탁자에 앉고, 가운데에서 총이 돌다가 발사되어 마피아 한 명이 사라집니다.</p>`),
-    block('사건 파일 01 · 자정의 다이아몬드', `<p>혼자 하기나 함께하기 대기실에서 <strong>사건 파일</strong>을 골라요. 4~10명은 대도와 망잡이, 11명부터는 운반책도 있어요. <strong>4턴 안에 모두 잡아야 시민이 이겨요. 공범 한 명만 탈출해도 대도 팀 승리예요.</strong></p>
-      <ol>
-        <li><strong>내 카드</strong>를 열어요. 연회장에서 내가 한 행동과 그 이유, 내 말을 뒷받침할 물건을 살펴보세요. 도둑에게도 연회장 직업과 진짜 기억이 있어요.</li>
-        <li><strong>증언</strong>에서 다른 사람이 한 행동이나 주변에서 본 단서를 한 턴에 하나씩 말해요. 자정에 본 장면도 공개해 보세요. 차림이나 통로에 대한 말이 엇갈리면 반박할 수 있어요.</li>
-        <li><strong>단서판 → 사건 순서</strong>에서 같은 장면을 본 두 사람의 이야기를 맞춰요. 빠진 부분은 <strong>조사</strong>에서 원본을 찾아 채워요. 매 턴 조사 한 번과 직업 능력 한 번을 쓸 수 있어요.</li>
-        <li>자정 목격담 두 개와 전시 장면 두 개를 모으면 2턴부터 경찰이 봉인을 대조해요. 네 장면을 다 모으면 3턴부터 통로도 확인해요. <strong>일당 추리</strong>에서 물증과 증언에 맞는 사람을 비교하세요.</li>
-        <li>도둑은 한 명이 신호를 보내고 다른 한 명이 가짜 사본을 끼워 넣을 수 있어요. 그 장면을 복원할 때까지 사진 대조가 멈춰요. 비밀 임무에 성공하면 소동도 일으킬 수 있어요.</li>
-        <li>가장 많이 지목된 한 명에게 질문하고 마지막 변론을 들어요. 본인을 뺀 사람 중 절반이 넘는 사람이 찬성하면 체포해요. 지목이나 체포 투표가 동점이면 공개 물증에 홀로 맞는 사람이 있을 때만 경찰이 그 사람의 심문이나 체포를 결정해요. 연행된 시민은 익명 보고서를 한 번 보낼 수 있어요.</li>
-      </ol>`),
+    diamondGuide(),
     block('밤과 낮', `<p>하루는 이 순서입니다.</p>
     <ol>
       <li>밤 — 눈을 감지 않습니다. TV는 “밤: 모두 각자 폰에서 고르세요”, 초시계, <strong>X/Y 완료</strong>만 보여 줍니다. 살아 있는 학생은 직업과 관계없이 같은 자리 격자에서 한 명을 고른 뒤 <strong>확인</strong>을 누릅니다. 확인이 호스트에 반영되면 같은 크기의 <strong>밤 보고</strong> 카드가 바로 뜹니다. 마피아는 “지목 완료”, 의사는 “보호 완료”, 시민은 “의심 기록 완료”, 경찰만 “N번 · 마피아” 또는 “시민”입니다. 모두 확인하거나 시간이 끝나면 아침입니다. 선생님도 <strong>넘어가기</strong>로 끝낼 수 있습니다. 밤 길이는 직업과 관계없이 같습니다.</li>

@@ -1,3 +1,5 @@
+import { gameNames, hostMode, modeCards } from './modes';
+import type { PartyMode } from '../game/types';
 import { setupHome } from './home';
 import { preloadArt } from '../assets';
 import { MansionAudio } from '../audio/mansion';
@@ -78,16 +80,17 @@ export function boot(root: HTMLElement) {
     const room = params.get('room');
     if (location.hash === '#solo') {
       lockRooms();
-      void openHost(true);
+      void openHost('solo');
       return;
     }
+    const party = hostMode(location.hash);
     if (!navigator.onLine && !wantsLocalMode() &&
-        (room || params.get('role') === 'host' || ['#rooms', '#host', '#play'].includes(location.hash))) {
+        (room || party || params.get('role') === 'host' || ['#rooms', '#play'].includes(location.hash))) {
       offlineNotice();
       return;
     }
-    if (location.hash === '#host' || params.get('role') === 'host') {
-      void openHost();
+    if (party || params.get('role') === 'host') {
+      void openHost(party ?? 'classic');
       return;
     }
     if (location.hash === '#play' || room) {
@@ -126,6 +129,7 @@ export function boot(root: HTMLElement) {
         return;
       }
       if (target?.dataset.act === 'go-solo') location.hash = '#solo';
+      if (target?.dataset.act === 'go-heist') location.hash = '#heist';
       if (target?.dataset.act === 'go-host') location.hash = '#host';
       if (target?.dataset.act === 'go-play') location.hash = '#play';
       if (target?.dataset.act === 'go-rooms') location.hash = '#rooms';
@@ -186,7 +190,7 @@ export function boot(root: HTMLElement) {
     const offline = !navigator.onLine && !wantsLocalMode();
     const label = root.querySelector<HTMLElement>('[data-network]');
     if (!label) return;
-    label.textContent = offline ? '인터넷 없이 AI와 놀 수 있어요. 친구와 하려면 연결해 주세요.' : '혼자서는 AI와, 친구들과는 각자 휴대폰으로 즐겨요.';
+    label.textContent = offline ? '인터넷 없이 AI와 놀 수 있어요. 친구와 하려면 연결해 주세요.' : '친구와 함께라면 각자 휴대폰을 준비해요.';
     root.querySelectorAll<HTMLButtonElement>('[data-online]').forEach(button => { button.disabled = offline; });
     const resume = root.querySelector<HTMLElement>('[data-resume-slot]');
     if (resume) resume.hidden = offline;
@@ -197,7 +201,7 @@ export function boot(root: HTMLElement) {
     root.className = 'screen';
     root.innerHTML = `<section class="open-fail">
       <p>친구와 함께하려면 인터넷에 연결해 주세요.</p>
-      <button class="primary" data-act="solo">AI와 혼자 하기</button>
+      <button class="primary" data-act="solo">사라진 다이아 · 혼자 하기</button>
       <button data-act="retry">다시 연결하기</button>
       <button data-act="home">처음 화면으로</button>
     </section>`;
@@ -212,12 +216,12 @@ export function boot(root: HTMLElement) {
     };
   }
 
-  async function openHost(solo = false) {
+  async function openHost(choice: PartyMode | 'solo') {
     root.className = 'screen';
     root.innerHTML = '<p class="loading">방을 준비하고 있어요</p>';
     const token = ++opening;
     try {
-      if (solo) {
+      if (choice === 'solo') {
         const { createSoloGame } = await freshImport(() => import('../sync/local'));
         if (token !== opening) return;
         const game = await createSoloGame();
@@ -233,9 +237,9 @@ export function boot(root: HTMLElement) {
       const host = await withTimeout(connectHost(), OPEN_TIMEOUT_MS);
       if (token !== opening) return host.destroy();
       forgetReload();
-      cleanup = mountHost(root, host, home);
+      cleanup = mountHost(root, host, home, undefined, choice);
     } catch (err) {
-      if (token === opening) failOpen(err, solo ? '혼자 하기' : '교실');
+      if (token === opening) failOpen(err, gameNames[choice]);
     }
   }
 
@@ -417,13 +421,14 @@ function homeHtml(): string {
     </header>
     <div class="title-dock home-actions">
       <div data-resume-slot></div>
-      <button class="primary" data-act="go-solo">혼자 하기 · 오프라인</button>
+      ${modeCards()}
+      <button class="primary join-room" data-online data-act="go-play">방 들어가기</button>
+      <div class="home-tools">
+        ${rolesGuideButtonHtml()}
+        <button data-online data-act="go-rooms">방 관리 · 비밀번호</button>
+        ${installButtonHtml()}
+      </div>
       ${import.meta.env.PROD && import.meta.env.VITE_BGW_APP !== '1' ? '<small class="mode" aria-live="polite" data-offline-status></small>' : ''}
-      <button data-online data-act="go-host">방 만들기</button>
-      <button data-online data-act="go-play">방 들어가기</button>
-      ${rolesGuideButtonHtml()}
-      <button data-online data-act="go-rooms">방 관리 · 비밀번호</button>
-      ${installButtonHtml()}
     </div>
   </section>`;
 }

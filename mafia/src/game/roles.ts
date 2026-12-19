@@ -18,6 +18,12 @@ export interface RoleDef {
   skills: readonly string[];
 }
 
+export const classicSkills: Partial<Record<RoleId, readonly string[]>> = {
+  mafia: ['밤에 동료와 함께 한 명을 골라요.', '마피아 수가 시민 팀과 같아지면 이겨요.'],
+  police: ['밤마다 한 명이 마피아인지 조사해요.', '정체를 언제 밝힐지 잘 생각해요.'],
+  citizen: ['낮에 이야기하고 수상한 사람에게 투표해요.', '밤에 마피아를 맞히면 추리왕 점수를 받아요.'],
+};
+
 export const ROLES: readonly RoleDef[] = [
   {
     id: 'mafia',
