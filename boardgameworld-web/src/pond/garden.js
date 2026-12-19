@@ -1,7 +1,7 @@
 import { capacity, kinds } from './simulation.js';
 
 export const gardenKey = 'bgw-pond-garden-1';
-export const tasks = ['feed', 'call', 'bubbles'];
+export const tasks = ['feed', 'call', 'bubbles', 'clean'];
 export const friends = [0, 7, 9, 1, 6, 10, 2, 12, 4, 16, 11, 8, 5, 14, 3, 13, 15];
 const costs = [0, 0, 1, 3, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41];
 export const pointsFor = type => costs[friends.indexOf(type)];

@@ -185,6 +185,7 @@ function resolution() {
 function resize() {
   pond.resize(innerWidth, innerHeight);
   keeper.mark();
+  keeper.resize();
   surface = new Surface(innerWidth, innerHeight, cells);
   resolution();
 }
@@ -210,7 +211,7 @@ function frame(now) {
     pond.step(slice);
     dt -= slice;
   }
-  draw(pond, surface, bed);
+  draw(pond, surface, keeper.floor(bed));
 }
 document.addEventListener('visibilitychange', () => {
   previous = 0;
