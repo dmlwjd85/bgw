@@ -568,7 +568,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       <header class="title-head">
         <p class="eyebrow">방 만들기</p>
         <h1>${gameNames[party]}</h1>
-        <p>${party === 'classic' ? '낮에는 토론과 투표, 밤에는 각자 직업에 따라 행동해요.' : '도난 사건 현장을 조사하고 4턴 안에 대도와 공범을 모두 잡아요.'}</p>
+        <p>${party === 'classic' ? '직업을 숨기고 서로를 추리해요. 둘째 날부터 저택에 특별한 일이 생겨요.' : '도난 사건 현장을 조사하고 4턴 안에 대도와 공범을 모두 잡아요.'}</p>
       </header>
       <div class="title-dock">
         <div class="mode-picks">

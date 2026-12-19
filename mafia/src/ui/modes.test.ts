@@ -16,12 +16,15 @@ describe('마피아 첫 화면과 방별 안내', () => {
     expect(hostMode('#solo')).toBeNull();
   });
 
-  it('원조 설정과 설명에는 기본 직업과 시간만 남긴다', () => {
+  it('원조의 직업과 이벤트 안내를 도난 사건 설정과 분리한다', () => {
     const classic = createPartyRoom('1234', 'classic').public;
     const ui = settingsHtml(classic) + manualDialogHtml(classic.config);
     expect(roomTitle(classic.config)).toBe('원조 마피아');
     expect(ui).toContain('cfg-police');
-    expect(ui).not.toMatch(/정전|지령|대부|사건 파일|현장 증언|추리 쪽지|특별 직업|룰렛/);
+    for (const word of ['특별 직업', '변호사', '탐정', '복수의 화신', '연인', '대부', '뒷조사', '정전', '폭풍', '만찬']) {
+      expect(ui).toContain(word);
+    }
+    expect(ui).not.toMatch(/지령|사건 파일|현장 증언|추리 쪽지|룰렛|도난 사건/);
     const heist = createPartyRoom('1234', 'heist').public;
     expect(roomTitle(heist.config)).toBe('대도 마피아');
     expect(settingsHtml(heist)).toContain('도난 사건 현장');

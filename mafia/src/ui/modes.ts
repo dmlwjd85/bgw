@@ -21,7 +21,7 @@ export function hostMode(hash: string): PartyMode | null {
 export function modeCards() {
   return `<div class="game-choices" role="group" aria-label="게임 고르기">
     <button data-online data-act="go-host" class="pick-classic">
-      <b>${gameNames.classic}</b><small>방 만들기 · 토론과 투표</small>
+      <b>${gameNames.classic}</b><small>방 만들기 · 직업과 이벤트</small>
     </button>
     <button data-online data-act="go-heist" class="pick-heist">
       <b>${gameNames.heist}</b><small>방 만들기 · 도난 사건 현장</small>

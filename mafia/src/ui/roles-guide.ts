@@ -26,17 +26,16 @@ const CARDS: Card[] = [
   { icon: '💕', name: '연인', team: '특별', what: '두 사람이 연인으로 이어집니다. 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.', night: '원래 직업대로 행동합니다.', tip: '마피아와 시민이 연인이 될 수도 있어요. 서로를 지켜 주세요.' },
 ];
 
-export function rolesGuideButtonHtml(classic = false): string {
-  return `<button type="button" class="roles-guide-open" data-act="roles-guide" data-classic="${classic}" aria-label="직업 소개">직업 소개</button>`;
+export function rolesGuideButtonHtml(): string {
+  return `<button type="button" class="roles-guide-open" data-act="roles-guide" aria-label="직업 소개">직업 소개</button>`;
 }
 
-function guideHtml(classic: boolean): string {
-  const roles = classic ? CARDS.filter(c => ['마피아', '경찰', '의사', '시민'].includes(c.name)) : CARDS;
-  const cards = roles.map(
+function guideHtml(): string {
+  const cards = CARDS.map(
     (c) => `<article class="rg-card is-${c.team === '마피아 편' ? 'mafia' : c.team === '시민 편' ? 'town' : 'other'}">
       <header><span class="rg-icon" aria-hidden="true">${withGun(c.icon)}</span><h3>${esc(c.name)}</h3><em>${esc(c.team)}</em></header>
       <p>${esc(c.what)}</p>
-      <dl><dt>밤에</dt><dd>${esc(c.night)}</dd><dt>요령</dt><dd>${esc(classic && c.name === '마피아' ? '낮에는 시민처럼 함께 추리하고 밤에는 동료와 의견을 맞춰요.' : c.tip)}</dd></dl>
+      <dl><dt>밤에</dt><dd>${esc(c.night)}</dd><dt>요령</dt><dd>${esc(c.tip)}</dd></dl>
     </article>`,
   ).join('');
   return `<div class="rg-sheet" role="document">
@@ -47,7 +46,7 @@ function guideHtml(classic: boolean): string {
     </div>`;
 }
 
-function open(classic: boolean) {
+function open() {
   close();
   const veil = document.createElement('div');
   veil.className = 'rg-veil';
@@ -55,7 +54,7 @@ function open(classic: boolean) {
   veil.setAttribute('role', 'dialog');
   veil.setAttribute('aria-modal', 'true');
   veil.setAttribute('aria-label', '직업 소개');
-  veil.innerHTML = guideHtml(classic);
+  veil.innerHTML = guideHtml();
   document.body.appendChild(veil);
   veil.querySelector<HTMLButtonElement>('[data-act="roles-guide-close"]')?.focus();
 }
@@ -72,7 +71,7 @@ export function setupRolesGuide() {
     if (target?.dataset.act === 'roles-guide') {
       event.preventDefault();
       event.stopPropagation();
-      open(target.dataset.classic === 'true');
+      open();
       return;
     }
     if (target?.dataset.act === 'roles-guide-close' || el?.matches?.('[data-roles-guide]')) close();

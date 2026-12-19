@@ -40,7 +40,7 @@ export class ManualSession {
 type GuideConfig = Pick<RoomConfig, 'classic' | 'caseFile'>;
 
 export function manualButtonHtml(config?: GuideConfig): string {
-  return `<button type="button" class="manual-open" data-act="manual" aria-label="사용 설명서">설명서</button>${config?.caseFile ? '' : rolesGuideButtonHtml(config?.classic)}`;
+  return `<button type="button" class="manual-open" data-act="manual" aria-label="사용 설명서">설명서</button>${config?.caseFile ? '' : rolesGuideButtonHtml()}`;
 }
 
 export function manualDialogHtml(config?: GuideConfig): string {
@@ -63,6 +63,8 @@ function classicGuide() {
     block('원조 마피아 · 4~15명', `<p>방장은 TV로 보여 주거나 직접 참가할 수 있어요. 친구들은 QR 또는 네 자리 방 번호로 들어와 이름을 정하고 <strong>준비</strong>를 눌러요. 모두 준비하면 방장이 시작해요.</p>`),
     block('낮에는 토론과 투표', `<p>내 직업을 확인한 뒤 누가 수상한지 이야기해요. 의심되는 한 명에게 투표하거나 기권해요. 추방된 사람은 남은 경기를 지켜봐요.</p>`),
     block('밤에는 각자 행동', `<p>마피아는 동료와 한 명을 고르고, 경찰은 한 명을 조사해요. 의사는 자신을 포함해 한 명을 지켜요. 같은 사람은 이틀 연속 지킬 수 없어요. 시민은 마피아를 추측해 추리왕에 도전해요.</p>`),
+    block('특별 직업', `<p>방장이 변호사, 탐정, 복수의 화신을 켤 수 있어요. 시민 한 명은 남겨 두고 차례로 배정해요. 연인은 6명부터 두 사람에게 추가로 주어져요. 마피아가 3명 이상이면 한 명은 경찰 조사에서 시민으로 보이는 대부가 돼요.</p><p>마피아 팀은 낮에 한 판에 한 번 뒷조사로 다른 사람의 직업을 확인할 수 있어요.</p>`),
+    block('저택 이벤트', `<p>둘째 날에는 정전이 일어나요. 불이 꺼지면 몸을 숨기세요. 마피아가 둘 이상일 때는 모두 같은 사람을 노릴 수 있어요.</p><p>그다음 날부터는 정전이 다시 오거나 폭풍으로 토론이 짧아져요. 만찬에서는 시간이 늘어나고 한마디도 하지 않으면 신뢰가 떨어져요. 고요한 낮에는 평소대로 토론해요.</p>`),
     block('누가 이기나요?', `<p>마피아를 모두 찾으면 시민 팀이 이겨요. 마피아가 시민 팀과 수가 같아지거나 더 많아지면 마피아 팀이 이겨요.</p>`),
   ];
 }

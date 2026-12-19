@@ -14,7 +14,7 @@ import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
 import { MansionAudio, type FolioSound } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
-import { classicSkills, roleDef, type RoleId } from '../game/roles';
+import { roleDef } from '../game/roles';
 import { canMarkSuspect } from '../game/suspect';
 import type { Dossier, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
 import { ROOM_ENDED } from '../sync/end-game';
@@ -2401,9 +2401,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   /** 직업 카드의 기술 설명: 한 줄에 하나, 쉬운 말로. 버튼 안에도 들어가므로 span으로 만든다. */
-  function skillsHtml(role: { id: RoleId; skills: readonly string[] }): string {
-    const skills = pub?.config.classic ? classicSkills[role.id] ?? role.skills : role.skills;
-    return `<span class="role-skills">${skills.map((line) => `<span class="rs-line">${esc(line)}</span>`).join('')}</span>`;
+  function skillsHtml(role: { skills: readonly string[] }): string {
+    return `<span class="role-skills">${role.skills.map((line) => `<span class="rs-line">${esc(line)}</span>`).join('')}</span>`;
   }
 
   /** 대부·탐정에게만 보이는 줄. */

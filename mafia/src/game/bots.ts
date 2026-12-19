@@ -1832,7 +1832,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     }
 
     // 마피아 AI 뒷조사(한 판에 한 번): 낮에 가끔, 직업을 밝힌 사람이나 신뢰도 높은 시민을 몰래 캔다.
-    if (phase === 'day' && !next.public.config.classic && !next.secret.dig && !next.public.blackout && next.secret.roles[seat] === 'mafia' && next.public.day >= 2 && rng() < 0.012 * speed) {
+    if (phase === 'day' && !next.secret.dig && !next.public.blackout && next.secret.roles[seat] === 'mafia' && next.public.day >= 2 && rng() < 0.012 * speed) {
       const c = ctxOf(next, seat, now, rng);
       const trust = next.public.trust ?? [];
       const rows = next.public.seats

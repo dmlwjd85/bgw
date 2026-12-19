@@ -1,7 +1,7 @@
 import { filePicker } from './diamond-view';
 import { incidentPublic } from './witness-view';
 import { levelPicker } from './level-picker';
-import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
+import { canAgreeNext, roleAllocation, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
 import { recommendRoles } from '../game/roles';
 import { roleName } from '../game/roles';
@@ -199,24 +199,28 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
 export function settingsHtml(pub: PublicState,solo=false): string {
   const n = pub.joined;
   if(!solo&&pub.config.caseFile)return filePicker(pub);
-  const citizens = citizenCount(n, pub.config);
+  const { citizens, special, waiting } = roleAllocation(n, pub.config);
+  const pending = waiting.map(roleName);
+  if (pub.config.lovers && n < 6) pending.push('연인');
   const { config } = pub;
   return `<form class="settings" data-settings>
     ${solo?'<h3>난이도</h3>'+levelPicker(config.soloLevel??'normal',true)+'<h3>직업 수와 시간</h3>':'<h3>직업 수와 시간</h3>'}
     <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="${SEAT_COUNT}" value="${config.mafia}"></label>
     <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="${SEAT_COUNT}" value="${config.police}"></label>
     <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="${SEAT_COUNT}" value="${config.doctor}"></label>
-    <p class="citizen-count">시민 ${citizens}명 · 앉은 사람 ${n}명</p>
+    <p class="citizen-count">시민 ${citizens}명${special.length ? ' · 특별 직업 ' + special.length + '명' : ''} · 앉은 사람 ${n}명</p>
     <label>낮 토론(초) <input id="cfg-day" data-cfg="day" type="number" min="30" max="600" value="${config.daySeconds}"></label>
     <label>밤(초) <input id="cfg-night" data-cfg="night" type="number" min="8" max="180" value="${config.nightStepSeconds}"></label>
     <label>투표(초) <input id="cfg-vote" data-cfg="vote" type="number" min="15" max="180" value="${config.voteSeconds}"></label>
-    ${config.classic ? '' : `<div class="cfg-row" role="group" aria-label="특별 직업">
+    <div class="cfg-row" role="group" aria-label="특별 직업">
       <button type="button" data-act="cfg-lawyer" aria-pressed="${(config.lawyer ?? 0) > 0}" class="${(config.lawyer ?? 0) > 0 ? 'is-on' : ''}">변호사 ${(config.lawyer ?? 0) > 0 ? '있음' : '없음'}</button>
       <button type="button" data-act="cfg-detective" aria-pressed="${(config.detective ?? 0) > 0}" class="${(config.detective ?? 0) > 0 ? 'is-on' : ''}">탐정 ${(config.detective ?? 0) > 0 ? '있음' : '없음'}</button>
       <button type="button" data-act="cfg-avenger" aria-pressed="${(config.avenger ?? 0) > 0}" class="${(config.avenger ?? 0) > 0 ? 'is-on' : ''}">복수의 화신 ${(config.avenger ?? 0) > 0 ? '있음' : '없음'}</button>
       <button type="button" data-act="cfg-lovers" aria-pressed="${config.lovers === true}" class="${config.lovers ? 'is-on' : ''}">연인 ${config.lovers ? '있음' : '없음'}</button>
     </div>
     <p class="quiet">대부는 마피아가 3명 이상이면 저절로 한 명 생깁니다(경찰 조사에 시민으로 나옴).</p>
+    ${pending.length ? `<p class="quiet">인원이 부족해 이번 판에 빠지는 직업 · ${pending.join(' · ')}</p>` : ''}
+    ${config.classic ? '<p class="quiet">둘째 날은 정전! 그다음부터는 정전, 폭풍, 만찬 또는 고요한 낮이 찾아와요.</p>' : `
     ${solo?'':'<div class="cfg-row" role="group" aria-label="현장 증언"><button type="button" data-act="cfg-witness" aria-pressed="'+(config.witness===true&&!config.slips)+'" class="'+(config.witness===true&&!config.slips?'is-on':'')+'">현장 증언 '+(config.witness===true&&!config.slips?'켜짐':'꺼짐')+'</button></div><p class="quiet">같은 사건을 다른 자리에서 보고 서로 증언해요. 추리 쪽지와 하나만 켜거나 둘 다 끌 수 있어요.</p>'}
     <div class="cfg-row" role="group" aria-label="추리 쪽지">
       <button type="button" data-act="cfg-slips" aria-pressed="${config.slips === true}" class="${config.slips ? 'is-on' : ''}">추리 쪽지 모드 ${config.slips ? '켜짐' : '꺼짐'}</button>
