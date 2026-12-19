@@ -47,6 +47,8 @@ export interface PlayerHandle {
   hintSlip(id: number): void;
   revealSlip(id: number, choice?:number): void;
   forgeSlip(choice: number): void;
+  /** 사건 파일에서 고른 동작 하나를 방장에게 보낸다. */
+  fileSlip(code: number): void;
   /** 나가기 요청을 보낸다. 보내기가 끝나면(또는 실패하면) 끝난다. */
   leave(): Promise<void>;
   submit(action: PlayerAction): void;

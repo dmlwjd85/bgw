@@ -4,10 +4,11 @@ import { dealEpisode } from '../game/reconstruction';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
 import { goalById, MISSION_BOTS } from '../game/missions';
 import { completedStory, type StoryDeal } from '../game/story-deal';
-import { readArchive, recordEnd } from './case-archive';
+import { readArchive, recordEnd, recordFile } from './case-archive';
 import { stampPhase } from './phase-stamp';
 import { steadyInterval } from './ticker';
 import { prepareRematch } from '../game/rematch';
+import { toSlip } from '../game/diamond';
 import { addBot, clearBots, runBots } from '../game/bots';
 import { applyHumanSay, type SayPick } from '../game/chat';
 import {
@@ -197,6 +198,16 @@ export class LocalHost implements HostHandle {
     this.state=result.state;
     this.touch();
     this.enqueue();
+  }
+
+  /** 혼자 하기에서 끝난 사건 뒤에 곧바로 새 사건을 연다. */
+  async replayDiamond() {
+    if(this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='ended' || !this.state.public.file) return;
+    this.rematch(this.state.seatTokens[0]!);
+    const lobby=this.state;
+    // 대기실 화면을 먼저 보내 지난 판의 수첩을 지운다.
+    await this.queue;
+    if(this.state===lobby) this.startDiamond();
   }
 
   startMystery(plan:Plan) {
@@ -441,6 +452,7 @@ export class LocalHost implements HostHandle {
     stampPhase(state, this.phaseStamp, Date.now());
     recordEnd(state);
     if(this.sessionKey===SOLO_SESSION&&state.public.phase==='ended'&&state.secret.file){
+      recordFile(state);
       try{localStorage.setItem('mafia-diamond-previous',JSON.stringify(state.secret.file.recent));}catch{ /* Session-only play */ }
     }
     this.persist();
@@ -770,6 +782,11 @@ export class LocalPlayer implements PlayerHandle {
 
   forgeSlip(choice: number): void {
     this.sendSlip('forge', 0, choice);
+  }
+
+  fileSlip(code: number): void {
+    const slip = toSlip(code);
+    this.sendSlip(slip.kind, slip.id, slip.choice);
   }
 
   private sendSlip(kind: 'solve' | 'hint' | 'reveal' | 'forge', id: number, choice: number) {
