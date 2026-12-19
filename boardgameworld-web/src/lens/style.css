@@ -821,7 +821,7 @@ canvas.retouch {
   overflow: hidden;
   flex: 1;
   width: 100%;
-  touch-action: none;
+  touch-action: manipulation;
   background: #1a100e;
   min-height: 0;
 }
@@ -829,10 +829,6 @@ canvas.retouch {
   position: absolute;
   inset: auto;
   container-type: inline-size;
-  cursor: grab;
-}
-.crowd-map .picture:active {
-  cursor: grabbing;
 }
 .crowd-map .ring {
   border-width: clamp(2px, 0.28cqw, 6px);
@@ -886,11 +882,6 @@ canvas.retouch {
   color: #071523;
   background: var(--team);
 }
-.fit {
-  font-size: 13px;
-  padding: 3px 8px;
-  min-height: 32px;
-}
 .portrait-popup {
   position: absolute;
   inset: 0;
@@ -921,9 +912,6 @@ canvas.retouch {
   }
   .shared .targets .portrait {
     width: min(10dvh, 6vw);
-  }
-  .targets .fit {
-    padding: 2px 5px;
   }
   .seeking .crowd-map {
     margin-right: min(13dvh, 10vw, 112px);
@@ -1095,9 +1083,6 @@ canvas.retouch {
   font-size: 14px;
   min-width: 44px;
   width: auto;
-  white-space: nowrap;
-}
-.stats .zoom {
   white-space: nowrap;
 }
 @media (max-width: 740px) {
