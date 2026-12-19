@@ -51,6 +51,12 @@ export function workshop(pond, read, store, finish, tell) {
   const stage = $('placements'), tray = $('ornaments'), surface = $('scrub');
   let saved, key, draft, drag, selected, stain, cache;
 
+  // The gesture layers use pointer capture exclusively. Stop a fast swipe
+  // from starting a native fling that consumes the next menu or save tap.
+  for (const layer of [surface, stage]) {
+    layer.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+  }
+
   function count() {
     $('decor-count').textContent = saved.length ? '장식 ' + saved.length + '개 놓았어요' : '장식 ' + ornaments.length + '종 고르기';
   }
