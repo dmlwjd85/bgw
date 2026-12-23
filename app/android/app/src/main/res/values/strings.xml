@@ -5,5 +5,5 @@
     <string name="package_name">com.jjaem.boardgameworld</string>
     <string name="custom_url_scheme">com.jjaem.boardgameworld</string>
     <!-- Google 공식 테스트 앱 ID. 출시 전에 shared/ads/config.js 를 실제 ID로 바꾸고 sync-admob.mjs 를 실행한다. -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_app_id">ca-app-pub-4596820159935939~2911802317</string>
 </resources>
