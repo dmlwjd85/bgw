@@ -1,0 +1,9 @@
+{
+  "appId": "com.jjaem.boardgameworld",
+  "appName": "보드게임 월드",
+  "webDir": "www",
+  "backgroundColor": "#141414",
+  "android": {
+    "backgroundColor": "#141414"
+  }
+}

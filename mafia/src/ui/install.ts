@@ -19,6 +19,7 @@ function ua(): string {
 }
 
 export function isStandalone(): boolean {
+  if (import.meta.env.VITE_BGW_APP === '1') return true;
   const nav = navigator as Navigator & { standalone?: boolean };
   return installed || nav.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true;
 }

@@ -13,7 +13,8 @@ import {
   stamp,
   variantIndex,
 } from './scenes.js';
-import { start, play, count, score, winner, duration, expire, gameOver } from './game.js';
+import { start, play, count, score, winner, duration, expire, gameOver, grantExtraHint, revive } from './game.js';
+import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
 import { songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoice } from './songs.js';
@@ -347,7 +348,7 @@ function App() {
     if (network) connection.current?.send(g.seed, action);
     else {
       const t = Date.now();
-      setGame((prev) => play(prev, player, action, t));
+      setGame((prev) => (action === 'extra-hint' ? grantExtraHint(prev) : play(prev, player, action, t)));
     }
   }
   function resume() {
@@ -474,6 +475,19 @@ function App() {
                 {canStart && !over && stage < lastStage(stage) && (
                   <button className="gold" onClick={() => launch(stage + 1)}>
                     다음 그림　›
+                  </button>
+                )}
+                {canStart && over && g.mode === 'solo' && !g.revived && canOfferReward() && (
+                  <button
+                    className="gold"
+                    onClick={async () => {
+                      const result = await showRewarded();
+                      if (!result.rewarded) return;
+                      setGame((prev) => revive(prev, Date.now()));
+                      setShowResult(false);
+                    }}
+                  >
+                    {rewardButtonLabel('광고 보고 이어서 하기', '이어서 하기')}
                   </button>
                 )}
                 {canStart ? (

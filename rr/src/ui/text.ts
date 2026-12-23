@@ -1,4 +1,5 @@
 import type { PublicState } from '../game/types';
+import { shareRoot } from '../../../shared/app-shell.js';
 
 export function esc(value: string): string {
   return value.replace(/[&<>"']/g, (ch) => {
@@ -14,7 +15,8 @@ export const TALK_RULE =
   '같은 모둠은 이 화면을 보며 상의하세요. 다른 모둠과는 바로 옆자리하고만 작게 말합니다. 크게 말하거나 쪽지, 메신저로 알리지 않습니다.';
 
 export function roomUrl(code: string): string {
-  const url = new URL(import.meta.env.BASE_URL, window.location.origin);
+  // 스토어 앱 안의 주소(localhost)는 다른 기기에서 열 수 없어, 앱에서는 공개 사이트 주소로 초대한다.
+  const url = new URL(shareRoot(import.meta.env.BASE_URL, window.location.origin));
   url.searchParams.set('room', code);
   return url.toString();
 }

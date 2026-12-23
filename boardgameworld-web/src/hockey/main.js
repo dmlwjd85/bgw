@@ -1,5 +1,6 @@
 import './hockey.css';
 import { Rink, W, H, mid, step } from './rink.js';
+import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 
 const $ = (id) => document.getElementById(id);
 const table = $('rink');
@@ -148,6 +149,12 @@ function hud() {
   $('switchMode').hidden = s !== 'ready';
   $('switchMode').textContent = solo ? '둘이 하기' : '혼자 하기';
   $('again').hidden = s !== 'won';
+  const catchup = $('catchup');
+  if (catchup) {
+    const lost = s === 'won' && solo && match.score[0] < match.score[1];
+    catchup.hidden = !(lost && canOfferReward());
+    catchup.textContent = rewardButtonLabel('광고 보고 한 골 따라잡기', '한 골 따라잡기');
+  }
   for (const [i, e] of sides.entries()) {
     const card = e.querySelector('section');
     const lead = match.score[i] > match.score[1 - i];
@@ -279,6 +286,15 @@ $('switchMode').onclick = () => restart(!solo);
 $('menu').onclick = () => pause(true);
 $('resume').onclick = () => pause(false);
 $('again').onclick = () => restart(solo);
+if ($('catchup')) {
+  $('catchup').onclick = async () => {
+    const result = await showRewarded();
+    if (!result.rewarded || !match.catchUp()) return;
+    if (solo) match.arm(0);
+    hud();
+    draw();
+  };
+}
 $('pair').onclick = () => restart(false);
 $('single').onclick = () => restart(true);
 $('points').onclick = (e) => {

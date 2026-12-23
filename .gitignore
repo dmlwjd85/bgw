@@ -7,6 +7,9 @@ dist/
 _tmp_clone/
 __pycache__/
 *.pyc
-# Capacitor 네이티브 프로젝트는 나중에 깨끗이 생성한다
-/ios/
-/android/
+# 스토어 앱(app/): 안드로이드 프로젝트(app/android)는 저장소에 둔다.
+# 웹 화면을 모은 폴더는 빌드할 때마다 새로 만든다.
+/app/www/
+# 서명 키는 저장소에 넣지 않는다
+*.jks
+*.keystore

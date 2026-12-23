@@ -8,6 +8,8 @@ import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
 import { botSeats } from '../game/bots';
 import QRCode from 'qrcode';
+import { shareRoot } from '../../../shared/app-shell.js';
+import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
@@ -51,7 +53,8 @@ const MUTE_KEY = 'mafia-muted';
 const VOICE_KEY = 'mafia-voice';
 
 function roomUrl(code: string): string {
-  const url = new URL(import.meta.env.BASE_URL, location.origin);
+  // 스토어 앱 안의 주소(localhost)는 다른 기기에서 열 수 없어, 앱에서는 공개 사이트 주소로 초대한다.
+  const url = new URL(shareRoot(import.meta.env.BASE_URL, location.origin));
   url.searchParams.set('room', code);
   if (new URLSearchParams(location.search).get('local') === '1') url.searchParams.set('local', '1');
   url.hash = '#play';
@@ -204,6 +207,13 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       return;
     }
     if (act === 'recommend') host.applyRecommendation();
+    if (act === 'reward-again' && solo && host.getState()?.public.phase === 'ended') {
+      void showRewarded().then((result) => {
+        if (!result.rewarded) return;
+        host.rematch(solo.token);
+      });
+      return;
+    }
     if (act === 'rematch' && host.getState()?.public.phase === 'ended') {
       sheetOpen = !solo && mode === 'player';
       notice = '';
@@ -548,6 +558,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       <p class="phase">${solo ? '혼자 하기 · 오프라인' : '방장 메뉴 · 참가 모드'}</p>
       <p class="quiet">${solo ? (pub.phase==='ended'?'다음 판은 메뉴에서 골라요.':'지금 단계를 끝내려면 넘어가기를 누르세요.') : '방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.'}</p>
       ${pub.phase === 'ended' ? `<button class="primary big" data-act="rematch">${rematchLabel}</button>` : '<button class="big" data-act="skip">넘어가기</button>'}
+      ${solo && pub.phase === 'ended' && canOfferReward() ? `<button type="button" class="big" data-act="reward-again">${rewardButtonLabel('광고 보고 바로 다시 하기', '바로 다시 하기')}</button>` : ''}
       ${botSeats(state).length ? talkSpeedHtml(state) : ''}
       <button type="button" class="leave-room" data-act="end-game">${solo ? '혼자 하기 종료' : '방 닫기'}</button>
       ${notice ? `<p class="warning">${esc(notice)}</p>` : ''}
