@@ -11,6 +11,7 @@ import { playSfx, unlockAudio, type Sfx } from './audio';
 import {
   loadAiSeat, loadGame, loadNextMode, loadSettings, saveAiSeat, saveGame, saveNextMode, saveSettings, type Settings,
 } from './store';
+import { canOfferReward, rewardButtonLabel, showRewarded } from '../../shared/ads/rewarded.js';
 
 const tutor=new Tutor();
 const classes='<a class="btn edu-link" href="#learn">배우기</a><a class="btn" href="#watch">관전</a>';
@@ -316,6 +317,7 @@ function overlayHtml(): string {
         <h2>${tone === 'win' ? '이겼어요!' : tone === 'lose' ? '아쉽게 졌어요' : r.title}</h2>
         <p class="big">${r.title}</p><p>${r.detail}</p>
         <div class="row"><button class="btn ok" data-act="newgame" data-seat="${seat}">새 게임</button><button class="btn" data-act="viewboard">판 보기</button></div>
+        ${tone === 'lose' && match.ai && match.canUndo() === false && canOfferReward() ? `<div class="row"><button class="btn" data-act="reward-undo" data-seat="${seat}">${rewardButtonLabel('광고 보고 한 수 무르기', '한 수 무르기')}</button></div>` : ''}
       </div>`, 'end');
     };
     return `<div class="ovl">${isAiSeat('w') ? '' : card('w')}${isAiSeat('b') ? '' : card('b')}</div>`;
@@ -532,6 +534,17 @@ app.addEventListener('click', (ev) => {
     case 'resign': overlay = { kind: 'resign', seat }; render(); break;
     case 'resign-do': match.resign(seat); announced = false; overlay = null; afterChange(); break;
     case 'draw': if (match.offerDraw(seat)) afterChange('warn'); break;
+    case 'reward-undo':
+      void showRewarded().then((result) => {
+        if (!result.rewarded) return;
+        match.allowRewardUndo();
+        if (match.undo(Date.now())) {
+          resultSeen = true;
+          if (match.ai) { dropAiThought(); tutor.reset(); reviewLast(); }
+          afterChange();
+        }
+      });
+      break;
     case 'undo':
       if (match.ai || settings.undoMode === 'direct') {
         if (match.undo(Date.now())) {

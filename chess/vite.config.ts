@@ -18,8 +18,10 @@ function engineFiles() {
 }
 
 // GitHub Pages: https://dmlwjd85.github.io/bgw/chess/
+// 스토어 앱용(VITE_BGW_APP=1)은 기기 안의 파일을 /chess/ 에서 연다. app/README.md 참고.
+const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
-  base: '/bgw/chess/',
+  base: appBuild ? '/chess/' : '/bgw/chess/',
   plugins: [woff2Only(), engineFiles(), offlineBuild('chess')],
   build: { sourcemap: false },
   server: { port: 5176 },

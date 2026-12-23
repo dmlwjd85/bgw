@@ -42,8 +42,10 @@ function classroomAssets(): Plugin {
 }
 
 // GitHub Pages 프로젝트 사이트 하위 경로: https://dmlwjd85.github.io/bgw/rr/
+// 스토어 앱용(VITE_BGW_APP=1)은 기기 안의 파일을 /rr/ 에서 연다. app/README.md 참고.
+const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
-  base: '/bgw/rr/',
+  base: appBuild ? '/rr/' : '/bgw/rr/',
   plugins: [classroomAssets()],
   build: { sourcemap: false },
   test: {

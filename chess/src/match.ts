@@ -141,6 +141,11 @@ export class Match {
     return this.hardUndoUsed ? 0 : 1;
   }
 
+  /** 광고 보상으로 어려운 단계의 무르기 한 번을 다시 연다. */
+  allowRewardUndo(): void {
+    this.hardUndoUsed = false;
+  }
+
   canUndo(): boolean {
     if (!this.game.moves.length || this.undosLeft === 0) return false;
     // 컴퓨터가 백으로 첫 수만 둔 경우에는 아직 내 수가 없다.

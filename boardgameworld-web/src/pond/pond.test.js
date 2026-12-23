@@ -1,7 +1,8 @@
 import test from 'node:test';
 import { readFileSync, statSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { care, friends, growth, legacyTank, newDay, restoreGarden } from './garden.js';
+import { maximum, newPiece, ornaments, placement, restoreLayout } from './layout.js';
+import { care, tasks, friends, growth, legacyTank, newDay, restoreGarden, bonusPoints } from './garden.js';
 import { Pond, capacity, kinds } from './simulation.js';
 import { Surface } from './water.js';
 import { joints, pose, skin, vertices } from './body.js';
@@ -216,5 +217,59 @@ test('먹이를 실제로 먹을 때와 부른 위치에 도착할 때만 돌봄
     assert.equal(bites, 0);
     for (let j = 0; j < 1200 && !bites; j++) pond.step(1 / 60);
     assert.ok(bites > 0, k.name);
+  }
+});
+
+test('보너스 물방울은 하루 한 번이고 기존 돌봄 기록은 그대로다', () => {
+  const day = 20261219;
+  const garden = restoreGarden({ day, days: 2, points: 4, done: ['feed'] }, day);
+  const first = bonusPoints(garden, 3, day);
+  assert.equal(garden.points, 7);
+  assert.deepEqual(garden.done, ['feed']);
+  assert.equal(bonusPoints(garden, 3, day), null);
+  assert.ok(first);
+  const saved = restoreGarden(JSON.parse(JSON.stringify(garden)), day);
+  assert.equal(saved.points, 7);
+  assert.equal(saved.bonusDay, day);
+});
+test('기존 돌봄을 끝낸 날에도 청소는 한 번만 보상하고 다음 날 초기화한다', () => {
+  const day = 20261219;
+  const garden = restoreGarden({ day, days: 2, points: 4, done: ['feed', 'call', 'bubbles'] }, day);
+  assert.equal(care(garden, 'clean', day).arrival, friends[4]);
+  assert.deepEqual(garden.done, tasks);
+  const saved = restoreGarden(JSON.parse(JSON.stringify(garden)), day);
+  assert.equal(care(saved, 'clean', day), null);
+  assert.equal(saved.points, 5);
+  assert.equal(saved.days, 2);
+  care(saved, 'clean', day + 1);
+  assert.deepEqual(saved.done, ['clean']);
+  assert.equal(saved.days, 3);
+  assert.equal(saved.points, 6);
+});
+
+test('장식은 손상된 값만 걸러 내고, 저장 개수와 크기 범위를 지킨다', () => {
+  assert.deepEqual(restoreLayout({}), []);
+  const item = { kind: 3, size: 99, turn: 13, x: 0.2, y: -10 };
+  const normal = { kind: 3, size: 8, turn: 1, x: 0.2, y: 0 };
+  const stored = [null, { ...item, kind: ornaments.length }, { ...item, x: NaN }, item];
+  assert.deepEqual(restoreLayout(stored), [normal]);
+  assert.equal(restoreLayout(Array(50).fill(item)).length, maximum);
+  assert.equal(item.y, -10);
+});
+
+test('새 장식은 빈 곳부터 놓고 기기를 돌려도 화면 안에서 다시 고를 수 있다', () => {
+  for (const [w, h] of [[390, 844], [844, 390], [1280, 800], [320, 568]]) {
+    const items = [], positions = new Set();
+    for (let i = 0; i < maximum; i++) {
+      const item = newPiece(i % ornaments.length, items, w, h);
+      items.push(item);
+      const pos = placement(item, w, h);
+      positions.add([pos.x, pos.y].join(','));
+      const { x, y, side } = placement({ ...item, size: 8 }, h, w);
+      assert.ok(x >= side / 2 && x <= h - side / 2);
+      assert.ok(y >= Math.max(100, side / 2) && y <= w - Math.max(100, side / 2));
+    }
+    assert.equal(positions.size, maximum);
+    assert.deepEqual(restoreLayout(items), items);
   }
 });

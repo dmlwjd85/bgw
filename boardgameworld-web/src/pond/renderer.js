@@ -185,7 +185,7 @@ export function renderer(gl, bed, sheets) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.bindVertexArray(null);
     gl.useProgram(base.id);
-    gl.uniform1f(base.aspect, w / h);
+    gl.uniform1f(base.aspect, theme instanceof HTMLCanvasElement ? 1 : w / h);
     gl.bindTexture(T, floor);
     if (theme !== bed) {
       bed = theme;

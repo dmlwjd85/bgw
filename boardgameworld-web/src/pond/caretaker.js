@@ -1,11 +1,13 @@
 import { capacity, kinds } from './simulation.js';
-import { care, friends, gardenKey, growth, legacyTank, newDay, pointsFor, restoreGarden } from './garden.js';
+import { workshop } from './workshop.js';
+import { care, tasks, friends, gardenKey, growth, legacyTank, newDay, pointsFor, restoreGarden, bonusPoints, dayKey } from './garden.js';
+import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 
 const $ = id => document.getElementById(id);
 const tankKey = 'bgw-pond-1';
 const modeKey = 'bgw-pond-mode';
-const actions = { feed: $('feed'), call: $('call'), bubbles: $('pop') };
-const instruction = { feed: '밥 줄 곳을 눌러요', call: '물 위를 눌러 불러요', bubbles: '물방울을 톡톡 · 0/5' };
+const actions = { feed: $('feed'), call: $('call'), bubbles: $('pop'), clean: $('clean') };
+const instruction = { feed: '밥 줄 곳을 눌러요', call: '물 위를 눌러 불러요', bubbles: '물방울을 톡톡 · 0/5', clean: '물때를 문질러요' };
 const tier = k => k.sheet === 3 ? '희귀' : k.sheet === 2 ? '인기' : '';
 const fallback = [0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
@@ -24,8 +26,11 @@ export function caretaker(pond, unlock, tell) {
   const cards = new Map();
   const prompt = $('done').querySelector('span');
 
+  const studio = workshop(pond, read, store, finish, tell);
+  studio.switchTank(free);
+
   function store(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); }
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
     catch { tell('이 기기에서는 어항을 저장할 수 없어요'); }
   }
 
@@ -78,7 +83,7 @@ export function caretaker(pond, unlock, tell) {
   function controls() {
     $('quick').hidden = free || garden.points > 0 || !!activity || !$('tools').hidden;
     $('menu').hidden = !!activity || !$('tools').hidden;
-    $('menu').classList.toggle('waiting', !free && garden.done.length < 3);
+    $('menu').classList.toggle('waiting', !free && garden.done.length < tasks.length);
   }
 
   function render() {
@@ -90,7 +95,7 @@ export function caretaker(pond, unlock, tell) {
     $('free').setAttribute('aria-pressed', String(free));
     $('days').textContent = garden.days ? '함께한 날 ' + garden.days + '일' : '작은 어항에서 시작해요';
     $('collection').textContent = '만난 친구 ' + unlocked.length + ' / ' + friends.length + '종';
-    $('score').textContent = garden.done.length + ' / 3';
+    $('score').textContent = garden.done.length + ' / ' + tasks.length;
     const complete = next == null;
     portrait($('preview'), complete ? friends.at(-1) : next);
     $('rarity').textContent = complete ? '물빛정원 도감 완성' : [tier(kinds[next]) ? tier(kinds[next]) + ' 어종' : '', '다음 친구'].filter(Boolean).join(' · ');
@@ -104,9 +109,15 @@ export function caretaker(pond, unlock, tell) {
       button.querySelector('small').textContent = free ? '' : done ? '✓ 완료' : '한 방울';
     }
     $('tip').textContent = free ? '물 위를 톡 누르거나 손가락으로 쓸어 보세요.'
-      : garden.done.length === 3 ? '오늘도 고마워요. 내일 새 물방울이 생겨요.'
+      : garden.done.length === tasks.length ? '오늘도 고마워요. 내일 새 물방울이 생겨요.'
       : !garden.points && saved ? '전에 꾸민 어항은 자유 어항에 그대로 있어요.'
       : '하루에 하나씩 해도 좋아요. 쉬어도 친구들은 기다려요.';
+    const bonus = $('bonus');
+    if (bonus) {
+      const offer = !free && garden.bonusDay !== dayKey() && canOfferReward();
+      bonus.hidden = !offer;
+      bonus.textContent = rewardButtonLabel('광고 보고 보너스 물방울', '보너스 물방울 받기');
+    }
     $('total').textContent = pond.fish.length + ' / ' + (free ? capacity : limit) + '마리';
     for (const [i, card] of cards) {
       const n = pond.fish.filter(f => f.type === i).length;
@@ -171,12 +182,14 @@ export function caretaker(pond, unlock, tell) {
   function switchTank(toFree) {
     if (free === toFree) return;
     free = toFree;
+    studio.switchTank(free);
     store(modeKey, free ? 'free' : 'grow');
     fill();
     render();
   }
 
   function finish() {
+    studio.close();
     activity = null;
     pond.beacon = null;
     $('beacon').hidden = $('done').hidden = $('bubbles').hidden = true;
@@ -193,7 +206,7 @@ export function caretaker(pond, unlock, tell) {
       if ($('tools').hidden) welcome(result.arrival);
       else $('welcome').hidden = true;
     } else if ($('tools').hidden) {
-      tell((garden.done.length === 3 ? '오늘 돌봄 완료' : message) + ' · 물방울 +1');
+      tell((garden.done.length === tasks.length ? '오늘 돌봄 완료' : message) + ' · 물방울 +1');
     }
     save();
   }
@@ -225,7 +238,7 @@ export function caretaker(pond, unlock, tell) {
   }
 
   function start(task) {
-    if (task !== 'bubbles' && !pond.fish.length) {
+    if ((task === 'feed' || task === 'call') && !pond.fish.length) {
       tell('친구를 먼저 어항에 넣어 주세요');
       return;
     }
@@ -233,10 +246,16 @@ export function caretaker(pond, unlock, tell) {
     unlock();
     activity = task;
     tools(false);
+    if (task === 'decor') return studio.open();
     prompt.textContent = instruction[task];
     $('done').hidden = false;
     $('done').focus({ preventScroll: true });
     if (task === 'bubbles') popBubbles();
+    if (task === 'clean') studio.clean(prompt, () => {
+      finish();
+      if (free || garden.done.includes('clean')) tell('어항이 반짝반짝해요!');
+      reward('clean', '깨끗해졌어요');
+    });
   }
 
   function mark() {
@@ -255,9 +274,26 @@ export function caretaker(pond, unlock, tell) {
     prompt.textContent = kinds[fish.type].name + '의 인사!';
     reward('call', '반가운 인사');
   };
+  if ($('bonus')) {
+    $('bonus').onclick = async () => {
+      if (free || garden.bonusDay === dayKey()) return;
+      const result = await showRewarded();
+      if (!result.rewarded) {
+        tell(result.reason === 'cancelled' ? '광고를 끝까지 보지 않았어요.' : '지금은 광고를 불러올 수 없어요.');
+        return;
+      }
+      const gained = bonusPoints(garden, 3);
+      if (!gained) return;
+      for (const type of gained.arrivals) pond.add(type);
+      save();
+      render();
+      tell('보너스 물방울 +3');
+    };
+  }
   $('grow').onclick = () => switchTank(false);
   $('free').onclick = () => switchTank(true);
   $('menu').onclick = () => tools(true);
+  $('decorate').onclick = () => start('decor');
   $('quick').onclick = () => start('feed');
   $('close').onclick = $('done').onclick = finish;
   for (const [task, button] of Object.entries(actions)) button.onclick = () => start(task);
@@ -278,7 +314,7 @@ export function caretaker(pond, unlock, tell) {
   render();
 
   return {
-    tools, mark,
+    tools, mark, floor: studio.floor, resize: studio.resize,
     get feeding() { return activity === 'feed'; },
     interact(x, y, drag) {
       if (activity === 'feed') pond.feed(x, y);

@@ -131,7 +131,7 @@ export function software(canvas, bed, sheets) {
     }
     if (!base || theme !== bed) {
       bed = theme;
-      base = pixels(bed, w, h, w < h);
+      base = pixels(bed, w, h, w < h && !(bed instanceof HTMLCanvasElement));
     }
     const ratio = w / pond.w;
     frame.data.set(base.data);

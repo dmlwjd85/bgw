@@ -254,6 +254,20 @@ a {
   color: #c7d7e4;
   font-size: 3.45cqw;
 }
+#catchup {
+  position: absolute;
+  left: 50%;
+  bottom: 4.6rem;
+  transform: translateX(-50%);
+  z-index: 4;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  font: inherit;
+  color: #e8f4ff;
+  background: #12304a;
+  border: 2px solid #7eb6e0;
+}
+#catchup[hidden] { display: none; }
 #again {
   position: absolute;
   left: 50%;

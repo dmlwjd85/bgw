@@ -1,7 +1,7 @@
 import { capacity, kinds } from './simulation.js';
 
 export const gardenKey = 'bgw-pond-garden-1';
-export const tasks = ['feed', 'call', 'bubbles'];
+export const tasks = ['feed', 'call', 'bubbles', 'clean'];
 export const friends = [0, 7, 9, 1, 6, 10, 2, 12, 4, 16, 11, 8, 5, 14, 3, 13, 15];
 const costs = [0, 0, 1, 3, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 41];
 export const pointsFor = type => costs[friends.indexOf(type)];
@@ -35,7 +35,25 @@ export function restoreGarden(raw, day = dayKey()) {
     days: valid(raw?.days) ? raw.days : 0,
     points,
     fish: fish.length ? fish : [0, 7, 7],
+    bonusDay: valid(raw?.bonusDay) ? raw.bonusDay : 0,
   };
+}
+
+/** 선택형 광고 보상. 하루 한 번, 기존 돌봄 기록은 그대로 두고 물방울만 더한다. */
+export function bonusPoints(garden, amount = 3, day = dayKey()) {
+  newDay(garden, day);
+  if (garden.bonusDay === day) return null;
+  garden.bonusDay = day;
+  const arrivals = [];
+  for (let i = 0; i < amount; i++) {
+    const { next, left } = growth(garden.points);
+    garden.points++;
+    if (left === 1) {
+      garden.fish.push(next);
+      arrivals.push(next);
+    }
+  }
+  return { arrivals };
 }
 
 export function newDay(garden, day = dayKey()) {

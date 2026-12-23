@@ -1,3 +1,5 @@
+import { pageHref } from '../../shared/app-shell.js';
+
 /** Vite가 빌드할 때 /bgw/ 같은 사이트 경로를 붙입니다. 테스트 런너에는 이 값이 없습니다. */
 const siteBase = import.meta.env?.BASE_URL || '/';
 
@@ -84,11 +86,14 @@ export const comingSoon = {
   soon: true,
 };
 
-/** 일반 게임(배열 순서) → 준비 중 → pinBottom. */
-export function hubRows(list = games, soon = comingSoon, mode = 'all') {
-  const visible = list.filter(
-    (game) => !hiddenGames.has(game.id) && (mode === 'all' || game.play?.includes(mode))
-  );
+/**
+ * 일반 게임(배열 순서) → 준비 중 → pinBottom.
+ * 스토어 앱 안에서는 폴더 주소가 열리지 않아 href 끝에 index.html 을 붙인다(웹에서는 그대로).
+ */
+export function hubRows(list = games, soon = comingSoon, mode = 'all', app = undefined) {
+  const visible = list
+    .filter((game) => !hiddenGames.has(game.id) && (mode === 'all' || game.play?.includes(mode)))
+    .map((game) => (game.href ? { ...game, href: pageHref(game.href, app) } : game));
   const regular = visible.filter((game) => !game.pinBottom);
   const pinned = visible.filter((game) => game.pinBottom);
   return [...regular, ...(mode === 'all' ? [soon] : []), ...pinned];

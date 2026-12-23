@@ -1,5 +1,7 @@
 import morphdom from 'morphdom';
 import QRCode from 'qrcode';
+import { APP_BUILD, shareRoot } from '../../../shared/app-shell.js';
+import { showRewarded } from '../../../shared/ads/rewarded.js';
 import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
 import { provinceOf, RANK_LORE, RANK_NAMES, rankOf, rumor, RUMOR_VOICE, START_LORE, START_VOW } from '../game/daehaengsu';
 import { addRecord } from '../records';
@@ -75,7 +77,8 @@ function save(key: string, value: string) {
 const esc = (s: string) => s.replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
 
 function joinUrl(code: string): string {
-  const url = new URL(location.href);
+  // 스토어 앱 안의 주소(localhost)는 다른 기기에서 열 수 없어, 앱에서는 공개 사이트의 같은 게임 주소로 초대한다.
+  const url = new URL(APP_BUILD ? shareRoot(location.pathname, location.origin) : location.href);
   url.search = '';
   url.hash = '';
   url.searchParams.set('join', code);
@@ -881,6 +884,13 @@ export function boot(root: HTMLElement) {
       case 'close':
         ui.sheet = null;
         return render();
+      case 'reward-tip':
+        void showRewarded().then((result) => {
+          if (!result.rewarded) return;
+          ui.sheet = { kind: 'help' };
+          render();
+        });
+        return;
       case 'restart':
         ui = emptyUi();
         if (coach) endTutorial();

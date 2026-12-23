@@ -3,6 +3,7 @@ import { Crowd } from './Crowd.jsx';
 import { Alterations } from './Alterations.jsx';
 import { scenes, number } from './scenes.js';
 import { layout, hit, score, count, duration } from './game.js';
+import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 
 // Reveal only the retouched areas for this round. The original is shared by both views.
 function differenceMask(spots) {
@@ -177,6 +178,18 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
                 onClick={() => onTry('hint')}
               >
                 {g.hint >= 0 ? '힌트 사용' : '힌트 −5초'}
+              </button>
+            )}
+            {solo && g.hint >= 0 && !g.extraHint && canOfferReward() && (
+              <button
+                className="hintButton"
+                disabled={!active}
+                onClick={async () => {
+                  const result = await showRewarded();
+                  if (result.rewarded) onTry('extra-hint');
+                }}
+              >
+                {rewardButtonLabel('광고 보고 힌트 한 번 더', '힌트 한 번 더')}
               </button>
             )}
           </>

@@ -5,6 +5,9 @@ import UpdateButton from './UpdateButton.jsx';
 import InstallButton from './InstallButton.jsx';
 import ResumeBanner from './ResumeBanner.jsx';
 import OfflinePack from './OfflinePack.jsx';
+import GuardianMenu from './GuardianMenu.jsx';
+import { APP_BUILD } from '../../shared/app-shell.js';
+import { connectPlayBilling, store } from '../../shared/store/index.js';
 
 function Thumb({ row }) {
   if (row.images?.length) {
@@ -48,6 +51,8 @@ function Row({ row }) {
 export default function Hub() {
   const [mode, setMode] = useState('all');
   const [online, setOnline] = useState(navigator.onLine);
+  const [, setOwnedTick] = useState(0);
+  const refreshOwned = () => setOwnedTick((n) => n + 1);
   useEffect(() => {
     const refresh = () => setOnline(navigator.onLine);
     window.addEventListener('online', refresh);
@@ -57,14 +62,19 @@ export default function Hub() {
       window.removeEventListener('offline', refresh);
     };
   }, []);
+  useEffect(() => {
+    if (!APP_BUILD) return;
+    connectPlayBilling();
+    if (store.entitlements.enforced) store.entitlements.restore().then(refreshOwned, () => {});
+  }, []);
   return (
     <main className="hub">
       <header className="hub-head">
         <InstallButton />
-        <UpdateButton />
+        {!APP_BUILD && <UpdateButton />}
         <h1>보드게임 월드</h1>
       </header>
-      <OfflinePack online={online} />
+      {!APP_BUILD && <OfflinePack online={online} />}
       {online && <ResumeBanner />}
       <nav className="hub-filters" aria-label="몇 명이 놀까요?">
         {Object.entries({ all: '모두', solo: '혼자', pair: '둘이', group: '3명 이상' }).map(
@@ -81,6 +91,7 @@ export default function Hub() {
         ))}
       </div>
       <footer className="hub-foot">
+        {APP_BUILD && <GuardianMenu onChange={refreshOwned} />}
         <p className="hub-credit">글꼴 둥근모꼴 · 김중태 · Public Domain</p>
       </footer>
     </main>
