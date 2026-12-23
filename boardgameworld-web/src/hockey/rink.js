@@ -41,6 +41,16 @@ export class Rink {
     this.serve = 0;
     this.reset();
   }
+  /** 혼자 하기에서 진 뒤, 상대 점수 하나를 물리고 이어서 한다. */
+  catchUp() {
+    if (this.state !== 'won' || this.score[1] <= this.score[0]) return false;
+    this.score[1] -= 1;
+    this.ready = [false, false];
+    this.state = 'ready';
+    this.timer = 0;
+    this.reset();
+    return true;
+  }
   reset() {
     this.bats = [paddle(0), paddle(1)];
     this.puck = { x: W / 2, y: mid, vx: 0, vy: 0, spin: 0, angle: 0 };

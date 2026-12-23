@@ -1,6 +1,7 @@
 import { capacity, kinds } from './simulation.js';
 import { workshop } from './workshop.js';
-import { care, tasks, friends, gardenKey, growth, legacyTank, newDay, pointsFor, restoreGarden } from './garden.js';
+import { care, tasks, friends, gardenKey, growth, legacyTank, newDay, pointsFor, restoreGarden, bonusPoints, dayKey } from './garden.js';
+import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 
 const $ = id => document.getElementById(id);
 const tankKey = 'bgw-pond-1';
@@ -111,6 +112,12 @@ export function caretaker(pond, unlock, tell) {
       : garden.done.length === tasks.length ? '오늘도 고마워요. 내일 새 물방울이 생겨요.'
       : !garden.points && saved ? '전에 꾸민 어항은 자유 어항에 그대로 있어요.'
       : '하루에 하나씩 해도 좋아요. 쉬어도 친구들은 기다려요.';
+    const bonus = $('bonus');
+    if (bonus) {
+      const offer = !free && garden.bonusDay !== dayKey() && canOfferReward();
+      bonus.hidden = !offer;
+      bonus.textContent = rewardButtonLabel('광고 보고 보너스 물방울', '보너스 물방울 받기');
+    }
     $('total').textContent = pond.fish.length + ' / ' + (free ? capacity : limit) + '마리';
     for (const [i, card] of cards) {
       const n = pond.fish.filter(f => f.type === i).length;
@@ -267,6 +274,22 @@ export function caretaker(pond, unlock, tell) {
     prompt.textContent = kinds[fish.type].name + '의 인사!';
     reward('call', '반가운 인사');
   };
+  if ($('bonus')) {
+    $('bonus').onclick = async () => {
+      if (free || garden.bonusDay === dayKey()) return;
+      const result = await showRewarded();
+      if (!result.rewarded) {
+        tell(result.reason === 'cancelled' ? '광고를 끝까지 보지 않았어요.' : '지금은 광고를 불러올 수 없어요.');
+        return;
+      }
+      const gained = bonusPoints(garden, 3);
+      if (!gained) return;
+      for (const type of gained.arrivals) pond.add(type);
+      save();
+      render();
+      tell('보너스 물방울 +3');
+    };
+  }
   $('grow').onclick = () => switchTank(false);
   $('free').onclick = () => switchTank(true);
   $('menu').onclick = () => tools(true);

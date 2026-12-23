@@ -7,7 +7,8 @@ import { offlineBuild } from '../shared/offline-build.mjs';
 export default defineConfig(({ mode }) => {
   const invite = mode === 'invite';
   return {
-    base: '/bgw/gems/',
+    // 스토어 앱용(VITE_BGW_APP=1)은 기기 안의 파일을 /gems/ 에서 연다.
+    base: process.env.VITE_BGW_APP === '1' ? '/gems/' : '/bgw/gems/',
     plugins: invite ? [] : [offlineBuild('gems')],
     server: { port: 5175 },
     preview: { port: 4175 },

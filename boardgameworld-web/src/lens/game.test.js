@@ -98,6 +98,21 @@ test('시간 만료와 일찍 누른 터치, 이미 찾은 곳은 점수로 인�
   assert.ok(duration(14) < duration(0));
   assert.deepEqual(stop.lives, [2]);
 });
+test('광고 보상은 힌트를 한 번 더 주고, 게임 오버 뒤 하트 하나로 이어 한다', async () => {
+  const { grantExtraHint, revive } = await import('./game.js');
+  let g = game();
+  g = play(g, 0, 'hint', 1050);
+  assert.equal(play(g, 0, 'hint', 1060), g);
+  g = grantExtraHint(g);
+  assert.equal(g.hint, -1);
+  g = play(g, 0, 'hint', 1070);
+  assert.ok(g.hint >= 0);
+  for (let i = 0; i < 3; i++) g = play(g, 0, -1, 2000 + i);
+  assert.ok(g.done);
+  g = revive(g, 5000);
+  assert.equal(g.done, false);
+  assert.deepEqual(g.lives, [1]);
+});
 test('힌트는 혼자 할 때 한 번만 5초를 쓰고, 오답은 세 번이면 종료된다', () => {
   let g = game();
   const end = g.end;

@@ -1,0 +1,19 @@
+{
+  "name": "boardgameworld-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "보드게임 월드 스토어 앱 껍데기(Capacitor). 웹 화면은 build:web 이 www/ 에 모은다.",
+  "type": "module",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "node scripts/sync-admob.mjs && cap sync android",
+    "build": "npm run build:web && npm run sync"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "9.1.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capgo/native-purchases": "9.0.1"
+  }
+}

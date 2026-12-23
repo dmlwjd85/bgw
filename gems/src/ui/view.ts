@@ -5,6 +5,7 @@ import { tip } from './tips';
 import { chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
+import { canOfferReward, rewardButtonLabel } from '../../../shared/ads/rewarded.js';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
 import { BOT_LEVEL_NAMES } from '../game/bots';
 import { cardLabel, logText } from './text';
@@ -513,6 +514,7 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     <ol class="rank">${rows}</ol>
     ${dhs() && me !== null ? `<div class="chron"><p class="chron-t">내가 걸어온 길</p><ol>${chronicle(state, me).map((l) => `<li>${esc(l)}</li>`).join('')}</ol></div>${recordsHtml()}` : ''}
     <div class="sheet-btns">
+      ${!opts.code && !iWon && canOfferReward() ? `<button class="btn" data-act="reward-tip">${rewardButtonLabel('광고 보고 다음 판 조언', '다음 판 조언 보기')}</button>` : ''}
       ${againHtml(opts)}
       ${opts.backToLobby ? '<button class="btn" data-act="to-lobby">대기실로</button>' : ''}
       <button class="btn ghost" data-act="leave">나가기</button>

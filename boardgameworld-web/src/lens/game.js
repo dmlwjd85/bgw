@@ -136,3 +136,21 @@ export function play(g, i, action, now) {
   next.done = gameOver(next) || !next.found.includes(-1);
   return next;
 }
+/** 광고 보상: 이미 쓴 힌트를 한 번 더 쓸 수 있게 한다. */
+export function grantExtraHint(g) {
+  if (!g || g.mode !== 'solo' || g.done || g.hint < 0) return g;
+  return { ...g, hint: -1, extraHint: true };
+}
+/** 광고 보상: 혼자 하기에서 하트가 떨어졌을 때 하트 하나와 짧은 시간을 돌려 이어 한다. */
+export function revive(g, now) {
+  if (!g || g.mode !== 'solo' || !gameOver(g) || !g.found.includes(-1)) return g;
+  return {
+    ...g,
+    lives: [1],
+    done: false,
+    timedOut: false,
+    begin: now,
+    end: Math.max(g.end, now + 20000),
+    revived: true,
+  };
+}

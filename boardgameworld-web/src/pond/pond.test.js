@@ -2,7 +2,7 @@ import test from 'node:test';
 import { readFileSync, statSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { maximum, newPiece, ornaments, placement, restoreLayout } from './layout.js';
-import { care, tasks, friends, growth, legacyTank, newDay, restoreGarden } from './garden.js';
+import { care, tasks, friends, growth, legacyTank, newDay, restoreGarden, bonusPoints } from './garden.js';
 import { Pond, capacity, kinds } from './simulation.js';
 import { Surface } from './water.js';
 import { joints, pose, skin, vertices } from './body.js';
@@ -220,6 +220,18 @@ test('먹이를 실제로 먹을 때와 부른 위치에 도착할 때만 돌봄
   }
 });
 
+test('보너스 물방울은 하루 한 번이고 기존 돌봄 기록은 그대로다', () => {
+  const day = 20261219;
+  const garden = restoreGarden({ day, days: 2, points: 4, done: ['feed'] }, day);
+  const first = bonusPoints(garden, 3, day);
+  assert.equal(garden.points, 7);
+  assert.deepEqual(garden.done, ['feed']);
+  assert.equal(bonusPoints(garden, 3, day), null);
+  assert.ok(first);
+  const saved = restoreGarden(JSON.parse(JSON.stringify(garden)), day);
+  assert.equal(saved.points, 7);
+  assert.equal(saved.bonusDay, day);
+});
 test('기존 돌봄을 끝낸 날에도 청소는 한 번만 보상하고 다음 날 초기화한다', () => {
   const day = 20261219;
   const garden = restoreGarden({ day, days: 2, points: 4, done: ['feed', 'call', 'bubbles'] }, day);
