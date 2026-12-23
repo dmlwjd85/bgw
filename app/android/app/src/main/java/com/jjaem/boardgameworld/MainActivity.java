@@ -1,4 +1,4 @@
-package io.github.dmlwjd85.bgw;
+package com.jjaem.boardgameworld;
 
 import android.os.Bundle;
 import android.webkit.WebView;

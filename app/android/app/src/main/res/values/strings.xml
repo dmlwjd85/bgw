@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">보드게임 월드</string>
     <string name="title_activity_main">보드게임 월드</string>
-    <string name="package_name">io.github.dmlwjd85.bgw</string>
-    <string name="custom_url_scheme">io.github.dmlwjd85.bgw</string>
+    <string name="package_name">com.jjaem.boardgameworld</string>
+    <string name="custom_url_scheme">com.jjaem.boardgameworld</string>
     <!-- Google 공식 테스트 앱 ID. 출시 전에 shared/ads/config.js 를 실제 ID로 바꾸고 sync-admob.mjs 를 실행한다. -->
     <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

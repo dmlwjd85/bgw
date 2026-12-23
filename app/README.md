@@ -10,7 +10,7 @@
 
 | 위치 | 내용 |
 | --- | --- |
-| `app/capacitor.config.json` | 앱 ID(`io.github.dmlwjd85.bgw`), 앱 이름(보드게임 월드), 웹 폴더(`www`) |
+| `app/capacitor.config.json` | 앱 ID(`com.jjaem.boardgameworld`), 앱 이름(보드게임 월드), 웹 폴더(`www`) |
 | `app/scripts/build-web.mjs` | 허브와 게임 4개(룰렛, 마피아, 조선의 거상, 체스)를 앱용으로 빌드해 `app/www/`에 모읍니다 |
 | `app/www/` | 빌드할 때마다 새로 만드는 웹 화면(저장소에는 넣지 않음) |
 | `app/android/` | 안드로이드 프로젝트(아이콘, 시작 화면, 버전, 서명 설정) |
@@ -51,7 +51,7 @@ npx cap open android                        # Android Studio 로 열어 실행
 
 아래는 계정, 돈, 서명, 약관이 걸려 있어 본인이 해야 합니다.
 
-1. **앱 ID 확정.** 지금은 `io.github.dmlwjd85.bgw`입니다. 구글플레이에 한 번 올리면 바꿀 수 없습니다. 바꾸려면 `capacitor.config.json`, `android/app/build.gradle`(namespace, applicationId), `android/app/src/main/res/values/strings.xml`, `MainActivity.java`의 package와 폴더 경로를 함께 고칩니다.
+1. **앱 ID.** 구글플레이 프로덕션 패키지명은 `com.jjaem.boardgameworld`입니다. 한 번 올린 뒤에는 바꿀 수 없습니다. 현재 스토어 버전은 versionCode 6 (`1.0.0`)이고, 이번 업데이트 기본값은 versionCode 7, versionName `1.1.0`입니다. 환경 변수 `BGW_VERSION_CODE`, `BGW_VERSION_NAME`으로 덮어쓸 수 있습니다.
 2. **구글플레이 개발자 계정.** 등록비가 있습니다. 2023년 11월 13일 이후에 만든 개인 계정은 정식 출시 전에 테스터 12명 이상이 14일 동안 참여하는 비공개 테스트를 거쳐야 합니다(2026년 12월 Play Console 고객센터 기준).
 3. **업로드 키 만들기와 등록.** 키와 비밀번호는 저장소에 넣지 말고 안전한 곳에 따로 보관하세요. 잃어버리면 같은 키로 업데이트를 올릴 수 없습니다.
    ```bash

@@ -18,7 +18,7 @@ on:
       version_name:
         description: '스토어에 보일 버전 이름 (예: 1.0.0)'
         required: true
-        default: '1.0.0'
+        default: '1.1.0'
 
 permissions:
   contents: read
@@ -31,9 +31,10 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env:
-      # 스토어는 올릴 때마다 더 큰 versionCode 를 요구한다. 실행 번호는 계속 커진다.
-      BGW_VERSION_CODE: ${{ github.run_number }}
-      BGW_VERSION_NAME: ${{ inputs.version_name || '0.0.0-test' }}
+      # 프로덕션은 versionCode 6. 이번 업데이트 기본값은 7 / 1.1.0.
+      # 스토어에 다시 올릴 때는 versionCode 를 이전보다 크게 올린다.
+      BGW_VERSION_CODE: '7'
+      BGW_VERSION_NAME: ${{ inputs.version_name || '1.1.0' }}
       HAS_KEYSTORE: ${{ secrets.BGW_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Checkout
