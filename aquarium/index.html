@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#002a2d" />
+    <link rel="icon" href="../favicon.svg" />
+    <title>물빛정원 · 보드게임 월드</title>
+    <script type="module" crossorigin src="/bgw/assets/index-BJmg8nwM.js"></script>
+    <link rel="modulepreload" crossorigin href="/bgw/assets/index-iGDPS5lA.js">
+    <link rel="modulepreload" crossorigin href="/bgw/assets/preload-helper-CSLLoB_f.js">
+    <link rel="modulepreload" crossorigin href="/bgw/assets/rewarded-CHmTaEdJ.js">
+    <link rel="stylesheet" crossorigin href="/bgw/assets/index-D_gOStMe.css">
+  </head>
+  <body>
+    <main>
+      <canvas id="water" aria-label="물빛정원 어항. 물 위를 누르거나 쓸어 보세요."></canvas>
+      <div id="scrub" hidden aria-label="어항 청소"></div>
+      <section id="studio" hidden aria-label="물속 꾸미기">
+        <div id="placements"></div>
+        <div class="studio-bar">
+          <button id="discard">취소</button>
+          <div><b id="decor-title"></b><small id="decor-help"></small></div>
+          <button id="keep">저장</button>
+        </div>
+        <div id="ornaments" role="group" aria-label="장식 고르기"></div>
+        <div id="adjust" role="group" aria-label="고른 장식 바꾸기" hidden>
+          <button id="more"><span>＋</span>더 넣기</button>
+          <button id="smaller"><span>−</span>작게</button>
+          <button id="bigger"><span>＋</span>크게</button>
+          <button id="rotate"><span>↻</span>돌리기</button>
+          <button id="remove"><span>×</span>빼기</button>
+        </div>
+      </section>
+      <div id="bubbles" hidden></div>
+      <div id="beacon" hidden></div>
+      <button id="quick" hidden>첫 밥 주기</button>
+      <button id="menu" aria-label="어항 메뉴" aria-controls="tools" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18" /></svg>메뉴
+      </button>
+      <section id="tools" aria-label="어항 도구" hidden>
+        <header>
+          <h1>물빛정원</h1>
+          <a href="../">‹ 게임 목록</a>
+          <button id="close" aria-label="닫기">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+          </button>
+        </header>
+        <div class="inside">
+          <div class="modes" role="group" aria-label="어항 고르기">
+            <button id="grow">매일 키우기</button>
+            <button id="free">자유 어항</button>
+          </div>
+          <div id="journal">
+            <div class="summary">
+              <span id="days"></span>
+              <span id="collection"></span>
+            </div>
+            <div id="next">
+              <canvas id="preview" width="400" height="204" aria-hidden="true"></canvas>
+              <div>
+                <small id="rarity"></small>
+                <b id="visitor"></b>
+                <div id="progress"></div>
+                <small id="remaining"></small>
+              </div>
+            </div>
+            <h2>오늘의 돌봄 <span id="score"></span></h2>
+          </div>
+          <p id="free-note" hidden>모든 친구를 자유롭게 넣어 보세요. 키우기 어항은 따로 저장돼요.</p>
+          <div class="tasks">
+
+          <button id="feed">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M3 14c2 0 2 1 4.5 1S10 14 12 14s2 1 4.5 1S19 14 21 14M3 19c2 0 2 1 4.5 1s2.5-1 4.5-1 2 1 4.5 1 2.5-1 4.5-1M8 4h.2m7 2h.2M10 10h.2"
+              /></svg
+            >밥 주기<small></small>
+          </button>
+          <button id="call">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0M3 8a9 9 0 0 1 18 0M9 22l-5-7q-1-3 2-2l4 3V8a2 2 0 0 1 4 0v5l5 1q2 1 0 8"/></svg>
+            부르기<small></small>
+          </button>
+          <button id="pop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="14" r="7"/><circle cx="18" cy="6" r="4"/><path d="M5 14q0-3 3-3M18 16l3 2"/></svg>
+            물방울<small></small>
+          </button>
+          <button id="clean" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 13 8-7q2-2 4 0l5 5q2 2 0 4l-8 7q-2 2-4 0l-5-5q-2-2 0-4ZM3 14l6 5q1 1 3-.5l9-8M6 2v5M3.5 4.5h5M20 2v4m-2-2h4"/></svg>
+            청소<small></small>
+          </button>
+          </div>
+          <p id="tip"></p>
+          <button id="bonus" type="button" hidden>광고 보고 보너스 물방울</button>
+          <button id="decorate" disabled>
+            <span id="samples" aria-hidden="true"></span>
+            <span>물속 꾸미기<small id="decor-count"></small></span>
+            <span aria-hidden="true">›</span>
+          </button>
+          <div class="utilities">
+            <button id="audio" aria-pressed="true">물소리 켬</button><button id="full">전체 화면</button>
+          </div>
+          <nav class="utilities" aria-label="도구 바로 가기">
+            <button data-section="friends">친구들</button>
+            <button data-section="sounds">음악</button>
+            <button data-section="scenery">풍경</button>
+          </nav>
+          <h2 id="friends" tabindex="-1">어항 친구들 <output id="total"></output></h2>
+          <p>＋로 넣고 −로 쉬게 해요. 다시 불러도 돼요.</p>
+          <div class="filters" role="group" aria-label="친구 골라 보기">
+            <button data-filter="" aria-pressed="true">모두</button>
+            <button data-filter="인기" aria-pressed="false">인기</button>
+            <button data-filter="희귀" aria-pressed="false">희귀</button>
+          </div>
+          <div id="catalog"></div>
+          <h2 id="sounds" tabindex="-1">
+            배경음악 <button id="music" aria-pressed="true" aria-label="배경음악 켜고 끄기">켬</button>
+          </h2>
+          <div id="songs" role="group" aria-label="배경음악 고르기"></div>
+          <h2 id="scenery" tabindex="-1">풍경 고르기</h2>
+          <div id="themes" role="group" aria-label="어항 풍경"></div>
+        </div>
+      </section>
+      <button id="done" hidden><span></span><strong>그만하기</strong></button>
+      <div id="welcome" role="status" hidden>
+        <canvas width="400" height="204" aria-hidden="true"></canvas>
+        <div><b></b><small></small></div>
+      </div>
+      <output id="message" role="status"></output>
+    </main>
+  </body>
+</html>
