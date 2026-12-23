@@ -1,5 +1,6 @@
-# boardgameworld-web 폴더에서 빌드 후 gh-pages 브랜치로 배포합니다.
-# 우리 반 러시안 룰렛은 dist/rr/, 우리 반 마피아는 dist/mafia/, 체스는 dist/chess/ 로 넣습니다.
+# GitHub Pages(https://dmlwjd85.github.io/bgw/)에는 게임 화면을 올리지 않습니다.
+# main에 머지되면 gh-pages 브랜치를 비우고, 안내·스토어 이동 페이지만 올립니다.
+# 스토어 앱 빌드는 app/ 과 .github/workflows/build-android.yml 이 그대로 담당합니다.
 # 저장소 Settings → Pages → Source: Deploy from branch → gh-pages / (root)
 
 name: Deploy GitHub Pages
@@ -16,114 +17,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  deploy-redirect:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Stamp version
+      - name: Prepare store redirect pages
         run: |
-          echo "VITE_APP_VERSION=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-          echo "VITE_APP_BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-
-      - name: Install and Build
-        working-directory: boardgameworld-web
-        run: |
-          npm install
-          npm test
-          npm run build
-          test -f dist/aquarium/index.html
-
-      - name: Install, test, and build roulette
-        working-directory: rr
-        run: |
-          npm ci
-          npm test
-          npm run build
-
-      - name: Merge roulette into site
-        run: |
-          mkdir -p boardgameworld-web/dist/rr
-          cp -a rr/dist/. boardgameworld-web/dist/rr/
-          test -f boardgameworld-web/dist/rr/index.html
-          test -f boardgameworld-web/dist/rr/assets/board-bg.webp
-          test -f boardgameworld-web/dist/rr/assets/revolver.webp
-
-      - name: Install, test, and build mafia
-        working-directory: mafia
-        run: |
-          npm ci
-          npm test
-          npm run build
-
-      - name: Merge mafia into site
-        run: |
-          mkdir -p boardgameworld-web/dist/mafia
-          cp -a mafia/dist/. boardgameworld-web/dist/mafia/
-          test -f boardgameworld-web/dist/mafia/index.html
-          test -f boardgameworld-web/dist/mafia/assets/seat-1.webp
-          test -f boardgameworld-web/dist/mafia/assets/icon-18.webp
-          test -f boardgameworld-web/dist/mafia/art/lobby-mansion.webp
-          test -f boardgameworld-web/dist/mafia/art/day-hall.webp
-          test -f boardgameworld-web/dist/mafia/art/night-hall.webp
-          test -f boardgameworld-web/dist/mafia/art/morning-hall.webp
-          test -f boardgameworld-web/dist/mafia/art/roulette-room.webp
-          test -f boardgameworld-web/dist/mafia/fonts/neodgm.woff2
-
-      - name: Install, test, and build gems
-        working-directory: gems
-        run: |
-          npm ci
-          npm test
-          npm run build
-
-      - name: Merge gems into site
-        run: |
-          mkdir -p boardgameworld-web/dist/gems
-          cp -a gems/dist/. boardgameworld-web/dist/gems/
-          test ! -e boardgameworld-web/dist/gems/index.html
-          test -f boardgameworld-web/dist/gems/dhs/index.html
-          test ! -e boardgameworld-web/dist/gems/invite-assets
-          test -f boardgameworld-web/dist/gems/art/hero-dhs.webp
-          if grep -rFq --include='*.js' '조선의 거상' boardgameworld-web/dist/gems; then exit 1; fi
-          test -f boardgameworld-web/dist/gems/art/card-t3-c4.webp
-          test -f boardgameworld-web/dist/gems/art/noble-9.webp
-          test -f boardgameworld-web/dist/gems/sfx/take.mp3
-
-      - name: Install, test, and build chess
-        working-directory: chess
-        run: |
-          npm ci
-          npm test
-          npm run build
-
-      - name: Merge chess into site
-        run: |
-          mkdir -p boardgameworld-web/dist/chess
-          cp -a chess/dist/. boardgameworld-web/dist/chess/
-          test -f boardgameworld-web/dist/chess/index.html
-          test -f boardgameworld-web/dist/chess/favicon.svg
-
-      - name: Write version.json (설치판 업데이트 확인용)
-        run: |
-          printf '{"version":"%s","builtAt":"%s"}\n' "$VITE_APP_VERSION" "$VITE_APP_BUILT_AT" > boardgameworld-web/dist/version.json
-          cat boardgameworld-web/dist/version.json
-
-      # 앱 빌드에는 대행수만 남긴다. 기존 초대 주소는 웹 배포 폴더에만 합친다.
-      - name: Add browser invitations to the website only
-        run: |
-          npm --prefix gems run build:invite
-          cp -a boardgameworld-web/dist pages
-          cp -a gems/dist-invite/. pages/gems/
-          test -f pages/gems/index.html
-          test -f pages/gems/invite-assets/hero-*.webp
-          test -f pages/gems/dhs/index.html
+          test -f pages-redirect/index.html
+          test -f pages-redirect/404.html
+          mkdir -p pages
+          cp pages-redirect/index.html pages/index.html
+          cp pages-redirect/404.html pages/404.html
+          test "$(find pages -type f | wc -l)" -eq 2
+          grep -F 'https://play.google.com/store/apps/details?id=com.jjaem.boardgameworld' pages/index.html
+          grep -F 'https://play.google.com/store/apps/details?id=com.jjaem.boardgameworld' pages/404.html
+          grep -F '보드게임월드 정식 버전이 출시되었습니다' pages/index.html
+          grep -F '보드게임월드 정식 버전이 출시되었습니다' pages/404.html
 
       - name: Deploy
         uses: JamesIves/github-pages-deploy-action@v4
