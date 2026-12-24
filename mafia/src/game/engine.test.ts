@@ -876,7 +876,7 @@ describe('RTDB가 버린 자리 배열', () => {
 describe('대기실 준비', () => {
   it('앉아 있는 학생이 모두 준비해야 시작한다', () => {
     let state = sit(4);
-    expect(startBlockReason(state)).toMatch(/준비하지 않은 학생이 4명/);
+    expect(startBlockReason(state)).toMatch(/준비하지 않은 사람이 4명/);
     state = setSeatReady(state, 0, true).state;
     state = setSeatReady(state, 1, true).state;
     state = setSeatReady(state, 2, true).state;

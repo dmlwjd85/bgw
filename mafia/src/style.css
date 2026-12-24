@@ -1176,16 +1176,15 @@ img { max-width: 100%; }
 
 /* ── 러시안 룰렛 장면: 그림자들이 앉은 탁자, 가운데에서 도는 총 ── */
 .roulette-scene { position: relative; width: min(100%, 420px); aspect-ratio: 5 / 4; margin: 0.4rem auto; container-type: size; }
-.rt-table {
-  position: absolute; left: 50%; top: 50%; width: 58%; height: 54%; transform: translate(-50%, -50%); border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, #4a2c1c 0%, #2a170f 62%, #140a07 100%);
-  box-shadow: 0 0 0 4px #5e3c24, 0 0 0 8px #24150e, 0 0 40px rgba(180, 30, 20, 0.45);
-}
-.shade { position: absolute; width: 17cqmin; transform: translate(-50%, -50%); display: grid; justify-items: center; font-style: normal; }
-.shade svg { width: 100%; fill: #050305; filter: drop-shadow(0 0 6px rgba(255, 60, 40, 0.55)); }
-.shade b { position: absolute; top: 100%; white-space: nowrap; font-weight: 400; font-size: clamp(0.8rem, 5cqmin, 1.3rem); color: #ffd36b; text-shadow: 0 0 4px #000; }
-.shade.is-hit svg { fill: #6e0a08; filter: drop-shadow(0 0 12px rgba(255, 40, 30, 0.95)); }
-.is-dark .shade.is-hit svg, .is-done .shade.is-hit svg { opacity: 0.6; transform: rotate(78deg); transition: transform 0.5s steps(4), opacity 0.5s; }
+.rt-table { position: absolute; left: 50%; top: 50%; width: 66%; height: 62%; max-width: none; transform: translate(-50%, -50%); object-fit: fill; filter: brightness(0.8) drop-shadow(0 0 26px rgba(200, 40, 24, 0.5)); }
+.shade { position: absolute; width: 29cqmin; transform: translate(-50%, -50%); display: grid; justify-items: center; font-style: normal; z-index: 1; }
+.shade > span { display: block; width: 100%; aspect-ratio: 1; box-sizing: border-box; overflow: hidden; background: #0b0609; border: 1.6cqmin solid transparent; border-image: url('./art/portrait-frame.webp') 33 / 1.8cqmin stretch; filter: drop-shadow(0 0 7px rgba(255, 60, 40, 0.55)); }
+.shade img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 12%; }
+.shade:not(.is-hit) img { transform: scale(1.75); transform-origin: 52% 22%; filter: brightness(1.55) contrast(1.05); }
+.shade b { position: absolute; top: 100%; white-space: nowrap; font-weight: 400; font-size: clamp(0.8rem, 5cqmin, 1.3rem); color: #ffd36b; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.shade.is-hit { z-index: 2; }
+.shade.is-hit > span { filter: drop-shadow(0 0 14px rgba(255, 40, 30, 0.95)); }
+.is-dark .shade.is-hit > span, .is-done .shade.is-hit > span { filter: grayscale(1) brightness(0.55); transform: rotate(14deg) translateY(6%); transition: transform 0.5s steps(4), filter 0.5s; }
 .rt-gun {
   position: absolute; left: 50%; top: 50%; height: 44cqmin; width: auto;
   transform: translate(-50%, -50%) rotate(var(--aim, 0deg));
@@ -2118,15 +2117,15 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .rg-head { display: flex; justify-content: space-between; align-items: center; }
 .rg-head h2 { margin: 0; font-size: 1.4rem; color: #ffd36b; font-weight: 400; }
 .rg-lead { margin: 0.4rem 0 0.7rem; font-size: 0.88rem; line-height: 1.5; color: #d8c6aa; }
-.rg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.55rem; margin-bottom: 0.8rem; }
-.rg-card { padding: 0.6rem 0.7rem; background: #231915; box-shadow: inset 4px 0 0 #6b5544; }
+.rg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 0.55rem; margin-bottom: 0.8rem; }
+.rg-card { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 0.75rem; align-items: start; padding: 0.6rem 0.7rem 0.6rem 0.8rem; background: #231915; box-shadow: inset 4px 0 0 #6b5544; }
 .rg-card.is-mafia { box-shadow: inset 4px 0 0 #b0302a; }
 .rg-card.is-town { box-shadow: inset 4px 0 0 #3f7a4a; }
 .rg-card.is-other { box-shadow: inset 4px 0 0 #c05a8a; }
-.rg-card header { display: grid; grid-template-columns: auto 1fr auto; gap: 0.45rem; align-items: center; }
+.rg-card header { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem; align-items: center; }
 .rg-card h3 { margin: 0; font-size: 1.1rem; font-weight: 400; }
 .rg-card em { font-style: normal; font-size: 0.72rem; color: #c9b597; }
-.rg-icon { font-size: 1.4rem; }
+.rg-art { display: block; width: 108px; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 12%; }
 .rg-card p { margin: 0.35rem 0; font-size: 0.88rem; line-height: 1.45; }
 .rg-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.5rem; font-size: 0.8rem; line-height: 1.4; }
 .rg-card dt { color: #ffd36b; }
@@ -2164,7 +2163,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 
 /* 글 속 총 아이콘: 🔫 이모지 대신 도트 리볼버 그림. 글자 크기를 따라간다. */
 .gun-inline { display: inline-block; height: 1em; width: auto; vertical-align: -0.12em; image-rendering: pixelated; border: 0; background: none; filter: drop-shadow(0 0 1px rgba(255, 226, 200, 0.7)); }
-.rg-icon .gun-inline, .replay i .gun-inline { height: 0.95em; }
+.replay i .gun-inline { height: 0.95em; }
 .nt-title .gun-inline { height: 1.25em; vertical-align: -0.25em; filter: drop-shadow(0 0 1px #ffe2c8) drop-shadow(0 0 3px #ff2a2a); }
 
 /* ── 대기실 초상화 고르기: 한 화면에 모두 보이게(안쪽 스크롤 없음) ── */

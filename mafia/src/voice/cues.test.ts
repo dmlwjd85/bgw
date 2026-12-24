@@ -43,7 +43,7 @@ describe('안내 음성 시점', () => {
 
   it('시작이 막히면 인원·준비 안내를 고른다', () => {
     expect(lobbyBlockLine('최소 4명이 앉아야 시작합니다.')).toBe('lobby_need_four');
-    expect(lobbyBlockLine('아직 준비하지 않은 학생이 1명 있습니다.')).toBe('lobby_wait_ready');
+    expect(lobbyBlockLine('아직 준비하지 않은 사람이 1명 있습니다.')).toBe('lobby_wait_ready');
     expect(lobbyBlockLine('마피아는 1명 이상이어야 합니다.')).toBeNull();
   });
 

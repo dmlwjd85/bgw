@@ -1,5 +1,5 @@
 /**
- * '진행 중인 방' 화면의 선생님 비밀번호.
+ * '진행 중인 방' 화면의 관리자 비밀번호.
  * 화면에서만 막는 간단한 잠금이다(데이터베이스 규칙으로 막는 것은 아님).
  * 비밀번호 원문은 코드에 두지 않고 SHA-256 값만 둔다.
  * 기기에 기억하지 않는다: 방 목록 화면을 나갔다가 다시 들어오면 또 묻는다.
@@ -43,10 +43,10 @@ export function roomsLockHtml(wrong = false): string {
   return `<section class="rooms-screen rooms-lock">
     <header class="rooms-head">
       <h1>진행 중인 방</h1>
-      <p>선생님만 볼 수 있어요. 비밀번호를 넣어 주세요.</p>
+      <p>관리자만 볼 수 있어요. 비밀번호를 넣어 주세요.</p>
     </header>
     <form class="rooms-lock-form" data-rooms-lock>
-      <input type="password" data-rooms-pin autocomplete="current-password" aria-label="선생님 비밀번호" placeholder="비밀번호">
+      <input type="password" data-rooms-pin autocomplete="current-password" aria-label="관리자 비밀번호" placeholder="비밀번호">
       ${wrong ? '<p class="rooms-lock-wrong" role="alert">비밀번호가 맞지 않아요.</p>' : ''}
       <button type="submit" class="primary">열기</button>
     </form>

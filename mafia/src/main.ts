@@ -4,6 +4,7 @@ import { initGfx } from './gfx';
 import { setupInstall } from './ui/install';
 import { installStaleGuard } from './stale';
 import './style.css';
+import './ui/together.css';
 import './ui/solo-house.css';
 import './ui/clue-art.css';
 import './ui/controls.css';
