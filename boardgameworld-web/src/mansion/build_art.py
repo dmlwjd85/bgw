@@ -1,71 +1,88 @@
-"""수상한 저택 그림 준비: 마피아 하우스 원화(night-hall)를 움직일 수 있게 나눈다. 새로 그리지 않고 원화만 손질한다.
-저장소 맨 위에서: python3 boardgameworld-web/src/mansion/build_art.py
-- room.webp : 창에 그려진 빗줄기를 걷어 낸 방 (비는 게임이 내린다)
-- alt.webp  : 이상한 일이 벌어진 모습 (초상화 속 사람이 없음, 꺼진 촛불, 거울·문 너머의 유령)
-- cut.png  : 혼자 걸어가는 유리잔의 모양
+"""수상한 저택 그림 준비: 제미나이 원화 3장(2720×1530)을 움직일 수 있게 나눈다. 새로 그리지 않는다.
+쓰는 법(저장소 맨 위에서): python3 boardgameworld-web/src/mansion/build_art.py
+원화(boardgameworld-web/art-src/mansion): room0(평소), altA(초상화·거울·문·여인·오른쪽 잔), altB(시계·추·투구·촛불·의자·왼쪽 잔)
+제미나이 채팅: gemini.google.com/app/88609b97701443b7
+세 장은 같은 채팅에서 '그 부분만 고쳐 그리기'로 받아 한 점도 어긋나지 않는다.
+- room.webp : 평소의 방. 시계추는 빼 두고 게임이 흔든다
+- alt.webp  : 이상한 일이 벌어진 모습만 모은 그림. 시계추 자리에는 원래 시계추가 있다
+- cut.png   : R 오른쪽 유리잔, G 시계추를 오려 낸 모양, B 시계추를 가리는 무게추
 - mask.png  : R 촛불이 흔들리는 폭, G 벽난로 불, B 유리창
+아래 좌표는 모두 1280×720 기준이다.
 """
 import cv2, numpy as np
 from PIL import Image
-A='mafia/public/art/'; O='boardgameworld-web/public/mansion/'
-img=np.array(Image.open(A+'night-hall.webp').convert('RGB')); H,W=img.shape[:2]
-yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
-# --- 유리창
-glass=np.zeros((H,W),np.uint8)
-def lancet(x0,x1,top,bot):
-    c=(x0+x1)/2; w=(x1-x0)/2; s=top+w*1.6
-    p=[(x0,bot),(x0,s)]+[(c-w*np.cos(a),s-(s-top)*np.sin(a)) for a in np.linspace(0,np.pi,24)]+[(x1,s),(x1,bot)]
-    cv2.fillPoly(glass,[np.int32(p)],255)
-for a in [(1141,1179,145,467),(1194,1239,130,480),(1000,1022,187,412),(1031,1054,181,422),(916,929,225,384),(937,946,215,389)]: lancet(*a)
-for x,y,r in [(1189,100,19),(1027,160,11),(931,196,8)]: cv2.circle(glass,(x,y),r,255,-1)
-i=img.astype(int); blue=((i[...,2]>i[...,0]*1.25)&(i[...,2]>34)).astype(np.uint8)*255
-blue=cv2.morphologyEx(blue,cv2.MORPH_CLOSE,np.ones((25,25),np.uint8))
-glass&=blue
-# --- 빗줄기 걷기: 가늘고 밝은 줄만 가로 방향 여닫기로 지운다
-op=cv2.morphologyEx(img,cv2.MORPH_OPEN,np.ones((1,9),np.uint8))
-g=cv2.GaussianBlur(glass,(3,3),0)[...,None]/255.
-room=(img*(1-g)+cv2.medianBlur(op,5)*g).astype(np.uint8)
-# --- 촛불
-fl=[(607,47,13),(641,54,12),(675,48,13),(578,64,11),(703,65,11),(594,85,14),(687,85,14),(538,104,13),(560,119,10),(722,118,10),(744,105,13),
- (641,396,15),(615,408,15),(666,408,15),(641,332,9),(629,343,7),(652,343,7),(658,361,7),
- (582,267,6),(588,264,7),(595,269,6),(687,268,6),(694,264,7),(700,268,6),(198,233,8),(211,229,9),(224,233,8),(312,253,7),(321,251,8),(329,253,7)]
-R=np.zeros((H,W),np.float32)
-for x,y,h in fl:
-    up=np.clip((y+h*.75-yy)/(h*1.7),0,1)                 # 심지는 그대로, 위로 갈수록 크게
-    side=np.clip(1.6-np.abs(xx-x)/(h*.42),0,1); cap=np.clip((yy-(y-h*1.5))/(h*.4),0,1)
-    R=np.maximum(R,up*side*cap*min(1,h/15))
-# --- 벽난로 불
-br=(i[...,0]>215)&(i[...,1]>105); box=np.zeros((H,W),np.float32); box[380:482,212:288]=1
-G=cv2.GaussianBlur(cv2.dilate((br*box).astype(np.float32),np.ones((5,5))),(0,0),2.5)*box
-G*=np.clip((478-yy)/30,0,1)
-mask=np.dstack([R*255,np.clip(G,0,1)*255,cv2.GaussianBlur(glass,(3,3),0)]).astype(np.uint8)
-Image.fromarray(mask).save(O+'mask.png')
-Image.fromarray(room).save(O+'room.webp',quality=92,method=6)
-# --- 이상한 모습
-alt=room.copy()
-x0,y0,x1,y1=488,235,533,297                            # 뒷벽 초상화: 사람만 지우고 화폭 바탕을 남긴다
-pat=alt[y0:y1,x0:x1].astype(np.float32); edge=np.concatenate([pat[:, :5].reshape(-1,3),pat[:8].reshape(-1,3)])
-tone=np.median(edge,0); rng=np.random.default_rng(3); n=cv2.resize(rng.normal(0,2.2,((y1-y0)//2+1,(x1-x0)//2+1)).astype(np.float32),(x1-x0,y1-y0),interpolation=0)
-m=np.zeros((y1-y0,x1-x0),np.float32); m[3:-2,3:-2]=1; m=cv2.GaussianBlur(m,(5,5),0)[...,None]
-alt[y0:y1,x0:x1]=np.clip(pat*(1-m)+(tone+n[...,None])*m,0,255)
-a,b=729,759                                            # 샹들리에 맨 오른쪽 촛불: 불꽃 자리를 양옆 벽으로 메운다
-src=cv2.GaussianBlur(alt,(0,0),1.2).astype(np.float32); k=((xx[78:114,a:b]-a)/(b-a))[...,None]
-alt[78:114,a:b]=(src[78:114,a:a+1]*(1-k)+src[78:114,b:b+1]*k)*.92
-# 유리잔: 오려 낸 모양은 cut.png, 잔이 빠진 식탁보는 alt에 둔다
-gx,gy,gw,gh_=667,518,52,82; c=cv2.cvtColor(room[gy:gy+gh_,gx:gx+gw],cv2.COLOR_RGB2BGR); m=np.full(c.shape[:2],2,np.uint8)
-cv2.rectangle(m,(11,8),(41,74),3,-1); cv2.rectangle(m,(17,14),(34,34),1,-1); cv2.rectangle(m,(24,36),(27,66),1,-1); m[:7]=m[76:]=0; m[:,:11]=m[:,42:]=0
-cv2.grabCut(c,m,None,np.zeros((1,65)),np.zeros((1,65)),6,cv2.GC_INIT_WITH_MASK)
-cup=np.zeros((H,W),np.uint8); cup[gy:gy+gh_,gx:gx+gw]=((m==1)|(m==3))*255
-for y in range(520,595):                                # 잔이 있던 자리는 같은 줄의 빈 식탁보 색으로
-    k=np.clip(np.arange(41)/12,0,1)[:,None] if y<586 else 1; L,Rr=[np.median(room[y,a:a+6],axis=0) for a in (666,715)]
-    alt[y,673:714]=L*(1-k)+Rr*k
-Image.fromarray(np.dstack([cv2.GaussianBlur(cup,(3,3),0)]*3)).save(O+'cut.png')
-gh=np.array(Image.open(A+'fx-ghost.webp').convert('RGBA')).astype(np.float32)
-def ghost(cx,cy,h,al,clip,tint):
-    w=int(gh.shape[1]*h/gh.shape[0]); s=cv2.resize(gh,(w,h),interpolation=cv2.INTER_AREA); X,Y=cx-w//2,cy-h//2
-    lay=np.zeros((H,W,4),np.float32); lay[Y:Y+h,X:X+w]=s
-    a=lay[...,3:]/255*al*clip[...,None]*np.clip(lay[...,:3].max(-1,keepdims=True)/110,0,1)
-    alt[:]=np.clip(alt*(1-a)+lay[...,:3]*tint*a,0,255)
-c=np.zeros((H,W),np.float32); c[203:281,620:664]=1; ghost(643,250,76,.75,c,np.array([.62,.72,.8]))
-c=np.zeros((H,W),np.float32); c[232:372,736:801]=1; ghost(772,302,104,.6,c,np.array([.5,.62,.7]))
-Image.fromarray(alt).save(O+'alt.webp',quality=92,method=6)
+S = 'boardgameworld-web/art-src/mansion/'
+O = 'boardgameworld-web/public/mansion/'
+W, H, K = 2560, 1440, 2.0
+load = lambda n: np.array(Image.open(S + n).convert('RGB').resize((W, H), Image.LANCZOS))
+room0, A, B = load('room0.webp'), load('altA.webp'), load('altB.webp')
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) / K
+box = lambda x0, y0, x1, y1: (slice(int(y0 * K), int(y1 * K)), slice(int(x0 * K), int(x1 * K)))
+room = room0.copy()
+
+# --- 오른쪽 아래 제미나이 표시를 마룻바닥으로 메운다
+m = np.zeros((H, W), np.uint8); cv2.circle(m, (int(1222 * K), int(663 * K)), int(19 * K), 255, -1)
+hole = box(1200, 641, 1244, 685)
+diff = cv2.cvtColor(room[hole], cv2.COLOR_RGB2GRAY).astype(int); med = cv2.medianBlur(diff.astype(np.uint8), 61).astype(int)
+star = np.zeros((H, W), np.uint8); star[hole] = ((diff - med) > 9) * 255
+star = cv2.dilate(star, np.ones((9, 9), np.uint8)) & m
+side = np.roll(room, (int(13 * K), int(30 * K)), (0, 1))     # 마룻결 방향으로 옆에서 떠 온다
+a = cv2.GaussianBlur(star, (0, 0), 2)[..., None] / 255.; room = (room * (1 - a) + side * a).astype(np.uint8)
+
+# --- 유리창: 창 자리 안에서 푸른 칸만
+f = room.astype(np.float32); glass = np.zeros((H, W), np.uint8)
+blue = ((f[..., 2] > f[..., 0] * 1.22) & (f[..., 2] > 38)).astype(np.uint8) * 255
+for x0, y0, x1, y1 in [(945, 200, 981, 448), (1044, 140, 1099, 462), (1197, 40, 1280, 486)]:
+    glass[box(x0, y0, x1, y1)] = blue[box(x0, y0, x1, y1)]
+glass = cv2.morphologyEx(glass, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+n, lab, st, _ = cv2.connectedComponentsWithStats(glass)
+for i in range(1, n):
+    if st[i, 4] < 260: glass[lab == i] = 0
+
+# --- 촛불: 심지는 그대로, 위로 갈수록 크게 눕는다 (가운데 x, y, 불꽃 반 높이)
+flames = [(555, 108, 9), (587, 90, 9), (640.5, 83, 9.5), (694, 91, 9), (725.5, 108, 9), (569.5, 127, 8), (712, 127.5, 8), (601.5, 134, 7), (680, 133, 7),
+          (553, 333.5, 4.5), (565, 326, 4.5), (576.5, 333, 4.5), (704, 333.5, 4.5), (716, 326, 4.5), (727.5, 333, 4.5),
+          (640, 451, 10), (612.5, 465, 9), (668, 465, 9)]
+R = np.zeros((H, W), np.float32)
+for x, y, h in flames:
+    up = np.clip((y + h * .8 - yy) / (h * 1.8), 0, 1); side = np.clip(2 - np.abs(xx - x) / (h * .45), 0, 1); cap = np.clip((yy - (y - h * 1.9)) / (h * .5), 0, 1)
+    R = np.maximum(R, up * side * cap * min(1, h / 10))
+
+# --- 벽난로 불: 타는 색만 부드럽게
+f = room.astype(np.float32); hot = ((f[..., 0] > 205) & (f[..., 1] > 88) & (f[..., 2] < 190) & (f[..., 0] - f[..., 2] > 70)).astype(np.float32)
+sel = np.zeros((H, W), np.float32); sel[box(207, 474, 251, 566)] = 1
+G = cv2.GaussianBlur(cv2.dilate(hot * sel, np.ones((9, 9))), (0, 0), 4) * np.clip((xx - 207) / 4, 0, 1) * np.clip((568 - yy) / 26, 0, 1) * np.clip((254 - xx) / 5, 0, 1)
+
+# --- 오려 내기: 두 그림의 차이가 곧 모양이다
+def matte(other, x0, y0, x1, y1, low, high, close):
+    d = np.zeros((H, W), np.float32); b = box(x0, y0, x1, y1)
+    v = np.abs(cv2.GaussianBlur(room0, (3, 3), 0)[b].astype(np.float32) - cv2.GaussianBlur(other, (3, 3), 0)[b]).max(-1)
+    solid = cv2.morphologyEx((v > low).astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (close, close)))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(solid); keep = np.zeros_like(solid)
+    for i in range(1, n):
+        if st[i, 4] > 150: keep[lab == i] = 1
+    d[b] = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), .8)
+    return np.clip(d, 0, 1)
+edge = [(676, 568), (681, 566), (688, 565.6), (694, 566.4), (697.6, 568.2), (699, 577), (699.4, 584), (698.4, 590), (695.8, 595), (692, 598.4), (689.8, 601), (689, 607), (689.4, 616), (691, 620),
+        (696, 621.4), (698.2, 624), (696, 626.8), (688, 628), (680, 627.4), (675.4, 625), (675, 622.6), (679, 620.8), (683.8, 620), (684.6, 616), (684.8, 607), (684, 600.4), (678.6, 595.6), (675, 589), (674, 582), (674.6, 574)]
+cup = np.zeros((H, W), np.uint8); cv2.fillPoly(cup, [np.int32(np.array(edge) * K * 16)], 255, cv2.LINE_AA, 4); cup = cup / 255.
+bob = matte(B, 93, 392, 122, 548, 12, 20, 5)               # 시계추만: 막대 틀과 둥근 추. 옆의 무게추는 뺀다
+shape = np.zeros((H, W), np.float32); shape[box(97.6, 392, 108.4, 502)] = 1; shape[box(101.5, 500, 106, 541)] = 1
+shape = np.maximum(shape, (np.hypot(xx - 102.8, yy - 510.6) < 10.2).astype(np.float32)); bob *= shape
+gold = B.astype(int); near = np.zeros((H, W), np.float32)   # 추 앞을 가리는 무게추 두 개
+q = box(94, 392, 118, 460); near[q] = ((gold[q][..., 0] - gold[q][..., 2]) > 34)
+near = cv2.GaussianBlur(cv2.morphologyEx(near, cv2.MORPH_CLOSE, np.ones((7, 7))), (0, 0), .8)
+room[box(92, 384, 124, 552)] = B[box(92, 384, 124, 552)]
+
+# --- 이상한 모습 모으기
+alt = np.zeros_like(room)
+for src, areas in [(A, [(196, 135, 276, 350), (408, 258, 511, 402), (598, 246, 682, 374), (764, 262, 874, 520), (660, 556, 716, 646)]),
+                   (B, [(84, 284, 134, 360), (1050, 284, 1116, 352), (700, 84, 748, 142), (780, 500, 1010, 720), (506, 556, 606, 664)])]:
+    for a in areas: alt[box(*a)] = src[box(*a)]
+alt[box(92, 384, 124, 552)] = room0[box(92, 384, 124, 552)]
+
+to8 = lambda a: np.clip(a * 255, 0, 255).astype(np.uint8)
+Image.fromarray(np.dstack([to8(R), to8(G), cv2.GaussianBlur(glass, (3, 3), 0)])).save(O + 'mask.png')
+Image.fromarray(np.dstack([to8(cup), to8(bob), to8(near)])).save(O + 'cut.png')
+Image.fromarray(room).save(O + 'room.webp', quality=90, method=6)
+Image.fromarray(alt).save(O + 'alt.webp', quality=88, method=6)

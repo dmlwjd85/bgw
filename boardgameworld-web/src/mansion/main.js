@@ -82,6 +82,7 @@ function go(to) {
   wind();
 }
 function paint() {
+  panel.classList.remove('high');
   const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>`;
   const g = game;
   if (screen === 'title') {
@@ -108,6 +109,8 @@ function paint() {
     if (g.phase === 'reveal') {
       const o = current(g);
       const last = g.round + 1 >= g.order.length || (g.solo && g.lives <= 0);
+      // 아래쪽 물건이 정답이면 설명 칸이 가리지 않게 위로 올린다
+      panel.classList.toggle('high', o.y > 470 && frame.offsetHeight > stage.offsetHeight - 150);
       const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${loopOf(g)}바퀴 만에 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
       panel.innerHTML = `<div class="card" ${g.by >= 0 && !g.solo ? `style="--c:${colors[g.by]}"` : ''}><div><small>이상한 ${o.kind}</small><h2>${o.name}</h2><p>${o.text}</p></div><div class="after"><b>${who}</b><button class="main" data-do="next">${last ? '결과 보기' : '다음 밤으로'}</button></div></div>`;
     } else if (g.phase === 'answer') {
