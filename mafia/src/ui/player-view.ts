@@ -65,7 +65,7 @@ export const LEAVE_CONFIRM = '이 방에서 나갈까요? 내 자리는 비워�
 /** 방장 기기가 응답하지 않아도 이 시간이 지나면 그냥 나간다. */
 export const LEAVE_WAIT_MS = 1500;
 
-export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void, startSolo?: () => void, soloBrief?: () => { line: string; goal: string; done: boolean } | null, startDiamond?: () => void): () => void {
+export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void, startSolo?: () => void, soloBrief?: () => { line: string; goal: string; done: boolean; fresh: boolean; clear: number[] } | null, startDiamond?: () => void): () => void {
   const ident = startSolo ? { token: '', key: '' } : tabIdentity();
   // 방장 참가 모드의 내 화면이면 나가기 대신 방장 메뉴의 '방 나가기'를 쓴다.
   const inHostSlot = el.hasAttribute('data-player-slot');
@@ -182,6 +182,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (feed.length > 80) feed.splice(0, feed.length - 80);
   }
   /** 단계가 바뀌거나 결과 문장이 바뀌면 해설 줄을 남긴다. */
+  /** 혼자 하기: 아침 쪽지로 결백이 밝혀진 자리. */
+  let provenClear = new Set<number>();
   let lastLeftAt = 0;
   let lastOutcome = '';
   function noteProgress(state: PublicState) {
@@ -244,7 +246,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return '<button type="button" class="tiny wi-open" data-act="w-tab" data-page="'+(reply?'debate':showScene?'scene':'memory')+'">'+(pub.phase==='ended'?'사건 풀이':reply?'내게 온 질문':damaged?'기록 훼손!':pub.phase==='day'&&pub.incident.scene?'현장 수첩 '+reconstruct(pub.incident).count+'/3':'현장 수첩')+'</button>';
     }
     if (!startSolo || !pub || pub.phase==='ended' || covered || pub.blackout || pub.revenge) return '';
-    const label=self?.spectate?'마지막 추리':pub.phase==='day'?(pub.hearing==='open'?'수첩 · 반박':'사건 수첩'):'';
+    const label=self?.spectate?'마지막 추리':pub.phase==='day'?(pub.hearing==='open'?'수첩 · 반박':soloBrief?.()?.fresh?'새 쪽지!':'사건 수첩'):'';
     return label ? '<button type="button" data-file="desk" class="tiny case-open">'+label+'</button>' : '';
   }
   /** 대사창 아래 AI 대사 속도(방장이 참가하는 폰에서만. 교실 화면 방장은 TV 쪽에서 바꾼다). */
@@ -278,11 +280,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const mine = today.filter((line) => line.seat === me).length;
     const hitAt = [...today].reverse().find((line) => line.to === me && line.seat !== me)?.at ?? 0;
     const hintKey = self.sayHint ? `${self.sayHint.code}:${self.sayHint.to}:${self.sayHint.x}` : '';
-    const key = `${pub.roomCode}:${pub.day}:${mine}:${hitAt}:${Math.floor(today.length / 4)}:${mySuspect() ?? ''}:${hintKey}`;
+    const key = `${pub.roomCode}:${pub.day}:${mine}:${hitAt}:${Math.floor(today.length / 4)}:${mySuspect() ?? ''}:${hintKey}:${soloBrief?.()?.clear.length ?? 0}`;
     if (key !== sayKey || !sayOpts.length) {
       sayKey = key;
       const inv = self.role === 'police' && self.investigation ? { target: self.investigation.seat, mafia: self.investigation.mafia } : null;
-      sayOpts = sayOptions(pub, me, { mark: mySuspect(), inv, hint: self.sayHint ?? null });
+      sayOpts = sayOptions(pub, me, { mark: mySuspect(), inv, hint: self.sayHint ?? null, clear: soloBrief?.()?.clear });
     }
     if (!sayOpts.length) return '';
     const wait = sayWait();
@@ -1978,6 +1980,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const discussion = pub.phase === 'day';
     const active = currentSpeech(pub,hostNow());
     speechUntil = active?.until ?? 0;
+    if (startSolo) provenClear = new Set(soloBrief?.()?.clear ?? (pub.phase === 'lobby' ? [] : [...provenClear]));
     const cards = seats
       .map((index, order) => {
         const angle = Math.PI / 2 + ((order - mine) * 2 * Math.PI) / n;
@@ -2090,7 +2093,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${marks}
       ${bubble}
       ${ballotPile(index)}
-      ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : ''}
+      ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : !gone && provenClear.has(index) ? '<i class="me-tag is-clear">결백</i>' : ''}
       ${gone ? `<img src="${seatIcon(seat, index)}" alt="">` : faceHtml(pub, seat, index, hostNow())}
       <span>${esc(seat.name)}</span>
       ${known ? `<small class="dead-role is-known role-${known}">${esc(roleDef(known).name)}</small>` : gone ? (seat.deadRole ? `<small class="dead-role role-${seat.deadRole}">${esc(roleDef(seat.deadRole).name)}</small>` : '<small>떠남</small>') : ''}

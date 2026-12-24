@@ -2,6 +2,7 @@ import { levels } from './solo-level';
 import { fileBots } from './diamond-bots';
 import { witnessSuspicion,witnessTurn,pending as pendingQuestion } from './witness';
 import { strategyLine,pressure,abandonAlly } from './strategy';
+import { buried, cleared } from './alibi';
 import { pastSupport,privateFindings,remember } from './case-memory';
 /**
  * 시험용 AI 참가자. 기기 없이 호스트가 대신 움직인다.
@@ -821,6 +822,9 @@ function suspicion(c: Ctx, i: number): number {
     }
   }
   if (m && i === 0) w *= levels[m.plan.level ?? 'normal'].calm;
+  // 아침 쪽지로 결백이 밝혀진 사람은 시민이 의심하지 않고, 마피아도 몰아가기를 포기한다. 쪽지가 숨겨진 사람은 해명할 길이 없다.
+  if (m && cleared(m).includes(i)) return c.role === 'mafia' ? Math.max(0.15, w * 0.4) : 0.15;
+  if (m && c.role !== 'mafia' && buried(m).includes(i)) w += 2.5;
   return Math.max(0.15, w);
 }
 

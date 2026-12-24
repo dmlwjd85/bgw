@@ -4,6 +4,7 @@
  *
  *   npx vite-node scripts/check-solo.ts [판 수=200] [난이도=easy,normal,hard,humanoid] [사람=random,crowd,book,sleuth]
  */
+import { cleared, currentAlibi } from '../src/game/alibi';
 import { addBot, runBots } from '../src/game/bots';
 import { makePlan, missionDone, randomFor, shuffled, stories } from '../src/game/casebook';
 import { privateFindings } from '../src/game/case-memory';
@@ -39,6 +40,16 @@ function solve(s: GameState, t: number) {
     s = investigate(s, { kind: 'where', seat: m.changed }, t);
     s = investigate(s, { kind: 'record', seat: m.witness[m.changed] }, t);
     s = investigate(s, { kind: 'compare', left: 0, right: 1 }, t);
+  }
+  return s;
+}
+/** 아침 쪽지를 푼다: 방이 다른 사람은 '달라요', 맞는 사람은 '같아요'. */
+function read(s: GameState, t: number) {
+  const a = currentAlibi(s);
+  if (!a || a.result) return s;
+  for (const seat of a.seats) {
+    s = investigate(s, { kind: 'alibi', seat, same: seat === a.clear }, t);
+    if (seat === a.clear) break;
   }
   return s;
 }
@@ -81,6 +92,7 @@ for (const level of wanted) for (const who of players) {
         const clue = (i: number) => {
           const m = s.secret.mystery!;
           let w = marks(i);
+          if (cleared(m).includes(i)) return -100;
           if (who === 'book') return w * 0.2 + (m.solved && m.changed === i ? 5 : 0);
           const f = privateFindings(s, 0);
           if (f.found.includes(i)) w += 100;
@@ -96,7 +108,7 @@ for (const level of wanted) for (const who of players) {
         };
         if (p.phase === 'day' && !p.blackout) {
           if ((who === 'book' || who === 'sleuth') && canStudy(s) && el > 3000) {
-            s = defend(solve(s, t), t);
+            s = defend(read(solve(s, t), t), t);
             if (who === 'sleuth' && p.day > 1 && el === 4000) for (const i of others) s = investigate(s, { kind: 'vote', seat: i }, t);
           }
           if (who !== 'random' && el > 12000 && t - lastSay > 15000) {

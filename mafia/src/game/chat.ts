@@ -194,7 +194,7 @@ const HIT_TAGS = ['accuse', 'catch', 'police-mafia', 'agree', 'band', 'intent'];
 export function sayOptions(
   pub: PublicState,
   seat: number,
-  extra: { mark?: number | null; inv?: { target: number; mafia: boolean } | null; hint?: { code: string; to: number; x: number; y?: number } | null } = {},
+  extra: { mark?: number | null; inv?: { target: number; mafia: boolean } | null; hint?: { code: string; to: number; x: number; y?: number } | null; /** 결백이 밝혀진 자리. 의심하는 말은 권하지 않는다. */ clear?: readonly number[] } = {},
 ): SayOption[] {
   if (pub.phase !== 'day' || !pub.seats[seat]?.alive) return [];
   const alive = (i: number) => i >= 0 && i !== seat && pub.seats[i]?.joined && pub.seats[i]?.alive;
@@ -204,10 +204,12 @@ export function sayOptions(
   const salt = today.length;
   const mineLastAt = [...today].reverse().find((line) => line.seat === seat)?.at ?? 0;
   const counts = pub.suspectCounts ?? [];
-  const byMarks = [...others].sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
-  const mark = extra.mark != null && alive(extra.mark) ? extra.mark : null;
-  const t1 = mark ?? ((counts[byMarks[0]] ?? 0) > 0 ? byMarks[0] : others[salt % others.length]);
-  const t2 = others.filter((i) => i !== t1)[(salt + 1) % Math.max(1, others.length - 1)] ?? t1;
+  const open = others.filter((i) => !extra.clear?.includes(i));
+  const pool = open.length ? open : others;
+  const byMarks = [...pool].sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
+  const mark = extra.mark != null && alive(extra.mark) && pool.includes(extra.mark) ? extra.mark : null;
+  const t1 = mark ?? ((counts[byMarks[0]] ?? 0) > 0 ? byMarks[0] : pool[salt % pool.length]);
+  const t2 = pool.filter((i) => i !== t1)[(salt + 1) % Math.max(1, pool.length - 1)] ?? t1;
   const picks: SayPick[] = [];
   const add = (kind: SayKind, to = -1, about = -1) => {
     if (picks.length < 3 && !picks.some((p) => p.kind === kind && p.to === to && p.about === about)) picks.push({ kind, to, about, n: (salt + picks.length * 3) % 8 });

@@ -7,11 +7,12 @@ import { juniorQuestions } from './case-language';
 import { nextChapterDeal, type StoryDeal } from './story-deal';
 import { signature } from './case-witness';
 import { episode } from './reconstruction';
+import { currentAlibi, roomName } from './alibi';
 import { goalById } from './missions';
 import { levels, preset } from './solo-level';
 import { buildLedger,discrepancy,fits } from './case-ledger';
 import { recollect } from './case-links';
-import { setConfig, startGame, tick } from './engine';
+import { refreshSuspectCounts, setConfig, startGame, tick } from './engine';
 
 export function startCase(lobby: GameState, plan: Plan, now: number, id: string, previous?: StoryDeal) {
   const last=plan.mode==='story'?previous:undefined;
@@ -50,6 +51,9 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string,
   return result;
 }
 
+// 말투는 traits 순서(조심·꼼꼼·수다·과묵·급함·낙천)를 따른다.
+const relief=['믿어 줘서 고마워요… 정말 조마조마했어요.','확인해 줘서 고마워요. 이제 남은 사람만 살펴보죠.','거봐요! 제가 거기 있었다고 했잖아요. 이제 같이 찾아요!',
+  '고마워요. 이제 진짜를 찾죠.','그럼 그렇지! 이제 진짜 마피아를 잡읍시다!','와, 다행이다! 이제 우리 힘을 합쳐요!'];
 export function canStudy(s: GameState) {
   return !!s.secret.mystery && s.public.phase==='day' && !s.public.blackout && !s.public.revenge;
 }
@@ -96,7 +100,7 @@ export function investigate(state: GameState, move: Choice, now: number) {
     if(h.result) return state;
     if(move.kind==='exhibit') {
       const i=move.index;
-      if(!Number.isInteger(i)||!h.cards[i]) return state;
+      if(!Number.isInteger(i)||!h.cards[i]||i===h.given) return state;
       if(h.selected.includes(i)) h.selected=h.selected.filter(j=>j!==i);
       else if(h.selected.length<3) h.selected.push(i);
       else return state;
@@ -116,6 +120,34 @@ export function investigate(state: GameState, move: Choice, now: number) {
     const list=h.selected.map(i=>i+1).sort().join('·');
     const text='영수증 '+list+'번을 대조했어요. '+title+'은 제가 아니라 '+who(s,h.target)+' 차례였어요.';
     return appendLine(s,0,now,{tag:'defense',text,obj:correct?'기록으로 반박':'입증 실패'});
+  }
+  if(move.kind==='alibi') {
+    const a=currentAlibi(s);
+    if(!a||a.result||!a.seats.includes(move.seat)||a.checked.includes(move.seat)) return state;
+    const match=move.seat===a.clear;
+    if(move.same!==match) { // 맞는 답은 알려 주지 않고 다시 보게 한다
+      if(m.plan.level!=='easy') trust(-3);
+      return s;
+    }
+    if(!match) {
+      a.checked.push(move.seat);
+      return s;
+    }
+    trust(4);
+    // 내가 마피아면 아무에게도 알리지 않는다. 그 사람은 결백을 밝힐 길을 잃는다.
+    if(s.secret.roles[0]==='mafia') {
+      a.result='hidden';
+      return s;
+    }
+    a.result='cleared';
+    // 내가 붙여 둔 물음표는 떼어 준다. 결백이 밝혀졌으니까.
+    if(s.secret.suspects[0]===a.clear) {
+      s.secret.suspects[0]=null;
+      refreshSuspectCounts(s);
+    }
+    const text=(a.from?who(s,a.from)+'이 남긴 쪽지를':'집사의 순찰 기록을')+' 풀었어요. '+who(s,a.clear)+'은 그때 '+roomName(a.room)+'에 있었어요. 마피아가 아니에요!';
+    const told=appendLine(s,0,now-1,{tag:'cleared',to:a.clear,text,obj:'결백 확인!'});
+    return appendLine(told,a.clear,now,{tag:'relief',to:0,text:relief[m.voices[a.clear]]});
   }
   if(move.kind==='writer') {
     if(!m.reconstruction?.complete || m.signature?.identified) return state;

@@ -537,3 +537,34 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   .case-desk .proof-people button {padding:6px 5px;column-gap:6px}
   .case-desk .proof-people img {width:36px;height:36px}
 }
+
+/* 아침 쪽지 */
+.proof-people[style] {grid-template-columns:repeat(var(--n,3),1fr)}
+.proof-card.is-letter {background:linear-gradient(#efe6cf,#d3c39d);transform:rotate(.7deg)}
+.case-desk .is-letter b {font:500 1.12em/1.5 var(--reading-face);word-break:keep-all;text-wrap:balance}
+.alibi.is-done {justify-items:center;padding:14px 10px;background:linear-gradient(#15484b,#0d2036);border:1px solid #7be8c8;border-radius:4px}
+.alibi figure {margin:0;display:flex;gap:10px;align-items:center}
+.case-desk .alibi figure img {width:clamp(84px,24vw,120px);height:auto;aspect-ratio:1;border:2px solid #ffda91}
+.case-desk .alibi figure .clue-art {width:clamp(84px,24vw,120px);height:auto}
+.case-desk .alibi.is-done h3 {font-size:1.35em}
+.solo-house .seat-card .me-tag.is-clear {background:#7be8c8;color:#06281f}
+@media (max-width:560px) {
+  .case-desk .proof-people[style$=":4"] button {grid-template-columns:1fr;justify-items:center;text-align:center;row-gap:2px;padding:6px 2px}
+  .case-desk .proof-people[style$=":4"] img {grid-row:auto}
+}
+/* 눕힌 폰: 두 장과 단추가 스크롤 없이 한눈에 */
+@media (max-height:500px) and (orientation:landscape) {
+  .case-desk {max-height:calc(100dvh - 14px)}
+  .case-desk .proof {gap:8px}
+  .case-desk .proof:not(.is-done) h3,.proof:not(.alibi) .proof-quote {display:none}
+  .case-desk .proof .proof-card {grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;justify-items:start;text-align:left;min-height:76px;padding:6px 12px}
+  .case-desk .proof .proof-card>i {grid-row:1/3;align-self:center}
+  .case-desk .proof .proof-card .clue-art,.case-desk .proof .proof-card .relic {width:58px}
+  .case-desk .proof .proof-card small {align-self:end}
+  .case-desk .proof .proof-card b {align-self:start;line-height:1.3}
+  .case-desk .proof .proof-slot {min-height:76px}
+  .case-desk .proof-judge button {min-height:46px}
+  .case-desk .alibi.is-done {padding:8px;gap:4px}
+  .case-desk .alibi figure :is(img,.clue-art) {width:66px}
+  .case-desk .case-revisit {margin-top:0;min-height:38px}
+}
