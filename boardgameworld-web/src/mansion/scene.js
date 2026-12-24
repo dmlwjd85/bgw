@@ -25,6 +25,10 @@ float beat(float n){ return t/${LOOP}.*TAU*n; }
 float drift(float n){ return sin(beat(n)); }
 float pulse(float c, float w){ return max(0., 1.-abs(t-c)/w); }
 // 두 그림이 다른 만큼만 겹친다: 유령의 모양
+// 네 단계로 그린 모습을 차례로 잇는다
+vec3 stages(vec3 a, vec3 b, vec3 c, vec3 d, float n){ n *= 3.; return n < 1. ? mix(a, b, n) : n < 2. ? mix(b, c, n-1.) : mix(c, d, n-2.); }
+// 두 그림을 서로를 향해 밀면서 겹친다(art_kit.py의 drift). 고개를 돌리는 것처럼 이어진다
+vec2 push(vec2 p){ return (texture2D(cut, p/size).gb*255.-128.)/3.; }
 float differ(vec3 a, vec3 b){ vec3 d = abs(a-b); return smoothstep(.02, .09, max(d.r, max(d.g, d.b))); }
 vec4 bug(vec2 d, float cell){ return within(d, vec4(.01,.01,.99,.99)) ? texture2D(bugs, vec2((cell+d.x)/8., d.y)) : vec4(0.); }
 // 어두운 밤과 번개. free: 스스로 빛나서 어두워지지 않는 정도, cap: 번개에 밝아지는 한도
@@ -70,7 +74,7 @@ void main(){
 }`;
 
 /** 그림을 바꾸면 올린다. 기기에 남은 옛 그림과 섞이지 않는다. */
-const artVersion = 3;
+const artVersion = 4;
 const textures = ['room', 'alt', 'alt2', 'mask', 'cut', 'lamp', 'night', 'bugs'];
 const files = ['room.webp', 'alt.webp', 'alt2.webp', 'mask.png', 'cut.png', 'flash.webp', 'dark.webp', '../critters.png'];
 
@@ -82,15 +86,6 @@ const image = (src) =>
     img.src = src;
   });
 
-const ease = (x) => x * x * (3 - 2 * x);
-/** 일어나는 때가 있는 이상한 점은 서서히 나타났다 서서히 사라진다. */
-export function amount(o, time) {
-  if (!o) return 0;
-  if (!o.at) return 1;
-  const [from, to] = o.at;
-  const edge = Math.min(0.5, (to - from) / 3);
-  return ease(Math.max(0, Math.min(1, (time - from) / edge, (to - time) / edge)));
-}
 const wave = (time, n) => Math.sin((time / LOOP) * Math.PI * 2 * n);
 const bump = (time, c, w) => Math.max(0, 1 - Math.abs(time - c) / w);
 export const swayAt = (time) => wave(time, 3) * 0.7 + wave(time + 1.3, 7) * 0.3;
@@ -204,7 +199,7 @@ export function createScene(canvas, base, { calm = false, steady = false } = {})
     get room() {
       return room;
     },
-    /** list: 지금 일어나는 이상한 점들(최대 둘), depth: 밤이 깊은 정도, look: [가운데x, 가운데y, 배율] */
+    /** list: 지금 일어나는 이상한 점들 { slot, k: 진행된 정도 }(최대 둘), depth: 밤이 깊은 정도, look: [가운데x, 가운데y, 배율] */
     draw(time, list = [], depth = 0, look = [640, 360, 1]) {
       if (lost || !room) return;
       pace();
@@ -221,7 +216,7 @@ export function createScene(canvas, base, { calm = false, steady = false } = {})
       gl.uniform1f(at.flash, flashAt(time) * (calm ? 0.35 : 0.95));
       gl.uniform1f(at.dark, depth);
       gl.uniform4f(at.beatNow, ...room.beats((n, shift = 0) => Math.sin((time / LOOP) * Math.PI * 2 * n + shift)));
-      gl.uniform2f(at.k, amount(a, time), amount(b, time));
+      gl.uniform2f(at.k, a?.k ?? 0, b?.k ?? 0);
       gl.uniform2i(at.odd, a?.slot ?? 0, b?.slot ?? 0);
       gl.uniform3f(at.view, ...look);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -45,14 +45,33 @@ def flames(points):
         R = np.maximum(R, up * side * cap * min(1, h / 10))
     return R
 
-def light(after, before, path, soft=1.2):
-    """같은 방의 다른 조명 그림에서 빛만 뽑는다. 밝기 비율 0~4를 제곱근으로 담는다."""
+def light(after, before, path, soft=1.2, fix=None):
+    """같은 방의 다른 조명 그림에서 빛만 뽑는다. 밝기 비율 0~4를 제곱근으로 담는다. fix: 모양이 바뀐 곳의 비율을 고친다."""
     s = lambda i: cv2.GaussianBlur(cv2.resize(i.astype(np.float32), (1280, 720), interpolation=cv2.INTER_AREA), (0, 0), soft) + 6
-    Image.fromarray(to8(np.sqrt(np.clip(s(after) / s(before), 0, 4) / 4))).save(path, quality=86, method=6)
+    ratio = np.clip(s(after) / s(before), 0, 4); ratio = fix(ratio) if fix else ratio
+    Image.fromarray(to8(np.sqrt(ratio / 4))).save(path, quality=86, method=6)
 
 def save(img, path, quality=88):
     img = Image.fromarray(img if img.dtype == np.uint8 else to8(img))
     img.save(path, quality=quality, method=6) if path.endswith('webp') else img.save(path)
+
+def drift(pairs, area, still=()):
+    """두 그림에서 짝이 되는 점들(앞 x, y, 뒤 x, y)로 점마다 얼마나 옮겨 가는지 셈한다. still은 움직이지 않는 점.
+    셰이더가 두 그림을 서로를 향해 밀면서 겹치면 고개가 진짜로 돌아가는 것처럼 보인다. 1/3px씩, 128이 0."""
+    x0, y0, x1, y1 = area; edge = [(x, y) for x in np.linspace(x0, x1, 7) for y in (y0, y1)] + [(x, y) for y in np.linspace(y0, y1, 7)[1:-1] for x in (x0, x1)]
+    P = np.array([p for p in pairs] + [(x, y, x, y) for x, y in [*still, *edge]], np.float64); mid = (P[:, :2] + P[:, 2:]) / 2; d = P[:, 2:] - P[:, :2]
+    U = lambda r2: r2 * np.log(r2 + 1e-9); n = len(P); r2 = ((mid[:, None] - mid[None]) ** 2).sum(-1)      # 얇은 판 스플라인
+    A = np.zeros((n + 3, n + 3)); A[:n, :n] = U(r2) + np.eye(n) * 2; A[:n, n] = 1; A[:n, n + 1:] = mid; A[n, :n] = 1; A[n + 1:, :n] = mid.T
+    w = np.linalg.solve(A, np.vstack([d, np.zeros((3, 2))])); b = box(*area); g = np.stack([xx[b][::4, ::4], yy[b][::4, ::4]], -1).astype(np.float64)
+    f = U(((g[..., None, :] - mid) ** 2).sum(-1)) @ w[:n] + w[n] + g @ w[n + 1:]; h, k = xx[b].shape
+    f = cv2.resize(f, (k, h), interpolation=cv2.INTER_CUBIC); assert np.abs(f).max() < 42, np.abs(f).max()
+    return np.clip(np.round(f * 3) + 128, 0, 255).astype(np.uint8)
+
+def move(out, src, area, dx, dy):
+    """src의 area를 out의 빈자리로 (dx, dy)만큼 옮겨 담는다. 셰이더에서는 p+(dx, dy)로 읽는다."""
+    x0, y0, x1, y1 = area; b = box(x0 + dx, y0 + dy, x1 + dx, y1 + dy)
+    assert not out[b].any(), ('빈자리가 아니다', area, dx, dy)
+    out[b] = src[box(*area)]
 
 def collect(areas):
     out = np.zeros((H, W, 3), np.uint8)

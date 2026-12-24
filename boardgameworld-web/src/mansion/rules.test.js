@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deal, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, seen, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, TOP_SCORE } from './rules.js';
+import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, seen, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, TOP_SCORE } from './rules.js';
 import { dining } from './rooms/dining.js';
 import { hall } from './rooms/hall.js';
 
@@ -36,13 +36,31 @@ test('이상한 점은 모두 그림 안에 있고 일어나는 때가 한 바�
   }
 });
 
+test('천천히 변하는 것은 처음에는 그대로이고, 조금씩 쉬지 않고 나아가 시간이 다하기 전에 끝까지 간다', () => {
+  for (const { oddities } of rooms)
+    for (const o of oddities) {
+      if (o.always) {
+        assert.equal(progress(o, 0), 1);
+        continue;
+      }
+      assert.ok(!o.at, `${o.id}: 천천히 변하는 것에는 때가 없다`);
+      assert.equal(progress(o, QUIET), 0);
+      for (let t = 0; t < LOOP * LAST_LOOP; t++) {
+        const step = progress(o, t + 1) - progress(o, t);
+        assert.ok(step >= 0 && step < 0.045, `${o.id} ${t}: ${step}`); // 1초에 스물두 걸음 가운데 한 걸음도 안 된다
+      }
+      assert.equal(progress(o, LOOP * LAST_LOOP - 15), 1);
+      assert.ok(QUIET + SLOW[o.level] <= LOOP * LAST_LOOP - 15);
+    }
+});
+
 test('먼저 누른 사람만 짚고, 일찍 찾을수록 점수가 크다', () => {
   let g = buzz(newGame(dining, 3, 5), 1);
   assert.equal(buzz(g, 2), g);
   const o = oddity(g, 0);
   const early = point(g, o.x, o.y);
   assert.deepEqual([early.phase, early.scores], ['reveal', [0, 5, 0]]);
-  assert.equal(points(tick(newGame(dining, 3, 5), LOOP * 2.5)), 3);
+  assert.equal(points(tick(newGame(dining, 3, 5), LOOP * 2.5)), 4);
   assert.equal(point(newGame(dining, 3, 5), o.x, o.y).phase, 'watch');
 });
 
@@ -65,13 +83,13 @@ test('넷째 밤부터는 두 가지를 하나씩 찾고, 하나를 찾으면 �
   for (let i = 0; i < 3; i++) g = next(solve(g));
   assert.deepEqual([g.night, hiding(g).length], [3, 2]);
   g = solve(tick(g, LOOP * 2.2));
-  assert.deepEqual([g.gain, hiding(g).length, pages(g)[3]], [3, 1, false]);
+  assert.deepEqual([g.gain, hiding(g).length, pages(g)[3]], [4, 1, false]);
   g = next(g);
   assert.deepEqual([g.night, g.phase, points(g)], [3, 'watch', 5]);
   g = solve(g);
   assert.ok(pages(g)[3]);
   g = next(solve(next(solve(next(g)))));
-  assert.deepEqual([g.phase, g.found, g.scores[0]], ['end', 7, TOP_SCORE - 2]);
+  assert.deepEqual([g.phase, g.found, g.scores[0]], ['end', 7, TOP_SCORE - 1]);
   assert.deepEqual(pages(g), Array(NIGHTS).fill(true));
   assert.equal(seen(g).length, 7);
 });
