@@ -7,6 +7,8 @@ import { levelPicker } from './level-picker';
 import { juniorStories } from '../game/case-language';
 import { juniorView } from './junior-view';
 import { proofView } from './proof-view';
+import { alibiView,nextWitness } from './alibi-view';
+import { cleared,currentAlibi,roomName } from '../game/alibi';
 import { soloReview } from '../game/solo-review';
 import { ledgerView,reviewDraft } from './ledger-view';
 import { levels,isLevel,type SoloLevel } from '../game/solo-level';
@@ -74,8 +76,8 @@ export function caseBrief(s:GameState|null) {
   const found=m.suspects.filter(i=>heard.has(i)).length;
   const line=m.signature?.identified?'수첩: 목격자까지 찾았어요':m.reconstruction?.complete?'수첩: 사건을 풀었어요':
     m.solved?'수첩: 거짓말을 찾았어요. 사건을 마저 풀어요':'수첩: 들은 말 '+found+'/'+m.suspects.length+' · 거짓말을 찾아요';
-  const goal=goalById(m.plan.goal);
-  return {line,done:!!m.signature?.identified||!!m.reconstruction?.complete,goal:goal?goal.name+' · '+goal.text:'내 목표 · '+mission[s.secret.roles[0]!]};
+  const goal=goalById(m.plan.goal), letter=currentAlibi(s), fresh=!!letter&&!letter.result;
+  return {line:fresh?'아침 쪽지가 왔어요. 수첩에서 풀어 봐요':line,fresh,clear:cleared(m),done:!fresh&&(!!m.signature?.identified||!!m.reconstruction?.complete),goal:goal?goal.name+' · '+goal.text:'내 목표 · '+mission[s.secret.roles[0]!]};
 }
 
 function soloGuide() {
@@ -84,6 +86,7 @@ function soloGuide() {
     <ol>
       <li><b>직업 확인</b>　카드를 눌러 내가 어느 편인지 봐요.</li>
       <li><b>사건 수첩</b>　사람들의 말과 기록을 비교해요. 수첩을 열면 시간이 멈춰요.</li>
+      <li><b>아침 쪽지</b>　둘째 날부터 쪽지가 와요. 쪽지 속 방에 있던 사람은 마피아가 아니에요.</li>
       <li><b>정전</b>　불이 꺼지면 구두 소리를 들어요. 소리가 안 나는 곳에 숨으면 안전해요.</li>
       <li><b>토론과 투표</b>　거짓말한 사람도 시민일 수 있어요. 다른 말도 듣고 한 명을 골라요.</li>
       <li><b>밤</b>　의사는 한 명을 지키고 경찰은 한 명을 조사해요. 아침에는 밤에 일어난 일을 확인해요.</li>
@@ -117,6 +120,8 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
   let tab:MissionTab='today', job:RoleId='doctor', group:Category='doctor', won=false;
   let lastDate=localDate(), lastReward='', awaitingEnd=false;
   const sound=(name:FolioSound)=>document.dispatchEvent(new CustomEvent('mafia-folio',{detail:name}));
+  // 아침 쪽지가 오면 그것부터 보여 준다. 첫날 사건은 단추 하나로 오간다.
+  let guest=-1, oldCase=false;
   let page:Page='solve', selected=-1, feedback='', activeId='';
   let panel:Panel|null=null, focus=-1;
   let atlas:number|null=null, priorTop=0, opener='atlas';
@@ -168,7 +173,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       return act('link-'+edge,other?'「'+event[0]+'」 확인':name(s,peer)+' 님과 무슨 사이?');
     }).join('');
     return `<div class="case-faces">${castOrder.map(j=>act('seat-'+j,portrait(s,j)+'<span>'+name(s,j)+'</span><small>'+
-      (!s.public.seats[j].alive?'떠남':m.suspects.includes(j)?'후보':'참고인')+'</small>',j===i?'chosen':'')).join('')}</div>
+      (!s.public.seats[j].alive?'떠남':cleared(m).includes(j)?'결백':m.suspects.includes(j)?'후보':'참고인')+'</small>',j===i?'chosen':'')).join('')}</div>
       <section class="case-interview">
       <div class="case-person">${portrait(s,i)}<div><b>${name(s,i)}</b>　${live?traits[m.voices[i]]+' 성격':'남겨 둔 기록'}<small>${bond>0?'내게 마음을 여는 중':bond<0?'나를 경계하는 중':live?'무엇을 물어볼까요?':'떠난 사람은 적어 둔 것만 볼 수 있어요'}</small></div></div>
       ${latest?'<p class="case-question">'+esc(latest.question)+'</p><div class="case-answer">'+picture+'<p>'+esc(latest.text)+'</p></div>':''}
@@ -195,13 +200,23 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       return '<article><b>'+b.day+'일차 '+(b.runoff?'결선':'투표')+'</b><p>'+(tally||'득표 없음')+'</p>'+
         said.map(r=>'<small>'+name(s,r.seat)+' → '+name(s,r.target)+'　'+(r.kind==='intent'?'예고':r.kind==='vote'?'투표 중 한 말':'다음 날 답변')+'</small>').join('')+'</article>';
     });
-    return tools()+clueOpener(m.trail)+
+    const letters=(m.alibis??[]).flatMap(a=>a.result==='cleared'?['<article><b>'+name(s,a.clear)+' 님은 결백</b>　'+a.day+'일차 쪽지, '+roomName(a.room)+'</article>']:[]);
+    return tools()+clueOpener(m.trail)+(letters.length?'<h3>쪽지로 밝혀진 사람</h3>'+letters.join(''):'')+
       (votes.length?'<h3>공개 득표와 발언</h3><small>누가 실제로 누구에게 표를 줬는지는 비밀이에요.</small>'+votes.reverse().join(''):'')+
       '<h3>들은 말</h3>'+(log.reverse().join('')||'<p>아직 들은 말이 없어요.</p>');
   }
 
   /** 푸는 곳: 할 일 한 줄과 놀이판 하나만 둔다. */
+  function letterBoard(s:GameState) {
+    const a=currentAlibi(s)!, m=s.secret.mystery!;
+    return note()+alibiView(s,guest)+(a.result?act('close','토론으로 가기','case-gold'):'')+
+      act('oldcase',m.solved?'첫날 사건 다시 보기':'첫날 사건 마저 풀기','case-revisit');
+  }
   function solve(s:GameState,intro:string) {
+    if(currentAlibi(s)&&!oldCase) return letterBoard(s);
+    return (currentAlibi(s)?act('letter','← 오늘의 쪽지','case-revisit'):'')+caseBoard(s,intro);
+  }
+  function caseBoard(s:GameState,intro:string) {
     const m=s.secret.mystery!, tr=trails[m.trail], first=!m.notes.length&&!m.solved;
     const lead=m.solved?'<div class="case-found"><b>'+name(s,m.changed)+' 님의 거짓말을 찾았어요!</b>　직업은 아직 비밀이에요. 토론에서 이유를 따져 봐요.</div>'+
         '<div class="case-choices">'+storyButton(m)+act('close','토론으로 가기','case-gold')+'</div>':
@@ -278,19 +293,20 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       body=clueBoard(m,s.public.seats,atlas);
     } else if(m) {
       const story=stories[m.plan.chapter];
-      title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':story[0];
+      title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':page==='solve'&&currentAlibi(s)&&!oldCase?s.public.day+'일차 아침 쪽지':story[0];
       const easy=m.plan.level==='easy';
       const intro='<div class="case-intro"><b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b><p>'+(easy?juniorStories[m.plan.chapter]:story[1])+'</p>'+firstLook(m)+
         '<small>내 목표　·　'+mission[s.secret.roles[0]!]+'</small></div>'+goalHint(s);
       if(!tabs.includes(page)) body=report(s)+(page==='end'?'':intro);
+      else if(easy && currentAlibi(s) && !oldCase) body=letterBoard(s);
       else if(easy) {
         const log=m.notes.map(n=>'<article><b>'+name(s,n.seat)+'</b>　'+esc(n.text)+'</article>').join('');
-        body='<p>두 친구 중 한 명이 기록과 다르게 말했어요.</p>'+(!m.notes.length?firstLook(m):'')+note()+juniorView(s,selected)+
+        body=(currentAlibi(s)?act('letter','← 오늘의 쪽지','case-revisit'):'')+'<p>두 친구 중 한 명이 기록과 다르게 말했어요.</p>'+(!m.notes.length?firstLook(m):'')+note()+juniorView(s,selected)+
           (m.solved?'<div class="case-choices">'+storyButton(m)+'</div>':'')+
           '<details class="case-summary"><summary>이야기와 내 목표</summary>'+intro+'</details>'+
           (log?'<details class="case-summary"><summary>모아 둔 말</summary>'+log+'</details>':'')+tools()+clueOpener(m.trail);
       } else {
-        const label:Partial<Record<Page,string>>={solve:m.ledger?'장부 맞추기':'두 장 비교',ask:'직접 묻기',book:'모은 말 '+m.notes.filter(n=>n.kind!=='compare').length};
+        const label:Partial<Record<Page,string>>={solve:currentAlibi(s)&&!oldCase?'오늘의 쪽지':m.ledger?'장부 맞추기':'두 장 비교',ask:'직접 묻기',book:'모은 말 '+m.notes.filter(n=>n.kind!=='compare').length};
         body=hearingButton(s)+'<div class="case-tabs">'+tabs.map(t=>act(t,label[t]!,page===t?'chosen':'')).join('')+'</div>'+
           (page==='solve'?solve(s,intro):page==='ask'?note()+ask(s):book(s));
       }
@@ -317,6 +333,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       lastReward=m.id;
       sound(m.rewards.complete?'festival':'award');
     }
+    if(!dialog.open) {oldCase=false; guest=-1;}
     atlas=null;
     panel=null; page=dest; feedback='';
     paint();
@@ -493,6 +510,18 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       sound('piece');
       dialog.querySelector('#clue-detail')!.innerHTML=clueDetail(m,s.public.seats,i);
       return;
+    }
+    if(key==='oldcase'||key==='letter') {oldCase=key==='oldcase'; sound('folio'); return open('solve');}
+    if(key==='guest') {guest=i; feedback=''; sound('piece'); return paint();}
+    if(key==='room') {
+      const before=s.public.trust?.[0]??50;
+      if(!host.investigate({kind:'alibi',seat:i,same:slot==='yes'})) return;
+      const now=host.getState()!, letter=currentAlibi(now)!;
+      const wrong=!letter.result&&!letter.checked.includes(i);
+      feedback=!wrong?'':(m.plan.level==='easy'?'':'신뢰도 '+((now.public.trust?.[0]??50)-before)+'　').replace('-','−')+'다시 볼까요? 쪽지를 한 번 더 읽어 봐요.';
+      guest=wrong?i:letter.result?letter.clear:nextWitness(letter);
+      sound(letter.result?'solved':wrong?'retry':'piece');
+      paint(); dialog.scrollTop=0; return;
     }
     if(key==='solve'||key==='ask'||key==='book') {sound('folio');return open(key);}
     let move:Choice|undefined;

@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buried, cleared, currentAlibi, roomHints, roomName } from './alibi';
 import { addBot, runBots } from './bots';
 import { makePlan, randomFor } from './casebook';
 import { applyPlayerAction, buildPrivate, createRoom, joinSeat, setSeatReady, SOLO_DARK_MS, tick } from './engine';
+import { sayOptions } from './chat';
+import { proofSets } from './hearing';
 import { investigate, startCase } from './investigate';
+import { NIGHT_CONFIRM_TARGET } from './night';
 import { levels, type SoloLevel } from './solo-level';
 import { soloReview } from './solo-review';
 import type { GameState } from './types';
@@ -22,6 +26,16 @@ function play(s: GameState, until: (s: GameState) => boolean, seed = 5) {
   vi.spyOn(Math, 'random').mockImplementation(rng);
   for (let t = T + 1000; t < T + 3_600_000 && !until(s) && s.public.phase !== 'ended'; t += 1000) {
     if (s.public.phase === 'day' && s.public.seats[0].alive && !s.public.nextReady?.[0]) s = setSeatReady(s, 0, true).state;
+    // 쉬움은 사람이 고를 때까지 기다린다: 밤과 투표에는 맨 앞 사람을 고른다
+    if (s.public.seats[0].alive && (s.public.phase === 'vote' ? !s.secret.votes[0] : s.public.phase === 'night' && s.secret.acks[0] == null)) {
+      for (const [target, seat] of s.public.seats.entries()) {
+        if (!target || !seat.alive) continue;
+        const move = applyPlayerAction(s, { type: s.public.phase === 'vote' ? 'vote' : 'night', seat: 0, target }, t);
+        if (move.error) continue;
+        s = s.public.phase === 'vote' ? move.state : applyPlayerAction(move.state, { type: 'night', seat: 0, target: NIGHT_CONFIRM_TARGET }, t).state;
+        break;
+      }
+    }
     s = runBots(tick(s, t, rng), t, rng);
   }
   return s;
@@ -110,5 +124,74 @@ describe('돌아보기', () => {
     expect(review.rows.map((r) => r.title)).toEqual(['거짓말 찾기', '투표', '살아남기']);
     expect(review.rows[0].ok).toBe(false);
     expect(review.tip).toContain('사건 수첩');
+  });
+});
+
+describe('아침 쪽지', () => {
+  const dawn = (level: SoloLevel, seed: number, role: 'mafia' | 'town') => {
+    for (let k = 0; k < 40; k++) {
+      const s = play(deal(level, seed + k * 7, role), (x) => x.public.phase === 'day' && x.public.day === 2, k + 2);
+      if (s.public.phase === 'day' && currentAlibi(s)) return s;
+    }
+    throw new Error('no dawn');
+  };
+  it('첫날과 휴머노이드에는 오지 않고, 둘째 날부터 온다', () => {
+    expect(currentAlibi(deal('normal', 31))).toBeUndefined();
+    expect(currentAlibi(dawn('normal', 31, 'town'))!.seats).toHaveLength(levels.normal.letters);
+    const human = play(deal('humanoid', 31, 'town'), (x) => x.public.phase === 'day' && x.public.day === 2);
+    expect(human.secret.mystery!.alibis).toBeUndefined();
+  });
+  it('쪽지와 맞는 사람은 딱 한 명이고 늘 마피아가 아니다', () => {
+    for (let k = 0; k < 14; k++) {
+      const s = dawn((['easy', 'normal', 'hard'] as const)[k % 3], 900 + k * 41, k % 2 ? 'mafia' : 'town');
+      const a = currentAlibi(s)!;
+      expect(a.said.filter((room) => room === a.room)).toHaveLength(1);
+      expect(a.seats[a.said.indexOf(a.room)]).toBe(a.clear);
+      expect(s.secret.roles[a.clear]).not.toBe('mafia');
+      expect(new Set(a.said).size).toBe(a.said.length);
+      expect(a.seats.every((i) => i !== 0 && s.public.seats[i].alive)).toBe(true);
+      expect(roomHints[a.room][a.hint]).toBeTruthy();
+      expect(roomHints[a.room][a.hint]).not.toContain(roomName(a.room));
+    }
+  });
+  it('풀면 모두에게 알려지고 내 물음표가 떨어진다. 틀리면 답을 알려 주지 않는다', () => {
+    let s = dawn('normal', 1300, 'town');
+    const a = currentAlibi(s)!, trust = s.public.trust![0];
+    const wrong = investigate(s, { kind: 'alibi', seat: a.clear, same: false }, T + 1);
+    expect(wrong.public.trust![0]).toBe(trust - 3);
+    expect(currentAlibi(wrong)!.checked).toEqual([]);
+    expect(currentAlibi(wrong)!.result).toBeUndefined();
+    const other = a.seats.find((i) => i !== a.clear)!;
+    s = investigate(s, { kind: 'alibi', seat: other, same: false }, T + 1);
+    expect(currentAlibi(s)!.checked).toEqual([other]);
+    expect(s.public.trust![0]).toBe(trust);
+    s.secret.suspects[0] = a.clear;
+    s = investigate(s, { kind: 'alibi', seat: a.clear, same: true }, T + 2);
+    expect(cleared(s.secret.mystery)).toEqual([a.clear]);
+    expect(s.secret.suspects[0]).toBeNull();
+    expect(s.public.botTalk!.some((l) => l.tag === 'cleared' && l.to === a.clear)).toBe(true);
+    expect(investigate(s, { kind: 'alibi', seat: a.clear, same: true }, T + 3)).toBe(s);
+    for (const salt of [1, 2, 3]) {
+      s.public.botTalk = s.public.botTalk!.concat(Array.from({ length: salt }, () => ({ seat: a.clear, text: '…', at: T, key: 'day:2' })));
+      expect(sayOptions(s.public, 0, { clear: cleared(s.secret.mystery) }).some((o) => o.kind === 'accuse' && o.to === a.clear)).toBe(false);
+    }
+  });
+  it('내가 마피아면 쪽지를 숨기고, 아무에게도 알리지 않는다', () => {
+    const s = dawn('normal', 1700, 'mafia'), a = currentAlibi(s)!, lines = s.public.botTalk?.length ?? 0;
+    const done = investigate(s, { kind: 'alibi', seat: a.clear, same: true }, T + 2);
+    expect(buried(done.secret.mystery)).toEqual([a.clear]);
+    expect(cleared(done.secret.mystery)).toEqual([]);
+    expect(done.public.botTalk?.length ?? 0).toBe(lines);
+  });
+});
+
+describe('휴머노이드 첫날 길잡이', () => {
+  it('꼭 필요한 영수증 한 장이 골라져 있고, 뗄 수 없다', () => {
+    let s = deal('humanoid', 55);
+    const h = s.secret.mystery!.hearings![0];
+    expect(h.selected).toEqual([h.given]);
+    expect(proofSets(h).some((set) => set.includes(h.given!))).toBe(true);
+    for (const seat of h.witnesses) s = investigate(s, { kind: 'where', seat }, T + 1);
+    expect(investigate(s, { kind: 'exhibit', index: h.given! }, T + 2)).toBe(s);
   });
 });

@@ -13,7 +13,7 @@ export const registers=['서재 열쇠 반납','밀봉 편지 접수','마차 �
 interface Challenge {seat:number;text:string;reply:string;weight:number}
 export interface Hearing {
   day:number; register:number; slot:number; seats:number[]; cards:Clue[]; witnesses:number[];
-  accuser:number; selected:number[]; target?:number; result?:'proved'|'failed'; rebuttal?:number; exchange?:Challenge;
+  accuser:number; selected:number[]; /** 첫날 길잡이: 꼭 필요한 영수증 한 장을 미리 골라 준다. */ given?:number; target?:number; result?:'proved'|'failed'; rebuttal?:number; exchange?:Challenge;
 }
 export type DefenseMove={kind:'exhibit';index:number}|{kind:'identify'|'challenge';seat:number}|{kind:'defend'};
 export function receipt(c:Clue,name:(i:number)=>string) {
@@ -82,7 +82,9 @@ export function newHearing(m:Mystery,day:number,accuser:number):Hearing {
   order.splice(mine,0,0);
   const shape=patterns[Math.floor(rng()*patterns.length)];
   const cards=shuffled(shape,rng).map(c=>({...c,a:order[c.a],b:order[c.b],...(c.c==null?{}:{c:order[c.c]})}));
-  return {day,slot,seats,cards,witnesses,accuser,selected:[],register:(m.plan.seed%registers.length+day-1)%registers.length};
+  const h:Hearing={day,slot,seats,cards,witnesses,accuser,selected:[],register:(m.plan.seed%registers.length+day-1)%registers.length};
+  if(day===1) h.selected=[h.given=proofSets(h)[0][0]];
+  return h;
 }
 export function currentHearing(s:GameState) {
   const last=s.secret.mystery?.hearings?.at(-1);

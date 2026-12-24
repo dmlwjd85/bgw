@@ -42,13 +42,14 @@ export type Plan = { variation?:number; goal?:string; level?:SoloLevel; mode: Mo
 export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote' | 'why' | 'link';
 export type Mark = 'suspect'|'trust'|'later';
 export type Choice = import('./hearing').DefenseMove | {kind:'writer';seat:number} | {kind:'deduce';choice:number} | {kind:'mark';seat:number;mark:Mark} | {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number; /** 플레이어의 판단. 없으면 '다르다'고 지적한 것으로 본다. */ same?: boolean } |
-  { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number };
+  { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number } | /** 아침 쪽지: 이 사람이 말한 방이 쪽지 속 방과 같은지 */ { kind: 'alibi'; seat: number; same: boolean };
 export interface Entry {
   seat: number; text: string; day: number; question: string;
   kind: Topic | 'compare' | 'pin'; subject?: number; value?: number; target?:number; tag?:string; reason?:string; source?:number; edge?:number;
 }
 export interface Mystery {
   hearings?:import('./hearing').Hearing[];
+  alibis?:import('./alibi').Alibi[];
   signature?:{rejected:number[];identified:boolean};
   history?:import('./case-memory').Memory[];
   reconstruction?:{wrong:number[];complete:boolean};

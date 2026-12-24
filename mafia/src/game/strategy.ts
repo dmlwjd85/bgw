@@ -28,7 +28,11 @@ export function pressure(s:GameState,voter:number,target:number) {
     if(h.result==='proved') {
       // A mafia voter may still try to discredit a persuasive rival.
       if(!separate) w+=hostile?1.8:voter===h.accuser?-4:-0.9;
-    } else w+=h.result==='failed'?10:5+(voter===h.accuser?3:0);
+    } else {
+      // 첫날은 익히는 날이다. 반박하지 못해도 바로 쫓겨날 만큼은 아니다.
+      const first=h.day===1;
+      w+=h.result==='failed'?(first?6:10):(first?2:5)+(voter===h.accuser?(first?1:3):0);
+    }
     if(trust<50||(!separate&&!hostile)) w+=Math.max(-1.5,Math.min(5,(50-trust)/12));
     if(m.solved&&!separate&&!hostile) w-=2;
   }

@@ -2,6 +2,7 @@ import { levels } from './solo-level';
 import { dealDiamond, fileAction, fileAdvance, fileLeave, handFor, readFilePick } from './diamond';
 import { startIncident, testify, incidents, premise } from './witness';
 import { beginHearing } from './hearing';
+import { beginAlibi } from './alibi';
 import { varyStoryRoles, type StoryDeal } from './story-deal';
 import { padList } from '../sync/fb-clean';
 import { createDirective, directiveSucceeds, livingIndexes, livingMafia, NIGHT_DIRECTIVE_KINDS } from './directives';
@@ -1306,6 +1307,7 @@ function enterDay(state: GameState, now: number): GameState {
   clearNextReady(state);
   refreshRoster(state);
   beginHearing(state);
+  beginAlibi(state);
   return state;
 }
 
@@ -2145,7 +2147,7 @@ function clearSuspects(state: GameState) {
   refreshSuspectCounts(state);
 }
 
-function refreshSuspectCounts(state: GameState) {
+export function refreshSuspectCounts(state: GameState) {
   if (!canMarkSuspect(state.public.phase)) {
     state.public.suspectCounts = Array(SEAT_COUNT).fill(0);
     return;
