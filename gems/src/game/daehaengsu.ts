@@ -22,14 +22,19 @@ export function provinceOf(color: Color) {
 // ---------------- 특수 가게 ----------------
 export type SpecialKind = 'inn' | 'port' | 'pawn' | 'fair' | 'post' | 'academy';
 export const SPECIAL_INFO: Record<SpecialKind, { name: string; text: string }> = {
-  inn: { name: '객주', text: '물산 받기 때 1개 더' },
-  port: { name: '포구', text: '관아 세금 1개 면제' },
-  pawn: { name: '전당포', text: '물산 1개만 팔아도 엽전' },
-  fair: { name: '장시', text: '비싼 시세를 무시' },
+  inn: { name: '객주', text: '2개만 남아도 같은 물산 2개' },
+  port: { name: '포구', text: '세금 없이 짐 2개 더' },
+  pawn: { name: '전당포', text: '판 물산마다 엽전 1개' },
+  fair: { name: '장시', text: '계약하면 엽전 1개' },
   post: { name: '역참', text: '계약증 3장까지' },
   academy: { name: '서원', text: '줄대기 가게 수 1곳 덜' },
 };
-/** 현판은 4종만 쓴다 (역참·서원은 효과가 작고 외울 것만 늘려서 뺌. 타입은 예전 판을 위해 남김) */
+/**
+ * 현판은 4종만 쓴다 (역참·서원은 효과가 작고 외울 것만 늘려서 뺌. 타입은 예전 판을 위해 남김).
+ * 네 현판의 힘이 비슷하게 맞춰져 있다: 가게 1곳을 미리 쥔 2명 판 승률이
+ * 현판 없음 72%, 객주 74 · 전당포 74 · 포구 80 · 장시 83% (2026-12-25, 거상 AI 550판씩, 오차 ±4).
+ * 예전 객주('받기 때 1개 더')는 90%라 혼자 너무 셌다.
+ */
 const KINDS: SpecialKind[] = ['inn', 'port', 'pawn', 'fair'];
 
 /** 기존 90장 중 1·2단계 24장에 현판을 단다 (색마다 고르게) */
@@ -46,6 +51,16 @@ function buildSpecials(): Map<string, SpecialKind> {
   return map;
 }
 export const SPECIALS = buildSpecials();
+
+/** 같은 물산 2개를 받으려면 그 더미에 남아 있어야 하는 수 (객주 현판이 있으면 2개만 남아도 된다) */
+export function pairFloor(p: Player): number {
+  return hasSpecial(p, 'inn') ? 2 : 4;
+}
+
+/** 팔 때 받는 엽전: 보통 1개, 전당포 현판이 있으면 판 물산마다 1개 */
+export function sellCoins(p: Player, count: number): number {
+  return hasSpecial(p, 'pawn') ? count : 1;
+}
 
 export function specialOf(cardId: string): SpecialKind | null {
   return SPECIALS.get(cardId) ?? null;
@@ -249,23 +264,26 @@ export interface Court {
   pay: CourtPay | null;
   /** 1·2·3번째 자리 명성 */
   fame: [number, number, number];
-  /** 상선: 장날 2장을 미리 본다 */
   /** 상선: 줄을 대면 장날 카드에 면역 */
   shield?: boolean;
 }
 
+/**
+ * 드는 품에 맞춘 값 (2026-12-25 시뮬레이션): 보여 주기만 하는 좌의정·우의정은 한 차례면 되니 명성을 낮추고,
+ * 엽전을 두 번 팔아야 했던 호조판서와 엽전까지 달라던 제조상궁은 바칠 것을 줄였다.
+ */
 export const COURTS: Court[] = [
   { id: 'seja', title: '세자', portrait: 9, need: { kind: 'distinct', n: 3 }, pay: { distinct5: true }, fame: [3, 2, 1] },
-  { id: 'jejo', title: '제조상궁', portrait: 6, need: { kind: 'tier', tier: 2, n: 1 }, pay: { goods: { 0: 1, 1: 1, 3: 1 }, coin: 1 }, fame: [3, 2, 1] },
+  { id: 'jejo', title: '제조상궁', portrait: 6, need: { kind: 'tier', tier: 2, n: 1 }, pay: { goods: { 0: 1, 1: 1, 3: 1 } }, fame: [3, 2, 1] },
   { id: 'byeong', title: '병조판서', portrait: 8, need: { kind: 'color', color: 2, n: 1 }, pay: { goods: { 2: 3 } }, fame: [3, 2, 1] },
   { id: 'daebi', title: '대비마마', portrait: 3, need: { kind: 'color', color: 1, n: 1 }, pay: { goods: { 1: 3 } }, fame: [3, 2, 1] },
   { id: 'doseung', title: '도승지', portrait: 0, need: { kind: 'color', color: 3, n: 1 }, pay: { goods: { 3: 2, 4: 2 } }, fame: [3, 2, 1] },
   { id: 'yejo', title: '예조판서', portrait: 4, need: { kind: 'color', color: 0, n: 1 }, pay: { goods: { 0: 2, 2: 2 } }, fame: [3, 2, 1] },
-  { id: 'hojo', title: '호조판서', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 2 }, fame: [3, 2, 1] },
+  { id: 'hojo', title: '호조판서', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 1 }, fame: [3, 2, 1] },
   { id: 'sangseon', title: '상선', portrait: 7, need: { kind: 'any', n: 2 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], shield: true },
   { id: 'yeong', title: '영의정', portrait: 5, need: { kind: 'tier', tier: 3, n: 1 }, pay: null, fame: [3, 2, 1] },
-  { id: 'jwa', title: '좌의정', portrait: 1, need: { kind: 'any', n: 6 }, pay: null, fame: [3, 2, 1] },
-  { id: 'u', title: '우의정', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [3, 2, 1] },
+  { id: 'jwa', title: '좌의정', portrait: 1, need: { kind: 'any', n: 6 }, pay: null, fame: [2, 2, 1] },
+  { id: 'u', title: '우의정', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [2, 1, 1] },
   { id: 'jungjeon', title: '중전', portrait: 11, need: { kind: 'all5' }, pay: null, fame: [3, 2, 1] },
 ];
 
@@ -381,7 +399,6 @@ export function nextFame(state: GameState, id: string): number {
 /** 대행수 판의 가게 비용(색별, 할인·시세·계약까지) */
 export function dhsNeed(state: GameState, p: Player, cardId: string, partner: Color | null): Five {
   const c = card(cardId);
-  const fair = hasSpecial(p, 'fair');
   const bonus: Five = [0, 0, 0, 0, 0];
   for (const id of p.cards) bonus[card(id).color] += 1;
   if (p.prov !== undefined) bonus[p.prov] += 1;
@@ -389,8 +406,7 @@ export function dhsNeed(state: GameState, p: Player, cardId: string, partner: Co
   const need: Five = [0, 0, 0, 0, 0];
   for (let k = 0; k < 5; k += 1) {
     if (c.cost[k] <= 0) continue;
-    let price = (eventFor(state, p, 'dro') === k ? 1 : 0) - (eventIs(state, 'fest') === k ? 1 : 0);
-    if (fair && price > 0) price = 0;
+    const price = (eventFor(state, p, 'dro') === k ? 1 : 0) - (eventIs(state, 'fest') === k ? 1 : 0);
     need[k] = Math.max(0, c.cost[k] + price - bonus[k]);
   }
   if (p.reserved.includes(cardId)) {
@@ -422,10 +438,11 @@ export function partnerColor(state: GameState, seat: number, cardId: string): Co
   return best;
 }
 
-/** 관아 세금 기준 */
+/** 관아 세금 기준 (포구 현판이 있으면 2개 더) */
 export function taxLimit(state: GameState, p?: Player): number {
-  if (eventIs(state, 'insp') === null) return 8;
-  return p && isImmune(state, p) ? 8 : 6;
+  const more = p && hasSpecial(p, 'port') ? 2 : 0;
+  if (eventIs(state, 'insp') === null) return 8 + more;
+  return (p && isImmune(state, p) ? 8 : 6) + more;
 }
 
 export function goodsCount(p: Player): number {
@@ -437,7 +454,7 @@ export function taxDue(state: GameState, seat: number): number {
   const p = state.players[seat];
   const over = goodsCount(p) - taxLimit(state, p);
   if (over <= 0) return 0;
-  return over + (hasSpecial(p, 'port') ? 0 : 1);
+  return over + 1;
 }
 
 // ---------------- 신분 (바닥에서 대행수까지) ----------------

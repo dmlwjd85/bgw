@@ -9,6 +9,8 @@ import {
   eventIs,
   goodsCount,
   hasSpecial,
+  pairFloor,
+  sellCoins,
   rankOf,
   shopLocked,
   RANK_SHOPS,
@@ -300,21 +302,19 @@ function refill(state: GameState, tier: number, slot: number) {
   state.market[tier][slot] = state.decks[tier].shift() ?? null;
 }
 
-/** 대행수: 2개(같은 색은 4개 이상 남았을 때), 객주가 있으면 1개 더 */
+/** 대행수: 2개까지. 같은 물산 2개는 그 더미가 4개 이상(객주 현판이 있으면 2개 이상) 남았을 때 */
 function checkTakeDhs(state: GameState, p: Player, gems: Color[]): string | null {
-  const cap = hasSpecial(p, 'inn') ? 3 : 2;
-  if (!Array.isArray(gems) || gems.length < 1 || gems.length > cap) return `물산은 ${cap}개까지 받을 수 있어요.`;
+  const floor = pairFloor(p);
+  if (!Array.isArray(gems) || gems.length < 1 || gems.length > 2) return '물산은 2개까지 받을 수 있어요.';
   if (gems.some((g) => !Number.isInteger(g) || g < 0 || g > 4)) return '그 물산은 받을 수 없어요.';
   const sunk = eventFor(state, p, 'sink');
   if (sunk !== null && gems.includes(sunk)) return '조운선이 가라앉아 이번 바퀴엔 그 물산을 받을 수 없어요.';
   const count = new Map<number, number>();
   for (const g of gems) count.set(g, (count.get(g) ?? 0) + 1);
   for (const [g, n] of count) {
-    if (n > 2) return '같은 물산은 2개까지예요.';
-    if (n === 2 && state.bank[g] < 4) return '같은 물산 2개는 그 물산이 4개 이상 남았을 때만 돼요.';
+    if (n === 2 && state.bank[g] < floor) return `같은 물산 2개는 그 물산이 ${floor}개 이상 남았을 때만 돼요.`;
     if (state.bank[g] < n) return '다 떨어진 물산이 있어요.';
   }
-  if ([...count.values()].filter((n) => n === 2).length > 1) return '같은 물산 2개는 한 가지만 돼요.';
   // 서로 다른 물산은 1개만 받아도 된다
   return null;
 }
@@ -558,7 +558,8 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
         return fail(input, '찜할 카드를 골라 주세요.');
       }
       p.reserved.push(id);
-      const gold = !isDhs(state) && state.bank[GOLD] > 0;
+      // 거상은 찜할 때마다, 대행수는 장시 현판이 있을 때만 엽전 1개
+      const gold = (!isDhs(state) || hasSpecial(p, 'fair')) && state.bank[GOLD] > 0;
       if (gold) {
         state.bank[GOLD] -= 1;
         p.tokens[GOLD] += 1;
@@ -600,14 +601,15 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       const back: Six = [0, 0, 0, 0, 0, 0];
       for (const g of gems) back[g] += 1;
       if (back.some((n, g) => n > p.tokens[g])) return fail(input, '가진 물산보다 많이 팔 수 없어요.');
-      if (state.bank[GOLD] <= 0) return fail(input, '창고에 엽전이 없어요.');
+      const coins = sellCoins(p, gems.length);
+      if (state.bank[GOLD] < coins) return fail(input, state.bank[GOLD] ? '창고에 엽전이 모자라요. 물산을 1개만 팔아 보세요.' : '창고에 엽전이 없어요.');
       for (let g = 0; g < 5; g += 1) {
         p.tokens[g] -= back[g];
         state.bank[g] += back[g];
       }
-      state.bank[GOLD] -= 1;
-      p.tokens[GOLD] += 1;
-      state.log.push({ seat, kind: 'sell', gems: gems.slice() });
+      state.bank[GOLD] -= coins;
+      p.tokens[GOLD] += coins;
+      state.log.push({ seat, kind: 'sell', gems: gems.slice(), coins });
       break;
     }
     case 'line': {

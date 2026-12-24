@@ -63,7 +63,7 @@ export type LogEntry =
   | { seat: number; kind: 'take'; gems: Color[] }
   | { seat: number; kind: 'reserve'; card: string | null; tier: Tier; gold: boolean }
   | { seat: number; kind: 'buy'; card: string; partner?: number; round?: number }
-  | { seat: number; kind: 'sell'; gems: Color[] }
+  | { seat: number; kind: 'sell'; gems: Color[]; coins?: number }
   | { seat: number; kind: 'line'; court: string; fame: number; round?: number }
   | { seat: number; kind: 'event'; card: string; round?: number; hit?: number[] }
   | { seat: number; kind: 'tax'; gems: Gem[]; round?: number }

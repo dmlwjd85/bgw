@@ -37,15 +37,17 @@ import {
   RUMOR_INFO,
   SPECIAL_INFO,
   specialOf,
+  sellCoins,
   taxDue,
   taxLimit,
   type SpecialKind,
 } from '../game/daehaengsu';
-import { DHS_ROUND_CAP, points } from '../game/engine';
+import { points, roundCap } from '../game/engine';
 import { readRecords } from '../records';
 import { GOLD, type Color, type GameState, type Gem, type Player } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { tip } from './tips';
+import { josa } from './why';
 
 /** 조선 대행수 화면 조각: 측근 줄 · 장날 · 시세 · 지방 · 팔기 · 세금 */
 
@@ -63,7 +65,8 @@ export const rumorArt = (id: string) => {
 export function rumorName(id: string): string {
   const r = rumor(id);
   const info = RUMOR_INFO[r.kind];
-  return ['har', 'dro', 'sink', 'qing'].includes(r.kind) ? `${info.name} · ${gemName(r.color)}` : info.name;
+  // 청나라 사신 접대·암행어사는 물산이 정해지지 않은 카드라 이름만
+  return ['har', 'dro', 'sink', 'fest', 'trade'].includes(r.kind) ? `${info.name} · ${gemName(r.color)}` : info.name;
 }
 
 export function rumorText(id: string): string {
@@ -121,6 +124,7 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
   const ev = state.event ?? null;
   const art = ev ? rumorArt(ev) : '';
   const left = state.rumorDeck?.length ?? 0;
+  const quiet = !ev && !state.rumor;
   let body: string;
   if (ev) {
     const r = rumor(ev);
@@ -159,6 +163,11 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
         return `${rumorName(ev)}\n${rumorText(ev)}.\n${who}\n이 바퀴가 끝나면 사라지고, 같은 카드는 다시 안 나와요.`;
       })()
     : '장날은 판 내내 고르게, 몇 바퀴마다 한 번씩 서요(셋째 바퀴부터 스물넷째 바퀴까지, 막판 결판 무렵엔 다 끝나요).\n한 바퀴 전에 소문이 돌아서, 다음 바퀴에 무엇이 터질지 미리 알 수 있어요. 팔아 두거나 세금에 대비하세요.\n한 장은 한 판에 한 번만, 그 바퀴 동안만 적용돼요.\n내 도와 짝인 나쁜 카드에는 면역이에요.';
+  if (quiet) {
+    const nextAt = state.eventRounds?.find((r) => r > state.round + 1);
+    const when = left > 0 ? `${nextAt ? `다음 장날 ${nextAt}바퀴째 · ` : ''}남은 카드 ${left}장` : '이 판의 장날은 다 끝났어요';
+    return `<div class="fair quiet${lit ? ' coach-lit' : ''}"${tip(why)}><b>평온한 장</b><em>${when}</em></div>`;
+  }
   return `<div class="fair${ev ? ' on' : ''}${lit ? ' coach-lit' : ''}"${tip(why)}>${body}<div class="jd-left" aria-label="남은 장날 카드 ${left}장">남은 장날 카드 ${left}장</div></div>`;
 }
 
@@ -204,10 +213,10 @@ export function mySpecials(p: Player): string {
 
 /** 현판 설명 (풍선용, 자세히) */
 export const SPECIAL_TIP: Record<SpecialKind, string> = {
-  inn: '객주 현판\n이 가게를 들이면, 물산 받기 때마다 1개를 더 받아요.',
-  port: '포구 현판\n이 가게를 들이면, 관아 세금을 낼 때 1개를 덜 내요.',
-  pawn: '전당포 현판\n이 가게를 들이면, 물산 1개만 팔아도 엽전 1개를 받아요. (원래는 2개)',
-  fair: '장시 현판\n이 가게를 들이면, 가뭄처럼 값이 오르는 장날에도 원래 값으로 들여요.',
+  inn: '객주 현판\n이 가게를 들이면, 더미에 2개만 남아도 같은 물산 2개를 받을 수 있어요. (원래는 4개 이상 남아야 해요)',
+  port: '포구 현판\n이 가게를 들이면, 세금 없이 물산을 2개 더 지닐 수 있어요. (8개 → 10개)',
+  pawn: '전당포 현판\n이 가게를 들이면, 판 물산마다 엽전 1개를 받아요. 1개를 팔면 1개, 2개를 팔면 2개. (원래는 2개에 1개)',
+  fair: '장시 현판\n이 가게를 들이면, 가게를 계약할 때마다 엽전 1개를 받아요.',
   post: '역참 현판\n이 가게를 들이면, 계약증을 3장까지 가질 수 있어요. (원래는 2장)',
   academy: '서원 현판\n이 가게를 들이면, 측근 줄대기 조건의 가게 수가 1곳 줄어요.',
 };
@@ -217,10 +226,15 @@ export function specialTag(id: string): string {
   return k ? `<span class="cd-sp"${tip(SPECIAL_TIP[k])}>${SPECIAL_INFO[k].name}</span>` : '';
 }
 
-/** 시세까지 붙인 가게 값 (카드에 그대로 쓰는 값) */
-export function priced(state: GameState, id: string): number[] {
+/** 장날까지 붙인 가게 값 (카드에 그대로 쓰는 값). 보는 사람이 가뭄에 면역이면 오르지 않은 값 */
+export function priced(state: GameState, id: string, p?: Player): number[] {
   const cost = card(id).cost;
-  return cost.map((n, c) => (n ? Math.max(0, n + (state.prices?.[c] ?? 0)) : 0));
+  return cost.map((n, c) => {
+    if (!n) return 0;
+    let price = state.prices?.[c] ?? 0;
+    if (price > 0 && p && eventFor(state, p, 'dro') === null) price = 0;
+    return Math.max(0, n + price);
+  });
 }
 
 export function chipMeta(state: GameState, p: Player): string {
@@ -257,7 +271,7 @@ export function courtSheet(state: GameState, me: number | null, id: string, seat
     ${p && !(row?.slots ?? []).includes(me!) ? `<p class="sheet-sub door r${rankOf(state, p)}">${esc(DOOR_LINES[rankOf(state, p)])}${canCourt(state, p) ? '' : ` <b>가게 ${RANK_SHOPS[1]}곳을 들여 객주가 되면 줄을 댈 수 있어요.</b>`}</p>` : ''}
     <p class="sheet-sub"${tip('조건: 이만큼 가게(점포)를 갖고 있어야 줄을 댈 수 있어요.\n가게는 내지 않아요. 보여 주기만 하면 돼요.')}>조건 · ${esc(needText(c.need, gemName))}${p && courtMet(p, id) ? ' ✓' : ''}</p>
     <p class="sheet-sub"${tip(`바칠 것: 줄을 대면 이 물산을 내요.\n모자라면 엽전으로 대신할 수 있어요(청나라 사신 접대 장날만 빼고).${c.shield ? '\n상선에게 줄을 대면 그 뒤로 나쁜 장날 카드에 모두 면역이에요.' : ''}`)}>바칠 것 · ${esc(payText(c.pay, gemName))}${c.shield ? ' · 줄을 대면 그 뒤로 장날 카드에 면역' : ''}</p>
-    <p class="sheet-sub"${tip(`명성: 먼저 줄 댄 사람이 ${c.fame[0]}, 다음이 ${c.fame[1]}, 마지막이 ${c.fame[2]}.\n세 자리가 다 차면 더는 못 대요.\n측근 3명에게 줄을 대면 명성 조건이 낮아져요.`)}>명성 ${c.fame.join(' / ')} (먼저 줄 댄 순서) · ${who}</p>
+    <p class="sheet-sub"${tip(`명성: 먼저 줄 댄 사람이 ${c.fame[0]}, 다음이 ${c.fame[1]}, 마지막이 ${c.fame[2]}.\n세 자리가 다 차면 더는 못 대요.\n대행수 후보가 되려면 측근 ${BALANCE_LINES}명에게 줄을 대야 해요.`)}>명성 ${c.fame.join(' / ')} (먼저 줄 댄 순서) · ${who}</p>
     ${pay && myTurn && !why ? `<p class="sheet-sub">낼 것: ${payNow}</p>` : ''}
     <div class="sheet-btns">
       ${seated ? `<button class="btn go" data-act="line" data-id="${id}"${off(!myTurn || !!why || !fame)}>줄대기${fame ? ` (명성 +${fame})` : ''}</button>` : ''}
@@ -265,7 +279,7 @@ export function courtSheet(state: GameState, me: number | null, id: string, seat
     </div>`;
 }
 
-/** 팔기 창: 물산 2개 → 엽전 1개 (전당포·청나라 사신은 1개) */
+/** 팔기 창: 물산 2개 → 엽전 1개 (전당포는 판 물산마다 1개, 청나라 교역 물산은 1개만 팔아도) */
 export function sellSheet(state: GameState, me: number, picks: Color[]): string {
   const p = state.players[me];
   const one = hasSpecial(p, 'pawn');
@@ -276,14 +290,15 @@ export function sellSheet(state: GameState, me: number, picks: Color[]): string 
     .map((g) => `<button class="pile g${g}${marked(g) ? ' sel1' : ''}" data-sell="${g}"><span class="stack g${g}" style="--coin:url('${BASE}art/coin-${g}.webp');--n:1"><i style="--i:0"></i><b class="stack-n">${p.tokens[g] - marked(g)}</b></span>${marked(g) ? `<em>-${marked(g)}</em>` : ''}</button>`)
     .join('');
   const trade = state.event && rumor(state.event).kind === 'trade' ? rumor(state.event).color : null;
-  const rule = (one ? '전당포가 있어서 1개만 팔아도 돼요.' : trade !== null ? `청나라 교역: ${gemName(trade)}은 1개만 팔아도 돼요.` : '아무 물산 2개를 엽전 1개로 바꿔요.') + (glut !== null ? ` 풍년 값 폭락: ${gemName(glut)}은 이번 바퀴 못 팔아요.` : '');
-  const ok = (picks.length === 2 || (picks.length === 1 && (one || picks[0] === trade))) && state.bank[GOLD] > 0;
+  const coins = sellCoins(p, Math.max(1, picks.length));
+  const rule = (one ? '전당포가 있어서 판 물산마다 엽전 1개를 받아요(1~2개).' : trade !== null ? `청나라 교역: ${gemName(trade)}은 1개만 팔아도 돼요.` : '아무 물산 2개를 엽전 1개로 바꿔요.') + (glut !== null ? ` 풍년 값 폭락: ${gemName(glut)}은 이번 바퀴 못 팔아요.` : '');
+  const ok = (picks.length === 2 || (picks.length === 1 && (one || picks[0] === trade))) && state.bank[GOLD] >= coins;
   return `<p class="sheet-title">물산 팔기</p>
     <p class="sheet-sub">${rule} 엽전은 아무 물산 대신 쓸 수 있어요. (남은 엽전 ${state.bank[GOLD]})</p>
     <div class="bank">${piles || '<span class="empty">팔 물산이 없어요</span>'}</div>
     <div class="sheet-btns">
       <button class="btn ghost" data-act="sell-reset">다시</button>
-      <button class="btn go" data-act="sell"${off(!ok)}>엽전 1개로 팔기</button>
+      <button class="btn go" data-act="sell"${off(!ok)}>엽전 ${coins}개로 팔기</button>
       <button class="btn ghost" data-act="close">닫기</button>
     </div>`;
 }
@@ -293,9 +308,8 @@ export function taxHead(state: GameState, me: number): string {
   const p = state.players[me];
   const due = taxDue(state, me);
   const lim = taxLimit(state, p);
-  const port = hasSpecial(p, 'port');
   return `<p class="sheet-title">관아에서 세금을 걷어요</p>
-    <p class="sheet-sub">물산이 ${lim}개를 넘었어요(${goodsCount(p)}개). 넘친 만큼${port ? '' : ' + 1개'}, ${due}개를 바쳐 주세요.${port ? ' 포구 덕에 1개 면제!' : ''} 엽전은 안 걷어요.</p>
+    <p class="sheet-sub">물산이 ${lim}개를 넘었어요(${goodsCount(p)}개). 넘친 만큼 + 1개, ${due}개를 바쳐 주세요. 엽전은 안 걷어요.</p>
     <p class="sheet-sub lesson">다음엔 물산이 ${lim}개를 넘기 전에 가게를 들이거나, 남는 물산 2개를 팔아 엽전으로 바꿔 두면 세금을 안 내요.</p>`;
 }
 
@@ -308,14 +322,15 @@ export function dhsHelp(goal: number): string {
     <ol class="help">
       <li><b>보부상 → 객주 → 거상 → 대행수 후보 → 대행수.</b> 봇짐 하나로 시작해요. 가게 3곳을 들이면 객주(측근 줄대기가 열림), 6곳 + 측근 1명이면 거상(육의전 가게가 열림), 육의전 가게 1곳 + 측근 2명이면 대행수 후보.</li>
       <li>내 차례엔 하나: <b>물산 받기</b> · <b>가게 들이기</b> · <b>계약</b> · <b>팔기</b> · <b>줄대기</b></li>
-      <li>물산은 서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때). 객주 현판이 있으면 1개 더.</li>
+      <li>물산은 서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때).</li>
+      <li>가게 그림의 검은 패는 현판이에요. ${(['inn', 'port', 'pawn', 'fair'] as SpecialKind[]).map((k) => `<b>${SPECIAL_INFO[k].name}</b> ${SPECIAL_INFO[k].text}`).join(' · ')}.</li>
       <li>내 지방 특산물은 늘 1개 할인.</li>
-      <li>장날 카드: 앉은 도마다 1장 + 좋은 일 2장. 판 내내 판 내내 고르게 서고(셋째~스물넷째 바퀴), 한 바퀴 전에 소문으로 미리 알려 줘요. 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. 도마다 면역 카드가 하나 있어요 — 경기 암행어사 · 전라 가뭄 · 평안 청 사신 접대 · 강원 조운선 · 황해 풍년 값 폭락. 상선에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
+      <li>장날 카드: 앉은 도마다 1장 + 좋은 일 2장. 판 내내 고르게 서고(셋째~스물넷째 바퀴), 한 바퀴 전에 소문으로 미리 알려 줘요. 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. 도마다 면역 카드가 하나 있어요 — 경기 암행어사 · 전라 가뭄 · 평안 청 사신 접대 · 강원 조운선 · 황해 풍년 값 폭락. 상선에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
       <li>좋은 일 카드 2장도 섞여 있어요: 대풍년(그 물산 가게 1개씩 싸짐) · 청나라 교역(그 물산 1개만 팔아도 엽전). 모두가 받아요.</li>
-      <li>계약은 시장 가게만, 2장까지. 계약한 가게는 들일 때 1개 깎아 줘요. 엽전은 안 줘요.</li>
+      <li>계약은 시장 가게만, 2장까지. 계약한 가게는 들일 때 1개 깎아 줘요. 엽전은 장시 현판이 있을 때만 줘요.</li>
       <li>물산 2개를 팔면 엽전 1개. 엽전은 아무 물산 대신.</li>
-      <li>측근 조건(가게)을 채우고 물산을 바치면 줄대기: 먼저 온 순서로 명성 3·2·1.</li>
-      <li>차례가 끝날 때 물산이 8개(암행어사 땐 6개)를 넘으면 넘친 만큼 + 1개를 세금으로.</li>
+      <li>측근 조건(가게)을 채우고 물산을 바치면 줄대기: 먼저 온 순서로 명성을 더 많이(보통 3·2·1, 쉬운 측근은 조금 적게).</li>
+      <li>차례가 끝날 때 물산이 8개(암행어사 땐 6개, 포구 현판이 있으면 2개 더)를 넘으면 넘친 만큼 + 1개를 세금으로.</li>
       <li>시작할 때 선 차례부터 한 명씩 출신 도를 골라요.</li>
 ${end}
     </ol>
@@ -345,7 +360,7 @@ export function goalSheet(state: GameState, me: number | null): string {
   const lines = p?.lines?.length ?? 0;
   const tops = p ? topShops(p) : 0;
   const endless = !state.goal;
-  const cap = endless ? ENDLESS_CAP : DHS_ROUND_CAP;
+  const cap = roundCap(state);
   const mark = (i: number) => (r < 0 ? '' : r >= i ? '<b class="gs-ok">✓</b>' : r === i - 1 ? '<b class="gs-next">다음 목표</b>' : '');
   const prog = (t: string) => (p ? `<small>${t}</small>` : '');
   const steps = [
@@ -389,7 +404,7 @@ export function chronicle(state: GameState, me: number): string[] {
   for (const e of state.log) {
     if (e.kind === 'rank' && e.seat === me) out.push(`${at(e.round)} · ${RANK_NAMES[e.rank]}${e.rank === 3 ? '가' : '이'} 됨`);
     else if (e.kind === 'event' && e.hit?.includes(me)) out.push(`${at(e.round)} · ${rumorName(e.card)}에 걸림`);
-    else if (e.kind === 'event' && e.hit && !isBoon(rumor(e.card).kind)) out.push(`${at(e.round)} · ${rumorName(e.card)}을(를) 면역으로 넘김`);
+    else if (e.kind === 'event' && e.hit && !isBoon(rumor(e.card).kind)) out.push(`${at(e.round)} · ${josa(rumorName(e.card), '을', '를')} 면역으로 넘김`);
     else if (e.kind === 'buy' && e.seat === me && !top && card(e.card).tier === 3) {
       top = true;
       out.push(`${at(e.round)} · 육의전에 첫 가게를 냄`);
