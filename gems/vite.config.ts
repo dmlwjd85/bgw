@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'node',
       include: ['src/**/*.test.ts'],
+      setupFiles: ['src/testSetup.ts'],
       testTimeout: 60000,
     },
   };

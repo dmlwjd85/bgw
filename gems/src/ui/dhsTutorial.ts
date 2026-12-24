@@ -1,5 +1,5 @@
 import { card } from '../game/cards';
-import { canLine, court, dhsNeed, eventFor, IMMUNE_TO, needText, payText, provinceOf, RUMOR_INFO, taxLimit } from '../game/daehaengsu';
+import { canLine, court, dhsNeed, eventFor, IMMUNE_TO, needText, payText, provinceOf, RUMOR_INFO, takeMax, taxLimit } from '../game/daehaengsu';
 import { payment } from '../game/engine';
 import { GOLD, type Color, type GameState } from '../game/types';
 import { gemName } from '../theme';
@@ -14,8 +14,8 @@ const ME = 0;
 export const DHS_TUTORIAL_SEED = 20261207;
 export const DHS_TUTORIAL_DONE_KEY = 'dhs-tutorial-done';
 
-type StepId = 'intro' | 'fair' | 'take' | 'others' | 'buy' | 'shop' | 'tags' | 'court' | 'sell' | 'contract' | 'tax' | 'end';
-const STEPS: StepId[] = ['intro', 'fair', 'take', 'others', 'buy', 'shop', 'tags', 'court', 'sell', 'contract', 'tax', 'end'];
+type StepId = 'intro' | 'fair' | 'take' | 'others' | 'buy' | 'shop' | 'orders' | 'tags' | 'court' | 'sell' | 'contract' | 'tax' | 'end';
+const STEPS: StepId[] = ['intro', 'fair', 'take', 'others', 'buy', 'shop', 'orders', 'tags', 'court', 'sell', 'contract', 'tax', 'end'];
 
 /** 이 가게까지 모자란 물산 (시세·지방 할인까지) */
 function lack(state: GameState, id: string): number[] {
@@ -33,20 +33,23 @@ export function dhsGoal(state: GameState): string | null {
     .sort((a, b) => a.miss - b.miss || b.pts - a.pts)[0].id;
 }
 
-/** 받을 물산 추천: 2개 모자란 색이 4개 이상 남았으면 같은 것 2개, 아니면 서로 다른 2개 */
+/** 받을 물산 추천: 2개 모자란 색이 4개 이상 남았으면 같은 것 2개, 아니면 서로 다른 것 (보부상은 3개까지) */
 export function dhsSuggest(state: GameState, goal: string | null): Color[] {
   const miss = goal ? lack(state, goal) : [0, 0, 0, 0, 0];
   const sunk = eventFor(state, state.players[ME], 'sink');
   const open = ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0 && c !== sunk);
+  const max = takeMax(state, state.players[ME]);
   const two = open.find((c) => miss[c] >= 2 && state.bank[c] >= 4);
-  if (two !== undefined) return [two, two];
-  return open.sort((a, b) => miss[b] - miss[a] || state.bank[b] - state.bank[a]).slice(0, 2);
+  // 모자란 색이 여럿이면 발품으로 셋을 받는 편이 낫다
+  if (two !== undefined && open.filter((c) => miss[c] > 0).length < max) return [two, two];
+  return open.sort((a, b) => miss[b] - miss[a] || state.bank[b] - state.bank[a]).slice(0, max);
 }
 
 export class DhsCoach {
   private i = 0;
   private takes = 0;
   private sells = 0;
+  private orders = 0;
   private logSeen = 0;
   private goal: string | null = null;
   done = false;
@@ -65,6 +68,7 @@ export class DhsCoach {
       if (e.seat !== ME) continue;
       if (e.kind === 'take') this.takes += 1;
       if (e.kind === 'sell') this.sells += 1;
+      if (e.kind === 'order') this.orders += 1;
     }
     this.logSeen = state.log.length;
     const p = state.players[ME];
@@ -73,6 +77,7 @@ export class DhsCoach {
     if (id === 'take' && (this.takes >= 1 || p.cards.length)) this.go('others');
     else if (id === 'others' && myTurn) this.go(p.cards.length ? 'shop' : 'buy');
     else if (id === 'buy' && p.cards.length) this.go('shop');
+    else if (id === 'orders' && this.orders > 0) this.go('tags');
     else if (id === 'court' && (p.lines?.length ?? 0) > 0) this.go('sell');
     else if (id === 'sell' && this.sells > 0) this.go('contract');
     else if (id === 'contract' && p.reserved.length) this.go('tax');
@@ -103,7 +108,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '대행수가 되어 볼까요?',
-          text: `봇짐 하나 멘 보부상으로 시작해 객주 → 거상 → 대행수까지 올라가요. 가게를 들이면 신분이 오르고(3곳 객주, 6곳 + 측근 1명 거상), 가게와 왕의 측근 줄대기로 명성(점수)이 쌓여요. 차례가 오면 다섯 가지 중 딱 하나만 해요: 물산 받기 · 가게 들이기 · 계약 · 팔기 · 줄대기. 차근차근 해 볼게요.`,
+          text: `봇짐 하나 멘 보부상으로 시작해 객주 → 거상 → 대행수까지 올라가요. 가게를 들이면 신분이 오르고(3곳 객주, 6곳 + 측근 1명 거상), 가게와 왕의 측근 줄대기로 명성(점수)이 쌓여요. 차례가 오면 여섯 가지 중 딱 하나만 해요: 물산 받기 · 가게 들이기 · 의뢰 납품 · 계약 · 팔기 · 줄대기. 차근차근 해 볼게요.`,
           next: '시작',
           focus: {},
         };
@@ -113,7 +118,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '장날 카드와 내 도',
-          text: `모두가 한 번씩 두면 한 바퀴. 바퀴가 시작될 때 장날 카드가 터질 수 있고, 그 바퀴 동안만 적용돼요(카드마다 한 판에 한 번). 한 바퀴 전에 '소문'으로 다음 장날을 미리 알려 주니 대비하세요. 나쁜 일은 도마다 면역이 하나씩 있어요.${prov ? ` 나는 ${prov.name} 상인(이름 앞 꼬리표): ${eul(gemName(p.prov!))} 늘 1개 덜 내고, '${immune}'에 면역이에요.` : ''} 좋은 일 카드 2장(대풍년·청나라 교역)은 모두가 받아요.`,
+          text: `모두가 한 번씩 두면 한 바퀴. 바퀴가 시작될 때 장날 카드가 터질 수 있고, 그 바퀴 동안만 적용돼요(카드마다 한 판에 한 번). 한 바퀴 전에 '소문'으로 다음 장날을 미리 알려 주니 대비하세요. 그 소문은 명성이 가장 낮은 사람이 두 장 중에서 골라요. 나쁜 일은 도마다 면역이 하나씩 있어요.${prov ? ` 나는 ${prov.name} 상인(이름 앞 꼬리표): ${eul(gemName(p.prov!))} 늘 1개 덜 내고, '${immune}'에 면역이에요.` : ''} 좋은 일 카드 2장(대풍년·청나라 교역)은 모두가 받아요.`,
           next: '다음',
           focus: { fair: true },
         };
@@ -127,7 +132,7 @@ export class DhsCoach {
           title: '물산 받기',
           text: same
             ? `아래 공용 창고에서 물산을 2개 받아요. 같은 물산 2개는 그 더미가 4개 이상일 때만 돼요. 반짝이는 ${eul(gemName(s[0]))} 두 번 누르고, 아래에 뜨는 '가져오기'를 눌러요.`
-            : `아래 공용 창고에서 물산을 2개 받아요(서로 다른 것 1~2개). 반짝이는 ${eul(s.map(gemName).join('·'))} 하나씩 누르고, 아래에 뜨는 '가져오기'를 눌러요.`,
+            : `아래 공용 창고에서 서로 다른 물산을 받아요. 보통은 2개까지인데, 보부상일 때는 발품을 팔아 3개까지 받을 수 있어요. 반짝이는 ${eul(s.map(gemName).join('·'))} 하나씩 누르고, 아래에 뜨는 '가져오기'를 눌러요.`,
           focus: { piles: [...new Set(s)] },
         };
       }
@@ -159,6 +164,14 @@ export class DhsCoach {
           text: `들인 가게는 그 색 물산을 앞으로 계속 1개씩 깎아 줘요(내 칸 '내 점포'의 −1). 가게 왼쪽 위 큰 숫자는 명성이에요. 싼 장터 가게로 할인을 모아 비싼 객주·육의전 가게를 노려요.`,
           next: '다음',
           focus: { me: true },
+        };
+      case 'orders':
+        return {
+          ...base,
+          title: '납품 의뢰',
+          text: '의뢰서에 적힌 물산 3개(같은 것 2개 + 다른 것 1개)를 갖다 주면 명성 1점과 엽전 1개를 받아요. 가게가 없어도 할 수 있어서, 남는 물산을 쓰기 좋아요. 금빛 테두리가 생기면 눌러서 납품하세요. 한 차례를 써요.',
+          next: '다음',
+          focus: { orders: true },
         };
       case 'tags':
         return {
@@ -221,7 +234,7 @@ export class DhsCoach {
         return {
           ...base,
           title: state.phase === 'over' ? '첫 판 끝!' : '이제 혼자 해 봐요',
-          text: `누가 '육의전 추천'을 받으면 그 바퀴까지 하고 끝나요. 육의전(맨 위 줄, 거상부터 들일 수 있어요) 가게 1곳과 측근 2명은 꼭 있어야 하고(한 길만 파면 못 이겨요), 그다음 명성 ${state.goal}점에 닿으면 돼요. 안 되는 버튼을 누르면 까닭을 알려 주고, 오른쪽 위 ?에서 규칙을 다시 볼 수 있어요.`,
+          text: `누가 '육의전 추천'을 받으면 그 바퀴까지 하고 끝나요. 육의전(맨 위 줄, 거상부터 들일 수 있어요. 들이면 금난전권으로 물산 하나를 남들이 못 받게 막아요) 가게 1곳과 측근 2명은 꼭 있어야 하고(한 길만 파면 못 이겨요), 그다음 명성 ${state.goal}점에 닿으면 돼요. 안 되는 버튼을 누르면 까닭을 알려 주고, 오른쪽 위 ?에서 규칙을 다시 볼 수 있어요.`,
           next: state.phase === 'over' ? '닫기' : '혼자 해 보기',
           focus: {},
         };

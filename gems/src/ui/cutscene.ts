@@ -21,7 +21,7 @@ interface Shot {
   seal: string;
   title: string;
   line: string;
-  voice: Voice;
+  voice?: Voice;
   herald: string;
   verb: string;
   fame: number;
@@ -29,6 +29,8 @@ interface Shot {
   mine: boolean;
   /** 여정 장면(첫 장면·신분 오름): 방문 줄 대신 이 글 한 줄 */
   story?: string;
+  /** 뒤에 까는 풍경 (팔도 여정) */
+  bg?: string;
 }
 
 const queue: Shot[] = [];
@@ -99,9 +101,10 @@ export function courtScene(id: string, owner: string, mine: boolean, fame: numbe
 }
 
 /** 여정 장면: 판을 여는 첫 장면, 신분이 오르는 장면 */
-export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice: Voice }) {
+export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice?: Voice; bg?: string }) {
   queue.push({ ...o, verb: '여정', fame: 0, owner: '', mine: true });
-  void warm(queue[queue.length - 1].img);
+  if (o.img) void warm(o.img);
+  if (o.bg) void warm(o.bg);
   if (!playing) next();
 }
 
@@ -142,7 +145,7 @@ function next() {
     return;
   }
   playing = true;
-  void Promise.race([warm(scene.img), new Promise((r) => setTimeout(r, 1800))]).then(() => {
+  void Promise.race([warm(scene.img || scene.bg || ''), new Promise((r) => setTimeout(r, 1800))]).then(() => {
     // 기다리는 사이 판을 나갔으면(clearScenes) 열지 않는다
     if (playing) show(scene);
   });
@@ -181,13 +184,15 @@ function show(scene: Shot) {
   const court = scene.verb === '줄대기';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div');
-  el.className = `ns${scene.mine ? ' mine' : ''}${scene.story ? ' story' : ''}`;
+  el.className = `ns${scene.mine ? ' mine' : ''}${scene.story ? ' story' : ''}${scene.bg ? ' land' : ''}${scene.img ? '' : ' nofig'}`;
+  el.style.setProperty('--ln', String(text.split('\n').length));
+  if (scene.bg) el.style.setProperty('--land', `url('${scene.bg}')`);
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', `${name} 등장`);
   el.innerHTML = `
     <div class="ns-glow"></div>
     <div class="ns-rays"></div>
-    <img class="ns-fig" src="${scene.img}" alt="" />
+    ${scene.img ? `<img class="ns-fig" src="${scene.img}" alt="" />` : ''}
     <div class="ns-dust" aria-hidden="true">${dust()}</div>
     <div class="ns-bar top"></div><div class="ns-bar bottom"></div>
     <div class="ns-text">
@@ -243,7 +248,7 @@ function show(scene: Shot) {
   setTimeout(async () => {
     if (done) return;
     // 앞 대사가 끝날 때까지 기다렸다면 그만큼 늦게 글자를 친다 (소리와 글자를 맞춘다)
-    const { secs, wait } = await speak(scene.voice, 0, 2);
+    const { secs, wait } = scene.voice ? await speak(scene.voice, 0, 2) : { secs: 0, wait: 0 };
     if (wait > 0.05) await new Promise((r) => setTimeout(r, wait * 1000));
     if (done) return;
     const span = (secs || Math.max(2.6, lore.line.length * 0.09)) * 1000;

@@ -4,6 +4,7 @@
  * 엔진(engine.ts)이 이 표를 읽어 판을 굴린다.
  */
 import { CARDS, card } from './cards';
+import { highTide, kilnOpens } from './journey';
 import { GOLD, type Color, type Five, type GameState, type Player, type Six } from './types';
 
 // ---------------- 도 ----------------
@@ -52,9 +53,16 @@ function buildSpecials(): Map<string, SpecialKind> {
 }
 export const SPECIALS = buildSpecials();
 
-/** 같은 물산 2개를 받으려면 그 더미에 남아 있어야 하는 수 (객주 현판이 있으면 2개만 남아도 된다) */
-export function pairFloor(p: Player): number {
-  return hasSpecial(p, 'inn') ? 2 : 4;
+/** 같은 물산 2개를 받으려면 그 더미에 남아 있어야 하는 수 (객주 현판이 있으면 2개만 남아도 된다. 황해는 물때를 따른다) */
+export function pairFloor(p: Player, state?: GameState): number {
+  if (hasSpecial(p, 'inn')) return 2;
+  if (state?.stage === 'hwanghae') return highTide(state.round) ? 2 : 99;
+  return 4;
+}
+
+/** 한 번에 받을 수 있는 물산 수: 보부상은 발품을 팔아 서로 다른 것 3개까지, 객주부터는 2개 */
+export function takeMax(state: GameState, p: Player): number {
+  return rankOf(state, p) === 0 ? 3 : 2;
 }
 
 /** 팔 때 받는 엽전: 보통 1개, 전당포 현판이 있으면 판 물산마다 1개 */
@@ -239,9 +247,35 @@ export function startRound(state: GameState) {
     const hit = state.players.map((_, i) => i).filter((i) => !isBoon(r.kind) && cardHits(state, state.players[i], ev));
     state.log.push({ seat: -1, kind: 'event', card: ev, round: state.round, hit });
   } else if (state.round > 1) state.quiet = (state.quiet ?? 0) + 1;
-  // 소문: 다음 바퀴에 터질 카드 (덱 맨 위). 안 터질 바퀴면 소문도 없다
+  // 소문: 다음 바퀴에 터질 카드. 두 장 넘게 남았으면 명성이 가장 낮은 사람이 두 장 중 하나를 고른다
   const left = state.rumorDeck ?? [];
-  state.rumor = firesAt(state, state.round + 1, state.quiet ?? 0, left.length) ? left[0] : null;
+  const soon = firesAt(state, state.round + 1, state.quiet ?? 0, left.length);
+  const choose = soon && left.length >= 2 && !state.lastRound && !!state.eventRounds;
+  state.rumorPick = choose ? [left[0], left[1]] : null;
+  state.rumor = soon && !choose ? left[0] : null;
+  // 전라 강진: 세 바퀴마다 가마가 열려 모두 청자 1개
+  if (state.stage === 'jeolla' && kilnOpens(state.round)) {
+    const n = state.players.length;
+    for (let k = 0; k < n; k += 1) {
+      const p = state.players[((state.first ?? 0) + k) % n];
+      if (state.bank[0] <= 0) break;
+      state.bank[0] -= 1;
+      p.tokens[0] += 1;
+    }
+    state.log.push({ seat: -1, kind: 'stage', stage: 'jeolla', round: state.round });
+  }
+}
+
+/** 소문을 퍼뜨릴 사람: 명성이 가장 낮은 사람 (같으면 먼저 두는 사람: 시험해 보니 선 차례가 조금 불리해서 덜어 준다) */
+export function rumorSeat(state: GameState, fame: (p: Player) => number): number {
+  const n = state.players.length;
+  const first = state.first ?? 0;
+  let best = first;
+  for (let k = 1; k < n; k += 1) {
+    const s = (first + k) % n;
+    if (fame(state.players[s]) < fame(state.players[best])) best = s;
+  }
+  return best;
 }
 
 // ---------------- 측근 ----------------
@@ -438,9 +472,9 @@ export function partnerColor(state: GameState, seat: number, cardId: string): Co
   return best;
 }
 
-/** 관아 세금 기준 (포구 현판이 있으면 2개 더) */
+/** 관아 세금 기준 (포구 현판이 있으면 2개 더, 강원 산길에선 2개 덜) */
 export function taxLimit(state: GameState, p?: Player): number {
-  const more = p && hasSpecial(p, 'port') ? 2 : 0;
+  const more = (p && hasSpecial(p, 'port') ? 2 : 0) - (state.stage === 'gangwon' ? 2 : 0);
   if (eventIs(state, 'insp') === null) return 8 + more;
   return (p && isImmune(state, p) ? 8 : 6) + more;
 }

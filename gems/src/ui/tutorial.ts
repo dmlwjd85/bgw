@@ -17,6 +17,7 @@ export interface CoachFocus {
   /** 대행수: 장날 띠 · 측근 · 팔기 단추 */
   fair?: boolean;
   courts?: string[];
+  orders?: boolean;
   sell?: boolean;
 }
 
