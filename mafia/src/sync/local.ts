@@ -688,7 +688,7 @@ export class LocalPlayer implements PlayerHandle {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.waitPublic = null;
-        resolve('교실 화면이 응답하지 않습니다. 방 코드와 선생님 화면을 확인하세요.');
+        resolve('방장 화면이 응답하지 않아요. 방 번호와 방장 화면을 확인하세요.');
       }, 4000);
       this.waitPublic = () => {
         clearTimeout(timer);
@@ -705,7 +705,7 @@ export class LocalPlayer implements PlayerHandle {
       const timer = setTimeout(() => {
         this.waitPrivate = null;
         this.waitNotice = null;
-        resolve('교실 화면이 응답하지 않습니다.');
+        resolve('방장 화면이 응답하지 않아요.');
       }, 4000);
       const done = (message: string | null) => {
         clearTimeout(timer);

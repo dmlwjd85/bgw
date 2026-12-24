@@ -235,7 +235,7 @@ export function boot(root: HTMLElement) {
       forgetReload();
       cleanup = mountHost(root, host, home);
     } catch (err) {
-      if (token === opening) failOpen(err, solo ? '혼자 하기' : '교실');
+      if (token === opening) failOpen(err, solo ? '혼자 하기' : '방장');
     }
   }
 
@@ -312,7 +312,7 @@ export function boot(root: HTMLElement) {
 
   async function openPlayer(room: string | null) {
     root.className = 'screen';
-    root.innerHTML = '<p class="loading">학생 화면을 준비하는 중</p>';
+    root.innerHTML = '<p class="loading">방으로 들어가는 중</p>';
     const token = ++opening;
     try {
       const { player, returning } = await withTimeout(connectPlayer(), OPEN_TIMEOUT_MS);
@@ -320,7 +320,7 @@ export function boot(root: HTMLElement) {
       forgetReload();
       cleanup = mountPlayer(root, player, room, returning, home);
     } catch (err) {
-      if (token === opening) failOpen(err, '학생');
+      if (token === opening) failOpen(err, '참가자');
     }
   }
 
@@ -344,7 +344,7 @@ export function boot(root: HTMLElement) {
       ${message && message !== 'timeout' ? `<p class="open-fail-why">${message.replace(/[<>&]/g, '')}</p>` : ''}
       <div class="open-fail-buttons">
         <button type="button" class="primary" data-act="open-retry">새로 고쳐서 다시 시도</button>
-        ${who === '교실' ? '<button type="button" data-act="open-fresh">저장된 방 지우고 새 방 만들기</button>' : ''}
+        ${who === '방장' ? '<button type="button" data-act="open-fresh">저장된 방 지우고 새 방 만들기</button>' : ''}
         <button type="button" data-act="open-home">처음 화면으로</button>
       </div>
     </section>`;

@@ -27,9 +27,25 @@ export function seeded(text: string): () => number {
   };
 }
 
+const CUT_FOCUS: Record<string, number> = {
+  [ART.cut.door]: 30,
+  [ART.cut.reload]: 40,
+  [ART.cut.nightDeath[0]]: 42,
+  [ART.cut.nightDeath[1]]: 58,
+  [ART.cut.exile[0]]: 44,
+  [ART.cut.exile[1]]: 63,
+};
+
 /** 새 컷신 그림 위, 기존 장면 아래로 두 겹 배경. 새 그림이 없으면 기존 장면이 보인다. */
 function bg(img: string, fallback?: string): string {
-  return `background-image:url('${img}')`+(fallback?`,url('${fallback}')`:'');
+  // 가로로 눕힌 폰·태블릿에서 세로 그림을 꽉 채울 때, 그림마다 보여 줄 높이(사람·총·문틈이 가운데 오게).
+  return `background-image:url('${img}')`+(fallback?`,url('${fallback}')`:'')+`;--cut-y:${CUT_FOCUS[img]??50}%`;
+}
+
+/** 컷신 속 액자에 걸리는, 방금 떠난 사람. */
+export interface CutFace {
+  src: string;
+  name: string;
 }
 
 export type CutKind = 'night-kill' | 'night-saved' | 'exile' | 'away' | 'farewell';
@@ -44,7 +60,10 @@ export const CUT_MS: Record<CutKind, number> = { 'night-kill': 6800, 'night-save
  * - 구조 성공과 어린이 모드는 저택 장면 사이를 부드럽게 전환한다.
  * - 투표로 떠남: 끌려 나감(비명) → 저택 문이 닫힘
  */
-export function cutsceneHtml(kind: CutKind, pick: number, line: string): string {
+export function cutsceneHtml(kind: CutKind, pick: number, line: string, gone: CutFace[] = []): string {
+  const faces = gone.length
+    ? `<div class="cut-faces" data-count="${Math.min(2, gone.length)}">${gone.slice(0, 2).map((row) => `<figure class="cut-face"><img src="${row.src}" alt=""><figcaption>${esc(row.name)}</figcaption></figure>`).join('')}</div>`
+    : '';
   const skip='<button type="button" data-act="cut-close" class="cut-skip">건너뛰기 〉</button>';
   if(kind==='night-saved'||kind==='away'||kind==='farewell') {
     const saved=kind==='night-saved', night=kind!=='farewell';
@@ -63,6 +82,7 @@ export function cutsceneHtml(kind: CutKind, pick: number, line: string): string 
     return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-exile" data-cutscene="${kind}" data-act="cut-close" role="alert">
       <i class="cut-frame cut-1" style="${bg(ART.cut.exile[0], ART.cutFallback.exile[0])}"></i>
       <i class="cut-frame cut-2" style="${bg(ART.cut.exile[1], ART.cutFallback.exile[1])}"></i>
+      ${faces}
       <p class="cut-scream">으아아아악—!</p>
       <p class="cut-line">${esc(line)}</p>${skip}
     </div>`;
@@ -75,6 +95,7 @@ export function cutsceneHtml(kind: CutKind, pick: number, line: string): string 
     <i class="cut-frame cut-2" style="${bg(ART.cut.reload, ART.cutFallback.reload)}"></i>
     <i class="cut-flash"></i>
     <i class="cut-frame cut-3" style="${end}"></i>
+    ${faces}
     <p class="cut-bang">탕!</p>
     <p class="cut-line">${esc(line)}</p>${skip}
   </div>`;

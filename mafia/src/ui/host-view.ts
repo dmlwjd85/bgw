@@ -130,6 +130,38 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   // 방장이 참가하는 폰의 대사창 아래 속도 버튼.
   const onTalkSpeed = (event: Event) => host.setConfig({ talkSpeed: Number((event as CustomEvent<number>).detail) });
   el.addEventListener('mafia-talk-speed', onTalkSpeed);
+  // 방장이 참가하는 폰: 내 화면의 메뉴에서 방장 메뉴를 연다.
+  const onHostMenu = () => {
+    sheetOpen = true;
+    draw();
+  };
+  el.addEventListener('mafia-host-menu', onHostMenu);
+  const onHostStart = () => {
+    const playing = host.getState();
+    if (playing && startBlockReason(playing)) {
+      // 막힌 까닭은 방장 메뉴에 적혀 있다.
+      sheetOpen = true;
+      draw();
+      return;
+    }
+    host.start();
+  };
+  el.addEventListener('mafia-host-start', onHostStart);
+  const rematch = () => {
+    // 방장도 함께 하는 판에서는 설정 창을 띄우지 않고 대기실로 돌아가 친구들부터 보이게 한다.
+    sheetOpen = false;
+    notice = '';
+    nameDrafts.clear();
+    audio.cancelCut();
+    tvCut = tvNotice = null;
+    window.clearTimeout(tvCutTimer);
+    window.clearTimeout(tvNoticeTimer);
+    host.rematch(solo?.token ?? (mode === 'player' ? tabIdentity().token : undefined));
+  };
+  const onHostRematch = () => {
+    if (host.getState()?.public.phase === 'ended') rematch();
+  };
+  el.addEventListener('mafia-host-rematch', onHostRematch);
   const onClick = (event: Event) => {
     if (playerSlot?.contains(event.target as Node)) return;
     if (mode !== 'player') {
@@ -206,6 +238,14 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       endAndReturn();
       return;
     }
+    if (act === 'cfg-step') {
+      const input = el.querySelector<HTMLInputElement>(`[data-cfg="${target.dataset.k}"]`);
+      if (!input) return;
+      const next = Number(input.value) + Number(target.dataset.d);
+      input.value = String(Math.min(Number(input.max), Math.max(Number(input.min), next)));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
     if (act === 'recommend') host.applyRecommendation();
     if (act === 'reward-again' && solo && host.getState()?.public.phase === 'ended') {
       void showRewarded().then((result) => {
@@ -215,14 +255,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       return;
     }
     if (act === 'rematch' && host.getState()?.public.phase === 'ended') {
-      sheetOpen = !solo && mode === 'player';
-      notice = '';
-      nameDrafts.clear();
-      audio.cancelCut();
-      tvCut = tvNotice = null;
-      window.clearTimeout(tvCutTimer);
-      window.clearTimeout(tvNoticeTimer);
-      host.rematch(solo?.token ?? (mode === 'player' ? tabIdentity().token : undefined));
+      rematch();
       return;
     }
     if (act === 'manual') {
@@ -344,6 +377,9 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     offVersion();
     el.removeEventListener('click', onClick);
     el.removeEventListener('mafia-talk-speed', onTalkSpeed);
+    el.removeEventListener('mafia-host-menu', onHostMenu);
+    el.removeEventListener('mafia-host-start', onHostStart);
+    el.removeEventListener('mafia-host-rematch', onHostRematch);
     el.removeEventListener('input', onInput);
     el.removeEventListener('keydown', onKey);
     el.removeEventListener('submit', preventSubmit);
@@ -612,7 +648,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
           <p class="phase">방 번호 · ${mode === 'player' ? '참가 모드' : mode === 'master' ? '마스터 모드' : '진행자 모드'}</p>
           <h2 class="code">${pub.roomCode}</h2>
           <img data-qr alt="입장 QR" class="qr">
-          <p class="sub">학생 기기에서 이 코드로 들어옵니다.</p>
+          <p class="sub">각자 휴대폰에서 이 번호로 들어와요.</p>
           <p class="ready-count">${tally.ready}/${tally.joined} 준비</p>
           <button class="primary big${blocked ? ' is-blocked' : ''}" data-act="start" ${blocked ? 'aria-disabled="true"' : ''}>시작</button>
           ${blocked ? `<p class="warning" data-start-block>${esc(blocked)}</p>` : ''}

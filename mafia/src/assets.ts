@@ -43,6 +43,21 @@ export const ART = {
   chandelier: art('fx-chandelier.webp'),
   /** 폰 화면 가운데 타원 탁자(위에서 내려다본 도트 그림, 바깥은 투명). */
   tableTop: art('table-top.webp'),
+  /** 직업 카드 원화(Gemini 도트, 3:4). 같은 대화에서 이어 그려 화풍이 같다. */
+  roles: {
+    mafia: art('roles/mafia.webp'),
+    godfather: art('roles/godfather.webp'),
+    police: art('roles/police.webp'),
+    doctor: art('roles/doctor.webp'),
+    lawyer: art('roles/lawyer.webp'),
+    detective: art('roles/detective.webp'),
+    avenger: art('roles/avenger.webp'),
+    citizen: art('roles/citizen.webp'),
+    lover: art('roles/lover.webp'),
+    back: art('roles/back.webp'),
+  },
+  /** 개표할 때 탁자에서 날아오는 봉인된 투표 봉투(투명 바탕). */
+  ballot: art('ballot.webp'),
   soloHouse: art('moonlit-house.webp'),
   soloTable: art('council-table.webp'),
   font: `${base}fonts/neodgm.woff2`,
@@ -66,10 +81,13 @@ export function sceneSrc(key: SceneKey): string {
 const held: HTMLImageElement[] = [];
 export function preloadArt() {
   // 밤 연출·유령 그림도 미리 받아 둔다. 처음 뜰 때 빈 화면이 보이지 않게.
-  const cuts = [ART.cut.door, ART.cut.steps, ART.cut.reload, ...ART.cut.nightDeath, ...ART.cut.exile, ART.ghostSprite, ART.chandelier];
-  for (const src of [...Object.values(ART.scenes), ART.omenNight, ART.omenGhost, ART.revolver, ...cuts]) {
+  const cuts = [ART.cut.door, ART.cut.steps, ART.cut.reload, ...ART.cut.nightDeath, ...ART.cut.exile, ART.ghostSprite, ART.chandelier, ART.roles.back, ART.ballot];
+  // 직업 카드는 뒤집는 순간 바로 보여야 한다. 누가 무엇을 받아 가는지 티가 나지 않게 늘 여덟 장을 모두 받는다.
+  const cards = Object.values(ART.roles).filter((src) => src !== ART.roles.back && src !== ART.roles.lover);
+  for (const src of [...Object.values(ART.scenes), ART.omenNight, ART.omenGhost, ART.revolver, ...cuts, ...cards]) {
     const img = new Image();
     img.decoding = 'async';
+    if (cards.includes(src)) img.fetchPriority = 'low';
     img.src = src;
     // 받아 두기만 하면 처음 화면에 뜨는 순간에야 그림을 풀어서, 약한 기기에서는 컷신이 다 지나간 뒤에야 보였다.
     // 미리 풀어 두고, 풀어 둔 그림이 버려지지 않게 붙잡아 둔다.

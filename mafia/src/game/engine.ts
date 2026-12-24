@@ -268,7 +268,7 @@ export function createRoom(code: string): GameState {
       phaseEndsAt: null,
       phaseDurationMs: 0,
       caption: '저택의 문이 열렸습니다.',
-      subcaption: '앉아 있는 학생만 이 밤에 들어갑니다.',
+      subcaption: '자리에 앉은 사람만 이 밤에 들어갑니다.',
       morningText: '',
       outcome: '',
       voteCounts: null,
@@ -336,7 +336,7 @@ export function refreshRoster(state: GameState) {
 
 export function roleWarning(playerCount: number, config: Pick<RoomConfig, 'mafia' | 'police' | 'doctor'>): string {
   const n = playerCount;
-  if (n <= 0) return '아직 앉은 학생이 없습니다.';
+  if (n <= 0) return '아직 앉은 사람이 없습니다.';
   if (n < MIN_PLAYERS) return `최소 ${MIN_PLAYERS}명이 앉아야 합니다.`;
   const { mafia, police, doctor } = config;
   if (mafia + police + doctor > n) return '직업 수가 참여 인원보다 많습니다.';
@@ -378,8 +378,8 @@ export function startBlockReason(state: GameState): string | null {
   if (tally.ready < tally.joined) {
     const waiting = tally.joined - tally.ready;
     return waiting === 1
-      ? '아직 준비하지 않은 학생이 1명 있습니다.'
-      : `아직 준비하지 않은 학생이 ${waiting}명 있습니다.`;
+      ? '아직 준비하지 않은 사람이 1명 있습니다.'
+      : `아직 준비하지 않은 사람이 ${waiting}명 있습니다.`;
   }
   return null;
 }

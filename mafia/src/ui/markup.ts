@@ -3,10 +3,10 @@ import { incidentPublic } from './witness-view';
 import { levelPicker } from './level-picker';
 import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
-import { recommendRoles } from '../game/roles';
+import { balanceOf } from '../game/balance';
 import { roleName } from '../game/roles';
 import { canMarkSuspect, suspectMarkLabel } from '../game/suspect';
-import type { PublicState, SeatPublic } from '../game/types';
+import type { PublicState, RoomConfig, SeatPublic } from '../game/types';
 import { faceHtml, seatIcon } from './icons';
 import { backdropHtml, sceneKey } from './scene';
 import { ART } from '../assets';
@@ -196,13 +196,69 @@ export function boardPocket(pub: PublicState, now: number, note = ''): string {
   </section>`;
 }
 
+/** 숫자 칸 하나: 폰에서 자판을 띄우지 않고 고치도록 −·+ 단추를 붙였다. 가운데 숫자를 눌러 직접 적어도 된다. */
+function stepper(key: string, label: string, value: number, min: number, max: number, step = 1): string {
+  return `<span class="stepper">
+    <button type="button" data-act="cfg-step" data-k="${key}" data-d="${-step}" aria-label="${label} 줄이기" ${value <= min ? 'disabled' : ''}>−</button>
+    <input id="cfg-${key}" data-cfg="${key}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${value}" aria-label="${label}">
+    <button type="button" data-act="cfg-step" data-k="${key}" data-d="${step}" aria-label="${label} 늘리기" ${value >= max ? 'disabled' : ''}>+</button>
+  </span>`;
+}
+
+/** 이 구성이 어느 쪽에 유리한지 한 줄로. 재 보지 않은 구성은 아무 말도 하지 않는다. */
+function balanceHtml(n: number, config: RoomConfig): string {
+  const side = balanceOf(n, config);
+  if (!side) return '';
+  const line = side === 'even' ? '어느 쪽이 이겨도 이상하지 않은 구성이에요.'
+    : side === 'town' ? '시민 쪽이 조금 유리한 구성이에요.'
+    : `마피아 쪽이 조금 유리해요.${(config.avenger ?? 0) > 0 ? '' : ' 복수의 화신을 넣으면 더 팽팽해져요.'}`;
+  return `<p class="cast-balance is-${side}">${line}</p>`;
+}
+
+/** 같이 하기 설정: 자주 고치는 직업은 그림과 함께 위에, 나머지는 '더 고치기'에 접어 둔다. */
+function togetherSettings(pub: PublicState): string {
+  const { config } = pub;
+  const n = pub.joined;
+  const citizens = citizenCount(n, config);
+  const count = (key: 'mafia' | 'police' | 'doctor', name: string) =>
+    `<div class="cast-row is-${key}"><img src="${ART.roles[key]}" alt=""><b>${name}</b>${stepper(key, name, config[key], 0, SEAT_COUNT)}</div>`;
+  const special = (key: 'avenger' | 'detective' | 'lawyer' | 'lovers', name: string, line: string, on: boolean) =>
+    `<button type="button" class="cast-row is-switch ${on ? 'is-on' : ''}" data-act="cfg-${key}" aria-pressed="${on}"><img src="${ART.roles[key === 'lovers' ? 'lover' : key]}" alt=""><span><b>${name}</b><small>${line}</small></span><em>${on ? '있음' : '없음'}</em></button>`;
+  const witness = config.witness === true && !config.slips;
+  const toggle = (act: string, name: string, line: string, on: boolean) =>
+    `<button type="button" class="cast-row is-switch is-plain ${on ? 'is-on' : ''}" data-act="${act}" aria-pressed="${on}"><span><b>${name}</b><small>${line}</small></span><em>${on ? '켜짐' : '꺼짐'}</em></button>`;
+  return `<form class="settings is-cast" data-settings>
+    <div class="cast-head"><h3>직업 정하기</h3><button type="button" data-act="recommend" ${config.rolesCustom ? '' : 'disabled'}>${config.rolesCustom ? '추천으로 되돌리기' : '추천 구성이에요'}</button></div>
+    ${count('mafia', '마피아')}${count('police', '경찰')}${count('doctor', '의사')}
+    <div class="cast-row is-citizen"><img src="${ART.roles.citizen}" alt=""><b>시민</b><span class="cast-count citizen-count">${Math.max(0, citizens)}명</span></div>
+    ${balanceHtml(n, config) || (pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : '')}
+    <h3>특별한 직업</h3>
+    <div class="cast-grid">
+      ${special('avenger', '복수의 화신', '떠날 때 한 명을 데려가요', (config.avenger ?? 0) > 0)}
+      ${special('detective', '탐정', '둘이 같은 편인지 알아내요', (config.detective ?? 0) > 0)}
+      ${special('lawyer', '변호사', '쫓겨날 사람을 한 번 살려요', (config.lawyer ?? 0) > 0)}
+      ${special('lovers', '연인', '한 명이 떠나면 함께 떠나요', config.lovers === true)}
+    </div>
+    <details class="cast-more" data-keep-open><summary>더 고치기 · 시간, 추리 방식</summary>
+      <div class="cast-row is-plain"><b>낮 토론</b>${stepper('day', '낮 토론 시간(초)', config.daySeconds, 30, 600, 30)}</div>
+      <div class="cast-row is-plain"><b>밤</b>${stepper('night', '밤 시간(초)', config.nightStepSeconds, 8, 180, 5)}</div>
+      <div class="cast-row is-plain"><b>투표</b>${stepper('vote', '투표 시간(초)', config.voteSeconds, 15, 180, 5)}</div>
+      ${toggle('cfg-witness', '현장 증언', '사건을 서로 다른 자리에서 보고 말로 맞춰요', witness)}
+      ${toggle('cfg-slips', '추리 쪽지', '각자 받은 단서 쪽지로 추리해요', config.slips === true)}
+      <div class="cfg-row" role="group" aria-label="마피아 AI 난이도"><span>마피아 AI</span>
+        ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}
+      </div>
+    </details>
+  </form>`;
+}
+
 export function settingsHtml(pub: PublicState,solo=false): string {
   const n = pub.joined;
-  if(!solo&&pub.config.caseFile)return filePicker(pub);
+  if(!solo)return pub.config.caseFile?filePicker(pub):filePicker(pub)+togetherSettings(pub);
   const citizens = citizenCount(n, pub.config);
   const { config } = pub;
-  return `${solo?'':filePicker(pub)}<form class="settings" data-settings>
-    ${solo?'<h3>난이도</h3>'+levelPicker(config.soloLevel??'normal',true)+'<h3>직업 수와 시간</h3>':'<h3>오늘 밤 설정</h3>'}
+  return `<form class="settings" data-settings>
+    <h3>난이도</h3>${levelPicker(config.soloLevel??'normal',true)}<h3>직업 수와 시간</h3>
     <label>마피아 <input id="cfg-mafia" data-cfg="mafia" type="number" min="0" max="${SEAT_COUNT}" value="${config.mafia}"></label>
     <label>경찰 <input id="cfg-police" data-cfg="police" type="number" min="0" max="${SEAT_COUNT}" value="${config.police}"></label>
     <label>의사 <input id="cfg-doctor" data-cfg="doctor" type="number" min="0" max="${SEAT_COUNT}" value="${config.doctor}"></label>
@@ -217,16 +273,11 @@ export function settingsHtml(pub: PublicState,solo=false): string {
       <button type="button" data-act="cfg-lovers" aria-pressed="${config.lovers === true}" class="${config.lovers ? 'is-on' : ''}">연인 ${config.lovers ? '있음' : '없음'}</button>
     </div>
     <p class="quiet">대부는 마피아가 3명 이상이면 저절로 한 명 생깁니다(경찰 조사에 시민으로 나옴).</p>
-    ${solo?'':'<div class="cfg-row" role="group" aria-label="현장 증언"><button type="button" data-act="cfg-witness" aria-pressed="'+(config.witness===true&&!config.slips)+'" class="'+(config.witness===true&&!config.slips?'is-on':'')+'">현장 증언 '+(config.witness===true&&!config.slips?'켜짐':'꺼짐')+'</button></div><p class="quiet">같은 사건을 다른 자리에서 보고 서로 증언해요. 추리 쪽지와 하나만 켜거나 둘 다 끌 수 있어요.</p>'}
     <div class="cfg-row" role="group" aria-label="추리 쪽지">
       <button type="button" data-act="cfg-slips" aria-pressed="${config.slips === true}" class="${config.slips ? 'is-on' : ''}">추리 쪽지 모드 ${config.slips ? '켜짐' : '꺼짐'}</button>
     </div>
-    ${solo?'':`<div class="cfg-row" role="group" aria-label="마피아 AI 난이도">
-      <span>마피아 AI</span>
-      ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}
-    </div>`}
-    <button type="button" data-act="recommend">${solo?'인원에 맞게 직업 수 정하기':'추천 적용'}</button>
-    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : solo?'':`<p class="quiet">12명이면 마피아 3, 경찰 1, 의사 1, 시민 7입니다. ${SEAT_COUNT}명이면 마피아 ${recommendRoles(SEAT_COUNT).mafia}, 경찰 ${recommendRoles(SEAT_COUNT).police}, 의사 ${recommendRoles(SEAT_COUNT).doctor}, 시민 ${recommendRoles(SEAT_COUNT).citizen}입니다.</p>`}
+    <button type="button" data-act="recommend">인원에 맞게 직업 수 정하기</button>
+    ${pub.warning ? `<p class="warning">${esc(pub.warning)}</p>` : ''}
   </form>`;
 }
 
@@ -312,12 +363,9 @@ export function botChatHtml(pub: PublicState, max = 5): string {
   </section>`;
 }
 
-/** 탁자에 둘러앉은 그림자. 두건 쓴 윗몸 실루엣. */
-const SHADE_SVG = `<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M30 2c-11 0-17 9-17 20 0 7 2 12 5 15C9 41 3 49 1 61L0 70h60l-1-9c-2-12-8-20-17-24 3-3 5-8 5-15C47 11 41 2 30 2z"/></svg>`;
-
 /**
- * 러시안 룰렛 장면. 살아 있는 마피아 수만큼 그림자가 탁자에 앉고, 가운데에서 총이 돈다.
- * 총이 멈추면(shot) 한 그림자를 겨누고, 그 사람의 이름이 드러난다.
+ * 러시안 룰렛 장면. 살아 있는 마피아 수만큼 얼굴을 가린 초상화가 탁자에 앉고, 가운데에서 총이 돈다.
+ * 총이 멈추면(shot) 한 초상화를 겨누고, 그 사람의 진짜 얼굴과 이름이 드러난다.
  */
 export function rouletteSceneHtml(pub: PublicState): string {
   const roulette = pub.roulette;
@@ -330,12 +378,13 @@ export function rouletteSceneHtml(pub: PublicState): string {
     const rad = (angleOf(i) * Math.PI) / 180;
     const x = 50 + 39 * Math.cos(rad);
     const y = 50 + 36 * Math.sin(rad);
-    const name = i === hit && roulette.victim != null ? `<b>${esc(pub.seats[roulette.victim]?.name ?? '')}</b>` : '';
-    return `<i class="shade ${i === hit ? 'is-hit' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%">${SHADE_SVG}${name}</i>`;
+    const seat = i === hit && roulette.victim != null ? pub.seats[roulette.victim] : undefined;
+    const face = seat ? seatIcon(seat, roulette.victim!) : ART.roles.mafia;
+    return `<i class="shade ${i === hit ? 'is-hit' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><span><img src="${face}" alt=""></span>${seat ? `<b>${esc(seat.name)}</b>` : ''}</i>`;
   }).join('');
   const aim = hit >= 0 ? angleOf(hit) + 90 : 0;
   return `<div class="roulette-scene is-${roulette.step}" data-roulette-scene data-count="${n}">
-    <div class="rt-table"></div>
+    <img class="rt-table" src="${ART.tableTop}" alt="">
     ${shades}
     <img class="rt-gun" src="${ART.revolver}" alt="" style="--aim:${aim.toFixed(0)}deg">
     <i class="rt-flash"></i>
