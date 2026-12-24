@@ -74,11 +74,13 @@ describe('조선 대행수 규칙', () => {
     expect(act(g, 0, { type: 'take', gems: [0] as never }).ok).toBe(true);
   });
 
-  it('한 번에 3색은 못 가져온다 (2개까지)', () => {
+  it('보부상일 때만 발품으로 다른 물산 3개, 객주부터는 2개까지', () => {
     const g = createGame(bots([1, 1]), 3, undefined, 0, 'daehaengsu');
     const open = [0, 1, 2, 3, 4].filter((c) => g.bank[c] > 0 && !(g.event && g.event.startsWith('sink')));
-    const r = act(g, 0, { type: 'take', gems: open.slice(0, 3) as never });
-    expect(r.ok).toBe(false);
+    expect(act(g, 0, { type: 'take', gems: open.slice(0, 3) as never }).ok).toBe(true);
+    expect(act(g, 0, { type: 'take', gems: open.slice(0, 4) as never }).ok).toBe(false);
+    g.players[0].cards = CARDS.filter((c) => c.tier === 1).slice(0, 3).map((c) => c.id); // 가게 3곳 = 객주
+    expect(act(g, 0, { type: 'take', gems: open.slice(0, 3) as never }).ok).toBe(false);
   });
 
   it('AI끼리 끝까지 둔다 (토큰 보존, 판이 끝남)', () => {
@@ -228,6 +230,8 @@ describe('장날 소문', () => {
       while (g.phase !== 'over' && k < 3000) {
         g = act(g, g.turn, botAction(g)).state;
         k += 1;
+        if (g.phase === 'rumor') continue; // 아직 고르는 중
+        if (said === null && g.round === round) said = g.rumor ?? null;
         if (g.round !== round && g.phase !== 'over') {
           expect(g.event ?? null).toBe(said);
           if (said) checked += 1;
@@ -321,12 +325,17 @@ describe('현판 네 가지', () => {
     if (kind) g.players[0].cards = [[...SPECIALS].find(([, k]) => k === kind)![0]];
     return g;
   };
-  it('객주: 더미에 2개만 남아도 같은 물산 2개, 그래도 한 번에 2개까지', () => {
+  it('객주: 더미에 2개만 남아도 같은 물산 2개, 한 번에 가져오는 수는 그대로', () => {
     for (const kind of [null, 'inn'] as const) {
       const g = withSign(kind);
       g.bank[0] = 2;
       expect(act(g, 0, { type: 'take', gems: [0, 0] }).ok).toBe(kind === 'inn');
+      // 발품(보부상)은 3개까지, 객주부터는 2개까지
+      expect(act(g, 0, { type: 'take', gems: [1, 2, 3] }).ok).toBe(true);
+      const own = g.players[0].cards;
+      g.players[0].cards = [...own, ...CARDS.filter((c) => c.tier === 1).slice(0, 3).map((c) => c.id)];
       expect(act(g, 0, { type: 'take', gems: [1, 2, 3] }).ok).toBe(false);
+      g.players[0].cards = own;
       g.bank[0] = 1;
       expect(act(g, 0, { type: 'take', gems: [0, 0] }).ok).toBe(false);
     }

@@ -6,7 +6,7 @@ import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, o
 import { provinceOf, RANK_LORE, RANK_NAMES, rankOf, rumor, RUMOR_VOICE, START_LORE, START_VOW } from '../game/daehaengsu';
 import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
-import type { Move, BotLevel, Color, GameState, Gem, Tier } from '../game/types';
+import type { Move, BotLevel, Color, GameState, Gem, StageId, Tier } from '../game/types';
 import { getNet } from '../sync/net';
 import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, guestKey, saveHost, savedHostCode, type Room, type RoomMode } from '../sync/room';
 import { setTurnHold, SoloTable, type Table } from '../sync/table';
@@ -15,6 +15,11 @@ import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp, rankArt, recordsHtml } from './dhsView';
+import { markNewsSeen, newsButton, newsSheet, newsUnread } from './news';
+import { journeyHtml, rivalArt, stageArt } from './journeyView';
+import { easedLevel, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, type StageResult } from '../journeyStore';
+import { STAGES, stageOf } from '../game/journey';
+import { clearSolo, readSolo, saveSolo, type SoloSave } from '../soloSave';
 import { closeTip, openTip, tipHtml } from './tips';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
 import { clearScenes, courtScene, nobleScene, scenePlaying, storyScene } from './cutscene';
@@ -86,7 +91,7 @@ function joinUrl(code: string): string {
   return url.toString();
 }
 
-type Screen = 'home' | 'join' | 'busy';
+type Screen = 'home' | 'join' | 'busy' | 'journey';
 
 export function boot(root: HTMLElement) {
   // 귀인·측근 장면이 나오는 동안은 AI가 다음 수를 두지 않는다
@@ -110,6 +115,8 @@ export function boot(root: HTMLElement) {
   let screen: Screen = 'home';
   let busyText = '';
   let homeHelp = false;
+  /** 업데이트 안내: 전에 해 본 사람에게만 한 번 저절로 연다 (처음 온 사람에겐 모두 새것이라) */
+  let homeNews = isDhsApp() && newsUnread() && !!(load(NAME_KEY, '') || load(tutorialKey(), ''));
   let ui: Ui = emptyUi();
   let prevMarket: string[] = [];
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -117,6 +124,10 @@ export function boot(root: HTMLElement) {
   let qr = { code: '', src: '' };
   let coach: Coach | DhsCoach | null = null;
   let lastCoachKey = '';
+  /** 여정 두루마리에서 펼쳐 본 도 */
+  let openStage: StageId | null = null;
+  /** 방금 끝난 여정 판의 별 (같은 판을 다시 그려도 그대로) */
+  let stageResult: { seed: number; r: StageResult } | null = null;
   const params = new URLSearchParams(location.search);
   let draftName = load(NAME_KEY, '');
   let showOptions = false;
@@ -174,10 +185,13 @@ export function boot(root: HTMLElement) {
     return `<div class="lobby">
       <div class="lobby-card">
         <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 게임 목록</a>
+        ${isDhsApp() ? newsButton() : ''}
         <h1>${THEME.title}</h1>
         <p class="tag">${THEME.tagline}</p>
         ${nameField()}
         <button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배워 보기<small>처음부터 한 수씩 알려 줘요</small></button>
+        ${resumeHtml()}
+        ${isDhsApp() ? journeyDoor() : ''}
         <button class="btn go big" data-act="solo">혼자 하기<small>컴퓨터 ${bots}명 · ${LEVEL_LABEL[savedLevel()]} · ${goalLabel(savedGoal())}</small></button>
         <button class="btn ghost" data-act="options" aria-expanded="${showOptions}" aria-controls="preferences">${showOptions ? '설정 접기 ▴' : '컴퓨터와 목표 바꾸기 ▾'}</button>
         <div id="preferences"${showOptions ? '' : ' hidden'}>
@@ -198,8 +212,25 @@ export function boot(root: HTMLElement) {
         </div>
         ${isDhsApp() ? recordsHtml() : ''}
       </div>
-      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : ''}
+      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : homeNews ? newsSheet() : ''}
     </div>`;
+  }
+
+  /** 하던 판 이어하기 */
+  function resumeHtml(): string {
+    const s = readSolo();
+    if (!s) return '';
+    const st = s.state;
+    const what = s.journey ? `팔도 여정 · ${stageOf(s.journey.stage).name} ${stageOf(s.journey.stage).town}` : `컴퓨터 ${s.seats.length - 1}명`;
+    return `<button class="btn resume" data-act="resume">하던 판 이어하기<small>${what} · ${st.phase === 'prov' ? '도 고르는 중' : `${st.round}바퀴째`}</small></button>`;
+  }
+
+  /** 첫 화면의 팔도 여정 문 */
+  function journeyDoor(): string {
+    const j = readJourney();
+    const now = STAGES.find((s) => unlocked(j, s.id) && !j.marks[s.id]?.win) ?? STAGES[STAGES.length - 1];
+    const stars = totalStars(j);
+    return `<button class="jdoor" data-act="journey" style="--art:url('${stageArt(now.id)}')"><b>팔도 여정</b><small>${stars ? `별 ${stars}/${STAGES.length * 3} · 다음은 ${now.name} ${now.town}` : '다섯 도의 이름난 상인과 겨루며 한양으로'}</small></button>`;
   }
 
   function joinHtml(): string {
@@ -298,7 +329,7 @@ export function boot(root: HTMLElement) {
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
       const coachView = coach && !room ? coach.view(state) : null;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, rematch: room?.rematch?.() ?? null, host: !!room?.isHost, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView }) + volSheetHtml() + tipHtml() + toastHtml());
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, rematch: room?.rematch?.() ?? null, host: !!room?.isHost, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView, stage: stageResult && stageResult.seed === state.seed ? stageResult.r : null, nextStage: state.stage ? !!nextStage(state.stage) : false }) + volSheetHtml() + tipHtml() + toastHtml());
       // 튜토리얼 걸음이 바뀌면 가리키는 곳을 화면 안으로 (가려진 곳을 손가락질하지 않게)
       const stepKey = coachView ? `${coachView.step}:${coachView.title}` : '';
       if (stepKey && stepKey !== lastCoachKey) {
@@ -310,14 +341,14 @@ export function boot(root: HTMLElement) {
       }
       return;
     }
-    paint((screen === 'join' ? joinHtml() : homeHtml()) + volSheetHtml() + tipHtml() + toastHtml());
+    paint((screen === 'join' ? joinHtml() : screen === 'journey' ? journeyHtml(openStage) : homeHtml()) + volSheetHtml() + tipHtml() + toastHtml());
   }
 
   let toastText = '';
   /** 내 차례 알림 (잠깐 크게) */
   let turnPop = 0;
   function toastHtml() {
-    const pop = turnPop > Date.now() ? '<div class="turn-pop" role="status"><b>내 차례!</b></div>' : '';
+    const pop = turnPop > Date.now() && table?.state().phase === 'play' ? '<div class="turn-pop" role="status"><b>내 차례!</b></div>' : '';
     return pop + (toastText ? `<div class="toast err">${esc(toastText)}</div>` : '');
   }
   function toast(msg: string) {
@@ -376,7 +407,7 @@ export function boot(root: HTMLElement) {
   /** 판을 여는 첫 장면: 봇짐 하나 메고 한양으로 (내 자리가 있을 때만) */
   function startScene(state: GameState, me: number | null): boolean {
     const p = me !== null ? state.players[me] : null;
-    if (!p || p.prov === undefined || coach) return false;
+    if (!p || p.prov === undefined || coach || state.stage) return false;
     const pv = provinceOf(p.prov);
     storyScene({ img: rankArt(0), herald: '한양 가는 길', name: RANK_NAMES[0], seal: '負', title: `${pv.name} ${pv.town}에서 올라온 봇짐장수`, line: `${START_LORE[p.prov]} ${START_VOW}`, story: '보부상 → 객주 → 거상 → 대행수', voice: `dh-from-${p.prov}` });
     return true;
@@ -412,6 +443,12 @@ export function boot(root: HTMLElement) {
         }
       } else if (e.kind === 'reserve') void sfx('reserve', vol);
       else if (e.kind === 'discard') void sfx('discard', vol * 0.8);
+      else if (e.kind === 'order') {
+        void sfx('pay', vol);
+        void sfx('take', vol * 0.7, 0.15);
+      } else if (e.kind === 'spread') void sfx('shuffle', 0.6);
+      else if (e.kind === 'ban') void sfx('last', vol * 0.6);
+      else if (e.kind === 'stage') void sfx('take', 1);
       else if (e.kind === 'sell') {
         void sfx('pay', vol);
         void sfx('take', vol * 0.7, 0.15);
@@ -460,6 +497,7 @@ export function boot(root: HTMLElement) {
       const d = isDhs(state);
       if (d && me !== null && !state.players[me].bot) {
         const p = state.players[me];
+        if (state.stage) endStage(state);
         addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) });
       }
       void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : state.winners.includes(me ?? -1) ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
@@ -483,7 +521,43 @@ export function boot(root: HTMLElement) {
     heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
   }
 
+  // ---------- 팔도 여정 ----------
+  /** 끝난 여정 판: 별을 적고 맞수의 마지막 말과 다음 길 장면 */
+  function endStage(state: GameState) {
+    const r = recordStage(state);
+    if (!r) return;
+    const s = stageOf(state.stage!);
+    stageResult = { seed: state.seed, r };
+    const bg = stageArt(s.id);
+    storyScene({ img: rivalArt(s.id), bg, herald: r.now.win ? '승부가 났소' : '다음을 기약하오', name: s.rivals[0].name, seal: s.seal, title: s.rival.title, line: r.now.win ? s.rival.lose : s.rival.win, story: r.now.win ? `${s.name} ${s.town}의 인장을 얻었다` : '다시 도전할 수 있어요' });
+    if (r.firstClear) {
+      const nx = nextStage(s.id);
+      storyScene({ img: rankArt(0), herald: '길을 나서며', name: '여정', seal: '路', title: nx ? `다음은 ${nx.season}의 ${nx.name} ${nx.town}` : '한양으로 가는 길', line: s.leave, story: nx ? '노잣돈이 하나 늘었어요' : '다섯 도의 인장을 모두 모았다' });
+    }
+    if (r.finished) {
+      storyScene({ img: '', bg: `${import.meta.env.BASE_URL}art/hero-dhs.webp`, herald: '여정의 끝', name: '한양', seal: '京', title: '숭례문을 지나 육의전으로', line: '다섯 도의 인장을 내보이자 문지기가 길을 비켰다. 멀리 운종가의 등불이 하나둘 켜진다.', story: '다섯 도를 모두 지났어요' });
+      storyScene({ img: rankArt(3), herald: '팔도 여정을 마치다', name: '대행수', seal: '行', title: '봇짐 하나로 시작한 사람', line: '봇짐장수가 육의전의 주인이 되었다. 대문 위에, 내 이름 석 자가 걸린다.', story: '이제 별 열다섯 개에 도전해 보세요', voice: 'dh-rank-3' });
+    }
+  }
+
+  /** again: 바로 다시 겨룰 때는 도착 장면을 건너뛴다 */
+  function startStage(id: StageId, again = false) {
+    const j = readJourney();
+    if (!unlocked(j, id)) return;
+    const s = stageOf(id);
+    const seats = [{ id: 'me', name: myName(), bot: false }, ...s.rivals.map((r, i) => ({ id: `rival${i}`, name: r.name, bot: true, level: easedLevel(j, id, r.level) }))];
+    openStage = null;
+    beginSolo(new SoloTable(seats, undefined, undefined, s.goal, true, { journey: { stage: id, color: s.color, rival: 1, gift: startGift(j, id) } }));
+    const bg = stageArt(id);
+    if (!again) storyScene({ img: '', bg, herald: `${s.season} · ${s.name}`, name: s.town, seal: s.seal, title: s.title, line: s.arrive, story: `이곳의 규칙 · ${s.rule}` });
+    storyScene({ img: rivalArt(id), bg, herald: '맞수', name: s.rivals[0].name, seal: '商', title: s.rival.title, line: s.rival.hello, story: `명성 ${s.goal}점 · 먼저 추천받으면 이겨요` });
+  }
+
   function onState(state: GameState) {
+    if (table instanceof SoloTable && !coach) {
+      if (state.phase === 'over') clearSolo();
+      else saveSolo(table.snapshot());
+    }
     // 시간이 끝나거나 방장이 판을 갱신하면 이전 차례의 미확정 선택은 폐기한다.
     const preview = ui.draft?.preview;
     if (preview && (state.phase !== 'play' || state.seed !== preview.seed || state.turn !== preview.turn ||
@@ -568,12 +642,23 @@ export function boot(root: HTMLElement) {
     const level: BotLevel = tutorial ? 1 : savedLevel();
     const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true, level }))];
     coach = tutorial ? (isDhsApp() ? new DhsCoach() : new Coach()) : null;
-    const solo = tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, tutorialSeed(), undefined, false) : new SoloTable(seats, undefined, undefined, savedGoal());
+    beginSolo(tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, tutorialSeed(), undefined, false) : new SoloTable(seats, undefined, undefined, savedGoal()));
+  }
+
+  /** 하던 판을 그대로 이어서 */
+  function resumeSolo(s: SoloSave) {
+    resumeAllowed = false;
+    coach = null;
+    beginSolo(new SoloTable(s.seats, undefined, undefined, s.goal, true, { journey: s.journey, resume: s.state }));
+  }
+
+  function beginSolo(solo: SoloTable) {
     table = solo;
     ui = emptyUi();
     prevMarket = solo.state().market.flat().filter((id): id is string => !!id);
     solo.subscribe(onState);
     heard.seed = -1;
+    if (!coach) saveSolo(solo.snapshot());
     playSounds(solo.state());
     render();
   }
@@ -626,13 +711,14 @@ export function boot(root: HTMLElement) {
   }
 
   function leaveAll() {
+    const fromStage = table instanceof SoloTable && !!table.journey;
     table?.leave();
     table = null;
     room = null;
     clearScenes();
     if (coach) endTutorial();
     ui = emptyUi();
-    screen = 'home';
+    screen = fromStage ? 'journey' : 'home';
     render();
   }
 
@@ -647,7 +733,7 @@ export function boot(root: HTMLElement) {
     }
     if (closeTip()) return render(); // 풍선을 닫는 손짓은 다른 동작으로 넘기지 않는다
     const el = (ev.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick]',
+      '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick],[data-order],[data-stage]',
     );
     if (!el) return;
     const d = el.dataset;
@@ -689,6 +775,12 @@ export function boot(root: HTMLElement) {
 
     // ---- 판 밖 ----
     if (!table || (room && room.status() === 'lobby')) {
+      if (d.stage) {
+        if (!unlocked(readJourney(), d.stage as StageId)) return toast('앞 도를 먼저 이기면 길이 열려요.');
+        openStage = d.stage as StageId;
+        void sfx('pick', 0.8);
+        return render();
+      }
       switch (d.act) {
         case 'options':
           showOptions = !showOptions;
@@ -697,6 +789,29 @@ export function boot(root: HTMLElement) {
           return startSolo();
         case 'tutorial':
           return startSolo(true);
+        case 'resume': {
+          const s = readSolo();
+          if (s) resumeSolo(s);
+          else render();
+          return;
+        }
+        case 'journey':
+          myName();
+          screen = 'journey';
+          openStage = null;
+          scrollTo(0, 0);
+          return render();
+        case 'journey-back':
+          screen = 'home';
+          openStage = null;
+          return render();
+        case 'stage-close':
+          openStage = null;
+          return render();
+        case 'stage-go':
+          coach = null;
+          resumeAllowed = false;
+          return startStage(d.id as StageId);
         case 'host-phones':
           return void host('phones');
         case 'host-tv':
@@ -710,6 +825,20 @@ export function boot(root: HTMLElement) {
         case 'home':
           screen = 'home';
           joinCode = '';
+          return render();
+        case 'news':
+          homeNews = true;
+          return render();
+        case 'news-close':
+          homeNews = false;
+          markNewsSeen();
+          return render();
+        case 'news-journey':
+          homeNews = false;
+          markNewsSeen();
+          screen = 'journey';
+          openStage = null;
+          scrollTo(0, 0);
           return render();
         case 'home-help':
           homeHelp = true;
@@ -782,6 +911,10 @@ export function boot(root: HTMLElement) {
       if (state.courts?.find((c) => c.id === d.court)?.slots.length === 3) void voice('dh-full', 0.1);
       return render();
     }
+    if (d.order) {
+      ui.sheet = { kind: 'order', id: d.order };
+      return render();
+    }
     if (d.sell !== undefined) {
       if (me === null) return;
       const g = Number(d.sell) as Color;
@@ -818,7 +951,7 @@ export function boot(root: HTMLElement) {
                   : whyNotNow(state, me);
       if (blocked(why)) return;
     }
-    if (me !== null && ['sell-open', 'sell', 'line', 'buy-partner'].includes(d.act ?? '')) {
+    if (me !== null && ['sell-open', 'sell', 'line', 'order', 'buy-partner'].includes(d.act ?? '')) {
       if (blocked(whyNotNow(state, me))) return;
     }
     switch (d.act) {
@@ -837,6 +970,20 @@ export function boot(root: HTMLElement) {
       case 'line':
         if (d.id) send({ type: 'line', court: d.id });
         return;
+      case 'order':
+        if (d.id) send({ type: 'order', id: d.id });
+        return;
+      case 'rumor':
+        if (d.id) send({ type: 'rumor', card: d.id });
+        return;
+      case 'ban':
+        return send({ type: 'ban', color: d.color === 'none' ? null : (Number(d.color) as Color) });
+      case 'next-stage': {
+        const nx = state.stage ? nextStage(state.stage) : null;
+        leaveAll();
+        if (nx) openStage = nx.id;
+        return render();
+      }
       case 'buy-partner':
         if (d.id) send({ type: 'buy', card: d.id, partner: true });
         return;
@@ -894,6 +1041,13 @@ export function boot(root: HTMLElement) {
       case 'restart':
         ui = emptyUi();
         if (coach) endTutorial();
+        if (state.stage) {
+          // 여정은 노잣돈과 맞수 실력이 달라졌을 수 있어 새로 연다
+          const id = state.stage;
+          table.leave();
+          table = null;
+          return startStage(id, true);
+        }
         return table.restart?.();
       case 'again':
         ui = emptyUi();
