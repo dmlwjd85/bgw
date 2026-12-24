@@ -15,6 +15,7 @@ import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp, rankArt, recordsHtml } from './dhsView';
+import { markNewsSeen, newsButton, newsSheet, newsUnread } from './news';
 import { journeyHtml, rivalArt, stageArt } from './journeyView';
 import { easedLevel, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, type StageResult } from '../journeyStore';
 import { STAGES, stageOf } from '../game/journey';
@@ -114,6 +115,8 @@ export function boot(root: HTMLElement) {
   let screen: Screen = 'home';
   let busyText = '';
   let homeHelp = false;
+  /** 업데이트 안내: 전에 해 본 사람에게만 한 번 저절로 연다 (처음 온 사람에겐 모두 새것이라) */
+  let homeNews = isDhsApp() && newsUnread() && !!(load(NAME_KEY, '') || load(tutorialKey(), ''));
   let ui: Ui = emptyUi();
   let prevMarket: string[] = [];
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -182,6 +185,7 @@ export function boot(root: HTMLElement) {
     return `<div class="lobby">
       <div class="lobby-card">
         <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 게임 목록</a>
+        ${isDhsApp() ? newsButton() : ''}
         <h1>${THEME.title}</h1>
         <p class="tag">${THEME.tagline}</p>
         ${nameField()}
@@ -208,7 +212,7 @@ export function boot(root: HTMLElement) {
         </div>
         ${isDhsApp() ? recordsHtml() : ''}
       </div>
-      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : ''}
+      ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : homeNews ? newsSheet() : ''}
     </div>`;
   }
 
@@ -821,6 +825,20 @@ export function boot(root: HTMLElement) {
         case 'home':
           screen = 'home';
           joinCode = '';
+          return render();
+        case 'news':
+          homeNews = true;
+          return render();
+        case 'news-close':
+          homeNews = false;
+          markNewsSeen();
+          return render();
+        case 'news-journey':
+          homeNews = false;
+          markNewsSeen();
+          screen = 'journey';
+          openStage = null;
+          scrollTo(0, 0);
           return render();
         case 'home-help':
           homeHelp = true;

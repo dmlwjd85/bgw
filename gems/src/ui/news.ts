@@ -1,0 +1,69 @@
+import { STAGES } from '../game/journey';
+import { rivalArt, stageArt } from './journeyView';
+
+/**
+ * 업데이트 안내 ("새 소식").
+ * 전에 해 본 사람에게는 첫 화면에서 한 번 저절로 열리고, 그 뒤로는 첫 화면 오른쪽 위 단추로 다시 본다.
+ * 새로 알릴 것이 생기면 NEWS 맨 앞에 한 묶음을 더한다. id가 바뀌면 다시 한 번 열린다.
+ */
+export interface News {
+  id: string;
+  date: string;
+  title: string;
+  items: [string, string][];
+  more: string[];
+}
+
+export const NEWS: News[] = [
+  {
+    id: '2026-12-25',
+    date: '2026년 12월 25일',
+    title: '팔도 여정이 열렸어요',
+    items: [
+      ['팔도 여정', '강진에서 개성까지, 이름난 상인 다섯과 차례로 겨뤄요. 도마다 풍경과 규칙이 달라요.'],
+      ['납품 의뢰', '의뢰서에 적힌 물산 3개를 갖다 주면 명성 1점과 엽전 1개를 받아요.'],
+      ['보부상 발품', '보부상일 때는 서로 다른 물산을 3개까지 받아요.'],
+      ['소문 퍼뜨리기', '명성이 가장 낮은 사람이 다음 장날을 두 장 중에서 골라요.'],
+      ['금난전권', '육의전 가게를 들이면 물산 하나를 내 차례가 돌아올 때까지 남들이 못 받게 막아요.'],
+      ['이어하기', '혼자 하던 판은 껐다 켜도 첫 화면에서 이어서 할 수 있어요.'],
+    ],
+    more: ["컴퓨터 '어려움'이 물산을 덜 낭비해서 전보다 세졌어요.", '휴대폰에서는 물산 창고와 할 일 단추가 늘 화면 아래에 있어요.', '현판 네 가지와 측근 값을 고르게 맞췄어요.', "새 규칙은 '배워 보기'에서 한 수씩 익힐 수 있어요."],
+  },
+];
+
+const KEY = 'dhs-news-seen';
+
+/** 아직 안 본 소식이 있는지 */
+export function newsUnread(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== NEWS[0].id;
+  } catch {
+    return false; // 저장이 안 되는 곳에서는 켤 때마다 뜨지 않게
+  }
+}
+
+export function markNewsSeen() {
+  try {
+    localStorage.setItem(KEY, NEWS[0].id);
+  } catch {
+    /* 저장이 안 되면 그냥 닫기만 */
+  }
+}
+
+/** 첫 화면 오른쪽 위 단추 */
+export function newsButton(): string {
+  const fresh = newsUnread();
+  return `<button class="news-link${fresh ? ' fresh' : ''}" data-act="news" aria-label="새 소식${fresh ? ' (안 본 소식 있음)' : ''}">새 소식</button>`;
+}
+
+export function newsSheet(): string {
+  const n = NEWS[0];
+  const faces = STAGES.map((s) => `<span style="--art:url('${stageArt(s.id)}')"><img src="${rivalArt(s.id)}" alt="" /><b>${s.town}</b></span>`).join('');
+  return `<div class="veil" data-act="news-close"></div><div class="sheet news" role="dialog" aria-label="새 소식">
+    <div class="news-art" aria-hidden="true">${faces}</div>
+    <div><p class="news-date">${n.date} 업데이트</p><h2 class="sheet-title">${n.title}</h2></div>
+    <dl class="news-list">${n.items.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>
+    <ul class="news-more">${n.more.map((m) => `<li>${m}</li>`).join('')}</ul>
+    <div class="sheet-btns"><button class="btn go" data-act="news-journey">팔도 여정 보러 가기</button><button class="btn ghost" data-act="news-close">닫기</button></div>
+  </div>`;
+}
