@@ -26,4 +26,3 @@
 .job-prize button {flex-shrink:0}
 .job-receipt summary {min-height:38px}
 .screen-player .case-profile .icon-picker .icon-grid .icon-choice small {white-space:normal;word-break:normal;overflow-wrap:anywhere}
-.me-info button.case-open {width:100%;font-size:clamp(12px,3.1vw,16px);padding:7px 2px;white-space:normal;min-height:44px;margin:5px 0}

@@ -34,7 +34,8 @@ export function ledgerView(s:GameState, reveal=false) {
       '<p>'+text(i)+'</p><div class="ledger-select">'+l.rows.map((_,k)=>
         '<button data-file="slot-'+i+'-'+(k+1)+'" aria-label="'+name(i)+' '+(k+1)+'번 줄" aria-pressed="'+(selected===k)+'">'+(k+1)+'</button>').join('')+'</div></section>';
   }).join('');
-  return '<p>한 줄에 한 명씩 기록했어요. 먼저 쓴 사람이 1번이에요. 번호를 눌러 각자의 줄을 정하고, 내용을 속인 사람을 지목하세요.</p>'+
+  const unread=m.suspects.filter(i=>!read(i)).length;
+  return '<p>'+(unread?'먼저 모두의 말을 들어요. 그다음 장부의 빈 줄에 이름을 맞춰요.':'번호를 눌러 각자의 줄을 정하고(먼저 쓴 사람이 1번), 내용을 속인 사람을 <b>지목</b>해요.')+'</p>'+(unread?'<button type="button" class="case-gold" data-file="hearall">'+(unread===m.suspects.length?'모두의 증언 듣기':'남은 '+unread+'명 증언 듣기')+'</button>':'')+
     '<div class="ledger-sticky"><small>'+trails[m.trail][3]+'　·　'+ruleText(l)+'</small>'+
     '<div class="ledger-table">'+table+'</div></div><div class="ledger-grid">'+slots+'</div>'+
     '<button data-file="restore" class="case-gold" '+(complete?'':'disabled')+'>'+

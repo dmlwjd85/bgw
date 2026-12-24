@@ -10,7 +10,8 @@
     "test": "vitest run",
     "check:stories": "vite-node scripts/check-stories.ts",
     "check:difficulty": "vite-node scripts/check-difficulty.ts",
-    "check:balance": "vite-node scripts/check-balance.ts"
+    "check:balance": "vite-node scripts/check-balance.ts",
+    "check:solo": "vite-node scripts/check-solo.ts"
   },
   "dependencies": {
     "firebase": "^11.10.0",

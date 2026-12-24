@@ -8,7 +8,7 @@ import { nextChapterDeal, type StoryDeal } from './story-deal';
 import { signature } from './case-witness';
 import { episode } from './reconstruction';
 import { goalById } from './missions';
-import { preset } from './solo-level';
+import { levels, preset } from './solo-level';
 import { buildLedger,discrepancy,fits } from './case-ledger';
 import { recollect } from './case-links';
 import { setConfig, startGame, tick } from './engine';
@@ -24,7 +24,7 @@ export function startCase(lobby: GameState, plan: Plan, now: number, id: string,
   const role=plan.mode==='quick'?goalById(plan.goal)?.role:undefined;
   if (plan.mode !== 'custom') {
     state = setConfig(state, { ...preset(level),
-      rolesCustom:false, slips:false, lovers:false, lawyer:0, detective:0, avenger:0 }).state;
+      rolesCustom:true, mafia:levels[level].mafia, police:1, doctor:1, slips:false, lovers:false, lawyer:0, detective:0, avenger:0 }).state;
     if(role) {
       state=setConfig(state,{rolesCustom:true,mafia:2,police:1,doctor:1,
         lawyer:Number(role==='lawyer'),detective:Number(role==='detective'),avenger:Number(role==='avenger')}).state;
@@ -190,15 +190,22 @@ export function investigate(state: GameState, move: Choice, now: number) {
     const a=m.notes[move.left], b=m.notes[move.right];
     if(!a || !b || m.solved || a.subject==null || a.subject!==b.subject ||
       a.kind===b.kind || a.value==null || b.value==null || m.compared.includes(a.subject)) return state;
-    const seat=a.subject;
+    const seat=a.subject, equal=a.value===b.value, claimed=move.same===true;
+    if(claimed && !equal) { // 다른데 같다고 했다: 답은 알려 주지 않고 다시 보게 한다
+      m.mistakes++;
+      trust(-3);
+      return s;
+    }
     m.compared.push(seat);
-    m.solved=a.value!==b.value;
+    m.solved=!equal;
     const question=m.plan.level==='easy'?'친구의 말과 기록을 봤어요.':'증언과 사본을 대조했어요.';
     if (m.solved) {
       trust(9);
       return write({ seat, kind:'compare', question, day, text:confession(m) },m.plan.level==='easy'?'찾았어요!':'모순 발견!');
     }
     if(m.plan.level==='easy') return write({seat,kind:'compare',question,day,text:'둘 다 같아요. 다른 친구의 말을 들어 봐요.'});
+    // 같은 걸 같다고 본 것은 바른 확인이다. 다르다고 몰아세웠을 때만 믿음을 잃는다.
+    if(claimed) return write({ seat, kind:'compare', question, day, text:'봐요, 제 말과 기록이 같죠? 다른 사람도 확인해 보세요.' });
     m.mistakes++;
     trust(-3);
     m.bond[seat]--;

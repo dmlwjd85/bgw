@@ -5,7 +5,7 @@ import { addBot } from '../game/bots';
 import { makePlan } from '../game/casebook';
 import { applyRecommendation,createRoom,joinSeat,setSeatReady } from '../game/engine';
 import { investigate,startCase } from '../game/investigate';
-import { caseStatus,soloLobby } from './case-desk';
+import { caseBrief,soloLobby } from './case-desk';
 
 describe('혼자 하기 화면', () => {
   it('난이도에 맞는 인원과 선택 상태를 표시한다', () => {
@@ -26,14 +26,14 @@ describe('혼자 하기 화면', () => {
     const plan={...makePlan('quick',0,'20261215',34),goal:'saveTwo'};
     const s=startCase(applyRecommendation(lobby).state,plan,1000,'id').state;
     const m=s.secret.mystery!;
-    expect(caseStatus(s)).toContain('두 번째 기적');
-    expect(caseStatus(s)).toContain('들은 말 0 / 3');
+    expect(caseBrief(s)!.goal).toContain('두 번째 기적');
+    expect(caseBrief(s)!.line).toContain('들은 말 0/3');
     const seen=investigate(s,{kind:'where',seat:m.changed},1200);
-    expect(caseStatus(seen)).toContain('들은 말 1 / 3');
-    expect(caseStatus(seen)).not.toContain('거짓말 발견');
-    expect(caseStatus(seen)).not.toContain(s.public.seats[m.changed].name);
+    expect(caseBrief(seen)!.line).toContain('들은 말 1/3');
+    expect(caseBrief(seen)!.line).not.toContain('거짓말을 찾았');
+    expect(caseBrief(seen)!.line).not.toContain(s.public.seats[m.changed].name);
     seen.public.phase='night';
-    expect(caseStatus(seen)).toBe('');
+    expect(caseBrief(seen)).toBeNull();
   });
   it('직업과 목표를 함께 찾고 해당 도전을 바로 시작한다', () => {
     const result=findAwards('  2명   의사 ');

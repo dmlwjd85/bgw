@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { botSeats } from '../game/bots';
+import { makePlan } from '../game/casebook';
 import { startBlockReason } from '../game/engine';
 import { createSoloGame } from './local';
 import type { SecretView } from './types';
@@ -49,4 +50,32 @@ describe('인터넷 없이 혼자 하기', () => {
       }
     }
   });
+
+  it('결말에서 바로 다음 판으로 간다: 새 사건은 새로, 못 푼 이야기는 같은 장', async () => {
+    const { host, player } = await createSoloGame();
+    try {
+      await player.watch(host.getState()!.public.roomCode);
+      for (const mode of ['quick', 'story'] as const) {
+        host.startMystery({ ...makePlan(mode, 0), level: 'normal' });
+        const first = host.getState()!;
+        expect(first.public.joined).toBe(7);
+        await host.nextMystery();
+        expect(host.getState()!.secret.mystery!.id).toBe(first.secret.mystery!.id); // 끝나기 전에는 아무 일도 없다
+        first.public.phase = 'ended';
+        first.public.winner = 'mafia';
+        await host.nextMystery();
+        const next = host.getState()!;
+        expect(next.public.phase).toBe('day');
+        expect(next.secret.mystery!.id).not.toBe(first.secret.mystery!.id);
+        expect(next.secret.mystery!.plan.mode).toBe(mode);
+        if (mode === 'story') expect(next.secret.mystery!.plan.chapter).toBe(0);
+        next.public.phase = 'ended';
+        host.rematch(next.seatTokens[0]!);
+      }
+    } finally {
+      await host.endGame();
+      player.destroy();
+      host.destroy();
+    }
+  }, 8000);
 });
