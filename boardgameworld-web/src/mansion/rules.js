@@ -2,31 +2,13 @@
 export const LOOP = 10; // 장면이 되풀이되는 길이(초)
 export const LAST_LOOP = 6; // 이만큼 돌아도 못 찾으면 정답을 보여 준다
 export const ANSWER_TIME = 6; // 멈춘 뒤 짚을 수 있는 시간(초)
-export const ROUNDS = 5;
 export const LIVES = 3;
-
-/**
- * 이상한 점. x·y·rx·ry는 원화(1280×720) 좌표. at은 장면 안에서 일어나는 때(초), 없으면 내내 이상하다.
- * level: 1 쉬움, 2 보통, 3 어려움
- */
-export const oddities = [
-  { id: 'rain', level: 1, kind: '방향', name: '거꾸로 내리는 비', text: '가운데 창에서만 비가 하늘로 올라가요.', x: 1068, y: 270, rx: 52, ry: 150 },
-  { id: 'fire', level: 1, kind: '이치', name: '얼어붙은 불', text: '왼쪽 벽난로 불이 그림처럼 멈춰 있어요.', x: 236, y: 520, rx: 62, ry: 76 },
-  { id: 'arch', level: 1, kind: '순간', name: '문 너머의 손님', text: '어두운 문 안에 누가 서 있다 사라져요.', x: 817, y: 395, rx: 66, ry: 125, at: [1.6, 3.6] },
-  { id: 'mirror', level: 1, kind: '순간', name: '거울 속 여인', text: '방에는 아무도 없는데 거울에는 비쳐요.', x: 640, y: 306, rx: 58, ry: 80, at: [4.4, 6.2] },
-  { id: 'chandelier', level: 1, kind: '이치', name: '흔들리는 샹들리에', text: '아무도 건드리지 않았는데 샹들리에가 흔들려요.', x: 640, y: 118, rx: 118, ry: 98 },
-  { id: 'chair', level: 1, kind: '순간', name: '사라지는 의자', text: '맨 앞 오른쪽 의자가 통째로 없어졌다 돌아와요.', x: 938, y: 612, rx: 82, ry: 118, at: [2.4, 4.4] },
-  { id: 'portrait', level: 2, kind: '순간', name: '빈 초상화', text: '그림 속 신사가 의자만 남기고 자리를 비워요.', x: 460, y: 330, rx: 72, ry: 90, at: [7.4, 9.2] },
-  { id: 'glass', level: 2, kind: '이치', name: '걸어가는 유리잔', text: '식탁 위 유리잔이 혼자 미끄러져요.', x: 672, y: 594, rx: 54, ry: 52, at: [4.6, 7.4] },
-  { id: 'candle', level: 2, kind: '순간', name: '꺼졌다 켜지는 촛불', text: '샹들리에 오른쪽 끝 촛불 두 개가 저 혼자 꺼져요.', x: 720, y: 116, rx: 44, ry: 48, at: [3, 4.8] },
-  { id: 'flash', level: 2, kind: '짝', name: '번개가 없는 창', text: '번개가 칠 때 맨 앞 창만 어두워요.', x: 1238, y: 270, rx: 72, ry: 240, at: [6.2, 7.4] },
-  { id: 'pendulum', level: 2, kind: '이치', name: '멈춘 시계추', text: '똑딱여야 할 큰 시계의 추가 가만히 멈춰 있어요.', x: 106, y: 460, rx: 52, ry: 108 },
-  { id: 'helmet', level: 2, kind: '순간', name: '돌아보는 갑옷', text: '갑옷이 고개를 돌려 붉은 눈으로 우리를 봐요.', x: 1084, y: 320, rx: 54, ry: 58, at: [2, 3.6] },
-  { id: 'lady', level: 3, kind: '순간', name: '웃는 여인', text: '왼쪽 초상화의 여인이 우리를 보고 씩 웃어요.', x: 236, y: 240, rx: 62, ry: 116, at: [5.2, 6.6] },
-  { id: 'clock', level: 3, kind: '순간', name: '건너뛰는 시계', text: '10시 10분이던 시계가 잠깐 12시를 가리켜요.', x: 110, y: 320, rx: 50, ry: 56, at: [3.4, 5] },
-  { id: 'cup', level: 3, kind: '순간', name: '사라지는 유리잔', text: '왼쪽 앞 유리잔이 잠깐 없어졌다 돌아와요.', x: 548, y: 605, rx: 44, ry: 52, at: [8, 9.4] },
-  { id: 'sway', level: 3, kind: '방향', name: '바람을 거스르는 촛불', text: '모든 촛불이 한쪽으로 쏠릴 때 하나만 반대로 누워요.', x: 668, y: 466, rx: 34, ry: 42 },
-];
+/** 밤마다 나오는 이상한 점의 어려움(1 쉬움~3 어려움). 넷째 밤부터는 두 가지가 한꺼번에 일어난다. */
+export const PLAN = [[1], [2], [2], [1, 3], [2, 3]];
+export const NIGHTS = PLAN.length;
+export const TOP_SCORE = PLAN.flat().length * 5;
+/** 밤이 깊어지는 정도 0~1 */
+export const DARK = [0, 0.3, 0.55, 0.8, 1];
 
 /** 0~1 난수. 씨앗이 같으면 같은 순서가 나온다. */
 export function random(seed) {
@@ -39,51 +21,82 @@ export function random(seed) {
   };
 }
 
-/** 다섯 밤의 문제: 쉬움 2, 보통 2, 어려움 1. 지난 판에 나온 것은 되도록 뒤로 미룬다. */
-export function deal(seed, recent = []) {
+/** 두 이상한 점이 떨어져 있어 짚을 때 헷갈리지 않는가 */
+export const apart = (a, b) => Math.hypot((a.x - b.x) / (a.rx + b.rx), (a.y - b.y) / (a.ry + b.ry)) > 1;
+
+/** 다섯 밤의 문제. 겹치지 않게 고르고, 지난 판에 나온 것은 되도록 뒤로 미룬다. */
+export function deal(oddities, seed, recent = []) {
   const next = random(seed);
   const old = new Set(recent);
-  const pick = (level, n) =>
-    oddities
-      .map((o, i) => ({ i, key: next() + (old.has(o.id) ? 1 : 0), ok: o.level === level }))
-      .filter((o) => o.ok)
-      .sort((a, b) => a.key - b.key)
-      .slice(0, n)
-      .map((o) => o.i);
-  return [...pick(1, 2), ...pick(2, 2), ...pick(3, 1)];
-}
-
-export function newGame(players, seed, recent) {
-  return start({
-    players,
-    solo: players === 1,
-    order: deal(seed, recent),
-    seed,
-    round: 0,
-    scores: Array(players).fill(0),
-    lives: LIVES,
-    found: 0,
-    phase: 'watch',
+  const pool = oddities
+    .map((o, i) => ({ o, i, key: next() + (old.has(o.id) ? 1 : 0) }))
+    .sort((a, b) => a.key - b.key);
+  return PLAN.map((levels) => {
+    const night = [];
+    for (const level of levels) {
+      const at = pool.findIndex(({ o }) => o.level === level && night.every((i) => apart(o, oddities[i])));
+      night.push(pool.splice(at, 1)[0].i);
+    }
+    return night;
   });
 }
 
-function start(g) {
-  // 장면을 아무 데서나 시작해서 '몇 초에 무슨 일'을 외우지 못하게 한다.
-  const offset = random(g.seed + g.round * 977)() * LOOP;
-  return { ...g, phase: 'watch', clock: 0, offset, locked: Array(g.players).fill(0), by: -1, left: 0, miss: null, gain: 0 };
+/** room: { id, oddities } */
+export function newGame(room, players, seed, recent) {
+  return dusk({
+    room: room.id,
+    oddities: room.oddities,
+    players,
+    solo: players === 1,
+    nights: deal(room.oddities, seed, recent),
+    seed,
+    night: 0,
+    results: [],
+    scores: Array(players).fill(0),
+    lives: LIVES,
+    found: 0,
+  });
 }
 
-export const current = (g) => oddities[g.order[g.round]];
-export const loopOf = (g) => Math.floor(g.clock / LOOP) + 1;
+function dusk(g) {
+  // 장면을 아무 데서나 시작해서 '몇 초에 무슨 일'을 외우지 못하게 한다.
+  const offset = random(g.seed + g.night * 977)() * LOOP;
+  return {
+    ...g,
+    results: [...g.results, g.nights[g.night].map(() => null)],
+    phase: 'watch',
+    clock: 0,
+    since: 0,
+    offset,
+    locked: Array(g.players).fill(0),
+    by: -1,
+    left: 0,
+    miss: null,
+    gain: 0,
+    target: -1,
+  };
+}
+
+/** 이 밤의 결과: null 아직, -1 못 찾음, 0 이상 찾은 사람 */
+export const tonight = (g) => g.results[g.night];
+/** 아직 못 찾은 이상한 점들의 자리(이 밤의 몇 번째인지) */
+export const hiding = (g) => tonight(g).flatMap((v, i) => (v === null ? [i] : []));
+export const oddity = (g, i) => g.oddities[g.nights[g.night][i]];
+export const loopOf = (g) => Math.floor((g.clock - g.since) / LOOP) + 1;
 export const sceneTime = (g) => (g.clock + g.offset) % LOOP;
 export const points = (g) => Math.max(1, 6 - loopOf(g));
 export const isLocked = (g, i) => g.locked[i] > g.clock;
 
+function settle(g, target, by, gain) {
+  const results = [...g.results];
+  results[g.night] = tonight(g).map((v, i) => (i === target ? by : v));
+  return { ...g, results, target, by, gain, miss: null, phase: 'reveal' };
+}
+
 export function tick(g, dt) {
   if (g.phase === 'watch') {
-    const clock = g.clock + dt;
-    if (clock >= LAST_LOOP * LOOP) return { ...g, clock, phase: 'reveal', by: -1, gain: 0 };
-    return { ...g, clock };
+    const next = { ...g, clock: g.clock + dt };
+    return next.clock - g.since >= LAST_LOOP * LOOP ? settle(next, hiding(g)[0], -1, 0) : next;
   }
   if (g.phase === 'answer') {
     const left = g.left - dt;
@@ -101,38 +114,43 @@ export function buzz(g, i) {
 function wrong(g, spot) {
   if (g.solo) {
     const lives = g.lives - 1;
-    return { ...g, lives, miss: spot, phase: lives > 0 ? 'watch' : 'reveal', by: -1, gain: 0 };
+    const next = { ...g, lives, miss: spot, by: -1, gain: 0 };
+    return lives > 0 ? next : { ...settle(next, hiding(g)[0], -1, 0), miss: spot };
   }
   // 틀리면 그 자리부터 한 바퀴를 쉰다.
   const locked = g.locked.map((v, i) => (i === g.by ? g.clock + LOOP : v));
   return { ...g, locked, miss: spot, phase: 'watch', by: -1 };
 }
 
-export function hits(o, x, y) {
-  return Math.hypot((x - o.x) / o.rx, (y - o.y) / o.ry) <= 1;
-}
+const off = (o, x, y) => Math.hypot((x - o.x) / o.rx, (y - o.y) / o.ry);
 
 export function point(g, x, y) {
   if (g.phase !== 'answer' && !(g.solo && g.phase === 'watch')) return g;
-  if (!hits(current(g), x, y)) return wrong(g, { x, y });
+  const near = hiding(g)
+    .map((i) => ({ i, d: off(oddity(g, i), x, y) }))
+    .sort((a, b) => a.d - b.d)[0];
+  if (near.d > 1) return wrong(g, { x, y });
   const by = g.solo ? 0 : g.by;
   const gain = points(g);
-  return {
-    ...g,
-    by,
-    gain,
-    found: g.found + 1,
-    miss: null,
-    scores: g.scores.map((v, i) => (i === by ? v + gain : v)),
-    phase: 'reveal',
-  };
+  const next = settle(g, near.i, by, gain);
+  return { ...next, found: g.found + 1, scores: g.scores.map((v, i) => (i === by ? v + gain : v)) };
 }
 
+/** 정답을 다 본 뒤: 이 밤에 남은 것이 있으면 이어 가고, 없으면 다음 밤으로 */
 export function next(g) {
   if (g.phase !== 'reveal') return g;
-  if (g.round + 1 >= g.order.length || (g.solo && g.lives <= 0)) return { ...g, phase: 'end' };
-  return start({ ...g, round: g.round + 1 });
+  if (g.solo && g.lives <= 0) return { ...g, phase: 'end' };
+  const rest = hiding(g);
+  if (rest.length && g.by < 0) return settle(g, rest[0], -1, 0);
+  if (rest.length) return { ...g, phase: 'watch', since: g.clock, target: -1, by: -1, gain: 0 };
+  return g.night + 1 >= NIGHTS ? { ...g, phase: 'end' } : dusk({ ...g, night: g.night + 1 });
 }
+
+/** 그 밤의 이상한 일을 모두 찾아야 이야기 한 줄이 풀린다. */
+export const pages = (g) => Array.from({ length: NIGHTS }, (_, n) => !!g.results[n]?.every((v) => v !== null && v >= 0));
+export const lastOfNight = (g) => hiding(g).length === 0;
+/** 지난 판에 나온 이상한 점의 이름표 */
+export const seen = (g) => g.nights.slice(0, g.night + 1).flat().map((i) => g.oddities[i].id);
 
 export function winners(g) {
   const top = Math.max(...g.scores);
