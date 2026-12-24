@@ -113,15 +113,23 @@ test('광고 보상은 힌트를 한 번 더 주고, 게임 오버 뒤 하트 �
   assert.equal(g.done, false);
   assert.deepEqual(g.lives, [1]);
 });
-test('힌트는 혼자 할 때 한 번만 5초를 쓰고, 오답은 세 번이면 종료된다', () => {
+test('힌트는 혼자 할 때 한 번만 30초를 쓰고, 오답은 세 번이면 종료된다', () => {
   let g = game();
   const end = g.end;
   g = play(g, 0, 'hint', 1050);
-  assert.equal(g.end, end - 5000);
+  assert.equal(g.end, end - 30000);
   assert.equal(play(g, 0, 'hint', 1060), g);
   for (let i = 0; i < 3; i++) g = play(g, 0, -1, 2000 + i);
   assert.ok(g.done);
   assert.deepEqual(g.lives, [0]);
+});
+test('남은 시간이 30초 이하면 힌트를 못 쓰고, 숨은 그림 찾기 힌트는 그대로 5초다', () => {
+  const g = game();
+  assert.equal(play(g, 0, 'hint', g.end - 30000), g);
+  assert.ok(play(g, 0, 'hint', g.end - 30001).hint >= 0);
+  const seekStage = scenes.findIndex((s) => s.seek);
+  const seek = start(seekStage, 'solo', [0], 1000, 24);
+  assert.equal(play(seek, 0, 'hint', 1050).end, seek.end - 5000);
 });
 test('협동은 하트를 공유하고, 같은 정답을 동시에 찾아도 한 사람에게만 점수를 준다', () => {
   let g = game('team');
