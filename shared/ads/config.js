@@ -1,6 +1,6 @@
 /**
- * AdMob 설정. 실제 ID가 발급되면 이 파일의 기본값만 바꾸거나,
- * 빌드할 때 아래 환경 변수를 주면 실서비스로 바뀐다.
+ * AdMob 설정. 기본값은 실제 ID이고, 개발 중 테스트 광고가 필요하면
+ * 빌드할 때 아래 환경 변수에 Google 공식 테스트 ID를 준다.
  *
  *   VITE_ADMOB_APP_ID            앱 ID (물결표 ~)
  *   VITE_ADMOB_REWARDED_ID       보상형 광고 단위 ID (슬래시 /)
@@ -29,14 +29,19 @@ export const TEST_APP_ID = 'ca-app-pub-3940256099942544~3347511713';
 /** Google 샘플 보상형 광고 단위. 실제 단위를 만들면 이 값을 교체한다. */
 export const TEST_REWARDED_ID = 'ca-app-pub-3940256099942544/5224354917';
 
+/** 실제 AdMob 앱 ID (게시자 pub-4596820159935939, com.jjaem.boardgameworld). */
+export const LIVE_APP_ID = 'ca-app-pub-4596820159935939~2911802317';
+/** 실제 AdMob 보상형 광고 단위 (bgw_rewarded_main). */
+export const LIVE_REWARDED_ID = 'ca-app-pub-4596820159935939/4496860071';
+
 function flag(value, fallback) {
   if (value === undefined || value === null || value === '') return fallback;
   return !(value === '0' || value === 'false' || value === false);
 }
 
 export const adsConfig = {
-  appId: env.VITE_ADMOB_APP_ID || TEST_APP_ID,
-  rewardedAdUnitId: env.VITE_ADMOB_REWARDED_ID || TEST_REWARDED_ID,
+  appId: env.VITE_ADMOB_APP_ID || LIVE_APP_ID,
+  rewardedAdUnitId: env.VITE_ADMOB_REWARDED_ID || LIVE_REWARDED_ID,
   /** 아동·가족 안전. 주석을 참고해 끄고 켤 수 있다. */
   familySafe: flag(env.VITE_ADMOB_FAMILY_SAFE, true),
   /** 테스트 ID를 쓰는 동안에는 테스트 광고로 요청한다. */

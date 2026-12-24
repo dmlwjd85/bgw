@@ -2,7 +2,7 @@ import React, { useRef, useState, useMemo, useLayoutEffect } from 'react';
 import { Crowd } from './Crowd.jsx';
 import { Alterations } from './Alterations.jsx';
 import { scenes, number } from './scenes.js';
-import { layout, hit, score, count, duration } from './game.js';
+import { layout, hit, score, count, duration, hintCost } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 
 // Reveal only the retouched areas for this round. The original is shared by both views.
@@ -174,16 +174,16 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
             {solo && (
               <button
                 className="hintButton"
-                disabled={!active || g.hint !== -1 || seconds <= 5}
+                disabled={!active || g.hint !== -1 || seconds <= hintCost(g.stage)}
                 onClick={() => onTry('hint')}
               >
-                {g.hint >= 0 ? '힌트 사용' : '힌트 −5초'}
+                {g.hint >= 0 ? '힌트 사용' : `힌트 −${hintCost(g.stage)}초`}
               </button>
             )}
             {solo && g.hint >= 0 && !g.extraHint && canOfferReward() && (
               <button
                 className="hintButton"
-                disabled={!active}
+                disabled={!active || seconds <= hintCost(g.stage)}
                 onClick={async () => {
                   const result = await showRewarded();
                   if (result.rewarded) onTry('extra-hint');

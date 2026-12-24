@@ -1,15 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adsConfig, initializeOptions, requestOptions, TEST_APP_ID, TEST_REWARDED_ID } from './config.js';
+import { adsConfig, initializeOptions, requestOptions, LIVE_APP_ID, LIVE_REWARDED_ID, TEST_APP_ID, TEST_REWARDED_ID } from './config.js';
 import { adsAvailable, canOfferReward, resetAdsForTest, showRewarded } from './rewarded.js';
 import { setBilling, noBilling } from '../store/billing.js';
 import { store } from '../store/index.js';
 
-test('기본 AdMob ID는 Google 공식 테스트 값이다', () => {
+test('기본 AdMob ID는 실제 값이고 Google 공식 테스트 ID는 따로 남겨 둔다', () => {
   assert.equal(TEST_APP_ID, 'ca-app-pub-3940256099942544~3347511713');
   assert.equal(TEST_REWARDED_ID, 'ca-app-pub-3940256099942544/5224354917');
+  assert.equal(LIVE_APP_ID, 'ca-app-pub-4596820159935939~2911802317');
+  assert.equal(LIVE_REWARDED_ID, 'ca-app-pub-4596820159935939/4496860071');
+  assert.equal(adsConfig.appId, LIVE_APP_ID);
+  assert.equal(adsConfig.rewardedAdUnitId, LIVE_REWARDED_ID);
   assert.equal(adsConfig.familySafe, true);
-  assert.equal(adsConfig.testing, true);
+  assert.equal(adsConfig.testing, false);
+  assert.equal(requestOptions().isTesting, false);
   const init = initializeOptions();
   assert.equal(init.tagForChildDirectedTreatment, true);
   assert.equal(init.tagForUnderAgeOfConsent, true);

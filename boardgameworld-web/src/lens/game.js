@@ -10,6 +10,9 @@ const seekTargets = 5;
 const spotTargets = 5;
 export const count = (stage) => (scenes[stage].seek ? seekTargets : spotTargets);
 
+// 힌트를 쓰면 줄어드는 시간(초). 틀린 그림 찾기는 30초, 시간이 짧은 숨은 그림 찾기는 5초.
+export const hintCost = (stage) => (scenes[stage].seek ? 5 : 30);
+
 function overlaps(a, b) {
   return Math.hypot((a.x - b.x) / (a.hitX + b.hitX), (a.y - b.y) / (a.hitY + b.hitY)) < 1;
 }
@@ -123,8 +126,9 @@ export function hit(g, x, y) {
 export function play(g, i, action, now) {
   if (g.done || now < g.begin || i < 0 || i >= g.players.length) return g;
   if (now >= g.end) return expire(g, now);
-  if (action === 'hint' && g.mode === 'solo' && g.hint === -1 && g.end - now > 5000)
-    return { ...g, end: g.end - 5000, hint: g.found.indexOf(-1) };
+  const cost = hintCost(g.stage) * 1000;
+  if (action === 'hint' && g.mode === 'solo' && g.hint === -1 && g.end - now > cost)
+    return { ...g, end: g.end - cost, hint: g.found.indexOf(-1) };
   if (!Number.isInteger(action) || action < -1 || action >= g.found.length) return g;
   if (action >= 0 && g.found[action] !== -1) return g;
   const next = { ...g, found: [...g.found], lives: [...g.lives] };
