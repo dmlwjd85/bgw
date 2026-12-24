@@ -568,3 +568,30 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   .case-desk .alibi figure :is(img,.clue-art) {width:66px}
   .case-desk .case-revisit {margin-top:0;min-height:38px}
 }
+
+/* 사건 표지와 고백 장면 */
+.case-desk .case-intro.has-cover {padding:0 0 12px;background:#0c1b30;overflow:hidden}
+.case-intro.has-cover>:not(.case-cover) {margin-inline:14px}
+.case-cover {display:flex;align-items:flex-end;min-height:clamp(92px,17dvh,190px);padding:12px 14px;background:#07111f right center/cover no-repeat;border-bottom:1px solid #be965878}
+.case-desk .case-cover>b {max-width:7.2em;font:400 1.5em/1.25 var(--pixel-face);color:#ffe0a4;text-shadow:0 2px 0 #050c18,0 0 14px #050c18;word-break:keep-all}
+.confess {display:grid;border:1px solid #be965878;border-radius:4px;overflow:hidden;background:#0c1b30}
+.confess .case-cover {align-items:flex-end;gap:12px;min-height:clamp(170px,24dvh,240px)}
+.case-desk .confess .case-cover img {width:96px;height:96px;border:2px solid #ffda91;box-shadow:0 4px 14px #000a}
+.confess .case-cover div {display:grid;gap:2px;text-shadow:0 2px 0 #050c18,0 0 12px #050c18}
+.case-desk .confess .case-cover b {font:400 1.4em var(--pixel-face);color:#ffe0a4}
+.case-desk .confess .case-cover small {color:#ffb4a4;font-size:1em}
+.confess>p {margin:0;padding:12px 14px;font-size:1.08em;color:#fff3d9}
+.solo-house .bo-grid.is-place .bo-tile {display:grid;grid-template-columns:1fr;justify-items:center;padding:6px;gap:4px}
+.solo-house .bo-grid.is-place .bo-tile img {width:min(100%,15dvh);height:auto;aspect-ratio:1;image-rendering:auto}
+.solo-house .blackout-card .bo-grid.is-place .bo-tile {filter:none}
+@media (max-height:500px) and (orientation:landscape) {
+  .solo-house .bo-grid.is-place {grid-template-columns:repeat(4,1fr)}
+  .solo-house .bo-grid.is-place .bo-tile img {width:min(100%,26dvh)}
+  .case-desk .case-intro.has-cover {display:grid;grid-template-columns:2fr 3fr;padding:0}
+  .case-intro.has-cover>.case-cover {grid-row:1/9;min-height:150px;border:0;border-right:1px solid #be965878}
+  .case-intro.has-cover>:first-child+* {margin-top:10px}
+  .case-desk .case-intro .case-cover>b {max-width:5em}
+  .case-intro.has-cover>:last-child {margin-bottom:10px}
+  .confess {grid-template-columns:3fr 2fr;align-items:center}
+  .confess .case-cover {min-height:150px;border:0;border-right:1px solid #be965878}
+}

@@ -56,6 +56,10 @@ export const ART = {
     lover: art('roles/lover.webp'),
     back: art('roles/back.webp'),
   },
+  /** 시민 카드 두 장: 초상화가 남자면 첫째, 여자면 둘째 그림을 쓴다. */
+  citizens: [art('roles/citizen.webp'), art('roles/citizen-2.webp')],
+  /** 혼자 하기 정전 때 숨는 곳 네 칸(SOLO_HIDES 순서). */
+  hides: [0, 1, 2, 3].map((i) => art(`hide-${i}.webp`)),
   /** 개표할 때 탁자에서 날아오는 봉인된 투표 봉투(투명 바탕). */
   ballot: art('ballot.webp'),
   soloHouse: art('moonlit-house.webp'),
@@ -67,6 +71,18 @@ export const ART = {
   iconsTalk: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}-talk.webp`)),
   iconsWorry: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}-worry.webp`)),
 } as const;
+
+/** 직업 카드 그림. 시민은 그 사람 초상화 번호(홀수 남자·짝수 여자)에 맞춘다. */
+export function roleArt(role: keyof typeof ART.roles, icon = 1): string {
+  return role === 'citizen' ? ART.citizens[(icon + 1) % 2]! : ART.roles[role];
+}
+/** 사건 표지(이야기 순서). 왼쪽 삼분의 일은 글자를 얹도록 어둡게 그렸다. */
+const covers: Record<number, string> = { 0: '82%', 3: '35%', 6: '70%' };
+/** 표지 그림과, 낮은 칸에서도 주인공 물건이 잘리지 않을 세로 위치. */
+export function caseCover(chapter: number): string {
+  const y = covers[chapter];
+  return y ? `background-image:url(${art(`cases/${chapter + 1}.webp`)});background-position:right ${y}` : `background-image:url(${art('detective-desk.webp')})`;
+}
 
 export type SceneKey = 'lobby' | 'day' | 'reveal' | 'night' | 'morning' | 'roulette' | 'town' | 'mafia';
 

@@ -1,3 +1,4 @@
+import { caseCover } from '../assets';
 import { canRead,clearedStory,currentHearing,proven } from '../game/hearing';
 import { hearingButton,hearingReport,hearingView } from './hearing-view';
 import { NAME_MAX } from '../game/engine';
@@ -147,6 +148,8 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
         '<div><img src="'+iconImage(c.icon)+'" alt=""><b>'+c.name+'</b><small>'+traits[c.voice]+'</small></div>':'<div>?</div>').join('')}</div>`;
   }
 
+  /** 사건 표지 그림. 닫는 태그는 부르는 쪽에서 붙인다. */
+  const cover=(chapter:number)=>'<div class="case-cover" style="'+caseCover(chapter)+'">';
   /** 직접 묻기: 한 사람을 골라 묻고 답을 듣는다. */
   function ask(s:GameState) {
     const m=s.secret.mystery!, tr=trails[m.trail], i=selected;
@@ -244,13 +247,14 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       ${m.hearings&&m.plan.mode==='story'?'<p>다음 장 조건　'+(m.solved?'✓':'✕')+' 장부 복원　'+(m.hearings.some(proven)?'✓':'✕')+' 반박 성공　'+(win?'✓':'✕')+' 팀 승리</p>':''}
       ${missionReceipt(s)}
       ${hearingReport(s)}
-      <div class="case-person">${portrait(s,i)}<div><b>${name(s,i)} · ${roleName(s.secret.roles[i]!)}</b></div></div>
+      <section class="confess">${cover(m.plan.chapter)}${portrait(s,i)}<div><b>${name(s,i)}</b><small>${roleName(s.secret.roles[i]!)}</small></div></div>
+        <p>“${stories[m.plan.chapter][4]}”</p></section>
       <div class="clue-reveal">
         <div>${clueArt(m.trail,m.claims[i])}<span>한 말<b>${valueOf(m,m.claims[i])}</b></span></div>
         <div>${clueArt(m.trail,m.truth[i])}<span>실제 기록<b>${valueOf(m,m.truth[i])}</b></span></div>
       </div>
       ${m.ledger?ledgerView(s,true):''}
-      <p>${stories[m.plan.chapter][4]} ${epilogue(s)}</p>
+      <p>${epilogue(s)}</p>
       ${denouement(s)}
       <p>${missionDone(s)?'✓ 개인 목표 달성':'개인 목표 미완료'}　·　잘못 지적한 횟수 ${m.mistakes}</p>
       ${m.final!=null?'<p>마지막 추리　'+name(s,m.final)+' · '+(s.secret.roles[m.final]==='mafia'?'정답!':'아쉬워요')+'</p>':''}
@@ -293,15 +297,15 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       body=clueBoard(m,s.public.seats,atlas);
     } else if(m) {
       const story=stories[m.plan.chapter];
-      title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':page==='solve'&&currentAlibi(s)&&!oldCase?s.public.day+'일차 아침 쪽지':story[0];
+      title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':page==='solve'&&currentAlibi(s)&&!oldCase?s.public.day+'일차 아침 쪽지':page==='solve'&&!m.notes.length&&!m.solved?'사건 수첩':story[0];
       const easy=m.plan.level==='easy';
-      const intro='<div class="case-intro"><b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b><p>'+(easy?juniorStories[m.plan.chapter]:story[1])+'</p>'+firstLook(m)+
+      const intro='<div class="case-intro has-cover">'+cover(m.plan.chapter)+'<b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b></div><p>'+(easy?juniorStories[m.plan.chapter]:story[1])+'</p>'+firstLook(m)+
         '<small>내 목표　·　'+mission[s.secret.roles[0]!]+'</small></div>'+goalHint(s);
       if(!tabs.includes(page)) body=report(s)+(page==='end'?'':intro);
       else if(easy && currentAlibi(s) && !oldCase) body=letterBoard(s);
       else if(easy) {
         const log=m.notes.map(n=>'<article><b>'+name(s,n.seat)+'</b>　'+esc(n.text)+'</article>').join('');
-        body=(currentAlibi(s)?act('letter','← 오늘의 쪽지','case-revisit'):'')+'<p>두 친구 중 한 명이 기록과 다르게 말했어요.</p>'+(!m.notes.length?firstLook(m):'')+note()+juniorView(s,selected)+
+        body=(currentAlibi(s)?act('letter','← 오늘의 쪽지','case-revisit'):'')+(!m.notes.length&&!m.solved?'<div class="case-intro has-cover">'+cover(m.plan.chapter)+'<b>'+story[0]+'</b></div>'+firstLook(m)+'</div>':'')+'<p>두 친구 중 한 명이 기록과 다르게 말했어요.</p>'+note()+juniorView(s,selected)+
           (m.solved?'<div class="case-choices">'+storyButton(m)+'</div>':'')+
           '<details class="case-summary"><summary>이야기와 내 목표</summary>'+intro+'</details>'+
           (log?'<details class="case-summary"><summary>모아 둔 말</summary>'+log+'</details>':'')+tools()+clueOpener(m.trail);
