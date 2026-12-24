@@ -10,18 +10,22 @@ export const LIVES = 3;
  * level: 1 쉬움, 2 보통, 3 어려움
  */
 export const oddities = [
-  { id: 'rain', level: 1, kind: '방향', name: '거꾸로 내리는 비', text: '가운데 창에서만 비가 하늘로 올라가요.', x: 1028, y: 290, rx: 52, ry: 165 },
-  { id: 'fire', level: 1, kind: '이치', name: '얼어붙은 불', text: '벽난로 불이 그림처럼 멈춰 있어요.', x: 248, y: 435, rx: 72, ry: 80 },
-  { id: 'arch', level: 1, kind: '순간', name: '문 너머의 손님', text: '어두운 문 안에 누가 서 있다 사라져요.', x: 769, y: 300, rx: 62, ry: 90, at: [1.4, 3.4] },
-  { id: 'mirror', level: 1, kind: '순간', name: '거울 속 얼굴', text: '방에는 아무도 없는데 거울에는 비쳐요.', x: 642, y: 242, rx: 55, ry: 68, at: [4.4, 6.2] },
-  { id: 'chandelier', level: 1, kind: '이치', name: '흔들리는 샹들리에', text: '아무도 건드리지 않았는데 샹들리에가 흔들려요.', x: 640, y: 95, rx: 130, ry: 92 },
-  { id: 'portrait', level: 2, kind: '순간', name: '빈 초상화', text: '뒷벽 그림 속 남자가 자리를 비워요.', x: 510, y: 265, rx: 50, ry: 60, at: [7.2, 9.2] },
-  { id: 'glass', level: 2, kind: '이치', name: '걸어가는 유리잔', text: '식탁 위 유리잔이 혼자 미끄러져요.', x: 682, y: 556, rx: 48, ry: 52, at: [4.6, 7.6] },
-  { id: 'candle', level: 2, kind: '순간', name: '꺼졌다 켜지는 촛불', text: '샹들리에 맨 오른쪽 촛불이 저 혼자 꺼져요.', x: 744, y: 108, rx: 42, ry: 48, at: [3, 5] },
-  { id: 'flash', level: 2, kind: '짝', name: '번개가 없는 창', text: '번개가 칠 때 맨 앞 창만 어두워요.', x: 1190, y: 290, rx: 85, ry: 215, at: [6.2, 7.4] },
-  { id: 'napkin', level: 2, kind: '이치', name: '숨 쉬는 냅킨', text: '맨 앞 접시의 냅킨이 부풀었다 꺼져요.', x: 640, y: 604, rx: 62, ry: 44 },
-  { id: 'lady', level: 3, kind: '순간', name: '고개 돌리는 여인', text: '왼쪽 초상화의 여인이 우리를 내려다봐요.', x: 42, y: 190, rx: 62, ry: 95, at: [2.8, 5] },
-  { id: 'sway', level: 3, kind: '방향', name: '바람을 거스르는 촛불', text: '모든 촛불이 한쪽으로 쏠릴 때 하나만 반대로 누워요.', x: 666, y: 405, rx: 34, ry: 42 },
+  { id: 'rain', level: 1, kind: '방향', name: '거꾸로 내리는 비', text: '가운데 창에서만 비가 하늘로 올라가요.', x: 1068, y: 270, rx: 52, ry: 150 },
+  { id: 'fire', level: 1, kind: '이치', name: '얼어붙은 불', text: '왼쪽 벽난로 불이 그림처럼 멈춰 있어요.', x: 236, y: 520, rx: 62, ry: 76 },
+  { id: 'arch', level: 1, kind: '순간', name: '문 너머의 손님', text: '어두운 문 안에 누가 서 있다 사라져요.', x: 817, y: 395, rx: 66, ry: 125, at: [1.6, 3.6] },
+  { id: 'mirror', level: 1, kind: '순간', name: '거울 속 여인', text: '방에는 아무도 없는데 거울에는 비쳐요.', x: 640, y: 306, rx: 58, ry: 80, at: [4.4, 6.2] },
+  { id: 'chandelier', level: 1, kind: '이치', name: '흔들리는 샹들리에', text: '아무도 건드리지 않았는데 샹들리에가 흔들려요.', x: 640, y: 118, rx: 118, ry: 98 },
+  { id: 'chair', level: 1, kind: '순간', name: '사라지는 의자', text: '맨 앞 오른쪽 의자가 통째로 없어졌다 돌아와요.', x: 938, y: 612, rx: 82, ry: 118, at: [2.4, 4.4] },
+  { id: 'portrait', level: 2, kind: '순간', name: '빈 초상화', text: '그림 속 신사가 의자만 남기고 자리를 비워요.', x: 460, y: 330, rx: 72, ry: 90, at: [7.4, 9.2] },
+  { id: 'glass', level: 2, kind: '이치', name: '걸어가는 유리잔', text: '식탁 위 유리잔이 혼자 미끄러져요.', x: 672, y: 594, rx: 54, ry: 52, at: [4.6, 7.4] },
+  { id: 'candle', level: 2, kind: '순간', name: '꺼졌다 켜지는 촛불', text: '샹들리에 오른쪽 끝 촛불 두 개가 저 혼자 꺼져요.', x: 720, y: 116, rx: 44, ry: 48, at: [3, 4.8] },
+  { id: 'flash', level: 2, kind: '짝', name: '번개가 없는 창', text: '번개가 칠 때 맨 앞 창만 어두워요.', x: 1238, y: 270, rx: 72, ry: 240, at: [6.2, 7.4] },
+  { id: 'pendulum', level: 2, kind: '이치', name: '멈춘 시계추', text: '똑딱여야 할 큰 시계의 추가 가만히 멈춰 있어요.', x: 106, y: 460, rx: 52, ry: 108 },
+  { id: 'helmet', level: 2, kind: '순간', name: '돌아보는 갑옷', text: '갑옷이 고개를 돌려 붉은 눈으로 우리를 봐요.', x: 1084, y: 320, rx: 54, ry: 58, at: [2, 3.6] },
+  { id: 'lady', level: 3, kind: '순간', name: '웃는 여인', text: '왼쪽 초상화의 여인이 우리를 보고 씩 웃어요.', x: 236, y: 240, rx: 62, ry: 116, at: [5.2, 6.6] },
+  { id: 'clock', level: 3, kind: '순간', name: '건너뛰는 시계', text: '10시 10분이던 시계가 잠깐 12시를 가리켜요.', x: 110, y: 320, rx: 50, ry: 56, at: [3.4, 5] },
+  { id: 'cup', level: 3, kind: '순간', name: '사라지는 유리잔', text: '왼쪽 앞 유리잔이 잠깐 없어졌다 돌아와요.', x: 548, y: 605, rx: 44, ry: 52, at: [8, 9.4] },
+  { id: 'sway', level: 3, kind: '방향', name: '바람을 거스르는 촛불', text: '모든 촛불이 한쪽으로 쏠릴 때 하나만 반대로 누워요.', x: 668, y: 466, rx: 34, ry: 42 },
 ];
 
 /** 0~1 난수. 씨앗이 같으면 같은 순서가 나온다. */

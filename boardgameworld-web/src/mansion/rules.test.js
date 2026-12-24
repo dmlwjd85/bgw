@@ -13,7 +13,7 @@ test('한 판은 쉬움 2, 보통 2, 어려움 1이고 겹치지 않으며 지�
 });
 
 test('이상한 점은 모두 그림 안에 있고 일어나는 때가 한 바퀴 안에 들어간다', () => {
-  assert.equal(new Set(oddities.map((o) => o.id)).size, 12);
+  assert.equal(new Set(oddities.map((o) => o.id)).size, 16);
   for (const o of oddities) {
     assert.ok(o.x > 0 && o.x < 1280 && o.y > 0 && o.y < 720 && o.rx >= 34 && o.ry >= 42, o.id);
     if (o.at) assert.ok(o.at[0] >= 0 && o.at[1] <= LOOP && o.at[1] - o.at[0] >= 1, o.id);
