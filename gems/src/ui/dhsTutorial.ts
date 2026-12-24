@@ -174,7 +174,7 @@ export class DhsCoach {
           return {
             ...base,
             title: '측근에게 줄대기',
-            text: `${court(ready.id).title}에게 줄을 댈 수 있어요! 반짝이는 초상을 눌러 '줄대기'. 먼저 온 순서로 명성 3·2·1.`,
+            text: `${court(ready.id).title}에게 줄을 댈 수 있어요! 반짝이는 초상을 눌러 '줄대기'. 먼저 온 사람이 명성을 더 많이 받아요.`,
             skip: '나중에',
             focus: { courts: [ready.id] },
           };

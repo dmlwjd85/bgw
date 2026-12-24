@@ -1,6 +1,6 @@
 import { card } from '../game/cards';
 import { act, bonuses, isDhs, overflow, payment, reserveLimit, tokenCount } from '../game/engine';
-import { dhsNeed, eventFor, goodsCount, hasSpecial, RANK_LINES, RANK_NAMES, rankNext, RANK_SHOPS, rankOf, shopLocked, taxLimit } from '../game/daehaengsu';
+import { dhsNeed, eventFor, goodsCount, RANK_LINES, RANK_NAMES, rankNext, RANK_SHOPS, rankOf, shopLocked, taxLimit } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -136,8 +136,7 @@ export function whyNotPick(state: GameState, me: number | null, g: number, picks
       : { title: `${eun(gemName(g))} 더 못 골라요`, lines: ['남은 걸 다 골랐어요.'] };
   }
   if (isDhs(state)) {
-    const cap = hasSpecial(state.players[me!], 'inn') ? 3 : 2;
-    if (picks.length >= cap) return { title: `한 번에 ${cap}개까지예요`, lines: [cap === 3 ? '객주 현판 덕에 3개까지 받아요.' : '대행수 판에선 물산을 2개까지 받아요.'], tip: '고른 걸 다시 누르면 빠져요.' };
+    if (picks.length >= 2) return { title: '한 번에 2개까지예요', lines: ['대행수 판에선 물산을 2개까지 받아요.'], tip: '고른 걸 다시 누르면 빠져요.' };
     return null;
   }
   if (picks.length >= 3) return { title: '한 번에 3개까지예요', lines: ['서로 다른 물산 3개를 이미 골랐어요.'], tip: '고른 걸 다시 누르면 빠져요.' };

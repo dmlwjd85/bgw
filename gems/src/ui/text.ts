@@ -33,7 +33,7 @@ export function logText(state: GameState, entry: LogEntry): string {
       return `${who}: ${cardLabel(entry.card)} ${THEME.buyWord}`;
     }
     case 'sell':
-      return `${who}: ${entry.gems.map(gemName).join('·')} 팔아 ${THEME.gold} 1개`;
+      return `${who}: ${entry.gems.map(gemName).join('·')} 팔아 ${THEME.gold} ${entry.coins ?? 1}개`;
     case 'line':
       return `${who}: ${court(entry.court).title}에게 줄대기 (명성 +${entry.fame})`;
     case 'event': {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { botAction, braceAction } from './bots';
 import { act, createGame, tokenCount } from './engine';
-import { canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, rankOf, recommended, rumor, startRound } from './daehaengsu';
+import { SPECIALS, taxLimit, type SpecialKind, canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, rankOf, recommended, rumor, startRound } from './daehaengsu';
 import { CARDS } from './cards';
 import type { BotLevel, GameState } from './types';
 
@@ -310,5 +310,63 @@ describe('신분: 보부상 → 객주 → 거상 → 대행수 후보', () => {
     const g = createGame(bots([1, 1]), 3, undefined, 0, 'daehaengsu');
     const id = g.market[0].find((x) => !!x)!;
     expect(act(g, 0, { type: 'buy', card: id, partner: true }).ok).toBe(false);
+  });
+});
+
+describe('현판 네 가지', () => {
+  const withSign = (kind: SpecialKind | null) => {
+    const g = createGame([0, 1].map((i) => ({ id: `p${i}`, name: `p${i}`, bot: false })), 11, undefined, 0, 'daehaengsu');
+    g.event = null;
+    g.rumor = null;
+    if (kind) g.players[0].cards = [[...SPECIALS].find(([, k]) => k === kind)![0]];
+    return g;
+  };
+  it('객주: 더미에 2개만 남아도 같은 물산 2개, 그래도 한 번에 2개까지', () => {
+    for (const kind of [null, 'inn'] as const) {
+      const g = withSign(kind);
+      g.bank[0] = 2;
+      expect(act(g, 0, { type: 'take', gems: [0, 0] }).ok).toBe(kind === 'inn');
+      expect(act(g, 0, { type: 'take', gems: [1, 2, 3] }).ok).toBe(false);
+      g.bank[0] = 1;
+      expect(act(g, 0, { type: 'take', gems: [0, 0] }).ok).toBe(false);
+    }
+  });
+  it('포구: 세금 한도가 2개 늘어난다', () => {
+    const g = withSign('port');
+    expect(taxLimit(g, g.players[0])).toBe(10);
+    expect(taxLimit(g, g.players[1])).toBe(8);
+  });
+  it('전당포: 판 물산마다 엽전 1개, 창고 엽전이 모자라면 못 판다', () => {
+    const g = withSign('pawn');
+    g.players[0].tokens = [2, 1, 0, 0, 0, 0];
+    const two = act(g, 0, { type: 'sell', gems: [0, 1] });
+    expect(two.ok).toBe(true);
+    expect(two.state.players[0].tokens[5]).toBe(2);
+    expect(two.state.bank[5]).toBe(3);
+    expect(act(g, 0, { type: 'sell', gems: [0] }).state.players[0].tokens[5]).toBe(1);
+    g.bank[5] = 1;
+    expect(act(g, 0, { type: 'sell', gems: [0, 1] }).ok).toBe(false);
+    const plain = withSign(null);
+    plain.players[0].tokens = [2, 1, 0, 0, 0, 0];
+    expect(act(plain, 0, { type: 'sell', gems: [0, 1] }).state.players[0].tokens[5]).toBe(1);
+    expect(act(plain, 0, { type: 'sell', gems: [0] }).ok).toBe(false);
+  });
+  it('장시: 계약할 때 엽전 1개, 없으면 안 준다', () => {
+    for (const kind of [null, 'fair'] as const) {
+      const g = withSign(kind);
+      const r = act(g, 0, { type: 'reserve', card: g.market[0].find((x) => !!x)! });
+      expect(r.ok).toBe(true);
+      expect(r.state.players[0].tokens[5]).toBe(kind ? 1 : 0);
+    }
+  });
+});
+
+describe('측근 값', () => {
+  it('보여 주기만 하는 좌의정·우의정은 명성이 낮고, 호조판서는 엽전 1개', () => {
+    const c = (id: string) => COURTS.find((x) => x.id === id)!;
+    expect(c('jwa').fame).toEqual([2, 2, 1]);
+    expect(c('u').fame).toEqual([2, 1, 1]);
+    expect(c('hojo').pay).toEqual({ coin: 1 });
+    expect(c('jejo').pay?.coin).toBeUndefined();
   });
 });

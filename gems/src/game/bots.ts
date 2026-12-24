@@ -1,6 +1,6 @@
 import { card, noble } from './cards';
 import { act, bonuses, canDrop, goalTarget, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { BALANCE_LINES, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, rumor, taxLimit } from './daehaengsu';
+import { BALANCE_LINES, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtMet, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, pairFloor, sellCoins, rumor, taxLimit } from './daehaengsu';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -190,10 +190,6 @@ function openColorsDhs(state: GameState): Color[] {
   return ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0 && c !== sunk);
 }
 
-function takeCap(p: Player): number {
-  return hasSpecial(p, 'inn') ? 3 : 2;
-}
-
 function combos(list: Color[], k: number): Color[][] {
   if (k <= 0) return [[]];
   if (list.length < k) return [];
@@ -202,15 +198,10 @@ function combos(list: Color[], k: number): Color[][] {
 }
 
 function takeOptionsDhs(state: GameState): Color[][] {
-  const p = state.players[state.turn];
-  const cap = takeCap(p);
   const open = openColorsDhs(state);
-  const out = combos(open, Math.min(cap, open.length));
-  for (const c of open) {
-    if (state.bank[c] < 4) continue;
-    out.push([c, c]);
-    if (cap === 3) for (const d of open) if (d !== c) out.push([c, c, d]);
-  }
+  const floor = pairFloor(state.players[state.turn]);
+  const out = combos(open, Math.min(2, open.length));
+  for (const c of open) if (state.bank[c] >= floor) out.push([c, c]);
   return out.filter((g) => g.length > 0);
 }
 
@@ -256,7 +247,7 @@ function courtShort(state: GameState, p: Player): Five {
   return out;
 }
 
-/** 팔기: 목표에 엽전이 조금 모자라거나 세금이 걱정될 때, 안 쓰는 물산 2개(전당포 1개) */
+/** 팔기: 목표에 엽전이 조금 모자라거나 세금이 걱정될 때, 안 쓰는 물산 2개(전당포는 1개도 되고, 판 만큼 엽전) */
 function sellAction(state: GameState, target: string | null): Action | null {
   const p = state.players[state.turn];
   if (state.bank[GOLD] <= 0 || goodsCount(p) < 1) return null;
@@ -273,8 +264,8 @@ function sellAction(state: GameState, target: string | null): Action | null {
   if (trade !== null && spare.includes(trade) && short >= 1) return { type: 'sell', gems: [trade] };
   const crowded = goodsCount(p) >= taxLimit(state, p);
   if ((short >= 1 && short <= 2) || crowded) {
+    if (spare.length >= 2 && state.bank[GOLD] >= sellCoins(p, 2)) return { type: 'sell', gems: [spare[0], spare[1]] };
     if (one && spare.length >= 1) return { type: 'sell', gems: [spare[0]] };
-    if (spare.length >= 2) return { type: 'sell', gems: [spare[0], spare[1]] };
   }
   return null;
 }
@@ -282,17 +273,13 @@ function sellAction(state: GameState, target: string | null): Action | null {
 function takeTowardDhs(state: GameState, p: Player, target: string | null): Color[] | null {
   const open = openColorsDhs(state);
   if (!open.length) return null;
-  const cap = takeCap(p);
   const miss = target ? missing(p, target) : ([0, 0, 0, 0, 0] as Five);
   const cs = courtShort(state, p);
   for (let c = 0; c < 5; c += 1) miss[c] = Math.max(miss[c], cs[c]);
   const ranked = open.slice().sort((a, b) => miss[b] - miss[a] || state.bank[b] - state.bank[a]);
-  const double = ranked.find((c) => miss[c] >= 2 && state.bank[c] >= 4);
-  if (double !== undefined) {
-    const extra = cap === 3 ? ranked.filter((c) => c !== double).slice(0, 1) : [];
-    return [double, double, ...extra];
-  }
-  return ranked.slice(0, Math.min(cap, ranked.length));
+  const double = ranked.find((c) => miss[c] >= 2 && state.bank[c] >= pairFloor(p));
+  if (double !== undefined) return [double, double];
+  return ranked.slice(0, Math.min(2, ranked.length));
 }
 
 function merchantAction(state: GameState): Action {
@@ -783,8 +770,8 @@ export function braceAction(state: GameState): Action | null {
       .filter((c) => c !== eventFor(state, p, 'har'))
       .flatMap((c) => Array.from({ length: spareOf(c) }, () => c))
       .sort((a, b) => p.tokens[b] - p.tokens[a]);
+    if (spare.length >= 2 && state.bank[GOLD] >= sellCoins(p, 2)) return { type: 'sell', gems: [spare[0], spare[1]] };
     if (one && spare.length >= 1) return { type: 'sell', gems: [spare[0]] };
-    if (spare.length >= 2) return { type: 'sell', gems: [spare[0], spare[1]] };
     return null;
   };
   switch (kind) {
@@ -798,7 +785,7 @@ export function braceAction(state: GameState): Action | null {
       const miss = target ? missing(p, target)[color] : 0;
       if (miss <= 0 || !openColorsDhs(state).includes(color)) return null;
       if (goodsCount(p) + 2 > taxLimit(state, p)) return null;
-      const gems: Color[] = miss >= 2 && state.bank[color] >= 4 ? [color, color] : [color, ...openColorsDhs(state).filter((c) => c !== color).sort((a, b) => (target ? missing(p, target)[b] - missing(p, target)[a] : 0)).slice(0, takeCap(p) - 1)];
+      const gems: Color[] = miss >= 2 && state.bank[color] >= pairFloor(p) ? [color, color] : [color, ...openColorsDhs(state).filter((c) => c !== color).sort((a, b) => (target ? missing(p, target)[b] - missing(p, target)[a] : 0)).slice(0, 1)];
       return ok({ type: 'take', gems });
     }
     case 'dro':
