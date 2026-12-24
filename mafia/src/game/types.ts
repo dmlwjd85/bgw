@@ -299,6 +299,8 @@ export interface SecretBlackout {
   armed?: boolean;
   picks?: (number | null)[];
   hides?: (number | null)[];
+  /** 혼자 하기: 발소리가 나는 자리들. 이곳에 숨으면 들킨다. */
+  noise?: number[];
   shot?: { target: number; hit: boolean } | null;
 }
 
@@ -508,7 +510,7 @@ export interface PrivateState {
   /** 마피아 뒷조사: 쓸 수 있는지, 쓴 결과(마피아끼리 함께 본다). */
   dig?: { ready: boolean; result: { target: number; name: string; role: RoleId; day: number; by: string } | null } | null;
   /** 정전 창: 마피아(2명 이상)는 조준, 나머지는 몸 숨기기. 겉모양은 같다. */
-  blackout?: { mode: 'aim' | 'hide'; pick: number | null; hide: number | null; mates: { seat: number; name: string; pick: number | null }[] } | null;
+  blackout?: { mode: 'aim' | 'hide'; pick: number | null; hide: number | null; noise?: number[]; mates: { seat: number; name: string; pick: number | null }[] } | null;
   /** 내 쪽지. 답은 빠진다. */
   mySlips?: { id: number; text: string; half: boolean; locked: boolean; puzzle?: { star: number; prompt: string; choices: string[]; hint?: string }; hintsLeft: number; status: string }[];
   forge?: { options: { id: number; text: string; clashesPublic: boolean }[]; picked?: number };

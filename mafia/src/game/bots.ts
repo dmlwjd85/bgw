@@ -1,3 +1,4 @@
+import { levels } from './solo-level';
 import { fileBots } from './diamond-bots';
 import { witnessSuspicion,witnessTurn,pending as pendingQuestion } from './witness';
 import { strategyLine,pressure,abandonAlly } from './strategy';
@@ -789,7 +790,8 @@ function suspicion(c: Ctx, i: number): number {
   if (c.state.secret.suspects?.[c.seat] === i) w += 3;
   if (c.mine.some((line) => line.tag === 'accuse' && line.to === i)) w += 2;
   // 대화에서 뽑은 단서. 마피아를 잡는 데 한몫한 사람은 믿는다. 시민은 단서를 더 무겁게 본다.
-  w += clueWeight(c, i) * (c.role === 'mafia' ? 1 : 2.4);
+  const mystery = c.state.secret.mystery;
+  w += clueWeight(c, i) * (c.role === 'mafia' ? 1 : 2.4 * (mystery ? levels[mystery.plan.level ?? 'normal'].wit : 1));
   w += slipSuspicion(c.state, c.seat, i);
   if(pub.incident) w+=witnessSuspicion(c.state,c.seat,i);
   // 사람 참가자의 말: 신뢰도가 높을수록 그 사람이 의심한 사람을 더 의심한다(시민 AI만).
@@ -805,7 +807,7 @@ function suspicion(c: Ctx, i: number): number {
     const deep=m.plan.level==='humanoid';
     const facts=m.ledger?voteEvidence(m,i,j=>N(c,j)):[];
     if (i===0) w -= (deep ? 0.35 : 1.7) * m.bond[c.seat];
-    if (m.solved && i===m.changed) w += deep ? (facts.length ? 4 : 1) : c.persona==='sleuth' ? 6 : 3;
+    if (m.solved && i===m.changed) w += (deep ? (facts.length ? 4 : 1) : c.persona==='sleuth' ? 6 : 3) * levels[m.plan.level ?? 'normal'].belief;
     if (m.opinion[c.seat]===i) w += deep ? 0.5 : 1.5;
     if (i!==0 && !(m.solved && i===m.changed)) w -= lean(m,c.seat,i)*(deep ? 0.2 : 0.8);
     w+=facts.slice(0,3).reduce((a,f)=>a+f.weight,0)*(deep ? 1 : 0.45);
@@ -818,6 +820,7 @@ function suspicion(c: Ctx, i: number): number {
       if(voices.length>independent.length) w-=1;
     }
   }
+  if (m && i === 0) w *= levels[m.plan.level ?? 'normal'].calm;
   return Math.max(0.15, w);
 }
 
@@ -1541,6 +1544,9 @@ function nightTarget(c: Ctx): number | undefined {
     const lover = loverOf(c);
     let targets = c.others.filter((i) => !isMate(c, i) && i !== lover);
     if (!targets.length) targets = c.others.filter((i) => !isMate(c, i));
+    // 혼자 하기: 첫 밤부터 구경꾼이 되면 추리할 기회가 없다. 쉬운 난이도에서는 처음 며칠은 사람을 노리지 않는다.
+    const grace = state.secret.mystery ? levels[state.secret.mystery.plan.level ?? 'normal'].safe : 0;
+    if (c.day - 1 <= grace && targets.length > 1) targets = targets.filter((i) => i !== 0);
     // 두목의 밤 지령을 따른다.
     const order = state.secret.directive;
     if (order?.kind === 'night_target_list') {

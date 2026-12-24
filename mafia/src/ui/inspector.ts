@@ -20,9 +20,16 @@ export function firstLook(m:Mystery) {
   const r=episode(m);
   return field(m)?'<p class="first-lead"><b>'+r.title+'</b>　'+r.first+'</p>':'';
 }
-export function tools(m:Mystery) {
-  return '<div class="study-tools"><button data-file="inspect">인물별 발언</button>'+
-    (m.solved&&field(m)?'<button data-file="reveal" class="case-gold">'+(m.reconstruction?.complete?'내 풀이 보기':'사건 풀기')+'</button>':'')+'</div>';
+export function tools() {
+  return '<div class="study-tools"><button data-file="inspect">사람마다 생각 표시하기</button></div>';
+}
+export function storyButton(m:Mystery) {
+  return m.solved&&field(m)?'<button data-file="reveal" class="case-gold">'+(m.reconstruction?.complete?'내 풀이 보기':'사건 마저 풀기')+'</button>':'';
+}
+export function contradiction(s:GameState) {
+  const m=s.secret.mystery!, i=m.changed;
+  return '<div class="clue-reveal contrast-pair"><div>'+clueArt(m.trail,m.claims[i])+'<span>'+name(s,i)+' 님이 한 말<b>'+valueOf(m,m.claims[i])+'</b></span></div>'+
+    '<div>'+clueArt(m.trail,m.truth[i])+'<span>실제 기록<b>'+valueOf(m,m.truth[i])+'</b></span></div></div>';
 }
 function tag(s:GameState,i:number) {
   return '<span class="file-id">'+face(s,i)+name(s,i)+'</span>';
@@ -104,14 +111,12 @@ export function reveal(s:GameState,stage:Exclude<Panel,'inspect'>) {
   if(stage==='witness'&&m.reconstruction?.complete) return anonymousNote(s);
   const i=m.changed,r=episode(m),done=m.reconstruction?.complete;
   const wrong=m.reconstruction?.wrong??[];
-  const claim=m.claims[i],actual=m.truth[i];
+  const actual=m.truth[i];
   const evidence=valueOf(m,actual), easy=m.plan.level==='easy';
   const statement=m.notes.find(n=>n.kind==='compare'&&n.seat===i);
   const heading=stage==='reveal'?(easy?'찾았어요!':'모순 발견'):done?'사건 해결':r.title;
   const hero=`<div class="drama-frame"><div><small>${name(s,i)} · ${trails[m.trail][2]}</small><h3>${heading}</h3></div>${face(s,i)}</div>`;
-  const pair=`<div class="clue-reveal contrast-pair">
-    <div>${clueArt(m.trail,claim)}<span>처음 한 말<b>${valueOf(m,claim)}</b></span></div>
-    <div>${clueArt(m.trail,actual)}<span>실제 기록<b>${evidence}</b></span></div></div>`;
+  const pair=contradiction(s);
   if(stage==='reveal') return `<section class="deduction first-act">${hero}${pair}
     <p class="confession">“${esc(statement?.text??'제가 숨긴 게 있어요.')}”</p>
     ${firstLook(m)}<button data-file="reason" class="case-gold">${done?'내 풀이 보기':easy?'다음 단서 보기':'두 번째 단서 열기'}</button>

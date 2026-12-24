@@ -48,7 +48,24 @@ npm run preview
 
 직업 카드(`public/art/roles/`, 열 장)와 투표 봉투(`public/art/ballot.webp`)도 Gemini로 그린 도트 그림이고 `ART.roles`·`ART.ballot`이 가리킵니다. 직업 카드 뒤집기, 내 직업 창, 직업 밝히기, 직업 소개, 방장의 직업 정하기, 결과의 카드 공개가 모두 같은 그림을 씁니다.
 
-같이 하기 화면의 모양은 `src/ui/together.css` 한 파일에 모았습니다(혼자 하기는 `solo-house.css`).
+게임 화면의 배치는 같이 하기와 혼자 하기가 같고 `src/ui/together.css` 한 파일에 모았습니다. 혼자 하기의 남색·금빛 색과 로비, 사건 수첩 모양은 `solo-house.css`가 덧입힙니다.
+
+## 혼자 하기 난이도
+
+값은 `src/game/solo-level.ts` 한 곳에 있고 뜻도 그 파일에 적었습니다. 바꾼 뒤에는 꼭 재 봅니다.
+
+```bash
+npm run check:solo -- 400 normal crowd,book,sleuth
+```
+
+사람을 네 가지로 흉내 냅니다. `random`은 아무나 찍고, `crowd`는 물음표가 많은 사람을 찍고, `book`은 수첩을 풀고, `sleuth`는 수첩과 대화·표·조사를 모두 씁니다. 추리할수록 승률이 올라야 합니다. 400판씩 잰 시민 승률(2026-12-25)은 다음과 같습니다.
+
+| 난이도 | 눈치(crowd) | 수첩(book) | 추리(sleuth) |
+|---|---|---|---|
+| 쉬움 | 47% | 81% | 82% |
+| 보통 | 19% | 44% | 53% |
+| 어려움 | 17% | 31% | 41% |
+| 휴머노이드 | 18% | 31% | 44% |
 
 글꼴은 [Neo둥근모](https://github.com/neodgm/neodgm) 1.601입니다. 1990년대 비트맵 글꼴 둥근모꼴을 은빈 정(Dalgona.)이 트루타입으로 옮긴 글꼴이고, SIL Open Font License 1.1로 상업적 이용이 됩니다. 파일은 `public/fonts/neodgm.woff2`, 라이선스 전문은 `public/fonts/OFL.txt`입니다. 예약된 글꼴 이름 Neo둥근모, NeoDunggeunmo는 바꾸지 않고 그대로 씁니다.
 

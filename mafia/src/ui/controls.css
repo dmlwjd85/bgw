@@ -26,7 +26,7 @@
 /* Stepped edges and a raised lip on controls. Illustrated cards and map targets
    have their own frames. Clipping those would also cut off the speech bubbles. */
 :is(.solo-house .screen-player .split-me,.solo-house .host-sheet,.case-lobby,.case-desk)
-  button:not(:where(.icon-choice,.clue-grid button,.clue-peek,.me-name,.case-options button)),
+  button:not(:where(.icon-choice,.clue-grid button,.clue-peek,.case-options button)),
 .solo-house .screen-player :is(button.phone-voice,.role-modal button.primary,.claim-sheet button,.defense-buttons button),
 .solo-house.is-participant :is(button.host-fab,button.quick-rematch),body:has(.solo-house)>button.mafia-home {
   clip-path:polygon(0 5px,2px 5px,2px 2px,5px 2px,5px 0,
@@ -46,7 +46,7 @@
   }
   &:focus-visible {outline:2px solid currentColor;outline-offset:-4px}
 }
-:is(.solo-house,.case-desk) button:is(.case-go,.case-gold,.case-open,.agree-next,.night-confirm),
+:is(.solo-house,.case-desk) button:is(.case-go,.case-gold,.case-open,.night-confirm),
 .solo-house .role-modal button.primary {
   --key-line:#ffdc94;--key-shine:#fff0be;--key-shade:#aa5b23;
 }

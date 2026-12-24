@@ -198,8 +198,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .case-desk button.chosen,.case-desk .ledger-grid button[aria-pressed=true] {
   color:#ffda91;border-color:#e8bd72;background:linear-gradient(120deg,#563d2f,#322b27);box-shadow:inset 0 1px #ffe2a21f;
 }
-.case-desk button.case-gold,.solo-house .role-modal button.primary,.solo-house .split-me button.agree-next,
-.solo-house .split-me button.case-open,.solo-house .split-me button.night-confirm {
+.case-desk button.case-gold,.solo-house .role-modal button.primary {
   background:var(--honey);border:1px solid #ffdf9b;color:#261707;
   font-weight:700;text-shadow:none;box-shadow:inset 0 1px #fff6,0 2px 4px #0004;border-radius:10px;
 }
@@ -236,14 +235,14 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 .case-desk .award-results {display:grid;gap:12px}
 .award-search {width:100%;height:46px;min-width:0;background:#07101f;color:#fff;padding:0 14px;border:1px solid #6a819a;border-radius:10px;font-size:max(16px,1em)}
 .award-search::placeholder {color:#b0c4db}
-.case-desk .case-check,.case-desk .ledger-sticky,.case-desk .mission-tabs {background:#0b182a;top:var(--bar)}
+.case-desk .ledger-sticky,.case-desk .mission-tabs {background:#0b182a;top:var(--bar)}
 .case-desk .mission-tabs {position:sticky;z-index:1;padding:6px 0;margin:-6px 0}
 .case-desk .ledger-sticky {border-radius:0 0 12px 12px}
 .case-desk .case-person,.case-desk article {border-color:#435366}
 .case-desk .case-person {color:var(--faint)}
 .case-desk :is(.case-answer,.case-feedback,.case-found) {background:#12393e;box-shadow:inset 3px 0 #73d0bd;border-radius:8px;color:#dcffef}
 .case-desk .case-question {color:#b7daff}
-.case-desk :is(.case-collection>div,.case-evidence>div,.junior-pair p,.ledger-grid section,.ledger-answer div) {background:#16273b;border-radius:12px}
+.case-desk :is(.case-collection>div,.junior-pair p,.ledger-grid section,.ledger-answer div) {background:#16273b;border-radius:12px}
 .case-desk .ledger-grid section,.case-desk .ledger-answer div {border:var(--rim)}
 .case-desk .case-chapters button:not(:disabled) {background:linear-gradient(90deg,#173043,#12263aeb 56%,#0b1b2bb0),url('/art/moonlit-house.webp') center 47%/cover;border-color:#b39169}
 .case-desk .case-chapters button:disabled {opacity:.7}
@@ -265,7 +264,7 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   .case-desk {--bar:56px}
   .case-desk header {padding-block:5px}
   .case-desk header>div {display:flex;gap:12px;align-items:center}
-  .case-desk .mission-tabs,.case-desk .case-check {position:static}
+  .case-desk .mission-tabs {position:static}
 }
 
 /* The card artwork leaves a quiet area below the keyhole. */
@@ -274,25 +273,13 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 }
 .solo-house .role-modal .whisper {animation:none;color:#ffe8bf;text-shadow:0 1px 4px #000;font:700 1.1rem var(--display)}
 .solo-house .role-modal:not(.is-flipped) .rm-side {display:none}
-.solo-house .role-modal .flip-back,.solo-house .role-modal .flip-front {
-  outline:none;border-radius:12px;box-shadow:0 12px 38px #010712c9;overflow:hidden;
-}
-.solo-house .role-modal .flip-back {
-  background:#082a33 url('/art/secret-card.webp') center / 100% 100% no-repeat;
-  padding:63% 14% 11%;align-content:center;animation:none;
-}
-.solo-house .role-modal .flip-back em {font:700 clamp(17px,5vmin,28px) var(--display);color:#ffe7a5}
-.solo-house .role-modal .flip-back small {color:#cdd9e1;line-height:1.45;text-wrap:balance;font-size:clamp(12px,3vmin,16px)}
-.solo-house .role-modal .flip-front {
-  border:2px solid #c69a52;background-image:linear-gradient(152deg,#779bba30,#020b1abc);
-  box-shadow:inset 0 0 0 5px #091423,inset 0 0 0 6px #bba47d89,0 10px 36px #0008;
-  padding:18px;overflow:auto;
-}
-.solo-house .flip-front .role-name {font:700 clamp(27px,8vmin,50px)/1.25 var(--display)}
-.solo-house .flip-front .job-face {width:min(42%,128px);aspect-ratio:1;border:1px solid #c79a58;border-radius:16px;image-rendering:pixelated}
-.solo-house .role-modal.is-mafia .job-face {display:none}
+.solo-house .role-modal .flip-back,.solo-house .role-modal .flip-front {border:2px solid #c69a52;box-shadow:inset 0 0 0 5px #091423,0 10px 36px #0008}
+.solo-house .role-modal .flip-front .role-name {font-family:var(--display);font-weight:700}
 .solo-house .role-modal .rs-line {border-radius:8px;line-height:1.5}
 .solo-house .role-modal .rm-side .primary {width:min(100%,340px)}
+.solo-house .role-modal .rm-side>.primary {position:sticky;bottom:max(6px,env(safe-area-inset-bottom));z-index:2;box-shadow:0 0 0 6px #050b18d9,0 -14px 22px #050b18}
+.solo-house .role-modal .rm-side .rm-skills {width:min(100%,460px)}
+.solo-house .role-modal .rs-line {white-space:normal}
 .solo-house .modal-veil .pop-x {border-radius:50%;box-shadow:none;background:#122338;border:var(--rim);color:#f4d69d}
 @media (prefers-reduced-motion:no-preference) {
   .solo-house .role-modal .flip-inner {transition:transform .69s cubic-bezier(.25,.75,.22,1)}
@@ -300,170 +287,91 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 @media(max-height:460px) {
   .solo-house .role-modal .flip-back {padding:66% 12% 9%;gap:2px}
   .solo-house .role-modal .flip-back small {font-size:11px}
-  .solo-house .role-modal .flip-front .job-face {width:60px}
   .solo-house .role-modal.is-flipped .whisper {display:none}
 }
 
-/* Round table. Reserve a strip above the seats for home, sound and game settings. */
-.solo-house .split {height:100dvh;padding-top:0}
-.solo-house .split-board {
-  padding-top:calc(max(10px,env(safe-area-inset-top)) + 40px);min-height:0;
-  background:#081629;
-}
-.solo-house .split-board::after {background:linear-gradient(#050d1fb8,#06102430 44%,#040c18a1)}
+/* Playing screen: the layout is together.css. Only the moonlit navy and brass live here. */
+.solo-house .split-board {background:#081629}
+.solo-house .split-board::after {background:linear-gradient(#050d1f8c,#06102430 44%,#040c1899)}
 .solo-house .split-board .backdrop-art {image-rendering:pixelated;object-fit:cover}
-.solo-house .split-board>.round-table {margin:15px 8px 17px}
 .solo-house .table-top.has-art {width:min(62%,80cqh);height:min(62%,80cqw);padding:0 min(7cqw,8cqh);gap:.12em}
 .solo-house .table-top.has-art::before {image-rendering:pixelated;inset:0;filter:drop-shadow(0 6px 14px #030711cc)}
 .solo-house .table-top .sky {display:none}
 .solo-house .table-top .table-chandelier {bottom:88%;width:20%;margin-left:-10%}
-.solo-house .table-top b {font:700 clamp(15px,5.4cqmin,34px)/1.3 var(--display);color:var(--pearl)}
+.solo-house .table-top b {font-size:clamp(15px,5.4cqmin,34px);line-height:1.3;color:var(--pearl)}
 .solo-house .table-top .todo {font-size:clamp(12px,3.9cqmin,22px);text-wrap:balance}
-.solo-house .table-top small {font-size:clamp(10px,3.2cqmin,17px);color:#c4dadc}
-.solo-house .table-top em {font-size:clamp(16px,5cqmin,32px);font-weight:700;color:var(--brass)}
+.solo-house .table-top small {font-size:clamp(11px,3.2cqmin,17px);color:#c4dadc}
+.solo-house .table-top em {color:var(--brass)}
 .solo-house .table-top em.is-low {color:#ff937a}
-.solo-house .round-table .seat-card {min-height:0;border-image-width:5px;border-width:5px;padding:1px 1px 3px}
-.solo-house .seat-card span {font-size:clamp(11px,2.8cqmin,18px);font-weight:600;line-height:1.3}
-.solo-house .seat-card .face img {image-rendering:pixelated}
 .solo-house .seat-card:has(.is-talking):not(.is-pick) {box-shadow:0 0 0 2px #ffedb4,0 0 18px #ffb350}
 .solo-house .seat-card.is-pick {box-shadow:0 0 0 2px #9af9ff,0 0 14px #13c4fa}
-.solo-house .round-table .seat-card {width:clamp(46px,17cqmin,116px)}
-.solo-house .round-table.is-mid .seat-card {width:clamp(44px,14cqmin,96px)}
-.solo-house .round-table.is-tight .seat-card {width:clamp(42px,12cqmin,80px)}
 @container table (max-height:328px) {
   .solo-house .table-top.has-art {height:70%;width:min(61%,90cqh)}
-  .solo-house .table-top .todo {font-size:12px}
   .solo-house .table-top b {font-size:15px}
-  .solo-house .table-top small {font-size:10px}
-  .solo-house .round-table .seat-card {border-image-width:4px;border-width:4px}
 }
-.solo-house .split-board .phase-banner {border:1px solid #cfa763;border-radius:16px;background:#071528f0;box-shadow:0 5px 24px #020915b0}
-.solo-house .phase-banner b {font-family:var(--display);font-weight:700}
+@container table (max-height:205px) or (max-width:245px) {
+  .solo-house .table-top small {display:none}
+}
+.solo-house .split-board .phase-banner {border:1px solid #cfa763;background:#071528f0;border-radius:4px;box-shadow:0 0 0 2px #0d1625,0 0 0 3px #86633c,0 6px 20px #010512}
 .solo-house .obj-stamp {background:none;inset:18% 0 auto}
-.solo-house .obj-stamp b {font:700 clamp(22px,7vmin,44px) var(--display);border-radius:6px;box-shadow:0 0 0 2px var(--pearl),0 0 0 5px #942a23,0 8px 22px #160105bb}
+.solo-house .obj-stamp b {font:400 clamp(22px,7vmin,44px) var(--display);border-radius:6px;box-shadow:0 0 0 2px var(--pearl),0 0 0 5px #942a23,0 8px 22px #160105bb}
 .solo-house .obj-stamp small {padding-top:8px}
-.solo-house .split-me {
-  padding:0;background:#0c1b30;color:#f5f5fc;border:0;border-top:1px solid #b89b67;
-  height:48dvh;
+
+.solo-house .split.is-together .split-me {background:linear-gradient(#0f2139,#081425);border-color:#a88752;color:#f5f5fc}
+.solo-house .now-strip {background:linear-gradient(90deg,#1f3d5c,#10233c);border-left-color:var(--brass)}
+.solo-house .now-text b {color:var(--pearl)}
+.solo-house .now-text small {color:#c3d6ea}
+.solo-house .now-strip:is(.tone-vote,.tone-soon) {background:linear-gradient(90deg,#6b2430,#261425);border-left-color:#ff7b62}
+.solo-house .now-strip.tone-done {background:linear-gradient(90deg,#15484b,#0d2435);border-left-color:#7be8c8}
+.solo-house .now-strip.tone-win {background:linear-gradient(90deg,#5d4520,#1b2434)}
+.solo-house .now-strip.tone-lose {background:linear-gradient(90deg,#2b3d55,#111d2e)}
+.solo-house .screen-player .now-go {background:#1b3550;color:#fff3d9;border:1px solid #6f8fae}
+.solo-house .now-go small {color:#c9dbeb}
+.solo-house .now-go.is-fill::before {background:#2d6a78}
+.solo-house .now-go.is-fill.is-on::before {background:#2f7a55}
+.solo-house .screen-player .now-go.is-again,.solo-house .screen-player .me-bar button.tiny.case-open {
+  background:linear-gradient(#ffe7a3 0 8%,#ffd37f 8% 54%,#f6ba64 54% 92%,#d18c43 92%);color:#2b1a08;border:1px solid #ffdf9b;
+  box-shadow:0 2px #080e1e;text-shadow:none;
 }
-.solo-house .split-me:not(.is-log-hidden) {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
-.solo-house .split-me button,.solo-house .screen-player .me-log button.log-speed-btn,.solo-house .screen-player .me-head button.me-role {
-  border:var(--rim);background:#1e344e;
-  color:#e8f2ff;text-shadow:none;white-space:normal;touch-action:manipulation;
-}
-.solo-house .split-me button:enabled:active {filter:brightness(1.22)}
-.solo-house .split-me .me-log {border-right:var(--rim);background:#071223}
-.solo-house .me-log>header {background:#10223a;padding:6px;gap:5px;flex-wrap:wrap}
-.solo-house .me-log>header button,.solo-house .screen-player .me-log button.log-speed-btn {
-  min-height:34px;font-size:clamp(12px,1.15vw,16px);padding:3px 6px;white-space:nowrap;
-}
-.solo-house .me-log>header button.case-open {flex:1}
-.solo-house .me-log>header b {font-size:13px;color:#eed5ab}
-.solo-house .log-feed {gap:7px;padding:8px}
-.solo-house .log-feed li {font-size:clamp(15px,1.25vw,20px);line-height:1.52}
-.solo-house .log-feed .log-talk {background:#12253d;border-radius:8px;padding:6px 8px;color:#f5f9ff;position:relative}
+.solo-house .now-go.is-again small {color:#5a3408}
+.solo-house .me-bar {background:#081426}
+.solo-house .screen-player .me-bar button.tiny {background:#1a3049;color:#e3eefb;border:var(--rim)}
+.solo-house .screen-player .me-bar button.bar-role {background:#3a3326;color:#ffe2ad;border-color:#a88752}
+.solo-house .screen-player .me-bar button.tiny.case-open {padding-inline:min(1rem,3.4cqw)}
+.solo-house .is-together .log-feed li {font-family:var(--reading-face)}
+.solo-house .log-feed .log-talk {background:#12253d;border-radius:3px;padding:6px 8px;color:#f5f9ff;position:relative}
 .solo-house .log-feed .log-talk.is-obj {background:#3d2030}
 .solo-house .log-feed .log-talk b {color:#ffda91}
 .solo-house .log-feed .log-talk img {width:1.7em;height:1.7em;image-rendering:pixelated;border-radius:5px;vertical-align:-.42em}
 .solo-house .log-feed .log-sys {background:#0f2636;border-left:2px solid #56999b;color:#bdddde}
-.solo-house .split-me .log-talk button.pin-talk {float:right;margin:0 0 2px 5px;min-height:28px;width:28px;background:#253f56;color:#ffc978}
+.solo-house .log-feed .log-mark {font-family:var(--pixel-face) !important;color:var(--brass)}
+.solo-house .log-feed .log-mark::before,.solo-house .log-feed .log-mark::after {background:#3b526d}
+.solo-house .split-me .log-talk button.pin-talk {float:right;margin:0 0 2px 5px;min-height:28px;width:28px;background:#253f56;color:#ffc978;border:var(--rim)}
 .solo-house .log-feed .pin-talk:disabled {opacity:1;color:#7be8c8}
-.solo-house .split-me .me-info {gap:8px;padding:8px 7px max(10px,env(safe-area-inset-bottom))}
-.solo-house .me-info .me-head {justify-content:space-between}
-.solo-house .me-info .me-name {padding:0;box-shadow:none;background:none;max-width:50%}
-.solo-house .me-name img {border-radius:6px;image-rendering:pixelated}
-.solo-house .screen-player .me-head button.me-role {min-height:34px;font-size:clamp(12px,1.15vw,16px);padding:3px 9px}
-.solo-house .step-track {grid-template-columns:repeat(3,minmax(0,1fr))}
-.solo-house .step-track li {background:#1c2f46;color:#b4c6dc;border-radius:5px;font-size:clamp(11px,1vw,16px)}
-.solo-house .step-track li.is-on {color:#ffecb7;background:#6e4a29}
-.solo-house .me-info .guide {font-size:clamp(14px,1.2vw,19px);line-height:1.5;color:#e7f1fd;background:none;padding:2px}
-.solo-house .guide b {display:none}
-.solo-house .split-me button.agree-next {padding:7px 2px}
-.solo-house .split-me .agree-next b {font-size:clamp(14px,1.2vw,20px)}
-.solo-house .split-me .agree-next small {color:#593008;font-size:clamp(12px,1vw,16px)}
-.solo-house .me-info .echo {background:#154347;color:#b6f9ea;box-shadow:none;border-radius:8px}
-.solo-house .me-info .echo.is-empty {background:#162b41;color:#d2deed}
-.solo-house .split-me .target.is-on {border-color:#e5c680;color:#ffe19a}
-.case-tools summary {cursor:pointer;color:#d2e2f5;text-align:center;font-size:clamp(13px,1.2vw,17px);padding:10px 0}
-.solo-house .me-info .tool-grid {grid-template-columns:1fr}
-.solo-house .split-me .say-bar {
-  background:#0c1b30;border-top:var(--rim);padding:7px 8px max(8px,env(safe-area-inset-bottom));gap:5px;
-  max-height:29dvh;overflow:auto;grid-auto-rows:max-content;
-}
-.solo-house .say-bar h3 {font-size:clamp(13px,1.1vw,18px);color:#ffdf9d}
-.solo-house .screen-player .say-bar button.say-opt {
-  display:block;min-height:37px;padding:6px 8px;font-size:clamp(15px,1.25vw,20px);
-  line-height:1.45;background:var(--slate);overflow:visible;-webkit-line-clamp:unset;line-clamp:unset;
-}
-.solo-house .say-opt em {background:#31516b;color:#ffeac5;border-radius:5px;padding:2px 6px;font-size:.85em;margin-right:7px}
+.solo-house .split-me .say-bar {background:#0c1b30;border-top:var(--rim);gap:5px}
+.solo-house .say-bar h3 {color:#ffdf9d}
+.solo-house .screen-player .say-bar button {background:#1a3049;color:#e8f2ff;border:var(--rim);text-shadow:none}
+.solo-house .screen-player .say-bar button.say-opt {font-family:var(--reading-face)}
+.solo-house .say-opt em {background:#31516b;color:#ffeac5;border-radius:3px;padding:2px 6px;font-family:var(--pixel-face);font-size:.85em;margin-right:7px}
 .solo-house .say-opt:nth-of-type(2) em {background:#195254;color:#c4fff3}
 .solo-house .say-opt:nth-of-type(3) em {background:#4d3a59;color:#f2dcff}
-.solo-house .screen-player .say-bar button.claim-toggle {padding:3px 8px;font-size:.95em;min-height:30px}
-.solo-house .say-bar .trust {font-size:clamp(12px,1vw,16px)}
-@media (orientation:portrait) {
-  .solo-house .split:has(.say-bar) .split-me {height:55dvh;max-height:55dvh}
-  .solo-house .split:has(.say-bar) .split-board {min-height:0}
+.solo-house .claim-sheet {background:#0d1d33;border:1px solid #a88752;box-shadow:0 18px 60px #000c}
+.solo-house .menu-grid>button {background:#1a3049;color:#e8f2ff;border:var(--rim)}
+.solo-house .cast-side {background:#0b1a2e}
+.solo-house .cast-side.is-won {background:linear-gradient(#3e3520,#101d2f)}
+.solo-house .cast-side.is-mafia.is-won {background:linear-gradient(#4d1c26,#101a2b)}
+.solo-house .result-pane .replay,.solo-house .result-pane .guess-board {background:#12263c;box-shadow:none}
+
+/* Night and pop-ups share the same moonlight. */
+.solo-house .notice-veil:not(.tone-kill,.tone-saved,.tone-danger,.tone-boss) .notice-card {
+  background:linear-gradient(#15304d,#0b192c);border-radius:4px;box-shadow:0 0 0 2px #0a1526,0 0 0 4px #b58a4c,0 14px 50px #000b;
 }
-@media (orientation:landscape) and (min-width:520px) {
-  .solo-house .split {grid-template-columns:minmax(0,1fr) clamp(335px,45vw,720px)}
-  .solo-house .split .split-me {height:100%;max-height:none;border-top:0;border-left:1px solid #b89b67;padding-top:env(safe-area-inset-top)}
-  .solo-house .screen-player.has-split .phone-voice {right:auto;left:calc(max(10px,env(safe-area-inset-left)) + 165px)}
-  .solo-house:has(.quick-rematch:not([hidden])) .screen-player.has-split .phone-voice {left:calc(max(10px,env(safe-area-inset-left)) + 288px)}
-  .solo-house .split-me .say-bar {max-height:40dvh}
-}
-@media (orientation:landscape) and (min-width:520px) and (max-width:744px) {
-  .solo-house:has(.quick-rematch:not([hidden])) .split .split-me {padding-top:54px}
-}
-@media(max-width:365px),(orientation:landscape) and (max-height:505px) {
-  .solo-house .split-me .me-info {padding:5px;gap:5px}
-  .solo-house .me-info .me-name,.solo-house .me-info .step-track {display:none}
-  .solo-house .screen-player .me-head button.me-role {width:100%}
-  .solo-house .me-log>header {padding:4px;gap:3px}
-  .solo-house .me-log>header button,.solo-house .screen-player .me-log button.log-speed-btn {padding:3px;min-height:30px}
-  .solo-house .me-info .guide {font-size:13px;line-height:1.42}
-  .solo-house .log-feed li {font-size:14px;line-height:1.45}
-  .solo-house .log-feed {padding:5px;gap:4px}
-  .solo-house .split-me .say-bar {padding:4px;gap:3px}
-  .solo-house .screen-player .say-bar button.say-opt {min-height:32px;font-size:14px;padding:4px 5px}
-}
-.case-status {
-  min-height:max-content;
-  overflow:hidden;border:var(--rim);border-radius:12px;
-  background:#12263c;font-size:clamp(13px,1.12vw,18px);line-height:1.5;
-}
-.case-status div {padding:36px 10px 10px;background:linear-gradient(transparent,#091525ec 72%),url('/art/detective-desk.webp') right center / cover}
-.case-status small {color:#cce5f6;font-size:.89em}
-.case-status div b {display:block;font:700 1.18em var(--display);color:var(--pearl)}
-.case-status p {margin:0;padding:10px;color:#e3edf4}
-.case-status p b {display:block;color:var(--brass);margin-bottom:3px}
-.solo-house .split.is-card:has(.role-face) .split-me {grid-template-columns:minmax(0,1fr)}
-.solo-house .split.is-card:has(.role-face) :is(.me-log,.say-bar) {display:none}
-.solo-house .split.is-card .me-info:has(.role-face) .me-head {position:sticky;top:0;background:#0c1b30;z-index:1;padding-block:4px}
-.solo-house .me-info .role-face {background:var(--slate);border:1px solid #b59355;border-radius:12px;box-shadow:none}
-.solo-house .me-info .role-face .role-name {font-family:var(--display);font-weight:700}
-.solo-house .me-info .role-face .rs-line {border-radius:7px}
-.solo-house .me-info .news {background:#172c42;border-radius:9px;box-shadow:none}
-.solo-house .split-me button.case-open {font-weight:700}
-.solo-house .case-profile .icon-grid button.is-mine {background:#57422e;border-color:#ffda91}
-@media (max-height:410px) and (orientation:landscape) {
-  .solo-house .split-me .say-bar {max-height:45dvh}
-  .solo-house .screen-player .say-bar button.claim-toggle {min-height:26px}
-}
-/* The same goal is in the casebook on phones. Keep the action row in view. */
-.solo-house .me-info {container:info / size}
-@container info (max-height:390px) {
-  .case-status {display:none}
-}
-.solo-house .screen-player .me-log button.log-speed-btn {min-width:35px}
-@container table (max-height:255px) {
-  .solo-house .round-table.is-roomy .seat-card {width:43px;padding:0 0 1px}
-  .solo-house .table-top.has-art {gap:0}
-  .solo-house .table-top b {font-size:14px}
-}
-@container table (max-height:205px) or (max-width:245px) {
-  .solo-house .table-top small {display:none}
-  .solo-house .table-top .todo {font-size:11px;line-height:1.2}
-}
+.solo-house .notice-card button.primary {background:linear-gradient(#ffe7a3 0 6%,#ffd37f 6% 54%,#f6ba64 54% 94%,#d18c43 94%);color:#2b1a08;border:1px solid #ffdf9b;text-shadow:none;box-shadow:0 2px #080e1e}
+.solo-house .night-veil .nv-memo {background:#0a1830d9;box-shadow:0 0 0 1px #6f86a3}
+.solo-house .nv-memo b {color:var(--brass)}
+.solo-house .night-veil:has(.nv-memo) .nv-seat.is-pick {background:#1b4b52;box-shadow:0 0 0 3px #ffda91,0 0 22px #ffda918c}
+.solo-house .night-veil .night-confirm:enabled {background:linear-gradient(#ffe7a3 0 6%,#ffd37f 6% 54%,#f6ba64 54% 94%,#d18c43 94%);color:#2b1a08;border:1px solid #ffdf9b;text-shadow:none}
+
 @media (orientation:landscape) and (max-height:345px) {
   .case-lobby {padding:47px 0 4px;gap:6px 2vw;width:95%}
   .case-lobby h1 {font-size:28px}
@@ -474,50 +382,24 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
   .case-lobby button.case-go {padding-block:4px}
   .case-lobby .mission-shortcuts button {padding:4px 1px;gap:1px}
   .case-modes small {margin-top:1px}
-  .solo-house .split-me .say-bar {max-height:51dvh}
-}
-
-.solo-house [data-phase=ended] .split-me:not(.is-log-hidden) {grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr)}
-.solo-house .me-info .news {grid-template-columns:minmax(0,1fr)}
-.solo-house .news .reveal-roles {grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
-.solo-house .news .reveal-roles li {gap:6px;padding:4px 1px;border-bottom:1px solid #b0cbee21;align-items:center}
-.solo-house .news .reveal-roles :is(span,em),.solo-house .me-info .votes span {
-  font-size:clamp(13px,1.1vw,17px);white-space:normal;overflow-wrap:anywhere;min-width:0;
-}
-.solo-house .news .reveal-roles em {text-align:right}
-.solo-house .me-info .replay {background:#12263c;box-shadow:none;border-radius:10px;overflow-wrap:anywhere}
-.solo-house .me-info .guess-board li {grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
-.solo-house .me-info .guess-rounds {grid-row:2;grid-column:1/-1}
-@media (max-width:355px) {
-  .solo-house.is-participant .quick-rematch:not([hidden]) {padding-inline:7px;font-size:13px}
-  .solo-house [data-phase=ended] .me-log header b {font-size:12px}
 }
 
 /* Keep the long spoken lines in the reading face. Use the bundled pixel
-   face for short labels and the table, including the in-game notebook. */
-.solo-house .split,
-.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
+   face for short labels, including the in-game notebook. */
+.case-desk:is([data-page=solve],[data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
   --display:var(--pixel-face);
 }
-.solo-house .split :is(.table-top,.table-top b,.seat-card span,.me-log>header,.me-name,.step-track,
-  .case-open,.me-role,.agree-next b,.say-opt em,.phase-banner b,.role-name),
-.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost])
+.case-desk:is([data-page=solve],[data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost])
   :is(h2,h3,.case-tabs button,.case-faces span,.case-person b,.clue-open b,.clue-grid button,.junior-pair b) {
   font-family:var(--display);font-weight:400;
 }
-.solo-house .screen-player .split-me :is(.log-talk,.step-track li,.say-opt em) {border-radius:3px}
-.solo-house .split-me :is(button.agree-next,button.case-open,button.night-confirm) {
-  background:linear-gradient(#ffe7a3 0 8%,#ffd37f 8% 54%,#f6ba64 54% 92%,#d18c43 92%);
-  box-shadow:inset 0 -2px #b87334,0 2px #080e1e;
-}
-.solo-house .split-board .phase-banner {border-radius:4px;box-shadow:0 0 0 2px #0d1625,0 0 0 3px #86633c,0 6px 20px #010512}
-.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
+.case-desk:is([data-page=solve],[data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) {
   border-radius:6px;box-shadow:0 0 0 2px #081426,0 0 0 3px #956d3e,0 16px 80px #000b;
 }
-.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) img {
+.case-desk:is([data-page=solve],[data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost]) img {
   image-rendering:pixelated;border-radius:3px;
 }
-.case-desk:is([data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost])
+.case-desk:is([data-page=solve],[data-page=ask],[data-page=book],[data-page=atlas],[data-page=end],[data-page=ghost])
   :is(button,.case-answer,.junior-pair p,.ledger-grid section,.case-intro,.job-hint) {border-radius:4px}
 
 /* Keep the illustrated entrance visible and put help alongside the home/audio controls. */
@@ -585,4 +467,73 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 @media (orientation:landscape) and (max-height:390px) {
   .case-lobby .case-setup button {min-height:33px}
   .case-lobby .case-setup {margin:-3px 0 3px}
+}
+
+/* 두 장 비교: 왼쪽은 한 말, 오른쪽은 기록. 빈칸을 눌러 채우고 가운데 물음표에 답한다. */
+.proof {display:grid;gap:12px;text-align:center}
+.proof-people {display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.case-desk .proof-people button {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:center;text-align:left;padding:6px 8px;min-height:54px}
+.case-desk .proof-people img {grid-row:1/3;width:40px;height:40px}
+.proof-people span {color:var(--pearl);font-family:var(--pixel-face);line-height:1.2}
+.case-desk .proof-people small {font-size:.78em;line-height:1.2}
+.case-desk .proof h3 {font-size:1.2em}
+.proof-pair {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
+.proof-pair>i {align-self:center;font:400 1.9em/1 var(--pixel-face);color:var(--brass);width:1em}
+.proof-card,.case-desk .proof-slot {
+  display:grid;justify-items:center;align-content:center;gap:4px;min-height:clamp(168px,24dvh,240px);padding:12px 8px;border-radius:4px;
+}
+.proof-card {background:linear-gradient(#f3e2bd,#dcc295);color:#2c1d0e;box-shadow:0 3px 10px #0006,inset 0 0 0 1px #fff6;animation:card-in .32s both}
+.case-desk .proof-card .clue-art {width:clamp(84px,25vw,132px);height:auto}
+.case-desk .proof-card small {color:#6a4a26}
+.case-desk .proof-card b {color:#3a220c;font-size:1.15em;line-height:1.25}
+.case-desk .proof-slot {border:2px dashed #8fa9c6;background:#0d2036;box-shadow:none}
+.case-desk .proof-slot img {width:56px;height:56px}
+.case-desk .proof-slot b {color:#ffda91;font:400 1.15em var(--pixel-face)}
+.proof[data-step="1"] .proof-slot:first-child,.proof[data-step="2"] .proof-slot {border-color:#ffda91;animation:slot-call 1.5s ease-in-out infinite}
+@keyframes slot-call {50% {background:#1d3b58}}
+.case-desk .junior-pair p {display:grid;justify-items:center;gap:4px;background:linear-gradient(#f3e2bd,#dcc295);color:#6a4a26;box-shadow:0 3px 10px #0006,inset 0 0 0 1px #fff6}
+.case-desk .junior-pair b {color:#3a220c;margin-top:0}
+.case-desk .proof-quote {color:#cfe0f3;text-wrap:balance}
+.proof-judge {margin-top:2px}
+.case-desk .proof-judge button {min-height:58px;font:400 1.2em var(--pixel-face)}
+.case-desk .case-tabs {grid-template-columns:repeat(3,1fr)}
+@keyframes card-in {from {opacity:0;transform:translateY(8px) rotate(-1.5deg)}}
+
+/* 끝난 뒤 돌아보기 */
+.review {display:grid;gap:12px;padding:14px;border:1px solid #be965878;border-radius:4px;background:#0f2036}
+.review.is-win {background:linear-gradient(#3b3422,#10213a 70%)}
+.review h3 {text-align:center}
+.review ul {list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.review li {display:grid;grid-template-columns:8.4em minmax(0,1fr);gap:8px;padding:9px 10px;background:#0a182ab8;border-left:3px solid #8a5560}
+.review li.is-ok {border-left-color:#7be8c8}
+.case-desk .review li b {color:#f0c5c0;font-weight:400;font-family:var(--pixel-face)}
+.case-desk .review li.is-ok b {color:#a8edce}
+.review li i {font-style:normal}
+.review-tip b {white-space:nowrap}
+.case-desk .review>.case-gold {min-height:56px;font-size:1.15em}
+@media (max-width:480px) {.review li {grid-template-columns:1fr;gap:2px}}
+.solo-house .screen-player button.end-open {display:grid;gap:3px;min-height:60px;background:#0d192b url('/art/detective-desk.webp') right 62% / cover;border:1px solid #be9658;color:var(--pearl);text-align:left;padding:10px 14px;box-shadow:inset 100vw 0 #0d192b8c}
+.end-open b {font-weight:400;font-size:1.1rem;color:#ffda91}
+.end-open small {color:#d2e2f5}
+@media (prefers-reduced-motion:reduce) {.proof-slot,.proof-card {animation:none !important}}
+@media (max-height:500px) and (orientation:landscape) {
+  .case-desk .junior {gap:8px;padding:0;font-size:1em}
+  .case-desk .junior h3 {font-size:1.1em}
+  .case-desk .junior button {min-height:48px}
+  .junior:has(.junior-pair)>p:first-of-type {display:none}
+  .case-desk .junior .case-choices button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:3px}
+  .case-desk .junior .case-choices img {width:34px;height:34px;margin:0}
+  .case-desk .junior-pair p {grid-template-columns:auto 1fr;padding:6px 10px;align-items:center;text-align:left}
+  .case-desk .junior-pair .clue-art {grid-row:1/3;grid-column:1;width:54px;height:54px}
+  .case-desk .case-content {padding:9px 14px;gap:9px}
+  .case-desk .case-tabs button {min-height:36px;padding:3px}
+  .proof-card,.case-desk .proof-slot {min-height:112px;padding:6px}
+  .case-desk .proof-card .clue-art {width:62px}
+  .case-desk .proof-slot img {width:40px;height:40px}
+  .case-desk .proof-people img {width:32px;height:32px}
+  .case-desk .proof-people button {min-height:42px;padding:3px 6px}
+}
+@media (max-width:480px) {
+  .case-desk .proof-people button {padding:6px 5px;column-gap:6px}
+  .case-desk .proof-people img {width:36px;height:36px}
 }

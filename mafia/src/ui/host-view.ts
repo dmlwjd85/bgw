@@ -2,7 +2,7 @@ import { fileWall } from './diamond-view';
 import { seekAnimations } from '../clock';
 import type { LocalHost } from '../sync/local';
 import { makePlan } from '../game/casebook';
-import { caseStatus, mountDesk } from './case-desk';
+import { caseBrief, mountDesk } from './case-desk';
 import { tabIdentity } from '../sync/identity';
 import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
@@ -501,7 +501,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (slot && solo) {
       stopPlayer = mountPlayer(slot, solo.player, code, true, undefined, () => {
         solo.host.startMystery(makePlan('quick'));
-      }, () => caseStatus(solo.host.getState()),()=>solo.host.startDiamond());
+      }, () => caseBrief(solo.host.getState()),()=>solo.host.startDiamond());
       return;
     }
     void connectPlayer().then(({ player, returning }) => {

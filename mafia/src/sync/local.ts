@@ -1,5 +1,6 @@
 import { isLevel,levels,preset,type SoloLevel } from '../game/solo-level';
-import { makePlan, type Plan, type Choice } from '../game/casebook';
+import { makePlan, stories, type Plan, type Choice } from '../game/casebook';
+import { clearedStory } from '../game/hearing';
 import { dealEpisode } from '../game/reconstruction';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
 import { goalById, MISSION_BOTS } from '../game/missions';
@@ -184,7 +185,7 @@ export class LocalHost implements HostHandle {
         }
       }catch{ /* Session-only play */ }
     }
-    const size=levels[room.public.config.soloLevel??'normal'].bots+1;
+    const size=levels[room.public.config.soloLevel??'normal'].file+1;
     if(room.public.joined>size)room=clearBots(room);
     while(room.public.joined<size){
       const next=addBot(room);
@@ -242,6 +243,19 @@ export class LocalHost implements HostHandle {
     // Send the lobby snapshot first so the player's previous role and vote UI reset.
     await this.queue;
     if(this.state===lobby) this.startMystery(plan);
+  }
+
+  /** 결말에서 바로 다음 판으로. 이야기는 다음 장(못 풀었으면 같은 장), 나머지는 새 사건. */
+  async nextMystery() {
+    const m=this.state?.secret.mystery;
+    if(!m || this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='ended') return;
+    const {mode,chapter}=m.plan, cleared=clearedStory(this.state);
+    this.rematch(this.state.seatTokens[0]!);
+    const lobby=this.state;
+    await this.queue;
+    if(this.state!==lobby) return;
+    const story=mode==='story' && !(cleared && chapter===stories.length-1);
+    this.startMystery(story?makePlan('story',cleared?chapter+1:chapter):makePlan(mode==='custom'?'custom':'quick'));
   }
 
   study(open:boolean) {

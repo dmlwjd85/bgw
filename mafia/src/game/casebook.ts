@@ -41,7 +41,7 @@ export type Mode = 'quick' | 'daily' | 'story' | 'custom';
 export type Plan = { variation?:number; goal?:string; level?:SoloLevel; mode: Mode; seed: number; chapter: number; date: string };
 export type Topic = 'where' | 'record' | 'suspect' | 'press' | 'support' | 'vote' | 'why' | 'link';
 export type Mark = 'suspect'|'trust'|'later';
-export type Choice = import('./hearing').DefenseMove | {kind:'writer';seat:number} | {kind:'deduce';choice:number} | {kind:'mark';seat:number;mark:Mark} | {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number } |
+export type Choice = import('./hearing').DefenseMove | {kind:'writer';seat:number} | {kind:'deduce';choice:number} | {kind:'mark';seat:number;mark:Mark} | {kind:'draft'; seat:number; slot:number} | {kind:'restore'; order:number[]; liar:number} | { kind: Topic; seat: number; source?:number } | { kind: 'compare'; left: number; right: number; /** 플레이어의 판단. 없으면 '다르다'고 지적한 것으로 본다. */ same?: boolean } |
   { kind: 'pin'; seat: number; text: string } | { kind: 'guess'; seat: number };
 export interface Entry {
   seat: number; text: string; day: number; question: string;
@@ -89,9 +89,21 @@ export function makeCase(state: GameState, plan: Plan, id: string): Mystery {
   const trail = plan.chapter;
   // Preserve the cast, culprit and ledger for previously dealt quick/daily seeds.
   if(plan.mode!=='story') rng();
-  const suspects = actors.slice(0, levels[plan.level??'normal'].suspects);
-  const preferred = suspects.filter(i => state.secret.roles[i] === 'mafia');
-  const changed = plan.level!=='humanoid' && preferred.length && rng() < 0.64 ? preferred[0] : suspects[Math.floor(rng()*suspects.length)];
+  const { suspects: size, hit } = levels[plan.level??'normal'];
+  const suspects = actors.slice(0, size);
+  // 쉬운 난이도에서는 후보 가운데 마피아가 꼭 있다. 수첩을 푼 보람이 투표로 이어지게.
+  if(plan.level!=='humanoid' && plan.level!=='hard' && !suspects.some(i => state.secret.roles[i] === 'mafia')) {
+    const mafia = actors.findIndex(i => state.secret.roles[i] === 'mafia');
+    if(mafia >= 0) {
+      const slot = plan.seed % size;
+      [actors[slot], actors[mafia]] = [actors[mafia], actors[slot]];
+      suspects[slot] = actors[slot];
+    }
+  }
+  // 내가 마피아면 거짓말한 사람은 시민이다. 수첩을 풀면 동료가 아니라 남에게 의심을 돌릴 수 있다.
+  const mine = state.secret.roles[0] === 'mafia';
+  const preferred = suspects.filter(i => (state.secret.roles[i] === 'mafia') !== mine);
+  const changed = preferred.length && hit > 0 && (mine || rng() < hit) ? preferred[0] : suspects[Math.floor(rng()*suspects.length)];
   const truth: number[] = [], claims: number[] = [], witness: number[] = [], voices: number[] = [];
   const chain = shuffled(actors, rng);
   const values = shuffled([0,1,2,3,4,5],rng);

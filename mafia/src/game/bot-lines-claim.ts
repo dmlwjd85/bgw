@@ -25,6 +25,7 @@ function josa(word: string, a: string, b: string): string {
 }
 const iye = (w: string) => (josa(w, '이에요', '예요'));
 export const ira = (w: string) => josa(w, '이라고', '라고');
+export const iraseo = (w: string) => josa(w, '이라서', '라서');
 const iga = (w: string) => josa(w, '이', '가');
 const eun = (w: string) => josa(w, '은', '는');
 const imyeon = (w: string) => josa(w, '이면', '면');

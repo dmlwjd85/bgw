@@ -9,7 +9,7 @@ describe('혼자 하는 사건 파일', () => {
       host.setSoloLevel(level);
       host.startDiamond();
       const first = host.getState()!;
-      expect(first.public.joined).toBe(levels[level].bots + 1);
+      expect(first.public.joined).toBe(levels[level].file + 1);
       expect(first.public.phaseDurationMs).toBe(level === 'easy' ? 290000 : 145000);
       for (let step = 0; step < 12 && host.getState()!.public.phase !== 'ended'; step++) host.skip();
       expect(host.getState()!.public.winner).toBe('mafia');
