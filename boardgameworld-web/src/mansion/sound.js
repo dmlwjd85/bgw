@@ -43,7 +43,11 @@ export function createSound(base) {
     source.connect(gain);
     source.start();
   }
-  const allowed = (s, names) => (!s.not || !names.includes(s.not)) && (!s.only || names.includes(s.only));
+  /** 이상한 일이 진행된 만큼 소리도 서서히 사라지거나(not) 살아난다(only). */
+  const share = (s, list) => {
+    const k = (id) => list.find((o) => o.id === id)?.k ?? 0;
+    return s.not ? 1 - k(s.not) : s.only ? k(s.only) : 1;
+  };
 
   return {
     play,
@@ -72,8 +76,8 @@ export function createSound(base) {
     hide(hidden) {
       if (ctx) void (hidden ? ctx.suspend() : ctx.resume());
     },
-    /** 매 장면: time은 장면 시간, names는 지금 일어나는 이상한 점, level은 배경 소리 크기(0이면 조용히) */
-    follow(time, names, level) {
+    /** 매 장면: time은 장면 시간, list는 지금 일어나는 이상한 점 { id, k }, level은 배경 소리 크기(0이면 조용히) */
+    follow(time, list, level) {
       const from = before;
       before = time;
       if (!ctx || !room) return;
@@ -95,17 +99,17 @@ export function createSound(base) {
       }
       for (const [key, gain] of Object.entries(beds)) {
         const s = room.loops.find((l) => key === `${room.id}/${l.clip}`);
-        gain.gain.setTargetAtTime(s && allowed(s, names) ? s.volume * level : 0, now, 0.18);
+        gain.gain.setTargetAtTime(s ? s.volume * level * share(s, list) : 0, now, 0.18);
       }
       // 장면이 이어서 흐를 때만 울린다. 멈췄거나 건너뛰었으면 조용하다.
       const step = time - from;
       const flows = (step > 0 && step < 0.3) || step < -9.6;
       if (!flows || level < 0.3) return;
       for (const s of room.cues)
-        if (allowed(s, names))
+        if (share(s, list) > 0.03)
           for (const at of s.at)
             if (step > 0 ? at > from && at <= time : at > from || at <= time)
-              play(s.clip, s.volume * level, s.pan, s.clip === 'thunder' ? 0.82 + Math.random() * 0.3 : s.clip === 'creak' ? 0.94 + Math.random() * 0.12 : 1);
+              play(s.clip, s.volume * level * share(s, list), s.pan, s.clip === 'thunder' ? 0.82 + Math.random() * 0.3 : s.clip === 'creak' ? 0.94 + Math.random() * 0.12 : 1);
     },
   };
 }

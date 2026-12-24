@@ -1,6 +1,9 @@
 /** 수상한 저택 규칙. 화면과 떼어 두어 테스트할 수 있게 한다. */
 export const LOOP = 10; // 장면이 되풀이되는 길이(초)
-export const LAST_LOOP = 6; // 이만큼 돌아도 못 찾으면 정답을 보여 준다
+export const LAST_LOOP = 7; // 이만큼 돌아도 못 찾으면 정답을 보여 준다
+/** 이상한 변화가 다 진행되는 데 걸리는 시간(초). 어려울수록 천천히 변한다. */
+export const SLOW = { 1: 30, 2: 38, 3: 46 };
+export const QUIET = 3; // 밤이 시작되고 아무 일도 없는 시간(초)
 export const ANSWER_TIME = 6; // 멈춘 뒤 짚을 수 있는 시간(초)
 export const LIVES = 3;
 /** 밤마다 나오는 이상한 점의 어려움(1 쉬움~3 어려움). 넷째 밤부터는 두 가지가 한꺼번에 일어난다. */
@@ -19,6 +22,16 @@ export function random(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/**
+ * 이상한 점이 진행된 정도 0~1. 쳐다보고 있으면 모를 만큼 천천히, 오래 두면 끝까지 간다.
+ * always인 것(뒤로 달리는 생쥐처럼 움직임 자체가 이상한 것)은 처음부터 그대로다.
+ */
+export function progress(o, sec) {
+  if (o.always) return 1;
+  const x = Math.max(0, Math.min(1, (sec - QUIET) / SLOW[o.level]));
+  return x * 0.5 + x * x * (3 - 2 * x) * 0.5;
 }
 
 /** 두 이상한 점이 떨어져 있어 짚을 때 헷갈리지 않는가 */
@@ -84,7 +97,8 @@ export const hiding = (g) => tonight(g).flatMap((v, i) => (v === null ? [i] : []
 export const oddity = (g, i) => g.oddities[g.nights[g.night][i]];
 export const loopOf = (g) => Math.floor((g.clock - g.since) / LOOP) + 1;
 export const sceneTime = (g) => (g.clock + g.offset) % LOOP;
-export const points = (g) => Math.max(1, 6 - loopOf(g));
+/** 천천히 변하므로 두 바퀴까지는 가장 큰 점수를 준다. */
+export const points = (g) => Math.min(5, Math.max(1, 7 - loopOf(g)));
 export const isLocked = (g, i) => g.locked[i] > g.clock;
 
 function settle(g, target, by, gain) {

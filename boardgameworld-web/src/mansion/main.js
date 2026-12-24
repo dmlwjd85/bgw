@@ -3,7 +3,7 @@ import { createScene } from './scene.js';
 import { createSound } from './sound.js';
 import { dining } from './rooms/dining.js';
 import { hall } from './rooms/hall.js';
-import { LOOP, ANSWER_TIME, LIVES, NIGHTS, DARK, TOP_SCORE, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, loopOf, sceneTime, points, pages, seen, isLocked, winners } from './rules.js';
+import { LOOP, ANSWER_TIME, LIVES, NIGHTS, DARK, TOP_SCORE, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, loopOf, sceneTime, points, pages, seen, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
 const rooms = [dining, hall];
@@ -103,7 +103,7 @@ function paint() {
         players === 1
           ? `이상한 곳을 바로 누르세요. 틀리면 촛불이 하나 꺼져요. 촛불은 ${LIVES}개예요.`
           : `화면 하나를 둘러싸고 해요. 먼저 '찾았다!'를 누르고 ${ANSWER_TIME}초 안에 그곳을 짚으세요. 틀리면 한 바퀴를 쉬어요.`
-      } 일찍 찾을수록 점수가 커요. 소리도 단서가 돼요.</p></div>`;
+      } 아주 천천히 변하는 것이 많으니, 다른 곳을 보다가 다시 돌아와 보세요.</p></div>`;
   }
   if (screen === 'calm') {
     hud.innerHTML = `<button class="quiet" data-do="quit">나가기</button><span class="track"><i></i></span>${soundButton}`;
@@ -123,7 +123,7 @@ function paint() {
       const label = over || (!rest && g.night + 1 >= NIGHTS) ? '결과 보기' : rest ? (g.by < 0 ? '나머지 보기' : '하나 더 찾기') : '다음 밤으로';
       const line = pages(g)[g.night] ? room.story[g.night] : '';
       panel.classList.toggle('high', place(o).high);
-      const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${points(g) === 5 ? '첫 바퀴에' : `${loopOf(g)}바퀴 만에`} 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
+      const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${loopOf(g) === 1 ? '첫 바퀴에' : `${loopOf(g)}바퀴 만에`} 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
       panel.innerHTML = `<div class="card" ${g.by >= 0 && !g.solo ? `style="--c:${colors[g.by]}"` : ''}><div><small>이상한 ${o.kind}</small><h2>${o.name}</h2><p>${o.text}</p>${line ? `<q>${line}</q>` : ''}</div><div class="after"><b>${who}</b><button class="main" data-do="next">${label}</button></div></div>`;
     } else if (g.phase === 'answer') {
       panel.innerHTML = `<div class="note ask" style="--c:${colors[g.by]}"><b>${names[g.by]}, 이상한 곳을 짚으세요</b><span class="left"></span></div>`;
@@ -331,26 +331,30 @@ function step(now) {
   set(tick(game, dt));
   const g = game,
     reveal = g.phase === 'reveal';
-  const list = reveal ? [oddity(g, g.target)] : hiding(g).map((i) => oddity(g, i));
+  const mark = (o, k) => ({ id: o.id, slot: o.slot, k });
+  let list = hiding(g).map((i) => mark(oddity(g, i), progress(oddity(g, i), g.clock)));
   let time = sceneTime(g);
   let goal = [640, 360, 1];
   if (reveal) {
-    // 이상한 순간만 되풀이해서 보여 준다.
-    const o = list[0];
+    // 일어나는 때가 있으면 그때만 되풀이하고, 천천히 변하는 것은 빨리감기로 보여 준다.
+    const o = oddity(g, g.target);
     shown += dt;
     const [from, to] = o.at || [0, LOOP];
     const a = o.at ? from - 0.8 : 0,
       span = o.at ? to - from + 1.6 : LOOP;
     time = (a + (shown % span) + LOOP) % LOOP;
+    const s = shown % 6.6,
+      x = Math.max(0, Math.min(1, (s - 0.6) / 2.8, (6.6 - s) / 0.7));
+    list = [mark(o, o.always ? 1 : x * x * (3 - 2 * x))];
     goal = place(o).goal;
   }
   const speed = 1 - Math.exp(-dt * 6);
   view = reveal ? view.map((v, i) => v + (goal[i] - v) * speed) : goal;
   scene.draw(time, list, depth, view);
-  audio.follow(time, list.map((o) => o.id), g.phase === 'answer' ? 0.12 : 1);
+  audio.follow(time, list, g.phase === 'answer' ? 0.12 : 1);
   ring.hidden = !reveal;
   if (reveal) {
-    const o = list[0];
+    const o = oddity(g, g.target);
     const [cx, cy, z] = view;
     Object.assign(ring.style, {
       left: (((o.x - cx) * z) / 1280 + 0.5) * 100 + '%',

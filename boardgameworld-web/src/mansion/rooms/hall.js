@@ -11,26 +11,26 @@ export const hall = {
     '찾았다! 이제 저녁 먹으러 식당에 갈게.',
   ],
   oddities: [
-    { slot: 1, id: 'deer', level: 1, kind: '순간', name: '돌아보는 사슴', text: '벽에 걸린 사슴이 고개를 돌려 우리를 똑바로 봐요.', x: 124, y: 150, rx: 96, ry: 122, at: [1.2, 3.6] },
-    { slot: 2, id: 'doll', level: 1, kind: '순간', name: '사라진 인형', text: '흔들의자에 앉아 있던 인형이 없어졌다 돌아와요.', x: 238, y: 545, rx: 84, ry: 72, at: [3.4, 5.6] },
-    { slot: 3, id: 'girl', level: 1, kind: '순간', name: '소녀가 나간 그림', text: '왼쪽 그림에서 소녀가 빠져나가 의자만 남아요.', x: 464, y: 316, rx: 64, ry: 78, at: [6.9, 9.3] },
-    { slot: 4, id: 'landing', level: 1, kind: '순간', name: '계단 위의 아이', text: '계단 위 어두운 문에 하얀 아이가 떠올라요.', x: 626, y: 305, rx: 52, ry: 86, at: [4.2, 6.8] },
-    { slot: 5, id: 'sheet', level: 1, kind: '순간', name: '천 아래 앉은 손님', text: '빈 의자를 덮은 천이 사람 모양으로 부풀어요.', x: 968, y: 545, rx: 108, ry: 132, at: [0.8, 3.2] },
-    { slot: 6, id: 'rocking', level: 1, kind: '이치', name: '혼자 흔들리는 의자', text: '아무도 밀지 않았는데 흔들의자가 삐걱거려요.', x: 238, y: 570, rx: 104, ry: 126 },
-    { slot: 14, id: 'lantern', level: 1, kind: '이치', name: '기울어진 채 멈춘 등불', text: '바람에 흔들려야 할 등불이 비스듬히 멈춰 있어요.', x: 616, y: 128, rx: 64, ry: 90 },
-    { slot: 7, id: 'neck', level: 2, kind: '순간', name: '뒤를 보는 인형', text: '인형의 머리만 뒤로 돌아가 뒤통수가 보여요.', x: 216, y: 508, rx: 56, ry: 56, at: [2.2, 4.4] },
-    { slot: 8, id: 'coat', level: 2, kind: '순간', name: '모자를 쓴 외투', text: '걸려 있던 모자가 외투 위로 옮겨 가고 눈이 빛나요.', x: 92, y: 345, rx: 88, ry: 76, at: [7, 9.4] },
-    { slot: 9, id: 'boy', level: 2, kind: '순간', name: '돌아앉은 소년', text: '오른쪽 그림 속 소년이 등을 돌리고 앉아요.', x: 822, y: 316, rx: 64, ry: 78, at: [2, 4.2] },
-    { slot: 10, id: 'ball', level: 2, kind: '순간', name: '계단의 빨간 공', text: '없던 공이 계단 위에 놓였다 사라져요.', x: 709, y: 492, rx: 44, ry: 44, at: [4.8, 7] },
-    { slot: 11, id: 'record', level: 2, kind: '이치', name: '저절로 도는 음반', text: '아무도 틀지 않은 축음기에서 낡은 왈츠가 흘러요.', x: 1144, y: 480, rx: 72, ry: 96 },
-    { slot: 12, id: 'steps', level: 2, kind: '순간', name: '젖은 발자국', text: '물웅덩이에서 작은 발자국이 하나씩 걸어 나와요.', x: 572, y: 646, rx: 90, ry: 72, at: [3, 6.4] },
-    { slot: 13, id: 'gate', level: 2, kind: '순간', name: '대문 앞의 손님', text: '바깥 대문 앞에 누가 등불을 들고 서 있어요.', x: 233, y: 418, rx: 44, ry: 50, at: [5, 7.6] },
-    { slot: 15, id: 'shadow', level: 2, kind: '순간', name: '주인 없는 그림자', text: '벽에 아이 그림자만 덩그러니 서 있어요.', x: 844, y: 482, rx: 42, ry: 58, at: [0.8, 3] },
-    { slot: 16, id: 'fingers', level: 3, kind: '순간', name: '문 뒤의 손가락', text: '열린 문 뒤에서 하얀 손가락이 슬그머니 나와요.', x: 389, y: 402, rx: 36, ry: 46, at: [2.8, 5] },
-    { slot: 17, id: 'puddle', level: 3, kind: '짝', name: '물에 비친 여인', text: '아무도 없는데 물웅덩이에는 누가 거꾸로 서 있어요.', x: 712, y: 652, rx: 88, ry: 44, at: [0.6, 2.6] },
-    { slot: 18, id: 'face', level: 3, kind: '순간', name: '창밖의 얼굴', text: '번개가 치는 순간, 깨진 창 너머에서 누가 들여다봐요.', x: 1140, y: 346, rx: 42, ry: 62, at: [5.8, 7.8] },
-    { slot: 19, id: 'drop', level: 3, kind: '방향', name: '거슬러 오르는 물방울', text: '물방울이 웅덩이에서 천장으로 올라가요.', x: 716, y: 440, rx: 42, ry: 260 },
-    { slot: 20, id: 'moth', level: 3, kind: '방향', name: '거꾸로 도는 나방', text: '등불 주위를 돌던 나방이 뒤로 날아요.', x: 640, y: 148, rx: 86, ry: 72 },
+    { slot: 1, id: 'deer', level: 1, kind: '변화', name: '돌아보는 사슴', text: '벽에 걸린 사슴이 아주 천천히 고개를 돌려 우리를 봐요.', x: 124, y: 150, rx: 96, ry: 122 },
+    { slot: 2, id: 'doll', level: 1, kind: '변화', name: '사라지는 인형', text: '흔들의자에 앉은 인형이 조금씩 옅어져 사라져요.', x: 238, y: 545, rx: 84, ry: 72 },
+    { slot: 3, id: 'girl', level: 1, kind: '변화', name: '소녀가 나간 그림', text: '왼쪽 그림에서 소녀가 조금씩 옅어지고 의자만 남아요.', x: 464, y: 316, rx: 64, ry: 78 },
+    { slot: 4, id: 'landing', level: 1, kind: '변화', name: '계단 위의 아이', text: '계단 위 어두운 문에서 하얀 아이가 조금씩 다가와요.', x: 626, y: 305, rx: 52, ry: 86 },
+    { slot: 5, id: 'sheet', level: 1, kind: '변화', name: '천 아래 앉은 손님', text: '빈 의자를 덮은 천이 조금씩 부풀어 사람 모양이 돼요.', x: 968, y: 545, rx: 108, ry: 132 },
+    { slot: 6, id: 'rocking', level: 1, kind: '이치', name: '혼자 흔들리는 의자', text: '아무도 밀지 않았는데 흔들의자가 점점 크게 흔들려요.', x: 238, y: 570, rx: 104, ry: 126 },
+    { slot: 14, id: 'lantern', level: 1, kind: '이치', name: '기울어지는 등불', text: '바람에 흔들리던 등불이 조금씩 기울더니 그대로 멈춰요.', x: 616, y: 128, rx: 64, ry: 90 },
+    { slot: 7, id: 'neck', level: 2, kind: '변화', name: '뒤로 도는 인형', text: '인형의 머리만 아주 천천히 뒤로 돌아가요.', x: 216, y: 508, rx: 56, ry: 56 },
+    { slot: 8, id: 'coat', level: 2, kind: '변화', name: '모자를 쓴 외투', text: '걸려 있던 모자가 어느새 외투 위로 옮겨 가고 눈이 빛나요.', x: 92, y: 345, rx: 88, ry: 76 },
+    { slot: 9, id: 'boy', level: 2, kind: '변화', name: '돌아앉는 소년', text: '오른쪽 그림 속 소년이 조금씩 등을 돌리고 앉아요.', x: 822, y: 316, rx: 64, ry: 78 },
+    { slot: 10, id: 'ball', level: 2, kind: '변화', name: '계단의 빨간 공', text: '없던 공이 계단 위에 조금씩 생겨나요.', x: 709, y: 492, rx: 44, ry: 44 },
+    { slot: 11, id: 'record', level: 2, kind: '이치', name: '저절로 도는 음반', text: '아무도 틀지 않은 축음기에서 낡은 왈츠가 점점 크게 들려요.', x: 1144, y: 480, rx: 72, ry: 96 },
+    { slot: 12, id: 'steps', level: 2, kind: '변화', name: '젖은 발자국', text: '물웅덩이에서 작은 발자국이 하나씩 걸어 나와요.', x: 572, y: 646, rx: 90, ry: 72 },
+    { slot: 13, id: 'gate', level: 2, kind: '변화', name: '대문 앞의 손님', text: '바깥 대문 앞에 등불을 든 누군가가 조금씩 나타나요.', x: 233, y: 418, rx: 44, ry: 50 },
+    { slot: 15, id: 'shadow', level: 2, kind: '변화', name: '주인 없는 그림자', text: '벽에 아이 그림자가 조금씩 짙어져요.', x: 844, y: 482, rx: 42, ry: 58 },
+    { slot: 16, id: 'fingers', level: 3, kind: '변화', name: '문 뒤의 손가락', text: '열린 문 뒤에서 하얀 손가락이 아주 천천히 나와요.', x: 389, y: 402, rx: 36, ry: 46 },
+    { slot: 17, id: 'puddle', level: 3, kind: '짝', name: '물에 비친 여인', text: '아무도 없는데 물웅덩이에 거꾸로 선 사람이 조금씩 비쳐요.', x: 712, y: 652, rx: 88, ry: 44 },
+    { slot: 18, id: 'face', level: 3, kind: '변화', name: '창밖의 얼굴', text: '깨진 창 너머에서 하얀 얼굴이 조금씩 떠올라요.', x: 1140, y: 346, rx: 42, ry: 62 },
+    { slot: 19, id: 'drop', level: 3, kind: '방향', name: '거슬러 오르는 물방울', text: '물방울이 웅덩이에서 천장으로 올라가요.', x: 716, y: 440, rx: 42, ry: 260, always: true },
+    { slot: 20, id: 'moth', level: 3, kind: '방향', name: '거꾸로 도는 나방', text: '등불 주위를 돌던 나방이 뒤로 날아요.', x: 640, y: 148, rx: 86, ry: 72, always: true },
   ],
   loops: [
     { clip: 'rain', pan: -0.6, volume: 0.36 },
@@ -68,22 +68,29 @@ vec3 scene(vec2 p){
 
   // 그 자리에서 바뀌는 것들
   float a = 0.;
-  if (on(1)) a = is(1)*box(p, vec4(8.,18.,218.,280.));
   if (on(3)) a = max(a, is(3)*box(p, vec4(421.,257.,508.,373.)));
-  if (on(5)) a = max(a, is(5)*box(p, vec4(860.,408.,1080.,672.)));
   if (on(8)) a = max(a, is(8)*box(p, vec4(8.,288.,180.,416.)));
   if (on(12)) { // 발자국은 웅덩이에서 가까운 것부터 하나씩
     float far = 1.-smoothstep(500., 650., p.x+(720.-p.y)*.25);
-    a = max(a, box(p, vec4(490.,574.,660.,716.))*smoothstep(far*1.9, far*1.9+.35, t-3.)*smoothstep(6.4, 5.7, t));
+    a = max(a, box(p, vec4(490.,574.,660.,716.))*smoothstep(far*.8, far*.8+.2, is(12)));
   }
   if (a > 0.) {
     vec3 c = tex(alt, p);
     col = mix(col, on(12) && p.y > 560. && p.x < 670. ? col+(c-col)*1.7 : c, a);
-    if (on(1)) free = max(free, a*smoothstep(.45,.7,c.r)*smoothstep(.2,.4,c.r-c.b)*soft(p, vec2(140.,152.), vec2(34.,16.)));
-    if (on(8)) free = max(free, a*smoothstep(.35,.6,c.r)*soft(p, vec2(92.,318.), vec2(26.,12.)));
+    if (on(8)) free = max(free, smoothstep(.6,1.,a)*smoothstep(.35,.6,c.r)*soft(p, vec2(92.,318.), vec2(26.,12.)));
   }
+  // 아주 천천히 돌아보는 것들: 중간 모습은 alt2의 빈자리에 옮겨 두었다
+  if (on(1) && within(p, vec4(8.,18.,218.,280.))) {
+    float n = is(1);
+    vec2 d = push(p), far = vec2(236.,-4.), before = clamp(p-d*n, vec2(5.,15.), vec2(221.,283.)), after = clamp(p+d*(1.-n), vec2(5.,15.), vec2(221.,283.));
+    float one = tex(cut, before+far).g*(1.-n), two = tex(cut, after+far).b*n;
+    vec3 c = tex(alt, after);
+    col = mix(tex(alt2, p+far), (tex(room, before)*one+c*two)/max(one+two, .01), min(1., one+two)); // 벽 위에서 머리만 돌아간다
+    free = max(free, smoothstep(.7,1.,is(1))*smoothstep(.45,.7,c.r)*smoothstep(.2,.4,c.r-c.b)*soft(p, vec2(140.,152.), vec2(34.,16.)));
+  }
+  if (on(5) && within(p, vec4(860.,408.,1080.,672.))) col = stages(col, tex(alt2, p+vec2(30.,0.)), tex(alt2, p+vec2(-486.,40.)), tex(alt, p), is(5));
+  if (on(9) && within(p, vec4(778.,256.,866.,373.))) col = stages(col, tex(alt2, p+vec2(0.,-240.)), tex(alt2, p+vec2(400.,160.)), tex(alt2, p), is(9));
   a = 0.;
-  if (on(9)) a = is(9)*box(p, vec4(778.,256.,866.,373.));
   if (on(10)) a = max(a, is(10)*box(p, vec4(680.,462.,738.,522.)));
   if (on(15)) a = max(a, is(15)*box(p, vec4(820.,436.,868.,528.)));
   if (on(17)) a = max(a, is(17)*box(p, vec4(612.,620.,820.,684.)));
@@ -91,11 +98,11 @@ vec3 scene(vec2 p){
     vec2 g = on(17) && p.y > 610. ? q+m.g*vec2(1.2*sin(p.y*.5+beat(6.)),0.) : p-vec2(on(15) ? 1.5*drift(3.)*smoothstep(520.,450.,p.y) : 0., 0.);
     col = mix(col, tex(alt2, g), a);
   }
-  if (on(16)) { vec2 g = p+vec2(9.*(1.-is(16)), 1.2*drift(9.)); vec3 c = tex(alt2, g); col = mix(col, c, smoothstep(0.,.5,is(16))*box(p, vec4(372.,372.,409.,436.))*differ(c, tex(room, g))); }
+  if (on(16)) { vec2 g = min(p+vec2(15.*(1.-is(16)), .8*drift(3.)), vec2(410.,438.)); vec3 c = tex(alt2, g); col = mix(col, c, smoothstep(0.,.8,is(16))*box(p, vec4(372.,372.,409.,436.))*differ(c, tex(room, g))); }
   if (on(18)) { vec3 c = tex(alt2, p); float b = is(18)*box(p, vec4(1064.,294.,1168.,398.))*differ(c, tex(room, p)); col = mix(col, c, b); free = max(free, b*.6); }
   if (on(13)) { vec2 g = p-vec2(1.2*drift(2.),0.); vec3 c = tex(alt, g); float b = is(13)*box(p, vec4(206.,388.,262.,443.))*differ(c, tex(room, g)); col = mix(col, c, b); free = max(free, b*smoothstep(.45,.75,c.r)); }
   if (on(4) && within(p, vec4(592.,216.,658.,380.))) {
-    vec2 c = vec2(626.,374.), g = c+(p-c-vec2(2.2*drift(2.), 2.*drift(3.)-3.))/(.92+.1*is(4));
+    vec2 c = vec2(626.,374.), g = c+(p-c-vec2(2.2*drift(2.), 2.*drift(3.)-3.))/(.76+.26*is(4));
     g = clamp(g, vec2(592.,216.), vec2(658.,380.));
     vec3 e = tex(alt, g);
     float b = is(4)*box(p, vec4(596.,222.,650.,374.))*differ(e, tex(room, g))*(.85+.15*drift(9.));
@@ -114,13 +121,13 @@ vec3 scene(vec2 p){
 
   // 흔들의자
   if (within(p, vec4(128.,430.,360.,706.))) {
-    float rock = on(6) ? .062*drift(4.) : 0.;
+    float rock = is(6)*.062*drift(4.);
     col *= 1.-.42*smoothstep(1.,.25,length((p-vec2(238.+rock*90.,672.))/vec2(92.,17.)))*smoothstep(640.,660.,p.y);
     vec2 g = turn(p, vec2(246.+rock*150.,690.), -rock);
     float f = tex(cut, g).r*box(g, vec4(136.,440.,346.,700.));
     vec3 c = tex(alt, g);
     if (on(2)) c = mix(c, tex(alt2, g-vec2(126.,430.)), is(2)); // 빈 흔들의자 그림은 왼쪽 위에 옮겨 두었다
-    if (on(7)) c = mix(c, tex(alt2, g), is(7));
+    if (on(7) && within(g, vec4(176.,456.,276.,560.))) c = stages(c, tex(alt2, g+vec2(724.,-436.)), tex(alt2, g+vec2(834.,-436.)), tex(alt2, g), is(7));
     col = mix(col, c, f);
     cloak = f;
   }
@@ -142,15 +149,15 @@ vec3 scene(vec2 p){
   if (on(11) && within(p, vec4(1108.,494.,1188.,524.))) {
     vec2 d = (p-vec2(1148.,509.5))/vec2(33.,7.4);
     float r = length(d), g = atan(d.y, d.x)-beat(9.);
-    float disc = smoothstep(1.,.93,r)*smoothstep(1168.,1163.,p.x);
+    float disc = is(11)*smoothstep(1.,.93,r)*smoothstep(1168.,1163.,p.x);
     col += disc*step(.42,r)*vec3(.30,.33,.38)*pow(abs(cos(g)), 14.)*(1.-.4*r);
-    col = mix(col, vec3(.85,.72,.42), smoothstep(.36,.3,r)*smoothstep(.55,.8,cos(g))*.8);
+    col = mix(col, vec3(.85,.72,.42), is(11)*smoothstep(.36,.3,r)*smoothstep(.55,.8,cos(g))*.8);
   }
 
   // 빛: 밤, 번개
   col = relight(p, col, free, flash, mix(4., p.x < 400. ? 1.25 : 1.9, cloak));
   // 등불과 등불이 던지는 빛
-  float lean = on(14) ? .2 : beatNow.z;
+  float lean = mix(beatNow.z, .2, is(14));
   vec2 lamp0 = vec2(640.,142.), at = turn(lamp0, hook, lean);
   float wick = beatNow.y;
   float pool = smoothstep(430., 30., distance(p*vec2(1.,.9), at*vec2(1.,.9))), rest = smoothstep(430., 30., distance(p*vec2(1.,.9), lamp0*vec2(1.,.9)));
