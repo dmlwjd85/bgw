@@ -13,7 +13,7 @@ import {
   stamp,
   variantIndex,
 } from './scenes.js';
-import { start, play, count, score, winner, duration, expire, gameOver, grantExtraHint, revive } from './game.js';
+import { start, play, count, hintCost, score, winner, duration, expire, gameOver, grantExtraHint, revive } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
@@ -40,8 +40,9 @@ const games = { spot: '틀린 그림 찾기', seek: '숨은 그림 찾기' };
 const art = import.meta.env.BASE_URL + 'lens/';
 const modes = { solo: '혼자 하기', team: '같이 찾기', duel: '둘이 대결' };
 const pad = (i) => String(i + 1).padStart(2, '0');
+const modeNote = (mode, stage) =>
+  mode === 'solo' ? `힌트는 한 번 쓸 수 있어요. 쓰면 ${hintCost(stage)}초가 줄어요.` : teamMode[mode];
 const teamMode = {
-  solo: '힌트는 한 번 쓸 수 있어요. 쓰면 5초가 줄어요.',
   team: '힘을 합쳐 찾아요. 하트 3개를 같이 써요.',
   duel: '먼저 찾으면 1점! 하트를 다 쓰면 져요.',
 };
@@ -546,7 +547,7 @@ function App() {
             <p>
               나는 {players[0] + 1}번　·　{network.players.length} / {mode === 'duel' ? 2 : 4}명 모였어요
             </p>
-            <p>{teamMode[mode]}</p>
+            <p>{modeNote(mode, stage)}</p>
             {canStart ? (
               <button className="gold" disabled={network.players.length < 2} onClick={() => launch(stage)}>
                 게임 시작
@@ -693,7 +694,7 @@ function App() {
                 </button>
               )}
               <p className="tips">
-                {teamMode[mode]}
+                {modeNote(mode, stage)}
                 <br />
                 틀리거나 시간이 다 되면 하트가 하나 줄어요.
               </p>
