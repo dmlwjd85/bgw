@@ -1146,3 +1146,14 @@ canvas.retouch {
     display: none;
   }
 }
+
+/* 마지막 정답을 연달아 누르다 막 열린 결과 창 단추까지 눌리지 않게 잠깐 막는다 */
+.result-veil {
+  animation: result-guard 0.45s;
+}
+@keyframes result-guard {
+  from,
+  to {
+    pointer-events: none;
+  }
+}

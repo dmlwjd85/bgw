@@ -244,7 +244,8 @@ function App() {
     };
   }, [g?.seed, g?.end, g?.done, paused]);
   useEffect(() => {
-    setShowResult(false);
+    // 다 찾으면 바로 결과 창을 연다. 못 찾고 끝나면 남은 정답부터 보여 주고 '결과 보기'로 연다.
+    setShowResult(!!cleared);
     if (!g) return;
     if (!g.done) {
       lastBoards[g.stage] = g.indices;
@@ -439,7 +440,7 @@ function App() {
             </div>
           )}
           {g.done && showResult && !confirm && (
-            <div className="veil">
+            <div className="veil result-veil">
               <article className="dialog">
                 <small>
                   {scene.artist || '그림 ' + pad(number(stage) - 1)}　·　{scene.title}

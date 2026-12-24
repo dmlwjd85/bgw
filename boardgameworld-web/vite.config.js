@@ -10,7 +10,7 @@ export default defineConfig(({ command }) => ({
   plugins: [react(), offlineBuild('hub')],
   build: {
     sourcemap: false,
-    rollupOptions: { input: ['index.html', 'aquarium/index.html', 'hockey/index.html', 'lens/index.html'] },
+    rollupOptions: { input: ['index.html', 'aquarium/index.html', 'hockey/index.html', 'lens/index.html', 'mansion/index.html'] },
   },
   base: command === 'build' && !appBuild ? '/bgw/' : '/',
 }));
