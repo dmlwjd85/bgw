@@ -141,7 +141,7 @@ function effect(kind, i, force) {
   hud();
   if (kind === 'won') {
     draw();
-    globalThis.dispatchEvent?.(new Event('bichum:finish'));
+    globalThis.dispatchEvent?.(new CustomEvent('bichum:finish', { detail: match.score.join('–') }));
   }
 }
 function hud() {
