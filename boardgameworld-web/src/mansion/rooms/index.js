@@ -11,6 +11,7 @@ import { greenhouse } from './greenhouse.js';
 import { carousel } from './carousel.js';
 import { mirror } from './mirror.js';
 import { ghosttrain } from './ghosttrain.js';
+import { dressing } from './dressing.js';
 
 /** 테마마다 장소를 모은다. place: '…이 이겼어요'와 별명에 쓰는 짧은 이름, secret: 이야기를 다 읽었을 때 나오는 [첫 화면, 결과 화면] 글 */
 export const themes = [
@@ -25,7 +26,7 @@ export const themes = [
     id: 'park',
     name: '멈춘 놀이공원',
     place: '놀이공원',
-    rooms: [carousel, mirror, ghosttrain],
+    rooms: [carousel, mirror, ghosttrain, dressing],
     secret: ['마지막 손님이 돌아왔어요. 놀이공원의 이야기를 모두 읽었어요.', '그날 밤, 멈췄던 회전목마가 한 바퀴를 돌았다. 놀이공원의 이야기를 모두 읽었어요.'],
   },
 ];
