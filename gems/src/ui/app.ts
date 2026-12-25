@@ -335,7 +335,7 @@ export function boot(root: HTMLElement) {
   }
 
   function music() {
-    let name = 'title';
+    let name: 'title' | 'market' | 'finale' = 'title';
     if (table && !(room && room.status() === 'lobby')) {
       try {
         name = table.state().phase === 'over' ? 'finale' : 'market';
@@ -343,7 +343,8 @@ export function boot(root: HTMLElement) {
         name = 'title';
       }
     }
-    void playBgm(name);
+    // 확장편은 제 음악이 있으면 그 곡을, 없으면 본편 곡을 튼다 (dress가 먼저 불려 W()가 지금 편이다)
+    void playBgm(name === 'finale' ? name : (W().bgm?.[name] ?? name));
   }
 
   function render() {
