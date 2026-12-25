@@ -139,6 +139,9 @@ def lifted(N, P, area, low=26, close=9, least=300, trim=True, only=None):
             if lab_[0, 0] != i and st[i, 4] < least: a[lab_ == i] = 1
         m = np.zeros((H, W), np.float32); m[b] = a[12:-12, 12:-12]; m = m if only is None else m * only
     return tuck(m)
+def swept(N, P, area, least=.3, r=21):
+    """그 네모 안의 물건을 통째로 치운 그림(빈 방 P에서 가져온다)"""
+    return lay(N, P, tuck(cv2.dilate((unlike(P, N) > least).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))) * within(area), 1.4))
 def cut_in(N, src, a, soft=1.2, all_=False):
     """고친 그림에서 그 네모 안의 달라진 곳만 오려 온다"""
     m = within(a) if all_ else cv2.dilate((unlike(src, N) > .35).astype(np.uint8), np.ones((13, 13))) * within(a); return lay(N, src, tuck(m, soft))
