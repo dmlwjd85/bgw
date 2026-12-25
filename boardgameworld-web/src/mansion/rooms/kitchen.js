@@ -48,7 +48,7 @@ export const kitchen = {
     { id: 'potato', level: 2, kind: '이치', name: '굴러가는 감자', text: '떨어진 감자가 혼자 천천히 굴러가요.', x: 1052, y: 667, rx: 92, ry: 36 },
     { id: 'candleTall', level: 2, kind: '이치', name: '자라는 양초', text: '타면 짧아져야 할 양초가 점점 길어져요.', x: 850, y: 424, rx: 36, ry: 74 },
     { id: 'panSwing', level: 2, kind: '이치', name: '혼자 흔들리는 프라이팬', text: '벽에 걸린 가운데 프라이팬만 혼자 흔들려요.', x: 898, y: 322, rx: 40, ry: 58 },
-    { id: 'mouse', level: 2, kind: '변화', name: '부엌의 생쥐', text: '생쥐가 찬장 앞을 지나 식탁 밑으로 달려가요.', x: 390, y: 678, rx: 210, ry: 36, at: [3, 5.2], always: true },
+    { id: 'mouse', level: 2, kind: '변화', name: '부엌의 생쥐', text: '생쥐가 식탁 앞을 끝에서 끝까지 달려가요.', x: 640, y: 696, rx: 620, ry: 36, at: [2.4, 7.4], always: true },
     { id: 'clockGone', level: 2, kind: '변화', name: '사라진 시계', text: '벽난로 위 시계가 조금씩 사라져요.', x: 730, y: 204, rx: 50, ry: 46 },
     { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 354, y: 576, rx: 60, ry: 40 },
     { id: 'panFace', level: 3, kind: '변화', name: '프라이팬 속 얼굴', text: '가장 큰 프라이팬에 웃는 얼굴이 비쳐요.', x: 973, y: 346, rx: 38, ry: 40 },
@@ -72,7 +72,7 @@ export const kitchen = {
   cues: [
     { clip: 'creak', pan: -0.5, volume: 0.3, only: 'doorGhost', at: [1.4, 6] },
     { clip: 'creak', pan: 0.4, volume: 0.22, only: 'panSwing', at: [0.9, 2.9, 4.9, 8.9] },
-    { clip: 'mouse', pan: -0.3, volume: 0.24, only: 'mouse', at: [3.1] },
+    { clip: 'mouse', pan: -0.3, volume: 0.24, only: 'mouse', at: [2.7] },
     { clip: 'thunder', pan: 0.4, volume: 0.42, at: [7.05] },
   ],
   /** 한 장면을 그린다. 돌려주는 것은 일렁이는 불빛들 [x, y, 반지름, 세기, 빛깔] */
@@ -107,9 +107,9 @@ export const kitchen = {
     const down = 118 + 34 * wave(1);
     for (let y = 58; y < down - 4; y += 4) s.speck(1022, y, [0.5, 0.5, 0.48], 0.4, 1, 2);
     s.bug(4, 1022, down, 0.12 * wave(3), 1);
-    // 찬장 앞을 지나 식탁 밑으로 달려가는 생쥐
-    const run = (t - 3) / 2.2;
-    if (k('mouse') && run > 0 && run < 1) s.bug(Math.floor(t * 13) % 4, 214 + 380 * run, 688 + 1.4 * Math.sin(t * 38), 0, 1, -1);
+    // 화면 왼쪽에서 들어와 오른쪽으로 나가는 생쥐
+    const run = (t - 2.4) / 5;
+    if (k('mouse') && run > 0 && run < 1) s.bug(Math.floor(t * 13) % 4, -26 + 1332 * run, 683 + 1.4 * Math.sin(t * 38), 0, 1, -1);
     // 촛불
     const wind = wave(3) * 0.7 + wave(7, 5.7) * 0.3;
     if (!k('candleTall')) s.put('flame0', 3 + 3 * Math.max(-1, Math.min(1, wind + 0.25 * wave(13))));
