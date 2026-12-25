@@ -1,4 +1,4 @@
-import{f as Tc,a as Lc}from"./fullscreen-CLa6ue_J.js";function Rc(T){return T&&T.__esModule&&Object.prototype.hasOwnProperty.call(T,"default")?T.default:T}var ki={exports:{}},hr={},Ei={exports:{}},M={};/**
+import{f as Tc,a as Lc}from"./fullscreen-Buoe7IfP.js";function Rc(T){return T&&T.__esModule&&Object.prototype.hasOwnProperty.call(T,"default")?T.default:T}var ki={exports:{}},hr={},Ei={exports:{}},M={};/**
  * @license React
  * react.production.min.js
  *
