@@ -1133,6 +1133,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     if (pub && pub.phase === 'lobby' && state.phase !== 'lobby') notice = '';
+    if (pub && pub.phase !== 'ended' && state.phase === 'ended') globalThis.dispatchEvent?.(new Event('bichum:finish'));
     if(state.file){
       const stageChanged=pub?.file?.stage!==state.file.stage||pub.phase!==state.phase;
       if(!phoneMuted&&state.file.effect?.until&&!pub?.file?.effect?.until)audio.cue('retry');

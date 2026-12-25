@@ -283,6 +283,7 @@ function append(m: Move) {
   showHint = compare = false;
   query = [];
   if (mode !== 'study') end = result(next, history, moves);
+  if (end && (mode === 'match' || mode === 'practice')) globalThis.dispatchEvent?.(new Event('bichum:finish'));
   playSfx(
     end ? 'end' : check(next) ? 'check' : m.captured ? 'capture' : m.promo ? 'promote' : 'move',
     settings.sound,
@@ -419,6 +420,7 @@ async function autoMove() {
   thinking = false;
   if (!m) {
     end = result(p, history, moves);
+    if (end && (mode === 'match' || mode === 'practice')) globalThis.dispatchEvent?.(new Event('bichum:finish'));
     render();
     return;
   }

@@ -112,6 +112,7 @@ export function mountHost(el: HTMLElement, host: HostHandle): () => void {
       window.setTimeout(() => el.classList.remove('is-blackout'), wait + 1000);
     }
     if (phase !== 'playing' && phase !== 'paused') mansion.setHeart(0);
+    if (phase === 'ended' && lastPhase && lastPhase !== 'ended') globalThis.dispatchEvent?.(new Event('bichum:finish'));
     lastPhase = phase;
     lastStep = phase === 'firing' || phase === 'ended' ? step : -1;
     lastMuzzle = muzzle;

@@ -225,6 +225,7 @@ function begin() {
 }
 function finish(g) {
   game = g;
+  globalThis.dispatchEvent?.(new Event('bichum:finish'));
   view = [640, 360, 1];
   store.set('recent-' + room.id, seen(g));
   if (g.solo) store.set('best-' + room.id, Math.max(store.get('best-' + room.id, 0), g.scores[0]));

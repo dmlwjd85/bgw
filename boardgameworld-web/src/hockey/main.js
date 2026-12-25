@@ -139,7 +139,10 @@ function effect(kind, i, force) {
     table.animate([{ filter: 'brightness(1.54)' }, { filter: 'none' }], { duration: 360 });
   }
   hud();
-  if (kind === 'won') draw();
+  if (kind === 'won') {
+    draw();
+    globalThis.dispatchEvent?.(new Event('bichum:finish'));
+  }
 }
 function hud() {
   const s = match.state;

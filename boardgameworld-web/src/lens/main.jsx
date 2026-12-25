@@ -394,6 +394,13 @@ function App() {
       : '15개 테마 · 150장';
   const win = g?.done && g.mode === 'duel' ? winner(g) : null;
   const over = g && gameOver(g);
+  const playingSeed = useRef(null);
+  useEffect(() => {
+    if (g?.done && playingSeed.current === g.seed) {
+      globalThis.dispatchEvent?.(new Event('bichum:finish'));
+    }
+    playingSeed.current = g && !g.done ? g.seed : null;
+  }, [g?.done, g?.seed]);
   const result =
     win !== null
       ? win === -1

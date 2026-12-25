@@ -379,6 +379,7 @@ function sfxFor(m: Move): Sfx {
 function afterChange(sound?: Sfx): void {
   persist();
   if (match.result && !announced) {
+    globalThis.dispatchEvent?.(new Event('bichum:finish'));
     announced = true;
     resultSeen = false;
     overlay = null;
