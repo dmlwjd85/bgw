@@ -121,6 +121,24 @@ def nightfall(img, lamps, path, moon=()):
     lum = cv2.GaussianBlur(cv2.resize(img, (1280, 720), interpolation=cv2.INTER_AREA).astype(np.float32), (0, 0), 1.5).max(-1, keepdims=True) / 255
     r = np.array([.30, .33, .44]) + near(moon) * np.array([.34, .42, .56]) + near(lamps) * np.array([.72, .58, .36]) + np.clip(lum - .82, 0, .18) * 3
     Image.fromarray(to8(np.sqrt(np.clip(r, 0, 4) / 4))).save(path, quality=86, method=6)
+def relight(N, P, r=22, turns=3):
+    """빈 방 P의 밝기를 평소 방 N에 맞춘다. 물건이 있던 곳은 둘레의 빛을 이어받는다"""
+    n, p = [cv2.resize(i, (640, 360), interpolation=cv2.INTER_AREA).astype(np.float32) for i in (N, P)]; soft = lambda i, q: cv2.GaussianBlur(i, (0, 0), q); gain = np.ones_like(p)
+    for _ in range(turns):
+        w = (np.abs(n - p * gain).max(-1) < 24).astype(np.uint8); w = cv2.erode(cv2.morphologyEx(w, cv2.MORPH_OPEN, np.ones((5, 5))), np.ones((3, 3))).astype(np.float32); near, wide = [[soft(i[..., c] * w, q) for i in (n, p) for c in range(3)] for q in (r / 2, r * 2.5)]
+        gain = np.dstack([(near[c] + .06 * wide[c] + .02) / (near[c + 3] + .06 * wide[c + 3] + .02) for c in range(3)]); mean = gain.mean(-1, keepdims=True); gain = np.clip(mean * np.clip(gain / mean, .9, 1.12), .5, 2.2)
+    return np.clip(P * cv2.resize(gain.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR), 0, 255).astype(np.uint8)
+def lifted(N, P, area, low=26, close=9, least=300, trim=True, only=None):
+    """물건 하나를 그림자는 두고 떼어 낸다. P: 그 물건이 없는 방. only: 이 안에서만"""
+    m = matte(N, P, area, low, close, least) * within(area); m = m if only is None else m * only
+    if trim:
+        b = box(*area); n, p = N[b].astype(np.float32), P[b].astype(np.float32); soft = lambda i: cv2.GaussianBlur(i, (0, 0), 2.2); s = soft((n * p).sum(-1)) / (soft((p * p).sum(-1)) + 1); shade = (s > .42) & (s < 1.04) & (soft(np.abs(n - p * s[..., None]).max(-1)) < 13)
+        ball = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)); a = ((m[b] > .5) & ~(cv2.morphologyEx(shade.astype(np.uint8), cv2.MORPH_OPEN, ball(5)) > 0)).astype(np.uint8); a = cv2.morphologyEx(a, cv2.MORPH_OPEN, ball(3)); c, lab_, st, _ = cv2.connectedComponentsWithStats(a); a = np.isin(lab_, [i for i in range(1, c) if st[i, 4] > .12 * st[1:, 4].max()]).astype(np.uint8) if c > 1 else a
+        a = cv2.morphologyEx(np.pad(a, 12), cv2.MORPH_CLOSE, ball(7)); inv = 1 - a; c, lab_, st, _ = cv2.connectedComponentsWithStats(inv)
+        for i in range(1, c):
+            if lab_[0, 0] != i and st[i, 4] < least: a[lab_ == i] = 1
+        m = np.zeros((H, W), np.float32); m[b] = a[12:-12, 12:-12]; m = m if only is None else m * only
+    return tuck(m)
 def cut_in(N, src, a, soft=1.2, all_=False):
     """고친 그림에서 그 네모 안의 달라진 곳만 오려 온다"""
     m = within(a) if all_ else cv2.dilate((unlike(src, N) > .35).astype(np.uint8), np.ones((13, 13))) * within(a); return lay(N, src, tuck(m, soft))
