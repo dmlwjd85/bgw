@@ -49,7 +49,6 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .icon { gap: 8px; }
 .play .icon, .calm .icon, .peek .icon { width: 40px; flex: none; padding: 0; justify-content: center; }
 .play .icon span, .calm .icon span, .peek .icon span { display: none; }
-.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
 .worth { white-space: nowrap; text-shadow: 0 1px 4px var(--soot); }
 .worth:empty { display: none; }
 .lives { display: flex; gap: 6px; pointer-events: none; }

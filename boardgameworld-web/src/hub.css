@@ -24,7 +24,7 @@
     #100c0b;
 }
 
-.hub-head { text-align: center; position: relative; }
+.hub-head { text-align: center; position: relative; min-height: 66px; }
 
 /* 설치판에는 새로고침 단추가 없어 오른쪽 위에 업데이트 단추를 둔다 */
 .hub-update {
@@ -229,14 +229,41 @@
 }
 
 /* 왼쪽 위: 앱으로 설치(이미 설치한 앱에서는 숨김) */
-.hub-install {
+.hub-tools {
   position: absolute;
   top: 0;
   left: 0;
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  z-index: 2;
+}
+.hub-install {
   display: grid;
   justify-items: start;
   gap: 0.15rem;
-  z-index: 2;
+}
+.hub-full {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  font-size: 14px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  color: #f0e2d0;
+  background: #2a211c;
+  border: 2px solid #6b5544;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hub-full:focus-visible { outline: 2px solid #f0d7a2; outline-offset: 2px; }
+.fs-icon { display: contents; }
+@media (max-width: 700px) {
+  .hub-install + .hub-full { padding: 0; }
+  .hub-install + .hub-full > span:last-child { display: none; }
 }
 .hub-install-btn {
   font: inherit;

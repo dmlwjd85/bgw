@@ -1,5 +1,6 @@
 import './style.css';
 import { pageHref } from '../../../shared/app-shell.js';
+import { fullButton, setupFullscreen } from '../../../shared/fullscreen.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
 import { rooms } from './rooms/index.js';
@@ -89,9 +90,8 @@ function layout() {
 }
 addEventListener('resize', layout);
 
-// ---- 전체 화면. 아이폰처럼 못 하는 기기에서는 단추를 보여 주지 않는다
-const root = document.documentElement;
-const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+// ---- 전체 화면. 누름은 shared/fullscreen.js가 받고, 여기서는 단추의 글자만 바꾼다
+setupFullscreen();
 const onFull = () => {
   layout();
   paint();
@@ -118,9 +118,9 @@ const diary = (r, news = []) => {
 function paint() {
   panel.classList.remove('high');
   const full = document.fullscreenElement || document.webkitFullscreenElement;
-  const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>${
-    canFull ? `<button class="quiet icon" data-do="full" aria-label="${full ? '전체 화면 끄기' : '전체 화면'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${full ? 'M8 2v6H2M12 2v6h6M8 18v-6H2M12 18v-6h6' : 'M2 7V2h5M18 7V2h-5M2 13v5h5M18 13v5h-5'}"/></svg><span>${full ? '전체 화면 끄기' : '전체 화면'}</span></button>` : ''
-  }`;
+  const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>${fullButton(
+    'quiet icon', `<span>${full ? '전체 화면 끄기' : '전체 화면'}</span>`
+  )}`;
   const g = game;
   if (screen === 'title') {
     hud.innerHTML = `<a class="quiet" href="${pageHref('../lens/')}">한눈탐정</a>${soundButton}`;
@@ -354,10 +354,6 @@ const actions = {
     store.set('sound', sound);
     audio.toggle(sound);
     paint();
-  },
-  full() {
-    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
-    else (root.requestFullscreen ?? root.webkitRequestFullscreen).call(root)?.catch?.(() => {});
   },
   calm() {
     if (scene?.room !== room) return;

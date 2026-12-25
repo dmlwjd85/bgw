@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Panel } from './Board.jsx';
+import FullButton from '../FullButton.jsx';
+import { setupFullscreen } from '../../../shared/fullscreen.js';
 import {
   scenes,
   sources,
@@ -20,6 +22,8 @@ import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
 import { lensStorage, songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoice } from './songs.js';
 import './style.css';
+
+setupFullscreen();
 
 // 배경음악 파일: 틀린 그림 찾기 bgm-1~3.mp3, 숨은 인물 찾기 seek-bgm-1~3.mp3
 const songUrls = import.meta.glob('./{bgm,seek-bgm}-*.mp3', {
@@ -590,6 +594,7 @@ function App() {
               >
                 소리 {sound ? '켬' : '끔'}
               </button>
+              <FullButton className="full" list />
             </span>
           </nav>
           <div className="entry">
