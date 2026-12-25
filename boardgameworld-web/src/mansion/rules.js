@@ -1,6 +1,8 @@
 /** 수상한 저택 규칙. 화면과 떼어 두어 테스트할 수 있게 한다. */
 export const LOOP = 10; // 장면이 되풀이되는 길이(초)
 export const LAST_LOOP = 7; // 이만큼 돌아도 못 찾으면 정답을 보여 준다
+export const LIMIT = LOOP * LAST_LOOP; // 하나를 찾는 데 주어진 전체 시간(초)
+export const STAGES = 5; // 전체 시간을 다섯 토막으로 나누고, 한 토막이 지날 때마다 1점씩 줄어든다
 /** 이상한 변화가 다 진행되는 데 걸리는 시간(초). 어려울수록 천천히 변한다. */
 export const SLOW = { 1: 30, 2: 38, 3: 46 };
 export const QUIET = 3; // 밤이 시작되고 아무 일도 없는 시간(초)
@@ -95,10 +97,10 @@ export const tonight = (g) => g.results[g.night];
 /** 아직 못 찾은 이상한 점들의 자리(이 밤의 몇 번째인지) */
 export const hiding = (g) => tonight(g).flatMap((v, i) => (v === null ? [i] : []));
 export const oddity = (g, i) => g.oddities[g.nights[g.night][i]];
-export const loopOf = (g) => Math.floor((g.clock - g.since) / LOOP) + 1;
 export const sceneTime = (g) => (g.clock + g.offset) % LOOP;
-/** 천천히 변하므로 두 바퀴까지는 가장 큰 점수를 준다. */
-export const points = (g) => Math.min(5, Math.max(1, 7 - loopOf(g)));
+/** 남은 시간을 토막 수로 센 것: 5에서 시작해 0으로 줄어든다. */
+export const timeLeft = (g) => Math.max(0, STAGES * (1 - (g.clock - g.since) / LIMIT));
+export const points = (g) => Math.max(1, Math.ceil(timeLeft(g) - 1e-9));
 export const isLocked = (g, i) => g.locked[i] > g.clock;
 
 function settle(g, target, by, gain) {
@@ -110,7 +112,7 @@ function settle(g, target, by, gain) {
 export function tick(g, dt) {
   if (g.phase === 'watch') {
     const next = { ...g, clock: g.clock + dt };
-    return next.clock - g.since >= LAST_LOOP * LOOP ? settle(next, hiding(g)[0], -1, 0) : next;
+    return next.clock - g.since >= LIMIT ? settle(next, hiding(g)[0], -1, 0) : next;
   }
   if (g.phase === 'answer') {
     const left = g.left - dt;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, seen, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, TOP_SCORE } from './rules.js';
+import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, timeLeft, seen, LIMIT, STAGES, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, TOP_SCORE } from './rules.js';
 import { dining } from './rooms/dining.js';
 import { hall } from './rooms/hall.js';
 
@@ -62,6 +62,18 @@ test('먼저 누른 사람만 짚고, 일찍 찾을수록 점수가 크다', () 
   assert.deepEqual([early.phase, early.scores], ['reveal', [0, 5, 0]]);
   assert.equal(points(tick(newGame(dining, 3, 5), LOOP * 2.5)), 4);
   assert.equal(point(newGame(dining, 3, 5), o.x, o.y).phase, 'watch');
+});
+
+test('전체 시간은 다섯 토막이고, 토막이 바뀔 때마다 점수가 하나씩 줄며, 막대는 다시 차오르지 않는다', () => {
+  let g = newGame(dining, 1, 5);
+  const seenPoints = [];
+  for (let last = STAGES; g.phase === 'watch'; g = tick(g, 0.5)) {
+    assert.ok(timeLeft(g) <= last && timeLeft(g) > 0);
+    last = timeLeft(g);
+    seenPoints.push(points(g));
+  }
+  assert.deepEqual([5, 4, 3, 2, 1].map((n) => seenPoints.filter((v) => v === n).length), Array(5).fill(LIMIT / STAGES / 0.5));
+  assert.equal(g.phase, 'reveal');
 });
 
 test('틀리거나 시간이 지나면 그 사람만 한 바퀴를 쉬고, 멈춘 동안 장면 시간은 흐르지 않는다', () => {

@@ -3,7 +3,7 @@ import { createScene } from './scene.js';
 import { createSound } from './sound.js';
 import { dining } from './rooms/dining.js';
 import { hall } from './rooms/hall.js';
-import { LOOP, ANSWER_TIME, LIVES, NIGHTS, DARK, TOP_SCORE, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, loopOf, sceneTime, points, pages, seen, isLocked, winners } from './rules.js';
+import { LOOP, STAGES, ANSWER_TIME, LIVES, NIGHTS, DARK, TOP_SCORE, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, timeLeft, sceneTime, points, pages, seen, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
 const rooms = [dining, hall];
@@ -73,6 +73,15 @@ function layout() {
 }
 addEventListener('resize', layout);
 
+// ---- 전체 화면. 아이폰처럼 못 하는 기기에서는 단추를 보여 주지 않는다
+const root = document.documentElement;
+const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+const onFull = () => {
+  layout();
+  paint();
+};
+for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, onFull);
+
 // ---- 화면
 function go(to) {
   screen = to;
@@ -87,7 +96,10 @@ const diary = (r, news = []) => {
 };
 function paint() {
   panel.classList.remove('high');
-  const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>`;
+  const full = document.fullscreenElement || document.webkitFullscreenElement;
+  const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>${
+    canFull ? `<button class="quiet icon" data-do="full" aria-label="${full ? '전체 화면 끄기' : '전체 화면'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${full ? 'M8 2v6H2M12 2v6h6M8 18v-6H2M12 18v-6h6' : 'M2 7V2h5M18 7V2h-5M2 13v5h5M18 13v5h-5'}"/></svg><span>${full ? '전체 화면 끄기' : '전체 화면'}</span></button>` : ''
+  }`;
   const g = game;
   if (screen === 'title') {
     hud.innerHTML = `<a class="quiet" href="../">게임 목록</a>${soundButton}`;
@@ -103,7 +115,7 @@ function paint() {
         players === 1
           ? `이상한 곳을 바로 누르세요. 틀리면 촛불이 하나 꺼져요. 촛불은 ${LIVES}개예요.`
           : `화면 하나를 둘러싸고 해요. 먼저 '찾았다!'를 누르고 ${ANSWER_TIME}초 안에 그곳을 짚으세요. 틀리면 한 바퀴를 쉬어요.`
-      } 아주 천천히 변하는 것이 많으니, 다른 곳을 보다가 다시 돌아와 보세요.</p></div>`;
+      } 빨리 찾을수록 점수가 커요. 아주 천천히 변하니 다른 곳을 보다가 다시 돌아와 보세요.</p></div>`;
   }
   if (screen === 'calm') {
     hud.innerHTML = `<button class="quiet" data-do="quit">나가기</button><span class="track"><i></i></span>${soundButton}`;
@@ -113,7 +125,7 @@ function paint() {
     const marks = tonight(g);
     hud.innerHTML = `<button class="quiet" data-do="quit">나가기</button><span class="round">${nights[g.night]}</span>${
       marks.length > 1 ? `<span class="marks" aria-label="이상한 곳 ${marks.length}군데 가운데 ${marks.filter((v) => v !== null).length}군데 확인">${marks.map((v) => `<i class="${v === null ? '' : v < 0 ? 'lost' : 'got'}"></i>`).join('')}</span>` : ''
-    }<span class="track"><i></i></span><span class="worth"></span>${
+    }<span class="time" role="img" aria-label="남은 시간">${Array.from({ length: STAGES }, (_, i) => `<i data-point="${i + 1}"><b></b></i>`).join('')}</span><span class="worth"></span>${
       g.solo ? `<span class="lives" aria-label="남은 촛불 ${g.lives}개">${Array.from({ length: LIVES }, (_, i) => `<i class="${i < g.lives ? '' : 'out'}"></i>`).join('')}</span>` : ''
     }${soundButton}`;
     if (g.phase === 'reveal') {
@@ -123,7 +135,7 @@ function paint() {
       const label = over || (!rest && g.night + 1 >= NIGHTS) ? '결과 보기' : rest ? (g.by < 0 ? '나머지 보기' : '하나 더 찾기') : '다음 밤으로';
       const line = pages(g)[g.night] ? room.story[g.night] : '';
       panel.classList.toggle('high', place(o).high);
-      const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${loopOf(g) === 1 ? '첫 바퀴에' : `${loopOf(g)}바퀴 만에`} 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
+      const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${Math.max(1, Math.round(g.clock - g.since))}초 만에 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
       panel.innerHTML = `<div class="card" ${g.by >= 0 && !g.solo ? `style="--c:${colors[g.by]}"` : ''}><div><small>이상한 ${o.kind}</small><h2>${o.name}</h2><p>${o.text}</p>${line ? `<q>${line}</q>` : ''}</div><div class="after"><b>${who}</b><button class="main" data-do="next">${label}</button></div></div>`;
     } else if (g.phase === 'answer') {
       panel.innerHTML = `<div class="note ask" style="--c:${colors[g.by]}"><b>${names[g.by]}, 이상한 곳을 짚으세요</b><span class="left"></span></div>`;
@@ -257,6 +269,10 @@ const actions = {
     audio.toggle(sound);
     paint();
   },
+  full() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+    else (root.requestFullscreen ?? root.webkitRequestFullscreen).call(root)?.catch?.(() => {});
+  },
   calm() {
     if (scene?.room !== room) return;
     clock = 0;
@@ -364,10 +380,13 @@ function step(now) {
       height: ((o.ry * 2 * z) / 720) * 100 + '%',
     });
   }
-  const bar = $('.track i');
-  if (bar) bar.style.transform = `scaleX(${((g.clock - g.since) % LOOP) / LOOP})`;
+  const rest = timeLeft(g); // 오른쪽부터 줄어들고, 맨 왼쪽 붉은 토막이 마지막이다
+  hud.querySelectorAll('.time b').forEach((b, i) => (b.style.transform = `scaleX(${Math.max(0, Math.min(1, rest - i))})`));
   const worth = $('.worth');
-  if (worth) worth.textContent = reveal ? '' : `지금 찾으면 ${points(g)}점`;
+  if (worth) {
+    worth.textContent = reveal ? '' : points(g) + '점';
+    worth.dataset.point = points(g);
+  }
   const left = $('.ask .left');
   if (left) left.textContent = Math.ceil(g.left);
   const key = g.locked.map((_, i) => +isLocked(g, i)).join('') + g.phase;
