@@ -87,7 +87,7 @@ export const ghosttrain = {
     // 혼자 굴러가는 열차. 상자 위 고양이의 뒤로 지나간다
     const roll = k('trainRoll');
     if (roll) {
-      s.part('rails', { alpha: Math.min(1, roll * 8) });
+      s.reveal('rails', roll * 6); // 열차 밑은 바로, 둘레 그림자는 칸이 하나씩
       s.part('train', { dx: -78 * roll });
       s.part('catFront');
     }

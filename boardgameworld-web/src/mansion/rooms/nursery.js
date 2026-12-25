@@ -22,7 +22,7 @@ export const nursery = {
     { id: 'chestEyes', level: 1, kind: '변화', name: '상자 속의 눈', text: '장난감 상자가 열리고 손가락과 두 눈이 보여요.', x: 1024, y: 482, rx: 92, ry: 46 },
     { id: 'horseGirl', level: 1, kind: '변화', name: '목마를 탄 아이', text: '흔들 목마에 하얀 여자아이가 올라타 있어요.', x: 272, y: 526, rx: 56, ry: 96 },
     { id: 'catArch', level: 1, kind: '변화', name: '등을 세운 고양이', text: '고양이가 등을 세우고 꼬리를 치켜들어요.', x: 770, y: 440, rx: 60, ry: 62 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 옅어져 사라져요.', x: 770, y: 470, rx: 58, ry: 38 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 작아지다 사라져요.', x: 770, y: 470, rx: 58, ry: 38 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 침대에서 둥실 떠올라요.', x: 770, y: 442, rx: 60, ry: 62 },
     { id: 'shadowWoman', level: 1, kind: '변화', name: '여인의 그림자', text: '아무도 없는데 칠판 옆 벽에 머리를 올린 여인의 그림자가 져요.', x: 508, y: 334, rx: 50, ry: 82 },
     { id: 'horseRock', level: 1, kind: '이치', name: '혼자 흔들리는 목마', text: '아무도 타지 않았는데 목마가 앞뒤로 흔들려요.', x: 276, y: 578, rx: 122, ry: 116 },

@@ -10,7 +10,7 @@ A, P, E1, E2, E3 = [unmark(load('art-src/mansion/nursery/' + n + '.webp'), -30, 
 # ---- 떼어 낸 물건
 cat = furry(A, one((726, 446, 812, 492), trim=False), 84); horse = one((160, 470, 394, 684)); king = one((1080, 148, 1182, 398)); ball = tuck(o_((853, 656.6, 22, 22))); blocks = one((708, 594, 814, 680)); board = tuck(np.maximum(polygon([(328, 247), (485, 247), (486, 366), (324, 366)]), one((322, 214, 488, 368))))
 train = one((452, 616, 584, 672)) * (1 - polygon([(452, 672), (466, 668), (500, 665), (586, 650), (586, 676), (452, 676)]))
-place = Place('nursery', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)])
+place = Place('nursery', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P
 
 # ---- 늘 움직이는 것
 stars = [((582, 144, 606, 169), 594), ((600, 171, 627, 197), 613.5), ((655, 180, 681, 204), 667.5), ((675, 147, 698, 171), 686)]; stars = [(one(a, trim=False), x, a) for a, x in stars]; moon = one((622, 121.5, 664, 166)) * (yy > 121.5)

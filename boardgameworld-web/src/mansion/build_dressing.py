@@ -9,7 +9,7 @@ from dots import *
 A, P, E1, E2, E3 = [unstar(load('art-src/park/dressing/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts]); paint = lambda c: np.full_like(N, 1) * np.array(c, np.uint8)
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a)
-place = Place('dressing', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)])
+place = Place('dressing', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P
 
 # ---- 떼어 낸 물건
 lamp = np.maximum(tuck(trace([(1272, 193), (1263, 197), (1260, 217), (1255, 228), (1245, 239), (1220, 248), (1200, 260), (1188, 277), (1180, 292), (1174, 302), (1177, 308), (1193, 318), (1227, 325), (1280, 328), (1333, 325), (1367, 318), (1387, 306), (1382, 295), (1373, 278), (1360, 258), (1340, 247), (1317, 239), (1307, 228), (1302, 217), (1298, 197), (1289, 193)]), .6), one((614, 4, 664, 98), trim=False))

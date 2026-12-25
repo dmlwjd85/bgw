@@ -21,7 +21,7 @@ export const bedroom = {
     { id: 'chairBoy', level: 1, kind: '변화', name: '흔들의자의 아이', text: '인형이 있던 자리에 옛날 옷을 입은 아이가 앉아 있어요.', x: 326, y: 466, rx: 60, ry: 88 },
     { id: 'catArch', level: 1, kind: '변화', name: '등을 세운 고양이', text: '고양이가 등을 세우고 꼬리를 치켜들어요.', x: 712, y: 440, rx: 66, ry: 62 },
     { id: 'shadow', level: 1, kind: '변화', name: '모자 쓴 그림자', text: '아무도 없는데 벽에 모자 쓴 사람의 그림자가 져요.', x: 934, y: 440, rx: 62, ry: 116 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 옅어져 사라져요.', x: 722, y: 464, rx: 58, ry: 38 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 작아지다 사라져요.', x: 722, y: 464, rx: 58, ry: 38 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 침대에서 둥실 떠올라요.', x: 722, y: 438, rx: 60, ry: 62 },
     { id: 'chairRock', level: 1, kind: '이치', name: '혼자 흔들리는 의자', text: '아무도 밀지 않는데 흔들의자가 앞뒤로 흔들려요.', x: 322, y: 466, rx: 88, ry: 110 },
     { id: 'trunkGone', level: 1, kind: '변화', name: '사라진 여행 가방', text: '바닥의 여행 가방이 조금씩 사라져요.', x: 252, y: 638, rx: 104, ry: 64 },
@@ -89,7 +89,7 @@ export const bedroom = {
     const rock = k('chairRock');
     if (rock) s.put('rock', 4 + 4 * rock * wave(4));
     s.odds();
-    if (k('boneDancer') < 0.34) spin();
+    if (k('boneDancer') * 18 < 6.5) spin(); // 여섯째 장까지는 도는 모습, 그다음부터 뼈로 바뀐다
     // 화면 왼쪽에서 들어와 오른쪽으로 나가는 생쥐
     const run = (t - 2.4) / 5;
     if (k('mouse') && run > 0 && run < 1) s.bug(Math.floor(t * 13) % 4, -26 + 1332 * run, 683 + 1.4 * Math.sin(t * 38), 0, 1, -1);

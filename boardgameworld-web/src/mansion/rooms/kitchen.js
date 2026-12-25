@@ -17,7 +17,7 @@ export const kitchen = {
     { id: 'doorGhost', level: 1, kind: '변화', name: '열리는 뒷문', text: '뒷문이 조금씩 열리고 어둠 속에 하얀 아이가 서 있어요.', x: 374, y: 376, rx: 84, ry: 156 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 의자에 앉아 우리를 봐요.', x: 354, y: 550, rx: 62, ry: 66 },
     { id: 'catArch', level: 1, kind: '변화', name: '등을 세운 고양이', text: '고양이가 등을 세우고 꼬리를 치켜들어요.', x: 354, y: 546, rx: 62, ry: 68 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위 고양이가 조금씩 옅어져 사라져요.', x: 354, y: 576, rx: 60, ry: 40 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위 고양이가 조금씩 작아지다 사라져요.', x: 354, y: 576, rx: 60, ry: 40 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 의자에서 둥실 떠올라요.', x: 354, y: 550, rx: 64, ry: 66 },
     { id: 'cakeGone', level: 1, kind: '변화', name: '없어지는 케이크', text: '유리 뚜껑 속 케이크가 부스러기만 남아요.', x: 792, y: 470, rx: 50, ry: 44 },
     { id: 'pumpkin', level: 1, kind: '변화', name: '웃는 호박', text: '호박에 얼굴이 생기고 안에서 빛이 나요.', x: 715, y: 480, rx: 42, ry: 40 },

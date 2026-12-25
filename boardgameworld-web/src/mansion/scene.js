@@ -16,16 +16,16 @@ const plane = `attribute vec2 a; varying vec2 v; void main(){ v = a*.5+.5; gl_Po
 const shaders = {
   // 바탕
   base: [plane, `precision mediump float; varying vec2 v; uniform sampler2D art; void main(){ gl_FragColor = vec4(texture2D(art, vec2(v.x,1.-v.y)).rgb, 1.); }`],
-  // 떼어 낸 그림 장. 투명도 1은 보통, .63은 스스로 빛나는 칸, 0은 빈칸이다. 두 장을 섞어 천천히 바꾼다
+  // 떼어 낸 그림 장. 투명도 1은 보통, .63은 스스로 빛나는 칸, 0은 빈칸이다. 두 장을 겹쳐 흐리지 않는다.
+  // 차례 그림(uv.zw)이 있으면 차례가 cut보다 앞선 칸만, cut이 음수이면 그 나머지 칸만 보인다
   sheet: [
-    `attribute vec4 a; attribute vec4 b; attribute vec4 c; varying vec4 uv; varying vec4 mix4; uniform vec2 full;
-     void main(){ uv = vec4(a.zw, b.xy)/full.xyxy; mix4 = vec4(b.z, c.xyz); gl_Position = vec4(a.x/${W / 2}.-1., 1.-a.y/${H / 2}., 0., 1.); }`,
-    `precision mediump float; varying vec4 uv; varying vec4 mix4; uniform sampler2D art;
+    `attribute vec4 a; attribute vec4 b; attribute vec4 c; varying vec4 uv; varying vec4 how; uniform vec2 full;
+     void main(){ uv = vec4(a.zw, b.xy)/full.xyxy; how = vec4(b.z, c.xyz); gl_Position = vec4(a.x/${W / 2}.-1., 1.-a.y/${H / 2}., 0., 1.); }`,
+    `precision mediump float; varying vec4 uv; varying vec4 how; uniform sampler2D art;
      void main(){
-       vec4 one = texture2D(art, uv.xy), two = texture2D(art, uv.zw);
-       if (max(one.a, two.a) < .3) discard;
-       float free = mix(step(one.a, .8), step(two.a, .8), mix4.x);
-       gl_FragColor = vec4(mix(one.rgb, two.rgb, mix4.x)*mix4.yzw, 1.-free);
+       vec4 one = texture2D(art, uv.xy); float turn = texture2D(art, uv.zw).r;
+       if (one.a < .3 || (how.x > 0. ? turn >= how.x : turn < -how.x)) discard;
+       gl_FragColor = vec4(one.rgb*how.yzw, step(one.a, .8) > .5 ? 0. : 1.);
      }`,
   ],
   // 비, 불티, 먼지처럼 작은 칸들. soak이 1이면 유리창 안에서만 보인다
@@ -205,15 +205,22 @@ export function createScene(canvas, base, { calm = false } = {}) {
     now = k;
     fade = alpha;
   };
-  /** 네모 하나. box: 화면의 칸, one·two: 섞을 두 장의 자리 */
-  function quad(path, corners, one, two, w, h, k, tint, alpha) {
+  const white = [1, 1, 1];
+  /** 네모 하나. corners: 화면의 칸, at: 그림 장의 자리, map: 칸마다 넘어가는 차례를 적은 장, cut: 지금까지 넘어온 차례 */
+  function quad(path, corners, at, w, h, { tint = white, alpha = 1, map = at, cut = 2 } = {}) {
     kind(path, alpha);
     const uv = [[0, 0], [w, 0], [w, h], [0, h]];
-    for (const i of [0, 1, 2, 0, 2, 3]) heap.push(corners[i][0], corners[i][1], one[0] + uv[i][0], one[1] + uv[i][1], two[0] + uv[i][0], two[1] + uv[i][1], k, 0, tint[0], tint[1], tint[2], 0);
+    for (const i of [0, 1, 2, 0, 2, 3]) heap.push(corners[i][0], corners[i][1], at[0] + uv[i][0], at[1] + uv[i][1], map[0] + uv[i][0], map[1] + uv[i][1], cut, 0, tint[0], tint[1], tint[2], 0);
   }
-  const white = [1, 1, 1];
+  /** 0~1을 차례 그림의 값으로. 0이면 하나도, 1이면 모두 넘어온다 */
+  const cut = (k) => Math.max(0.002, k * 1.01);
   const rect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 
+  /** life.webp에서 name의 n째 장이 있는 자리 */
+  const cell = (name, n) => {
+    const [, , w, h, , X, Y, per] = room.art.life[name];
+    return [X + (n % per) * (w + 1), Y + Math.floor(n / per) * (h + 1)];
+  };
   // ---- 방이 쓰는 붓
   const runs = {};
   let list = [],
@@ -226,43 +233,60 @@ export function createScene(canvas, base, { calm = false } = {}) {
     wave: (n, shift) => wave(brush.t, n, shift),
     /** 이름마다 따로 흐르는 시계. 빠르기를 바꾸면 느려지거나 멈춘다 */
     run: (name, speed = 1) => (runs[name] = (runs[name] ?? 0) + step * speed),
+    /** 따로 흐르던 시계를 처음으로 되돌린다 */
+    still: (name) => {
+      delete runs[name];
+    },
     /** 늘 움직이는 그림의 n째 장 */
-    put(name, n, tint = white) {
-      const [x, y, w, h, count, X, Y, per] = room.art.life[name];
-      n = ((Math.round(n) % count) + count) % count;
-      const at = [X + (n % per) * (w + 1), Y + Math.floor(n / per) * (h + 1)];
-      quad(`${room.id}/life.webp`, rect(x, y, w, h), at, at, w, h, 0, tint);
+    put(name, n, tint) {
+      const [x, y, w, h, count] = room.art.life[name];
+      quad(`${room.id}/life.webp`, rect(x, y, w, h), cell(name, ((Math.round(n) % count) + count) % count), w, h, { tint });
     },
-    /** 둘레까지 떼어 낸 물건. 칸 단위로 통째로 옮기고(dx, dy) 옅게(alpha) 할 수 있다. 둘레 그림은 바뀌지 않는다 */
-    part(name, { n = 0, dx = 0, dy = 0, alpha = 1 } = {}) {
-      if (alpha < 0.01) return;
-      const [x, y, w, h, , X, Y, per] = room.art.life[name],
-        at = [X + (n % per) * (w + 1), Y + Math.floor(n / per) * (h + 1)];
-      quad(`${room.id}/life.webp`, rect(x + Math.round(dx), y + Math.round(dy), w, h), at, at, w, h, 0, white, Math.min(1, alpha));
+    /** 둘레까지 떼어 낸 물건. 칸 단위로 통째로 옮길 수 있다(dx, dy). flat: x를 가운데로 좁힌 너비(-1이면 뒤집힌 모습). 둘레 그림은 바뀌지 않는다 */
+    part(name, { n = 0, dx = 0, dy = 0, flat = 1, x: mid = 0, map, cut } = {}) {
+      const [x, y, w, h, count] = room.art.life[name],
+        to = (v) => mid * DOT + (v - mid * DOT) * flat + Math.round(dx),
+        top = y + Math.round(dy);
+      n = Math.max(0, Math.min(count - 1, Math.round(n)));
+      quad(`${room.id}/life.webp`, [[to(x), top], [to(x + w), top], [to(x + w), top + h], [to(x), top + h]], cell(name, n), w, h, { map, cut });
     },
-    /** 떼어 낸 물건이 k만큼 다른 모습으로 바뀐다. 움직이면서도 바뀔 수 있다 */
+    /** 둘레까지 떼어 낸 물건을 (x, y)를 가운데로 돌린다. angle은 시계 방향 */
+    turn(name, angle, x, y, { n = 0 } = {}) {
+      const [l, t, w, h] = room.art.life[name],
+        c = Math.cos(angle),
+        r = Math.sin(angle),
+        [ox, oy] = [x * DOT, y * DOT];
+      quad(`${room.id}/life.webp`, rect(l - ox, t - oy, w, h).map(([a, b]) => [ox + a * c - b * r, oy + a * r + b * c]), cell(name, n), w, h);
+    },
+    /** 떼어 낸 조각이 차례대로 k만큼 나타난다 */
+    reveal: (name, k, at) => brush.part(name, { ...at, map: cell(name, room.art.life[name][4] - 1), cut: cut(k) }),
+    /** 떼어 낸 물건이 k만큼 다른 모습으로 바뀐다. 칸이 하나씩 넘어가고, 움직이면서도 바뀔 수 있다 */
     morph(name, k, at) {
-      brush.part(name, { ...at, n: 2 });
-      brush.part(name, { ...at, n: 0, alpha: 1 - k });
-      brush.part(name, { ...at, n: 1, alpha: k });
-      brush.part(name, { ...at, n: 3, alpha: k });
+      const map = cell(name, 2);
+      brush.part(name, { ...at, map, cut: -cut(k) });
+      brush.part(name, { ...at, n: 1, map, cut: cut(k) });
     },
     /** 흔들리던 것이 이상해질 때는 먼저 천천히 멈춘 다음 바뀐다. 멈춘 정도만큼 1에서 0으로 */
     calm: (...ids) => Math.max(0, 1 - Math.max(0, ...ids.map(brush.k)) / REST),
-    /** 이상한 점의 그림. frame을 주지 않으면 진행된 만큼 앞뒤 두 장을 섞는다 */
-    odd(id, frame) {
-      const [x, y, w, h, count] = room.art.odd[id],
-        p = Math.max(0, Math.min(count - 1, frame ?? brush.k(id) * (count - 1))),
-        i = Math.min(count - 2, Math.floor(p));
-      quad(`${room.id}/${id}.webp`, rect(x, y, w, h), [i * w, 0], [(i + 1) * w, 0], w, h, p - i, white);
+    /**
+     * 이상한 점의 그림. 두 장을 겹쳐 흐리지 않는다.
+     * 여러 장이면 진행된 만큼의 한 장(frame을 주면 그 장, 0은 평소 모습), 차례 그림이 있으면 그만큼 넘어온 칸, 색만 바뀌는 것은 그만큼 짙게
+     */
+    odd(id, k = brush.k(id), frame) {
+      const [x, y, w, h, count, per, way] = room.art.odd[id],
+        path = `${room.id}/${id}.webp`,
+        n = way ? 0 : Math.round(frame ?? k * count) - 1;
+      if (k <= 0 || n < 0) return;
+      const i = Math.min(count - 1, n),
+        at = (v) => [(v % per) * w, Math.floor(v / per) * h];
+      quad(path, rect(x, y, w, h), at(i), w, h, way === 1 ? { map: at(1), cut: cut(k) } : way === 2 ? { alpha: Math.min(1, k) } : {});
     },
     /** 지금 일어나는 이상한 점들의 그림을 모두 얹는다 */
     odds() {
       for (const { id, k } of list) {
         if (!room.art.odd[id]) continue;
         const o = room.oddities.find((v) => v.id === id);
-        if (o.rest && k < REST) continue;
-        brush.odd(id, o.rest ? ((k - REST) / (1 - REST)) * (room.art.odd[id][4] - 1) : o.frame?.(brush, k, room.art.odd[id][4]));
+        brush.odd(id, o.rest ? (k - REST) / (1 - REST) : k, o.frame?.(brush, k, room.art.odd[id][4]));
       }
     },
     /** 벌레와 낙엽. 가운데가 (x, y) */
@@ -272,7 +296,7 @@ export function createScene(canvas, base, { calm = false } = {}) {
         s = Math.sin(turn),
         X = Math.round(x * DOT),
         Y = Math.round(y * DOT);
-      quad('critters.webp', [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => [X + a * flat * c - b * s, Y + a * flat * s + b * c]), [cell * 44, 0], [cell * 44, 0], 44, 44, 0, white);
+      quad('critters.webp', [[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => [X + a * flat * c - b * s, Y + a * flat * s + b * c]), [cell * 44, 0], 44, 44);
     },
     /** 빛나는 작은 네모(칸 단위 크기) */
     speck(x, y, color, power, w = 1, h = 1, soak = 0) {

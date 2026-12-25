@@ -105,22 +105,22 @@ place.cover('chair', np.maximum(chair, cloth * (xx > 820)), (820, 640, 1010, 720
 def near_by(src, foot, size, k, drop=0): return shift(src, (foot[0] + (xx - foot[0]) / size) - xx, (foot[1] + (yy - foot[1] - drop) / size) - yy)
 unlike = lambda a, b: np.clip((np.abs(a.astype(np.float32) - b).max(-1) / 255 - .02) / .07, 0, 1)
 def visitor(k):
-    size = .78 + .24 * k; g = near_by(A, (818, 510), size, k, -4); r = near_by(N, (818, 510), size, k, -4); a = k * unlike(g, r) * ((xx > 768) & (xx < 870) & (yy > 266) & (yy < 516)) * .95; return lay(N, g, a.astype(np.float32)), a
-walk = [visitor(k) for k in np.linspace(0, 1, 9)[1:]]; place.strange('arch', [f for f, _ in walk], (764, 262, 876, 520), glow=[a for _, a in walk])
+    size = .16 + .86 * k; g = near_by(A, (818, 510), size, k, -4); r = near_by(N, (818, 510), size, k, -4); a = unlike(g, r) * near_by(within((784, 264, 856, 518)), (818, 510), size, k, -4) * ((xx > 768) & (xx < 870) & (yy > 266) & (yy < 516)) * .95; return lay(N, g, a.astype(np.float32)), a
+walk = [visitor(k) for k in steps(16)]; place.strange('arch', [f for f, _ in walk], (764, 262, 876, 520), glow=[a for _, a in walk])
 def reflect(k):
     g = near_by(A, (640, 372), 1 + .22 * k, k); f = N.astype(np.float32) / 255; a = k * ((xx > 602) & (xx < 678) & (yy > 250) & (yy < 370)) * np.clip((.17 - (f[..., 0] - f[..., 2])) / .11, 0, 1); return lay(N, g, a.astype(np.float32))
 place.strange('mirror', [reflect(k) for k in np.linspace(0, 1, 8)[1:]], (598, 246, 682, 374))
-hang = soft((640, 120), (112, 100)) * (yy < 262); place.strange('chandelier', [shift(N, *(lambda a: (((xx - 640) * np.cos(a) - (yy + 60) * np.sin(a) + 640 - xx), ((xx - 640) * np.sin(a) + (yy + 60) * np.cos(a) - 60 - yy)))(hang * .055 * v)) for v in np.linspace(-1, 1, 11)], (484, 0, 796, 262))
+hang = soft((640, 120), (112, 100)) * (yy < 262); place.strange('chandelier', [shift(N, *(lambda a: (((xx - 640) * np.cos(a) - (yy + 60) * np.sin(a) + 640 - xx), ((xx - 640) * np.sin(a) + (yy + 60) * np.cos(a) - 60 - yy)))(hang * .055 * v)) for v in np.linspace(-1, 1, 17)], (484, 0, 796, 262))
 place.strange('chair', only(B, (784, 503, 1006, 720)), (780, 500, 1010, 720)); place.strange('portrait', only(A, (411, 261, 508, 398)), (408, 258, 511, 402)); place.strange('cup', only(B, (514, 568, 573, 658)), (506, 556, 606, 664))
 place.strange('candle', only(B, (705, 90, 742, 137)), (700, 84, 748, 142)); place.strange('face', only(T2, (1206, 314, 1240, 486)), (1200, 300, 1250, 500), glow=((yy < 440) & (T2[..., 0] > 120)).astype(np.float32))
 place.strange('feet', [only(T, (1103, 340, 1240, 698)) for T in (T1, T2, C)], (1100, 340, 1244, 700)); place.strange('gaze', [only(T, (411, 261, 508, 399)) for T in (T1, T2, C)], (408, 258, 511, 402))
 eyes = np.clip((C[..., 1].astype(np.float32) - C[..., 2] - 40) / 30, 0, 1) * (C[..., 1] > 90) * soft((252, 652), (24, 16)); place.strange('cat', [only(T, (118, 596, 296, 706)) for T in (T1, T2, C)], (112, 590, 300, 710), glow=[eyes * 0, eyes * 0, eyes])
 clear = lay(N, A, ((xx > 664) & (xx < 713) & (yy > 560) & (yy < 642)).astype(np.float32))
 place.strange('glass', [lay(clear, shift(N, 34 * k * np.ones_like(xx), 9 * k * np.ones_like(xx)), shift(cup, 34 * k * np.ones_like(xx), 9 * k * np.ones_like(xx))) for k in np.linspace(0, 1, 13)[1:]], (626, 545, 720, 650))
-def morph(way, a, to, k, fade):
-    d = np.zeros((H, W, 2), np.float32); d[box(*a)] = (way.astype(np.float32) - 128) / 3; one, two = shift(N, *(-d * k).transpose(2, 0, 1)), shift(to, *(d * (1 - k)).transpose(2, 0, 1)); return lay(N, lay(one, two, np.full((H, W), fade, np.float32)), ((xx > a[0] + 3) & (xx < a[2] - 3) & (yy > a[1] + 3) & (yy < a[3] - 3)).astype(np.float32))
-even = lambda k: float(np.clip((k - .08) / .84, 0, 1)); red = np.clip((B[..., 0].astype(np.float32) - B[..., 1] - 46) / 50, 0, 1)
-place.strange('helmet', [morph(turn_helmet, helmet, B, k, even(k)) for k in steps(10)], (1050, 284, 1116, 352), glow=[red * (k > .75) for k in steps(10)]); place.strange('lady', [morph(turn_lady, lady, A, k, k) for k in steps(10)], (196, 135, 276, 350))
+def morph(way, a, to, k):
+    d = np.zeros((H, W, 2), np.float32); d[box(*a)] = (way.astype(np.float32) - 128) / 3; one, two = shift(N, *(-d * k).transpose(2, 0, 1)), shift(to, *(d * (1 - k)).transpose(2, 0, 1)); return lay(N, lay(one, two, turned_over(a, k)), ((xx > a[0] + 3) & (xx < a[2] - 3) & (yy > a[1] + 3) & (yy < a[3] - 3)).astype(np.float32))
+red = np.clip((B[..., 0].astype(np.float32) - B[..., 1] - 46) / 50, 0, 1)
+place.strange('helmet', [morph(turn_helmet, helmet, B, k) for k in steps(10)], (1050, 284, 1116, 352), glow=[red * (k > .75) for k in steps(10)]); place.strange('lady', [morph(turn_lady, lady, A, k) for k in steps(10)], (196, 135, 276, 350))
 def back(k):                                                                   # 긴 바늘만 떼어 거꾸로 돌린다
     ux, uy = (xx - 109) / .62, yy - 324; w = 5.1 * k; gx, gy = ux * np.cos(w) - uy * np.sin(w), ux * np.sin(w) + uy * np.cos(w); r = np.hypot(gx, gy); hand = np.clip(((gx * .82 - gy * .57) / np.maximum(r, .1) - .8) / .1, 0, 1) * (r > 2.5) * (r < 26)
     at = lambda i: shift(i, 109 + gx * .62 - xx, 324 + gy - yy).astype(np.float32); shade = np.minimum(1, at(N) / np.maximum(at(dial), 12)); still = np.maximum((ux <= 0) * (np.hypot(ux, uy) < 20), np.hypot(ux, uy) < 3.5)[..., None]
@@ -165,7 +165,7 @@ def paws(k):
     return lay(N, (N * np.array([.34, .27, .22])).astype(np.uint8), m * .85 * np.clip((N.min(-1) - 120) / 30, 0, 1))
 place.strange('paws', [paws(k) for k in steps(8)], (550, 510, 640, 630))
 canvas_ = within((412.5, 262.5, 506.5, 396.5)); place.strange('near', [lay(N, grow(N, (458, 300), 1 + .75 * k), canvas_) for k in steps(12)], (408, 258, 511, 402))
-hat = tuck(polygon(HAT)); place.strange('hat', [paste(N, hallA, hat, (84, 344), (459, 285.5 - 26 * (1 - k)), .52) if k > .15 else N for k in steps(8)][1:], (424, 240, 496, 300))
+hat = tuck(polygon(HAT)); place.strange('hat', [paste(N, hallA, hat, (84, 344), (459, 285.5 - 26 * (1 - edge(k, .35, 1))), .52 * min(1, .05 + k / .35)) for k in steps(8)], (424, 240, 496, 300))
 ball_ = matte(hall, hallB, (684, 466, 736, 520), 14, 9, 900); place.strange('ball', paste(shade(N, 1022, 664, 20, 5, .5), hallB, ball_ * within((684, 466, 736, 520)), (709, 516), (1022, 665), 1.0), (990, 600, 1056, 680))
 left_cup = matte(room0, B, (522, 572, 562, 644), 9, 9, 500); no_cup = only(B, (514, 568, 573, 658)); place.strange('upside', lay(no_cup, spin(N, 548, 611, np.pi), spin(left_cup * within((522, 572, 562, 643)), 548, 611, np.pi)), (506, 556, 606, 664))
 place.strange('twin', lay(N, shift(N, 78 * np.ones_like(xx), 14 * np.ones_like(xx)), shift(cup, 78 * np.ones_like(xx), 14 * np.ones_like(xx))), (580, 540, 640, 622))

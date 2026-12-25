@@ -20,7 +20,7 @@ export const bathroom = {
     { id: 'cabinetSkull', level: 1, kind: '변화', name: '거울장 속의 해골', text: '거울장이 활짝 열리고 어두운 선반에 해골이 놓여 있어요.', x: 192, y: 186, rx: 62, ry: 108 },
     { id: 'catArch', level: 1, kind: '변화', name: '등을 세운 고양이', text: '고양이가 등을 세우고 꼬리를 치켜들어요.', x: 736, y: 602, rx: 68, ry: 80 },
     { id: 'windowLady', level: 1, kind: '변화', name: '창밖의 여인', text: '빗속에서 하얀 여인이 창 너머에 떠 있어요.', x: 692, y: 312, rx: 56, ry: 74 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '깔개 위 고양이가 조금씩 옅어져 사라져요.', x: 736, y: 642, rx: 70, ry: 42 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '깔개 위 고양이가 조금씩 작아지다 사라져요.', x: 736, y: 642, rx: 70, ry: 42 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 둥실 떠올라요.', x: 736, y: 616, rx: 72, ry: 68 },
     { id: 'stoolGone', level: 1, kind: '변화', name: '사라진 의자', text: '수건이 놓인 나무 의자가 조금씩 사라져요.', x: 408, y: 618, rx: 68, ry: 90 },
     { id: 'fernGone', level: 1, kind: '변화', name: '사라진 화분', text: '오른쪽 고사리 화분이 받침대째 사라져요.', x: 1168, y: 512, rx: 94, ry: 192 },

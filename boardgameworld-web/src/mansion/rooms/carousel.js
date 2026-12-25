@@ -24,7 +24,7 @@ export const carousel = {
     { id: 'clownGone', level: 1, kind: '변화', name: '사라진 광대', text: '팔을 뻗은 나무 광대가 조금씩 사라져요.', x: 1084, y: 460, rx: 66, ry: 134 },
     { id: 'clownHush', level: 1, kind: '변화', name: '쉿 하는 광대', text: '광대가 뻗었던 팔을 거두고 입에 손가락을 대요.', x: 1066, y: 408, rx: 74, ry: 52 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '의자에서 자던 고양이가 일어나 앉아 우리를 봐요.', x: 286, y: 572, rx: 58, ry: 54 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위 고양이가 조금씩 옅어져 사라져요.', x: 288, y: 586, rx: 56, ry: 38 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위 고양이가 조금씩 작아지다 사라져요.', x: 288, y: 586, rx: 56, ry: 38 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 둥실 떠올라요.', x: 288, y: 556, rx: 58, ry: 64 },
     { id: 'moonSkull', level: 1, kind: '변화', name: '해골 달', text: '보름달에 해골의 얼굴이 떠올라요.', x: 453, y: 89, rx: 50, ry: 50 },
     { id: 'moonRed', level: 1, kind: '변화', name: '붉은 달', text: '하얗던 달이 조금씩 붉게 물들어요.', x: 453, y: 89, rx: 54, ry: 54 },
@@ -100,15 +100,17 @@ export const carousel = {
     if (k('horseStare')) s.morph('horseStare', k('horseStare'), black);
     else s.part('black', black);
     const brown = { dy: bob(3.1) };
-    if (k('horseFlip')) s.morph('horseFlip', k('horseFlip'), brown);
-    else s.part('brown', brown);
-    s.part('horseGirl', { ...brown, alpha: k('horseGirl') });
+    // 봉을 가운데로 돌아선다. 옆으로 얇아졌다가 반대쪽을 보며 넓어진다
+    const face = Math.cos(Math.PI * k('horseFlip'));
+    s.part('brown', { ...brown, x: 645.3, flat: face < 0 ? Math.min(-0.2, face) : Math.max(0.2, face) });
+    if (k('horseGirl')) s.part('horseGirl', { ...brown, n: k('horseGirl') * 20 - 1 });
     const grey = { dy: bob(4.5) };
     if (k('horseTail')) s.morph('horseTail', k('horseTail'), grey);
     else s.part('grey', grey);
     const cream = { dy: bob(5.7) };
     if (k('horseScream')) s.morph('horseScream', k('horseScream'), cream);
-    else s.part('cream', { ...cream, alpha: 1 - k('horseGone') });
+    else if (!k('horseGone')) s.part('cream', cream);
+    else if (k('horseGone') < 1) s.part('creamGone', { ...cream, n: k('horseGone') * 22 - 1 });
     // 돌아가며 반짝이는 지붕의 전구
     for (let i = 0; i < bulbs.length; i += 2) {
       const on = Math.max(0, Math.sin((t / 10) * Math.PI * 2 * 8 - bulbs[i] * 0.045));

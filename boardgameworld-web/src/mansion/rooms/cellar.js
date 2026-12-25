@@ -23,7 +23,7 @@ export const cellar = {
     { id: 'puddleRed', level: 1, kind: '변화', name: '붉게 물든 웅덩이', text: '바닥에 고인 물이 조금씩 붉어져요.', x: 576, y: 647, rx: 141, ry: 43 },
     { id: 'duckBig', level: 1, kind: '변화', name: '커지는 오리', text: '웅덩이의 장난감 오리가 아주 커다래져요.', x: 552, y: 623, rx: 62, ry: 54 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 계단에 앉아 우리를 봐요.', x: 570, y: 511, rx: 60, ry: 58 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '계단의 고양이가 조금씩 옅어져 사라져요.', x: 570, y: 528, rx: 60, ry: 37 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '계단의 고양이가 조금씩 작아지다 사라져요.', x: 570, y: 528, rx: 60, ry: 37 },
     { id: 'lampSwing', level: 1, kind: '이치', name: '크게 흔들리는 등', text: '바람도 없는데 천장의 등이 크게 흔들려요.', x: 640, y: 120, rx: 74, ry: 84 },
     { id: 'lampGreen', level: 1, kind: '변화', name: '초록 등불', text: '노란 등불 빛이 조금씩 초록빛으로 변해요.', x: 640, y: 130, rx: 56, ry: 70 },
     { id: 'ballStairs', level: 1, kind: '이치', name: '계단을 내려오는 공', text: '빨간 공이 문에서 나와 계단을 통통 내려와요.', x: 669, y: 481, rx: 63, ry: 148 },

@@ -9,7 +9,7 @@ from dots import *
 A, P, E1, E2, E3 = [unstar(load('art-src/park/ghosttrain/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts])
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a)
-place = Place('ghosttrain', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)])
+place = Place('ghosttrain', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P
 
 # ---- 떼어 낸 물건
 ghost = one((286, 40, 426, 308)); bell = one((1148, 332, 1210, 410)); cat = one((330, 536, 442, 590)); train = np.maximum.reduce([one(a) for a in ((398, 336, 626, 554), (610, 414, 846, 554), (836, 414, 1066, 554))])
@@ -24,7 +24,7 @@ place.move('pin', [lay(bare, spin(N, *hub, -tau * i / 24), spin(blades, *hub, -t
 box_ = lay(N, P, cv2.GaussianBlur(cv2.dilate(cat, e(17)), (0, 0), 3)); chest = np.clip(1.35 - np.hypot((xx - 374) / 34, (yy - 556) / 22), 0, .5) * 2; place.move('breath', [carried(box_, shift(N, xx * 0, cell((584 - yy) * .075 * chest * k)), shift(cat, xx * 0, cell((584 - yy) * .075 * chest * k))) for k in (-.6, .8)], (330, 532, 442, 590))
 ringless = swept(N, P, (1146, 334, 1212, 412), .12, 11); place.move('bell', [lay(ringless, spin(N, 1179, 341, a), spin(bell, 1179, 341, a)) for a in np.linspace(-.4, .4, 13)], (1130, 332, 1228, 418))
 # 열차와, 열차 뒤에 가려 있던 선로. 혼자 굴러갈 때만 쓴다
-bed = tuck(cv2.dilate(np.maximum((unlike(P, N) > .1).astype(np.uint8) * within((398, 336, 1068, 566)).astype(np.uint8), (train > .3).astype(np.uint8)), e(9)), .8); place.part('rails', [P], [bed], (390, 330, 1072, 572)); place.part('train', [N], [train], (398, 336, 1068, 556)); place.cover('catFront', cat, (330, 536, 442, 590))
+bed = tuck(cv2.dilate(np.maximum((unlike(P, N) > .1).astype(np.uint8) * within((398, 336, 1068, 566)).astype(np.uint8), (train > .3).astype(np.uint8)), e(9)), .8); place.part('rails', [P], [bed], (390, 330, 1072, 572)); rx, ry, rw, rh = place.life['rails'][0]; under = cv2.resize(train, (DW, DH), interpolation=cv2.INTER_AREA)[ry:ry + rh, rx:rx + rw] > .4; far = cv2.distanceTransform(1 - under.astype(np.uint8), cv2.DIST_L2, 5); place.mapped('rails', np.where(under, 0, .1 + .85 * far / far.max())); place.part('train', [N], [train], (398, 336, 1068, 556)); place.cover('catFront', cat, (330, 536, 442, 590))
 
 # ---- 고친 그림에서 온 이상한 점
 def new(n, img, a, g=None, base=N): place.strange(n, cut_in(base, img, a), a, **({} if g is None else dict(glow=g.astype(np.float32))))

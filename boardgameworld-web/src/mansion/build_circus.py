@@ -9,7 +9,7 @@ from dots import *
 A, P0, E1, E2, E3 = [unstar(load('art-src/park/circus/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P0); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts]); paint = lambda c: np.full_like(N, 1) * np.array(c, np.uint8)
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a); wide = lambda m, n=9, w=.8: tuck(cv2.dilate((m > .3).astype(np.uint8), e(n)), w)
-place = Place('circus', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)])
+place = Place('circus', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P
 
 # ---- 떼어 낸 물건
 globe = tuck(np.maximum.reduce([oval(250.3, 165, 55.4, 50.6, .02), within((231.4, 107, 270.6, 120)), within((232.8, 207, 269.4, 221.6)), ink([[(250, -4), (250, 95)]], 3.6), ink([[(250, 93), (237, 109)], [(250, 93), (264, 109)]], 3.8)]), .6)

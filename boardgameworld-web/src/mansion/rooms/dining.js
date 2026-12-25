@@ -25,10 +25,10 @@ export const dining = {
     { id: 'fire', level: 1, kind: '이치', name: '굳어 가는 불', text: '왼쪽 벽난로 불이 서서히 굳어 그림이 돼요. 장작 소리도 잦아들어요.', x: 236, y: 520, rx: 62, ry: 76 },
     { id: 'arch', level: 1, kind: '변화', name: '문 너머의 손님', text: '어두운 문 안에서 누가 조금씩 다가와요.', x: 817, y: 395, rx: 66, ry: 125 },
     { id: 'mirror', level: 1, kind: '변화', name: '거울 속 여인', text: '방에는 아무도 없는데 거울 속에서 누가 조금씩 다가와요.', x: 640, y: 306, rx: 58, ry: 80 },
-    { id: 'chandelier', level: 1, kind: '이치', name: '흔들리는 샹들리에', text: '아무도 건드리지 않았는데 샹들리에가 점점 크게 흔들려요.', x: 640, y: 118, rx: 118, ry: 98, frame: (s, k, n) => 1 + Math.round(((k * s.wave(4) + 1) / 2) * (n - 2)) },
-    { id: 'chair', level: 1, kind: '변화', name: '사라지는 의자', text: '맨 앞 오른쪽 의자가 조금씩 옅어져 사라져요.', x: 938, y: 612, rx: 82, ry: 118 },
+    { id: 'chandelier', level: 1, kind: '이치', name: '흔들리는 샹들리에', text: '아무도 건드리지 않았는데 샹들리에가 점점 크게 흔들려요.', x: 640, y: 118, rx: 118, ry: 98, frame: (s, k, n) => 1 + ((k * s.wave(4) + 1) / 2) * (n - 1) },
+    { id: 'chair', level: 1, kind: '변화', name: '사라지는 의자', text: '맨 앞 오른쪽 의자가 조금씩 작아지다 사라져요.', x: 938, y: 612, rx: 82, ry: 118 },
     { id: 'feet', level: 1, kind: '변화', name: '커튼 뒤의 맨발', text: '빨간 커튼이 조금씩 부풀더니 사람 모양이 돼요. 발도 보여요.', x: 1170, y: 545, rx: 74, ry: 162 },
-    { id: 'portrait', level: 2, kind: '변화', name: '빈 초상화', text: '그림 속 신사가 조금씩 옅어지고 의자만 남아요.', x: 460, y: 330, rx: 72, ry: 90 },
+    { id: 'portrait', level: 2, kind: '변화', name: '빈 초상화', text: '그림 속 신사가 조금씩 작아지다 사라지고 의자만 남아요.', x: 460, y: 330, rx: 72, ry: 90 },
     { id: 'glass', level: 2, kind: '이치', name: '미끄러지는 유리잔', text: '식탁 위 유리잔이 달팽이처럼 천천히 미끄러져요.', x: 672, y: 594, rx: 54, ry: 52 },
     { id: 'candle', level: 2, kind: '변화', name: '꺼지는 촛불', text: '샹들리에 오른쪽 끝 촛불 두 개가 서서히 꺼져요.', x: 720, y: 116, rx: 44, ry: 48 },
     { id: 'flash', level: 2, kind: '짝', name: '번개가 없는 창', text: '번개가 칠 때 맨 앞 창만 어두워요.', x: 1238, y: 270, rx: 72, ry: 240, at: [6.2, 7.6], always: true },
@@ -38,11 +38,11 @@ export const dining = {
     { id: 'mouse', level: 2, kind: '방향', name: '뒤로 달리는 생쥐', text: '생쥐가 꼬리부터 거꾸로 달려가요.', x: 1140, y: 686, rx: 150, ry: 36, at: [4.1, 5.5], always: true },
     { id: 'lady', level: 3, kind: '변화', name: '웃는 여인', text: '왼쪽 초상화의 여인이 조금씩 우리 쪽으로 고개를 돌리며 웃어요.', x: 236, y: 240, rx: 62, ry: 116 },
     { id: 'clock', level: 3, kind: '변화', name: '거꾸로 가는 시계', text: '10시 10분에 멈춰 있던 긴 바늘이 슬금슬금 거꾸로 돌아요.', x: 110, y: 320, rx: 50, ry: 56 },
-    { id: 'cup', level: 3, kind: '변화', name: '사라지는 유리잔', text: '왼쪽 앞 유리잔이 조금씩 옅어져 사라져요.', x: 548, y: 605, rx: 44, ry: 52 },
+    { id: 'cup', level: 3, kind: '변화', name: '사라지는 유리잔', text: '왼쪽 앞 유리잔이 조금씩 작아지다 사라져요.', x: 548, y: 605, rx: 44, ry: 52 },
     { id: 'sway', level: 3, kind: '방향', name: '바람을 거스르는 촛불', text: '촛불이 한쪽으로 쏠릴 때 하나만 반대로 누워요.', x: 668, y: 466, rx: 34, ry: 42 },
     { id: 'gaze', level: 3, kind: '변화', name: '고개 돌린 신사', text: '초상화 속 신사가 아주 천천히 옆을 봐요. 무슨 소리를 들었을까요?', x: 460, y: 330, rx: 72, ry: 90 },
     { id: 'face', level: 3, kind: '변화', name: '창밖의 얼굴', text: '창밖 어둠 속에서 하얀 얼굴이 조금씩 떠올라요.', x: 1234, y: 385, rx: 44, ry: 88 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '자던 고양이가 조금씩 옅어져 사라져요.', x: 212, y: 655, rx: 84, ry: 52 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '자던 고양이가 조금씩 작아지다 사라져요.', x: 212, y: 655, rx: 84, ry: 52 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 둥실 떠올라요.', x: 208, y: 634, rx: 90, ry: 72 },
     { id: 'catWhite', level: 1, kind: '변화', name: '하얗게 변하는 고양이', text: '까만 고양이의 털이 조금씩 하얘져요.', x: 212, y: 655, rx: 84, ry: 52 },
     { id: 'catBig', level: 2, kind: '변화', name: '커지는 고양이', text: '고양이가 조금씩 부풀어 아주 커다래져요.', x: 172, y: 626, rx: 140, ry: 84 },
@@ -67,7 +67,7 @@ export const dining = {
     { id: 'blueChair', level: 2, kind: '변화', name: '파랗게 물드는 의자', text: '맨 앞 오른쪽 의자의 붉은 천이 파랗게 물들어요.', x: 948, y: 600, rx: 58, ry: 104 },
     { id: 'twin', level: 3, kind: '짝', name: '하나 늘어난 유리잔', text: '촛대 왼쪽에 없던 유리잔이 하나 생겼어요.', x: 610, y: 582, rx: 40, ry: 48 },
     { id: 'beam', level: 3, kind: '변화', name: '들보 위의 눈', text: '왼쪽 위 어두운 들보에서 노란 눈이 가만히 떠요.', x: 332, y: 74, rx: 56, ry: 44 },
-    { id: 'noHands', level: 3, kind: '변화', name: '바늘 없는 시계', text: '큰 시계의 바늘이 조금씩 옅어져 사라져요.', x: 110, y: 320, rx: 50, ry: 56 },
+    { id: 'noHands', level: 3, kind: '변화', name: '바늘 없는 시계', text: '큰 시계의 바늘이 조금씩 사라져요.', x: 110, y: 320, rx: 50, ry: 56 },
     { id: 'spoon', level: 3, kind: '변화', name: '사라지는 숟가락', text: '맨 앞 접시 오른쪽의 숟가락이 사라져요.', x: 722, y: 650, rx: 36, ry: 40 },
     { id: 'dress', level: 3, kind: '변화', name: '물드는 드레스', text: '부인의 검은 드레스가 조금씩 붉어져요.', x: 238, y: 284, rx: 48, ry: 72 },
     { id: 'stain', level: 3, kind: '변화', name: '번지는 얼룩', text: '늘어진 식탁보에 갈색 얼룩이 천천히 번져요.', x: 700, y: 696, rx: 62, ry: 36 },
@@ -96,7 +96,7 @@ export const dining = {
     const alive = 1 - k('fire');
     const green = k('fireGreen');
     s.put('fire', s.run('fire', alive) * 11, [1 - 0.62 * green, 1 + 0.12 * green, 1 - 0.1 * green]);
-    if (k('hearthLit') > 0.5) s.put('hearth', t * 11);
+    if (k('hearthLit') === 1) s.put('hearth', t * 11);
     // 고양이: 숨 쉬고, 꼬리와 귀를 까딱인다
     if (!['cat', 'catGone', 'catFloat', 'catWhite', 'catBig', 'catFlip'].some(k)) {
       s.put('breath', 1 + wave(3));
