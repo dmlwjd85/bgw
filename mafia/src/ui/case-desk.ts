@@ -8,6 +8,7 @@ import { levelPicker } from './level-picker';
 import { juniorStories } from '../game/case-language';
 import { juniorView } from './junior-view';
 import { proofView } from './proof-view';
+import { guideBook,guideDone } from './first-guide';
 import { alibiView,nextWitness } from './alibi-view';
 import { cleared,currentAlibi,roomName } from '../game/alibi';
 import { soloReview } from '../game/solo-review';
@@ -319,6 +320,9 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     const back=page==='hearing'?act('solve','수첩으로'):atlas!=null||panel?act('back','수첩으로'):act('close',tabs.includes(page)?m?.plan.level==='easy'?'돌아가기':'토론으로':'닫기');
     dialog.setAttribute('aria-label',title);
     dialog.innerHTML='<header><div><small>'+(tabs.includes(page)||page==='hearing'?levels[m?.plan.level??'normal'].name+' · 시간 멈춤':'마피아 하우스')+'</small><h2>'+esc(title)+'</h2></div>'+back+'</header><div class="case-content">'+body+'</div>';
+    // 첫 화면(표지)일 때는 키 작은 폰에서 누를 카드가 밀려나지 않게 순서를 바꾼다.
+    dialog.toggleAttribute('data-first',!!m&&page==='solve'&&!panel&&atlas==null&&!m.notes.length&&!m.solved&&!(currentAlibi(s)&&!oldCase));
+    if(m&&page==='solve'&&!panel&&atlas==null) guideBook(dialog);
     if(!dialog.open) dialog.showModal();
   }
   function open(dest:Page) {
@@ -357,6 +361,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     const i=Number(n);
     const s=host.getState();
     if(!s) return;
+    if(key==='same'||key==='different'||key==='restore') guideDone('book');
     if(key==='close') return close();
     if(key==='wear' && page==='end' && s.secret.mystery?.rewards?.earned.includes(n)) {
       if(collection(readArchive()).title===n||wearTitle(n)) {

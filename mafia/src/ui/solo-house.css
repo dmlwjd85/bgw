@@ -599,3 +599,83 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 @media (min-width:700px) {
   .case-desk .case-chapters {grid-template-columns:1fr 1fr}
 }
+
+/* 첫 판 손가락 안내: 집사의 장갑 손이 누를 곳을 톡톡 짚는다 */
+.guide-hand {
+  position:absolute;z-index:8;width:58px;height:58px;left:62%;top:52%;pointer-events:none;
+  background:url('/art/guide-hand.webp') 0 0/contain no-repeat;filter:drop-shadow(0 3px 4px #000a);
+  animation:guide-tap 1.1s ease-in-out infinite;
+}
+@keyframes guide-tap {0%,100% {translate:9px 9px} 45%,62% {translate:0 0}}
+.is-guided {position:relative}
+.case-desk .is-guided,.solo-house .seat-card.is-guided {animation:guide-ring 1.1s ease-in-out infinite}
+@keyframes guide-ring {0%,100% {box-shadow:0 0 0 2px #ffe08a80,0 0 10px 2px #ffc94a55} 50% {box-shadow:0 0 0 3px #ffe08a,0 0 22px 7px #ffc94aaa}}
+.solo-house .seat-card.is-guided {position:absolute;z-index:7}
+.solo-house .seat-card .guide-hand {width:50px;height:50px}
+.case-desk .proof-slot .guide-hand {width:50px;height:50px;left:67%;top:26%}
+.case-desk .case-gold.is-guided {overflow:visible;clip-path:none !important}
+.case-desk .case-gold .guide-hand {width:52px;height:52px;left:auto;right:5%;top:44%}
+.solo-house .screen-player .now-go.is-guided {overflow:visible;clip-path:none;animation:guide-ring 1.1s ease-in-out infinite}
+.solo-house .now-go .guide-hand {width:44px;height:44px;left:-36px;top:28%;scale:-1 1}
+.solo-house .now-go .guide-hand {animation-name:guide-tap-left}
+@keyframes guide-tap-left {0%,100% {translate:-7px 5px} 45%,62% {translate:0 0}}
+.case-desk[data-first] .case-intro.has-cover:not(:has(>p:not(.first-lead))) {padding-bottom:0}
+@media (prefers-reduced-motion:reduce) {.guide-hand,.case-desk .is-guided,.solo-house .seat-card.is-guided {animation:none;box-shadow:0 0 0 3px #ffe08a}}
+
+/* 키가 작은 화면의 첫 수첩: 표지, 한 줄 이야기, 누를 카드만 먼저. 나머지는 아래로 보낸다 */
+@media (max-height:760px) {
+  .case-desk[data-first] {max-height:calc(100dvh - 14px)}
+  .case-desk[data-first] .case-intro>:is(.first-lead,small) {display:none}
+  .case-desk[data-first] .case-tabs {order:9}
+  .case-desk[data-first] .case-cover {min-height:clamp(84px,16dvh,120px)}
+  .case-desk .proof-card,.case-desk .proof-slot {min-height:clamp(120px,22dvh,168px)}
+}
+@media (max-height:600px) and (orientation:portrait) {
+  .case-desk {--bar:54px;max-height:calc(100dvh - 14px)}
+  .case-desk .case-content {padding:9px 11px;gap:8px}
+  .case-desk .proof {gap:8px}
+  .case-desk .proof-people button {min-height:44px}
+  .case-desk .proof-slot img {width:46px;height:46px}
+  .case-desk .proof-card .clue-art {width:72px}
+  .case-desk .junior {gap:9px;padding:0}
+  .case-desk .junior .case-choices img {width:52px;height:52px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .case-desk[data-first] .case-content {grid-template-columns:2fr 3fr;align-items:start}
+  .case-desk[data-first] .case-content>* {grid-column:2}
+  .case-desk[data-first] .case-content>.case-intro.has-cover {display:block;grid-column:1;grid-row:1/span 5;padding-bottom:10px}
+  .case-desk[data-first] .case-intro.has-cover>.case-cover {min-height:clamp(110px,40dvh,170px);border:0;border-bottom:1px solid #be965878}
+  .case-desk[data-first] .case-content>:is(.case-tabs,.case-summary,.study-tools,.ledger-grid,.ledger-sticky) {grid-column:1/-1}
+  .case-desk[data-first] .proof .proof-slot {min-height:96px}
+}
+/* 두 장을 모은 뒤에는 '같아요·달라요'가 바로 보이게: 얼굴 고르기를 한 줄로 줄인다 */
+@media (max-height:760px) and (orientation:portrait) {
+  .case-desk .case-content:has(.junior .clue-art)>p {display:none}
+  .case-desk .junior:has(.clue-art) {gap:10px;padding:0}
+  .case-desk .junior:has(.clue-art) .case-choices:first-of-type button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:3px}
+  .case-desk .junior:has(.clue-art) .case-choices:first-of-type img {width:38px;height:38px;margin:0}
+  .case-desk .junior .clue-art {max-width:min(100%,17dvh);height:auto}
+  .case-desk .junior .junior-pair p {padding:9px 6px}
+}
+@media (max-height:690px) and (orientation:portrait) {
+  .case-desk .deduction {gap:8px}
+  .case-desk .deduction .drama-frame {min-height:66px;padding-block:6px}
+  .case-desk .deduction .drama-frame h3 {font-size:20px}
+  .case-desk .deduction .drama-frame>img {max-height:66px}
+  .case-desk .deduction p,.case-desk .deduction .last-clue p {font-size:15px;line-height:1.4}
+  .case-desk .deduction .last-clue {padding:7px;gap:8px}
+  .case-desk .deduction .last-clue .clue-art {width:46px}
+  .case-desk .deduction .contrast-pair>div {padding:6px;gap:3px}
+  .case-desk .deduction .contrast-pair .clue-art {width:62px}
+  .case-desk .deduction .riddle {gap:6px}
+  .case-desk .deduction .riddle button {min-height:42px;padding-block:5px}
+  .case-desk .deduction-finish {padding:10px 12px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .case-desk .junior>.clue-art {width:64px;height:auto;justify-self:center}
+  .case-desk .case-content:has(.junior .clue-art)>p {display:none}
+  .case-desk .junior:has(>.clue-art)>p:first-of-type {display:none}
+}
+@media (max-height:345px) and (orientation:landscape) {
+  .case-desk:not([data-first]) .case-lead,.case-desk .junior:has(.junior-pair) h3 {display:none}
+}
