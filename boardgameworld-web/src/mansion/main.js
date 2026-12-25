@@ -229,7 +229,7 @@ async function thumbs() {
   for (const { c, o } of slots) {
     await new Promise(requestAnimationFrame);
     if (turn !== pasting || scene.room !== where) return;
-    const z = Math.min(5, 720 / (o.ry * 2.5), 960 / (o.rx * 2.5)),
+    const z = Math.max(o.rx > 400 ? 2.6 : 1, Math.min(5, 720 / (o.ry * 2.5), 960 / (o.rx * 2.5))), // 끝에서 끝까지 달리는 것은 가운데를 지날 때를 가까이 찍는다
       x = Math.max(480 / z, Math.min(1280 - 480 / z, o.x)),
       y = Math.max(360 / z, Math.min(720 - 360 / z, o.y));
     scene.draw(o.at ? (o.at[0] + o.at[1]) / 2 : 2.3, [{ id: o.id, k: 1 }], 0.15, [x, y, z]);
