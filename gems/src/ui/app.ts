@@ -493,6 +493,7 @@ export function boot(root: HTMLElement) {
       }
     }
     if (state.phase === 'over' && heard.phase !== 'over') {
+      if (!tv) globalThis.dispatchEvent?.(new Event('bichum:finish'));
       void sfx('win', 1, 0.6);
       const d = isDhs(state);
       if (d && me !== null && !state.players[me].bot) {

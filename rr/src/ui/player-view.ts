@@ -237,6 +237,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       else mansion.dryFire();
     }
     if (phase !== 'playing') mansion.setHeart(0);
+    if (phase === 'ended' && lastPhase && lastPhase !== 'ended') globalThis.dispatchEvent?.(new Event('bichum:finish'));
     lastPhase = phase;
     lastStep = phase === 'firing' || phase === 'ended' ? step : -1;
     lastMuzzle = muzzle;

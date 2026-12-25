@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { offlineBuild } from '../shared/offline-build.mjs';
+import { offlineBuild, trialGate } from '../shared/offline-build.mjs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vitest/config';
 
@@ -47,7 +47,7 @@ function classroomAssets(): Plugin {
 const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
   base: appBuild ? '/mafia/' : '/bgw/mafia/',
-  plugins: [classroomAssets(), offlineBuild('mafia')],
+  plugins: [trialGate(), classroomAssets(), offlineBuild('mafia')],
   server: { port: 5174 },
   preview: { port: 4174 },
   test: {

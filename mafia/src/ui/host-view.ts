@@ -408,6 +408,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       ensureParticipant(state.public.roomCode);
       const phase = state.public.phase;
       if (phase !== lastPhase) {
+        if (phase === 'ended' && lastPhase) globalThis.dispatchEvent?.(new Event('bichum:finish'));
         // 게임이 시작되면 방장 메뉴를 닫아 내 화면이 보이게 한다.
         if (lastPhase === 'lobby' || phase === 'ended') sheetOpen = false;
         if (phase === 'lobby' && lastPhase === 'ended') view.scrollTop = 0;
