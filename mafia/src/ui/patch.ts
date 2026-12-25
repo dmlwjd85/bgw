@@ -9,8 +9,11 @@ export function patchHtml(target: HTMLElement, html: string) {
   morphdom(target, `<div>${html}</div>`, {
     childrenOnly: true,
     onBeforeElUpdated(from, to) {
+      // 접었다 펴는 칸은 누른 사람의 뜻을 따른다. 화면을 고칠 때마다 저절로 닫히지 않게.
+      if (from instanceof HTMLDetailsElement && to.hasAttribute('data-keep-open')) to.toggleAttribute('open', from.open);
       if (from.isEqualNode(to)) return false;
-      if (from.hasAttribute('data-flash') || from.hasAttribute('data-rain')) return false;
+      // 섬광 칸은 섬광 칸끼리만 그대로 둔다. 배경 칸과 짝지어지면(다시 하기로 대기실에 돌아올 때) 배경 그림이 통째로 사라졌다.
+      if ((from.hasAttribute('data-flash') && to.hasAttribute('data-flash')) || from.hasAttribute('data-rain')) return false;
       if (from.hasAttribute('data-qr') && from.getAttribute('src')) return false;
       if (from === document.activeElement && (from.tagName === 'INPUT' || from.tagName === 'TEXTAREA')) return false;
       return true;

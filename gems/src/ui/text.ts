@@ -1,3 +1,4 @@
+import { ORDER_FROM } from '../game/orders';
 import { card, noble } from '../game/cards';
 import type { GameState, LogEntry } from '../game/types';
 import { THEME, gemName } from '../theme';
@@ -33,13 +34,21 @@ export function logText(state: GameState, entry: LogEntry): string {
       return `${who}: ${cardLabel(entry.card)} ${THEME.buyWord}`;
     }
     case 'sell':
-      return `${who}: ${entry.gems.map(gemName).join('·')} 팔아 ${THEME.gold} 1개`;
+      return `${who}: ${entry.gems.map(gemName).join('·')} 팔아 ${THEME.gold} ${entry.coins ?? 1}개`;
     case 'line':
       return `${who}: ${court(entry.court).title}에게 줄대기 (명성 +${entry.fame})`;
     case 'event': {
       const r = rumor(entry.card);
       return `장날 · ${RUMOR_INFO[r.kind].name}: ${RUMOR_INFO[r.kind].text(gemName(r.color))}`;
     }
+    case 'order':
+      return `${who}: ${ORDER_FROM[entry.id] ?? ''} 의뢰 납품 (명성 +${entry.fame}${entry.coin ? `, ${THEME.gold} ${entry.coin}` : ''})`;
+    case 'spread':
+      return `${who}${josaIGa(who)} 소문을 퍼뜨렸어요: ${RUMOR_INFO[rumor(entry.card).kind].name}`;
+    case 'ban':
+      return `${who}의 금난전권: 한 바퀴 동안 ${gemName(entry.color)}${josaEulReul(gemName(entry.color))} 남이 못 받아요`;
+    case 'stage':
+      return '가마가 열렸어요! 모두 청자 1개를 받아요';
     case 'tax':
       return `${who}: 관아 세금으로 ${THEME.token} ${entry.gems.length}개`;
     case 'discard':

@@ -1,6 +1,6 @@
 import { card } from '../game/cards';
-import { act, bonuses, isDhs, overflow, payment, reserveLimit, tokenCount } from '../game/engine';
-import { dhsNeed, eventFor, goodsCount, hasSpecial, RANK_LINES, RANK_NAMES, rankNext, RANK_SHOPS, rankOf, shopLocked, taxLimit } from '../game/daehaengsu';
+import { act, bannedFor, bonuses, isDhs, overflow, payment, reserveLimit, tokenCount } from '../game/engine';
+import { dhsNeed, eventFor, goodsCount, RANK_LINES, RANK_NAMES, rankNext, RANK_SHOPS, rankOf, shopLocked, takeMax, taxLimit } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -118,6 +118,9 @@ export function whyNotPick(state: GameState, me: number | null, g: number, picks
   if (g === GOLD && isDhs(state)) {
     return { title: `${eun(THEME.gold)} 그냥 못 받아요`, lines: ['남는 물산 2개를 팔면 엽전 1개를 받아요 (내 칸 팔기).', '엽전은 아무 물산 대신 낼 수 있어요.'] };
   }
+  if (isDhs(state) && me !== null && bannedFor(state, me, g)) {
+    return { title: '금난전권이 걸린 물산이에요', lines: [`${state.players[state.ban!.seat].name}의 육의전 특권으로 지금은 ${josa(gemName(g), '을', '를')} 받을 수 없어요.`], tip: `${state.players[state.ban!.seat].name}의 차례가 돌아오면 풀려요.` };
+  }
   if (isDhs(state) && me !== null && eventFor(state, state.players[me], 'sink') === g) {
     return { title: `조운선이 가라앉았어요`, lines: [`이번 바퀴엔 ${josa(gemName(g), '을', '를')} 받을 수 없어요.`], tip: '다음 바퀴엔 다시 들어와요.' };
   }
@@ -136,8 +139,8 @@ export function whyNotPick(state: GameState, me: number | null, g: number, picks
       : { title: `${eun(gemName(g))} 더 못 골라요`, lines: ['남은 걸 다 골랐어요.'] };
   }
   if (isDhs(state)) {
-    const cap = hasSpecial(state.players[me!], 'inn') ? 3 : 2;
-    if (picks.length >= cap) return { title: `한 번에 ${cap}개까지예요`, lines: [cap === 3 ? '객주 현판 덕에 3개까지 받아요.' : '대행수 판에선 물산을 2개까지 받아요.'], tip: '고른 걸 다시 누르면 빠져요.' };
+    const cap = me !== null ? takeMax(state, state.players[me]) : 2;
+    if (picks.length >= cap) return { title: `한 번에 ${cap}개까지예요`, lines: [cap === 3 ? '보부상은 발품으로 서로 다른 물산을 3개까지 받아요.' : '객주부터는 물산을 2개까지 받아요.'], tip: '고른 걸 다시 누르면 빠져요.' };
     return null;
   }
   if (picks.length >= 3) return { title: '한 번에 3개까지예요', lines: ['서로 다른 물산 3개를 이미 골랐어요.'], tip: '고른 걸 다시 누르면 빠져요.' };
@@ -149,7 +152,7 @@ export function whyNotTake(state: GameState, me: number, picks: Color[]): Why | 
   const now = whyNotNow(state, me);
   if (now) return now;
   if (isDhs(state)) {
-    if (!picks.length) return { title: '물산을 골라 주세요', lines: ['서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때)를 받아요.'] };
+    if (!picks.length) return { title: '물산을 골라 주세요', lines: ['서로 다른 것 1~2개(보부상은 3개까지), 또는 같은 것 2개(4개 이상 남았을 때)를 받아요.'] };
     const r = act(state, me, { type: 'take', gems: picks });
     return r.ok ? null : { title: '이렇게는 못 받아요', lines: [r.error ?? '규칙에 안 맞아요.'] };
   }

@@ -1,6 +1,8 @@
+import { levels } from './solo-level';
 import { fileBots } from './diamond-bots';
 import { witnessSuspicion,witnessTurn,pending as pendingQuestion } from './witness';
 import { strategyLine,pressure,abandonAlly } from './strategy';
+import { buried, cleared } from './alibi';
 import { pastSupport,privateFindings,remember } from './case-memory';
 /**
  * 시험용 AI 참가자. 기기 없이 호스트가 대신 움직인다.
@@ -34,7 +36,8 @@ import { juniorLine,noteDeclaration,plausibleVote,voteEvidence } from './case-re
 import { lean } from './case-links';
 import { caseLine } from './case-talk';
 import { personalities } from './casebook';
-import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
+import { hear, leastHeard, lineMark } from './line-memory';
+import { drawPool, LINES, PERSONAS, TIC_HEAD, TIC_TAIL, type Persona, type Pool } from './bot-lines';
 import { catchLie, caughtReply, CLAIM_NAME, CLAIM_ROLES, claimRole, type ClaimRole } from './bot-lines-claim';
 import { catchFor, claimConflicts, conflictOf, latestClaim, roleCount, rolesInGame } from './claims';
 import { roleName } from './roles';
@@ -283,42 +286,24 @@ function isAlive(c: Ctx, seat: number): boolean {
   return c.state.public.seats[seat]?.alive === true;
 }
 
-/** 대사 묶음에서 한 줄. 최근에 나온 말은 피한다. */
+const namesOf = (state: GameState): string[] => state.public.seats.map((row) => row.name ?? '');
+
+/** 대사 묶음에서 한 줄. 이번 판에 나온 말은 피하고, 지난 판들에서 들은 말도 뒤로 미룬다. */
 function say(c: Ctx, pool: Pool): string {
   const poolLines = drawPool(pool, c.persona);
   const all = c.state.secret.mystery && c.day === 1
     ? poolLines.filter(text => !/어젯밤|지난밤|어제|어젯|간밤|어제의|첫날은 감|첫날이라 단서/.test(text)) : poolLines;
   // 말버릇이 붙어 기록된 줄도 같은 대사로 친다.
   if(c.state.public.config.soloLevel==='easy') {
-    const simple=all.filter(t=>t.length<=28 && !c.recent.has(t));
+    const simple=leastHeard(all.filter(t=>t.length<=28 && !c.recent.has(t)),c.state.secret.heard,namesOf(c.state));
     return pickFrom(simple,c.rng)??[...all].sort((a,b)=>a.length-b.length)[0]??'';
   }
   const said = [...c.recent].join('\n');
   const fresh = all.filter((text) => !c.recent.has(text) && !said.includes(text));
-  const text = pickFrom(fresh.length ? fresh : all, c.rng) ?? all[0] ?? '';
+  const text = pickFrom(leastHeard(fresh.length ? fresh : all, c.state.secret.heard, namesOf(c.state)), c.rng) ?? all[0] ?? '';
   return text ? withTic(c, text) : "";
 }
 
-/**
- * 말버릇. 판마다 AI마다 말머리 둘·말꼬리 하나를 새로 골라 가끔 붙인다.
- * 같은 대사도 판과 사람에 따라 다르게 들려서, 똑같은 판이 되풀이되지 않는다.
- */
-const TIC_HEAD: Record<Persona, string[]> = {
-  timid: ['저기…', '음…', '그, 그게…', '아…', '어…', '저, 저기요…', '그러니까…', '아, 네…'],
-  sleuth: ['흠.', '자.', '음.', '좋아요.', '잠깐요.', '흐음.', '그렇다면,', '자, 그럼.'],
-  chatty: ['아 근데요!', '잠깐잠깐!', '있잖아요!', '아니 진짜,', '와,', '헐,', '대박,', '아 맞다!'],
-  cool: ['…', '음.', '자.', '뭐,', '흠.', '글쎄요.', '그래요.', '좋아요.'],
-  hothead: ['아 진짜!', '잠깐!', '아니,', '들어 봐요!', '참나,', '하!', '이봐요!', '아 답답해!'],
-  sunny: ['음~', '헤헤,', '있잖아요~', '좋아요,', '저기요!', '아하,', '오!', '우와,'],
-};
-const TIC_TAIL: Record<Persona, string[]> = {
-  timid: ['…아마도요.', '…아닐 수도 있지만요.', '…죄송해요.', '…무서워요.'],
-  sleuth: ['제 추리는 그래요.', '기록이 말해 줘요.', '논리상 그래요.', '두고 봐요.'],
-  chatty: ['진짜로요!', '완전요!', '대박이죠?', '저만 그래요?'],
-  cool: ['이상.', '그게 다예요.', '끝.', '판단은 알아서.'],
-  hothead: ['확실해요!', '두고 봐요!', '진짜예요!', '틀림없어요!'],
-  sunny: ['헤헤.', '파이팅!', '그렇죠?', '좋아요!'],
-};
 function withTic(c: Ctx, text: string): string {
   if (!text || /^[(…\[]/.test(text)) return text;
   const flavor = c.state.secret.flavor ?? 0;
@@ -789,7 +774,8 @@ function suspicion(c: Ctx, i: number): number {
   if (c.state.secret.suspects?.[c.seat] === i) w += 3;
   if (c.mine.some((line) => line.tag === 'accuse' && line.to === i)) w += 2;
   // 대화에서 뽑은 단서. 마피아를 잡는 데 한몫한 사람은 믿는다. 시민은 단서를 더 무겁게 본다.
-  w += clueWeight(c, i) * (c.role === 'mafia' ? 1 : 2.4);
+  const mystery = c.state.secret.mystery;
+  w += clueWeight(c, i) * (c.role === 'mafia' ? 1 : 2.4 * (mystery ? levels[mystery.plan.level ?? 'normal'].wit : 1));
   w += slipSuspicion(c.state, c.seat, i);
   if(pub.incident) w+=witnessSuspicion(c.state,c.seat,i);
   // 사람 참가자의 말: 신뢰도가 높을수록 그 사람이 의심한 사람을 더 의심한다(시민 AI만).
@@ -805,7 +791,7 @@ function suspicion(c: Ctx, i: number): number {
     const deep=m.plan.level==='humanoid';
     const facts=m.ledger?voteEvidence(m,i,j=>N(c,j)):[];
     if (i===0) w -= (deep ? 0.35 : 1.7) * m.bond[c.seat];
-    if (m.solved && i===m.changed) w += deep ? (facts.length ? 4 : 1) : c.persona==='sleuth' ? 6 : 3;
+    if (m.solved && i===m.changed) w += (deep ? (facts.length ? 4 : 1) : c.persona==='sleuth' ? 6 : 3) * levels[m.plan.level ?? 'normal'].belief;
     if (m.opinion[c.seat]===i) w += deep ? 0.5 : 1.5;
     if (i!==0 && !(m.solved && i===m.changed)) w -= lean(m,c.seat,i)*(deep ? 0.2 : 0.8);
     w+=facts.slice(0,3).reduce((a,f)=>a+f.weight,0)*(deep ? 1 : 0.45);
@@ -818,6 +804,12 @@ function suspicion(c: Ctx, i: number): number {
       if(voices.length>independent.length) w-=1;
     }
   }
+  if (m && i === 0) w *= levels[m.plan.level ?? 'normal'].calm;
+  // 내 결백을 밝혀 준 사람은 쉽게 의심하지 않는다. 쪽지를 풀어 준 보람이 투표에서 돌아온다.
+  if (m && i === 0 && c.role !== 'mafia' && cleared(m).includes(c.seat)) w *= 0.45;
+  // 아침 쪽지로 결백이 밝혀진 사람은 시민이 의심하지 않고, 마피아도 몰아가기를 포기한다. 쪽지가 숨겨진 사람은 해명할 길이 없다.
+  if (m && cleared(m).includes(i)) return c.role === 'mafia' ? Math.max(0.15, w * 0.4) : 0.15;
+  if (m && c.role !== 'mafia' && buried(m).includes(i)) w += 2.5;
   return Math.max(0.15, w);
 }
 
@@ -1386,7 +1378,7 @@ export function appendLine(state: GameState, seat: number, now: number, out: Out
   if (out.why) line.why = out.why;
   if (out.about != null) line.about = out.about;
   if (out.obj) line.obj = out.obj;
-  if(state.secret.mystery?.plan.level==='easy' && seat!==0) line.text=juniorLine(line,state.public);
+  if(state.secret.mystery?.plan.level==='easy' && seat!==0) line.text=juniorLine(line,state.public,state.secret.heard,hashOf(`${now}:${seat}`));
   const m=remember(state,line);
   const declarations=m?.ledger && noteDeclaration(m,state.public,line);
   let next: GameState = {
@@ -1394,6 +1386,7 @@ export function appendLine(state: GameState, seat: number, now: number, out: Out
     ...(m && (declarations || m!==state.secret.mystery) ? {secret:{...state.secret,mystery:declarations?{...m,declarations}:m}}:{}),
     public: { ...state.public, botTalk: [...(state.public.botTalk ?? []), line].slice(-TALK_KEEP) },
   };
+  if (next.secret.heard) next = { ...next, secret: { ...next.secret, heard: hear(next.secret.heard, lineMark(line.text, namesOf(state))) } };
   // 말로 지목했으면 물음표도 같이 붙인다(낮·투표).
   if (out.suspect != null && state.public.seats[seat]?.alive && next.secret.suspects?.[seat] !== out.suspect) {
     const res = applySuspectPick(next, seat, out.suspect);
@@ -1541,6 +1534,9 @@ function nightTarget(c: Ctx): number | undefined {
     const lover = loverOf(c);
     let targets = c.others.filter((i) => !isMate(c, i) && i !== lover);
     if (!targets.length) targets = c.others.filter((i) => !isMate(c, i));
+    // 혼자 하기: 첫 밤부터 구경꾼이 되면 추리할 기회가 없다. 쉬운 난이도에서는 처음 며칠은 사람을 노리지 않는다.
+    const grace = state.secret.mystery ? levels[state.secret.mystery.plan.level ?? 'normal'].safe : 0;
+    if (c.day - 1 <= grace && targets.length > 1) targets = targets.filter((i) => i !== 0);
     // 두목의 밤 지령을 따른다.
     const order = state.secret.directive;
     if (order?.kind === 'night_target_list') {

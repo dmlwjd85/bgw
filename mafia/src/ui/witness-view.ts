@@ -62,19 +62,21 @@ function memory(p:PublicState,me:PrivateState,c:Incident) {
   const cover=c.scene?frame(card.view+1,place+'에서 바라본 두 심부름꾼','<div class="wi-cover">'+title+'</div>'):
     '<div class="wi-cover">'+title+'</div>';
   const prompt=c.scene?source(c,card.view)+(a===2?' 봉투의 봉인은?':a===1?' 봉투를 잡은 손목의 리본은?':'을 맨 사람의 가면은?'):'어떻게 말할까요?';
-  return cover+'<p>'+text[1]+' '+(c.scene?'':text[2]+' ')+premiseFor(c)+'</p>'+
+  const tale='<p>'+text[1]+' '+(c.scene?'':text[2]+' ')+premiseFor(c)+'</p>';
+  // 처음 보는 사람은 '내가 본 것 하나'와 '말할지 고르기'만 보면 된다. 긴 이야기는 접어 둔다.
+  return cover+(c.scene?'<p class="wi-lead">원본 봉투를 가져간 사람을 보낸 게 바로 <b>마피아</b>예요. 내가 본 조각을 말해 이어 봐요.</p>':tale)+
     '<article class="wi-secret" data-axis="'+a+'"><small>나만 보는 기억　·　'+place+'</small>'+
     '<p>'+saw+'</p><div>'+(c.scene&&a<2?art(c,a+1,reference(card.view))+'<span>→</span>':'')+art(c,a,item)+
     '<p><b>'+account(c,card.view,v)+'</b></p></div>'+
     (c.scene?'<small class="wi-time">'+(a===2?text[2]:sceneRule)+'</small>':'<p>'+why+'</p>')+
     (card.sender!=null?'<p class="wi-gold">'+(seat===card.sender?'내가 심부름꾼을 보냈어요.':'의뢰인은 같은 편 '+name(p,card.sender)+' 님이에요.')+
-    (c.scene&&c.scene.damage==null?' 복원 탭에서 한 곳을 몰래 훼손할 수 있어요.':' 본 대로 말해도 돼요.')+'</p>':'')+'</article>'+
+    (c.scene&&c.scene.damage==null?' ③ 이어 보기에서 한 곳을 몰래 훼손할 수 있어요.':' 본 대로 말해도 돼요.')+'</p>':'')+'</article>'+
     (mine?'<p>내가 한 증언　<b>'+pair(c,card.view,mine.value)+'</b></p>':'')+
     (!canSpeak(p,seat)?'<p>지금은 기록만 볼 수 있어요.</p>':
       mine?go('debate',q?'내게 온 질문에 답하기':'다른 사람의 증언 보기'):
       '<p>'+prompt+'</p><div class="wi-choices">'+action(sayChoice(v),'<small>본 대로 증언</small>'+clue(c,a,item),'wi-truth')+
       action(sayChoice(1-v),'<small>다르게 증언</small>'+clue(c,a,1-item))+'</div><small>누르면 바로 공개돼요. 나중에 말해도 돼요. 질문을 받으면 정정할 수 있어요.</small>')+
-    (c.scene?go('scene',progress(c)+' ›'):'');
+    (c.scene?go('scene',progress(c)+' ›')+'<details class="wi-tale" data-keep-open><summary>사건 이야기 읽기</summary>'+tale+'</details>':'');
 }
 function exchange(p:PublicState,c:Incident,r:Testimony) {
   const value=axisOf(r.view);
@@ -172,7 +174,7 @@ export function witnessSheet(p:PublicState,me:PrivateState,tab:WitnessTab,filter
   const need=!end&&pending(c,me.seat,p.day);
   return '<div class="wi-veil" id="wi-veil"><section class="wi-sheet" role="dialog" aria-modal="true" aria-label="현장 수첩">'+
     '<header><h2>현장 수첩</h2>'+(end?'':'<small><span data-clock></span>초</small>')+'<button data-act="w-close">'+(end?'결과로':'원탁으로')+'</button></header>'+
-    (end?'':'<nav aria-label="수첩 쪽">'+go('memory','내 기억')+go('debate',need?'답변 요청':'증언 '+n)+(c.scene?go('scene','복원'):'')+go('book','장부')+'</nav>')+
+    (end?'':'<nav aria-label="수첩 쪽">'+go('memory','① 내가 본 것')+go('debate',need?'내게 온 질문':'② 증언 '+n)+(c.scene?go('scene','③ 이어 보기'):'')+go('book',(c.scene?'④':'③')+' 범인 좁히기')+'</nav>')+
     '<div class="wi-body" data-tab="'+tab+'">'+(msg?'<b role="status">'+esc(msg)+'</b>':'')+
     (need&&tab!=='debate'?'<button class="wi-alert" data-act="w-tab" data-page="debate">'+name(p,need.seat)+' 님의 질문에 답하기 ›</button>':'')+
     (end?(c.scene?frame(0,'무도회장 전경'):'')+outcome(p,c)+history(p,c):tab==='memory'?memory(p,me,c):tab==='debate'?debate(p,me,c):tab==='scene'?scene(p,me,c):register(p,c,filters))+'</div></section></div>';

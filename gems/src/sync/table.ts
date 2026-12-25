@@ -1,5 +1,5 @@
 import { botAction } from '../game/bots';
-import { act, createGame, DEFAULT_GOAL, isDhs, type Seat } from '../game/engine';
+import { act, createGame, DEFAULT_GOAL, isDhs, type Seat, type JourneySetup } from '../game/engine';
 import type { Action, ActionResult, GameState } from '../game/types';
 import { VARIANT } from '../variant';
 
@@ -184,8 +184,10 @@ export class SoloTable implements Table {
     private goal = DEFAULT_GOAL,
     /** 튜토리얼은 늘 내가 먼저 */
     private randomFirst = true,
+    /** 팔도 여정 준비 · 이어할 판 */
+    private extra: { journey?: JourneySetup; resume?: GameState } = {},
   ) {
-    this.ref = new Referee(createGame(seats, seed, goal, this.firstSeat(), VARIANT, this.randomFirst), (s) => this.listeners.forEach((fn) => fn(s)), delay, this.randomFirst ? TURN_LIMIT_MS : 0);
+    this.ref = new Referee(extra.resume ?? this.deal(seed), (s) => this.listeners.forEach((fn) => fn(s)), delay, this.randomFirst ? TURN_LIMIT_MS : 0);
   }
 
   state() {
@@ -202,7 +204,20 @@ export class SoloTable implements Table {
   }
 
   restart() {
-    this.ref.reset(createGame(this.seats, newSeed(), this.goal, this.firstSeat(), VARIANT, this.randomFirst));
+    this.ref.reset(this.deal(newSeed()));
+  }
+
+  get journey(): JourneySetup | undefined {
+    return this.extra.journey;
+  }
+
+  /** 이어하기로 적어 둘 것 */
+  snapshot() {
+    return { state: this.ref.state, seats: this.seats, goal: this.goal, journey: this.extra.journey };
+  }
+
+  private deal(seed: number): GameState {
+    return createGame(this.seats, seed, this.goal, this.firstSeat(), VARIANT, this.randomFirst, this.extra.journey);
   }
 
   private firstSeat() {

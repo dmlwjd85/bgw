@@ -1,0 +1,54 @@
+/**
+ * 같이 하기 균형 재기: AI끼리 판을 붙여 인원·구성별 시민 승률을 잰다.
+ * src/game/balance.ts의 표는 이 스크립트로 잰 값이다. 규칙이나 AI를 고치면 다시 돌려 표를 맞춘다.
+ *
+ *   npx vite-node scripts/check-balance.ts [판 수=300] [인원=7,8,9,10] [구성=추천,m2,m3,m2-avenger]
+ */
+import { addBot, runBots } from '../src/game/bots';
+import { randomFor } from '../src/game/casebook';
+import { applyRecommendation, createWitnessRoom, setConfig, startGame, tick } from '../src/game/engine';
+
+const games = Number(process.argv[2] ?? 300);
+const sizes = (process.argv[3] ?? '7,8,9,10').split(',').map(Number);
+const variants = (process.argv[4] ?? '추천').split(',');
+
+for (const variant of variants) {
+  for (const n of sizes) {
+    let town = 0;
+    let days = 0;
+    let seconds = 0;
+    let stalled = 0;
+    for (let k = 0; k < games; k++) {
+      const rng = randomFor((Math.imul(k + 1, 2654435761) ^ (n * 7919)) >>> 0);
+      Math.random = rng;
+      let state = createWitnessRoom('7359');
+      for (let i = 0; i < n; i++) state = addBot(state, rng).state;
+      state = applyRecommendation(state).state;
+      const mafia = /m(\d)/.exec(variant);
+      state = setConfig(state, {
+        ...(mafia ? { mafia: Number(mafia[1]) } : {}),
+        ...(variant.includes('avenger') ? { avenger: 1 } : {}),
+        ...(variant.includes('detective') ? { detective: 1 } : {}),
+        ...(variant.includes('lawyer') ? { lawyer: 1 } : {}),
+      }).state;
+      const start = 1_770_000_000_000;
+      let now = start;
+      const begun = startGame(state, rng, now);
+      if (begun.error) throw new Error(begun.error);
+      state = begun.state;
+      for (let i = 0; i < 20_000 && state.public.phase !== 'ended'; i++) {
+        now += 500;
+        state = runBots(tick(state, now, rng), now, rng);
+      }
+      if (state.public.phase !== 'ended') {
+        stalled += 1;
+        continue;
+      }
+      if (state.public.winner === 'town') town += 1;
+      days += state.public.day;
+      seconds += (now - start) / 1000;
+    }
+    const done = Math.max(1, games - stalled);
+    console.log(`${variant.padEnd(12)} ${n}명  시민 승 ${Math.round((100 * town) / done)}%  평균 ${(days / done).toFixed(1)}일 ${(seconds / done / 60).toFixed(1)}분  멈춘 판 ${stalled}`);
+  }
+}

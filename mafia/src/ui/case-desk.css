@@ -1,4 +1,4 @@
-.case-tabs,.case-check,.case-choices,.case-evidence {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.case-tabs,.case-choices {display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .case-desk {
   margin:auto; padding:0; width:min(96vw,760px); max-width:none;
   max-height:calc(100dvh - max(28px,env(safe-area-inset-top)) - max(20px,env(safe-area-inset-bottom)));
@@ -31,9 +31,7 @@
 .case-person b {font-size:1.12em;}
 .case-desk .case-question {color:#ffc698;}
 .case-desk .case-answer,.case-feedback,.case-found {padding:12px 14px;color:#fff4d0;background:#3f2823;box-shadow:inset 3px 0 #ebac58;animation:folio .18s ease-out}
-.case-check {position:sticky;top:76px;z-index:1;grid-template-columns:2fr 1fr;background:#191116; padding-block:5px;}
-.case-choices button,.case-evidence button {font-size:.94em;min-height:50px;}
-.case-evidence small {margin-bottom:4px;}
+.case-choices button {font-size:.94em;min-height:50px;}
 .case-desk article {font-size:.94em; border-top:1px solid #5e4040; padding:8px 0;}
 .case-desk article small {margin-bottom:4px;color:#ffcc93;}
 button.case-open {color:#ffdc88;border-color:#efb561;background:#592821;font-size:14px;min-height:34px;}
@@ -45,18 +43,16 @@ button.pin-talk {font:inherit; color:#ffe1a1;min-height:24px;padding:0 5px;margi
   .case-faces button {font-size:13px;}
   .case-desk header {padding:8px 11px;}
   .case-desk h2 {font-size:1.14em}
-  .case-choices,.case-evidence {gap:7px;}
+  .case-choices {gap:7px;}
   .case-desk .case-intro {padding:10px;}
   .case-choices button {padding:8px 5px;}
 }
 @media(max-height:530px) and (orientation:landscape){
  .case-desk header {padding-block:6px;}
- .case-check {top:66px;}
 }
 .case-summary summary {color:var(--paper);cursor:pointer;padding:6px 0;}
 .case-desk button.case-revisit {display:block;font-size:.88em;margin-top:8px;}
 .case-desk .case-answer,.case-desk .case-feedback {scroll-margin:80px 0 12px;}
-.case-evidence>div {background:#2f1e25;padding:12px;text-align:center;}
 .case-desk button:disabled {opacity:.58;cursor:default;}
 .case-profile {text-align:left;min-width:0;}
 .case-profile summary {text-align:center;color:var(--faint);padding:10px;cursor:pointer;font-size:.9em}

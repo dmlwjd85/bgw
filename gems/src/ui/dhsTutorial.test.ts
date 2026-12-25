@@ -30,7 +30,8 @@ function followCoach(seed: number): number {
     coach.seen(s);
     if (s.players[0].cards.length) return myTurn;
     for (let guard = 0; s.turn !== 0 || s.phase !== 'play'; guard++) {
-      if (s.turn === 0 || guard > 20) return 97; // 세금은 튜토리얼 초반엔 없어야 한다
+      // 소문 고르기는 내 차례 사이에 끼는 창이라 고르고 넘어간다
+      if ((s.turn === 0 && s.phase !== 'rumor') || guard > 20) return 97; // 세금은 튜토리얼 초반엔 없어야 한다
       s = act(s, s.turn, botAction(s)).state;
       coach.seen(s);
     }
@@ -46,7 +47,7 @@ describe('대행수 튜토리얼', () => {
   it('걸음마다 화면이 있고 끝까지 넘어간다', () => {
     const s = createGame(seats, DHS_TUTORIAL_SEED, undefined, 0, 'daehaengsu');
     const c = new DhsCoach();
-    for (let i = 0; i < 12 && !c.done; i++) {
+    for (let i = 0; i < 13 && !c.done; i++) {
       expect(c.view(s)).toBeTruthy();
       c.next();
     }

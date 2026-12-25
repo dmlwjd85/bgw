@@ -201,6 +201,7 @@ export function caretaker(pond, unlock, tell) {
     if (free) return;
     const result = care(garden, task);
     if (!result) return;
+    if (garden.done.length === tasks.length) globalThis.dispatchEvent?.(new Event('bichum:finish'));
     if (result.arrival != null) {
       pond.add(result.arrival);
       if ($('tools').hidden) welcome(result.arrival);

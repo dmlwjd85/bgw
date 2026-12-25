@@ -1,4 +1,5 @@
 import { CARDS, NOBLES, card, noble } from './cards';
+import { ORDER_COIN, ORDER_SHOW, orderFame, orderIds, orderReady, orderGoods } from './orders';
 import {
   COURTS,
   canLine,
@@ -9,6 +10,10 @@ import {
   eventIs,
   goodsCount,
   hasSpecial,
+  pairFloor,
+  rumorSeat,
+  takeMax,
+  sellCoins,
   rankOf,
   shopLocked,
   RANK_SHOPS,
@@ -32,6 +37,7 @@ import {
   type Gem,
   type Player,
   type Six,
+  type StageId,
   type Tier,
   type Variant,
 } from './types';
@@ -111,10 +117,20 @@ export interface Seat {
   level?: BotLevel;
 }
 
+/** 팔도 여정 판: 어느 도인지, 그 도 상인이 앉은 자리, 내가 들고 가는 노잣돈 */
+export interface JourneySetup {
+  stage: StageId;
+  color: Color;
+  /** 맞수 자리 (나는 0번) */
+  rival: number;
+  /** 노잣돈(지나온 도의 물산)과 다시 온 손님 엽전 */
+  gift: Gem[];
+}
+
 /**
  * pickProv: 조선 대행수에서 도를 무작위로 주지 않고, 선 차례부터 한 명씩 고르게 한다 (튜토리얼·시험은 무작위)
  */
-export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, first = 0, variant: Variant = 'geosang', pickProv = false): GameState {
+export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, first = 0, variant: Variant = 'geosang', pickProv = false, journey?: JourneySetup): GameState {
   if (seats.length < MIN_PLAYERS || seats.length > MAX_PLAYERS) throw new Error('players');
   const rand = rng(seed);
   const each = tokensFor(seats.length);
@@ -166,18 +182,66 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
     }
     state.rumor = null;
     state.event = null;
+    if (journey) setUpJourney(state, journey);
     state.courts = shuffle(COURTS.map((c) => c.id), rand)
       .slice(0, seats.length + 2)
       .map((id) => ({ id, slots: [] }));
+    // 의뢰서는 판의 다른 뽑기를 흔들지 않게 따로 섞는다
+    const orders = shuffle(orderIds(), rng((seed ^ 0x2f6b1d3) >>> 0));
+    state.orders = orders.slice(0, ORDER_SHOW);
+    state.orderDeck = orders.slice(ORDER_SHOW);
     if (pickProv) {
       state.phase = 'prov';
       state.rumorDeck = [];
+      if (state.players[state.turn].prov !== undefined) state.turn = nextToPick(state, state.turn);
     } else {
       state.log.push({ seat: -1, kind: 'start' });
-      startRound(state);
+      beginRound(state);
     }
   }
   return state;
+}
+
+/** 팔도 여정: 맞수의 도를 정하고, 도마다 다른 준비를 한다 */
+function setUpJourney(state: GameState, j: JourneySetup) {
+  state.stage = j.stage;
+  state.players.forEach((p, i) => {
+    if (i === j.rival) p.prov = j.color;
+  });
+  if (j.stage === 'pyeongan') {
+    // 눈길: 물산은 색마다 1개씩 적고, 국경 장이라 엽전은 넉넉하다
+    for (let c = 0; c < 5; c += 1) state.bank[c] -= 1;
+    state.bank[GOLD] += 2;
+  }
+  if (j.stage === 'gyeonggi') {
+    // 송상의 텃세: 고장 물산과 돈을 쥐고 시작 (가게를 주면 할인이 판 내내 쌓여 이길 수가 없다)
+    for (const c of [j.color, j.color, GOLD, GOLD]) {
+      if (state.bank[c] <= 0) continue;
+      state.bank[c] -= 1;
+      state.players[j.rival].tokens[c] += 1;
+    }
+  }
+  for (const c of j.gift) {
+    if (state.bank[c] <= 0) continue;
+    state.bank[c] -= 1;
+    state.players[0].tokens[c] += 1;
+  }
+}
+
+/** 출신 도를 아직 안 고른 다음 사람 */
+function nextToPick(state: GameState, from: number): number {
+  const n = state.players.length;
+  for (let k = 1; k <= n; k += 1) if (state.players[(from + k) % n].prov === undefined) return (from + k) % n;
+  return from;
+}
+
+/** 바퀴 시작: 장날·소문을 정하고, 소문을 고를 사람이 있으면 그 사람부터 */
+function beginRound(state: GameState) {
+  startRound(state);
+  if (state.rumorPick) {
+    state.phase = 'rumor';
+    state.turn = rumorSeat(state, points);
+  }
 }
 
 /** 앉은 사람들의 도마다 장날 카드 1장 + 좋은 일 2장, 섞어서 (한 바퀴 전에 소문으로 예고) */
@@ -274,16 +338,23 @@ function clone(state: GameState): GameState {
   return structuredClone(state);
 }
 
-/** 고를 수 있는 색 (은행에 남은 색) */
-function availableColors(state: GameState): Color[] {
-  return ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0);
+/** 고를 수 있는 색 (은행에 남은 색. 대행수는 가라앉은 물산과 금난전권이 걸린 물산을 뺀다) */
+function availableColors(state: GameState, seat: number): Color[] {
+  const sunk = isDhs(state) ? eventFor(state, state.players[seat], 'sink') : null;
+  return ([0, 1, 2, 3, 4] as Color[]).filter((c) => state.bank[c] > 0 && c !== sunk && !bannedFor(state, seat, c));
+}
+
+/** 금난전권: 이 물산이 이 사람에게 막혀 있나 */
+export function bannedFor(state: Pick<GameState, 'ban'>, seat: number, color: number): boolean {
+  return !!state.ban && state.ban.seat !== seat && state.ban.color === color;
 }
 
 /** 이번 차례에 할 수 있는 일이 하나라도 있나 (없으면 넘기기 허용) */
 export function hasMove(state: GameState, seat: number): boolean {
   const p = state.players[seat];
-  if (availableColors(state).length > 0) return true;
+  if (availableColors(state, seat).length > 0) return true;
   if (isDhs(state)) {
+    if (state.orders?.some((id) => orderReady(p.tokens, id))) return true;
     if (goodsCount(p) >= 1 && state.bank[GOLD] > 0) return true;
     if (state.courts?.some((c) => !canLine(state, seat, c.id))) return true;
   }
@@ -300,21 +371,25 @@ function refill(state: GameState, tier: number, slot: number) {
   state.market[tier][slot] = state.decks[tier].shift() ?? null;
 }
 
-/** 대행수: 2개(같은 색은 4개 이상 남았을 때), 객주가 있으면 1개 더 */
+/** 대행수: 2개까지(보부상은 발품으로 서로 다른 것 3개까지). 같은 물산 2개는 그 더미가 4개 이상(객주 현판이 있으면 2개 이상) 남았을 때 */
 function checkTakeDhs(state: GameState, p: Player, gems: Color[]): string | null {
-  const cap = hasSpecial(p, 'inn') ? 3 : 2;
+  const floor = pairFloor(p, state);
+  const cap = takeMax(state, p);
   if (!Array.isArray(gems) || gems.length < 1 || gems.length > cap) return `물산은 ${cap}개까지 받을 수 있어요.`;
   if (gems.some((g) => !Number.isInteger(g) || g < 0 || g > 4)) return '그 물산은 받을 수 없어요.';
   const sunk = eventFor(state, p, 'sink');
   if (sunk !== null && gems.includes(sunk)) return '조운선이 가라앉아 이번 바퀴엔 그 물산을 받을 수 없어요.';
+  const seat = state.players.indexOf(p);
+  const shut = gems.find((g) => bannedFor(state, seat, g));
+  if (shut !== undefined) return `${state.players[state.ban!.seat].name}의 금난전권으로 이번엔 그 물산을 받을 수 없어요.`;
+  if (gems.length === 3 && new Set(gems).size < 3) return '보부상 발품은 서로 다른 물산 3개예요. 같은 물산은 2개만 따로 받아요.';
   const count = new Map<number, number>();
   for (const g of gems) count.set(g, (count.get(g) ?? 0) + 1);
   for (const [g, n] of count) {
-    if (n > 2) return '같은 물산은 2개까지예요.';
-    if (n === 2 && state.bank[g] < 4) return '같은 물산 2개는 그 물산이 4개 이상 남았을 때만 돼요.';
+    if (n === 2 && floor > 9) return '썰물이라 이번 바퀴엔 같은 물산 2개를 받을 수 없어요.';
+    if (n === 2 && state.bank[g] < floor) return `같은 물산 2개는 그 물산이 ${floor}개 이상 남았을 때만 돼요.`;
     if (state.bank[g] < n) return '다 떨어진 물산이 있어요.';
   }
-  if ([...count.values()].filter((n) => n === 2).length > 1) return '같은 물산 2개는 한 가지만 돼요.';
   // 서로 다른 물산은 1개만 받아도 된다
   return null;
 }
@@ -403,6 +478,12 @@ function advance(state: GameState) {
   }
   state.turn = next;
   state.phase = 'play';
+  if (state.ban?.seat === next) state.ban = null;
+  // 명성이 가장 낮은 사람이 먼저 소문을 고르고, 그다음 선 차례부터 둔다
+  if (next === first && state.rumorPick) {
+    state.phase = 'rumor';
+    state.turn = rumorSeat(state, points);
+  }
 }
 
 /** 조선 대행수: 이 바퀴가 되면 마지막 바퀴 (판이 끝없이 늘어지지 않게) */
@@ -466,18 +547,45 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
     if (!freeProvs(state).includes(action.color)) return fail(input, '이미 누가 고른 도예요.');
     p.prov = action.color;
     state.log.push({ seat, kind: 'prov', color: action.color });
-    const next = (seat + 1) % state.players.length;
     if (state.players.every((x) => x.prov !== undefined)) {
       // 모두 골랐으면 장날 카드를 만들고 선 차례부터 시작
       dealRumors(state);
       state.turn = state.first ?? 0;
       state.phase = 'play';
       state.log.push({ seat: -1, kind: 'start' });
-      startRound(state);
-    } else state.turn = next;
+      beginRound(state);
+    } else state.turn = nextToPick(state, seat);
     return { ok: true, state };
   }
   if (action.type === 'prov') return fail(input, '도는 판을 시작할 때만 골라요.');
+
+  if (state.phase === 'rumor') {
+    if (action.type !== 'rumor' || !state.rumorPick?.includes(action.card)) return fail(input, '퍼뜨릴 소문을 골라 주세요.');
+    const deck = state.rumorDeck ?? [];
+    // 고른 소문은 맨 위로, 안 고른 소문은 맨 뒤로 (언젠가는 터진다)
+    const other = state.rumorPick.find((id) => id !== action.card)!;
+    state.rumorDeck = [action.card, ...deck.filter((id) => id !== action.card && id !== other), other];
+    state.rumor = action.card;
+    state.rumorPick = null;
+    state.log.push({ seat, kind: 'spread', card: action.card, round: state.round });
+    state.turn = state.first ?? 0;
+    state.phase = 'play';
+    return { ok: true, state };
+  }
+  if (action.type === 'rumor') return fail(input, '지금은 소문을 고를 때가 아니에요.');
+
+  if (state.phase === 'ban') {
+    if (action.type !== 'ban') return fail(input, '금난전권으로 막을 물산을 골라 주세요.');
+    if (action.color !== null) {
+      if (!Number.isInteger(action.color) || action.color < 0 || action.color > 4) return fail(input, '그 물산은 막을 수 없어요.');
+      state.ban = { seat, color: action.color };
+      state.log.push({ seat, kind: 'ban', color: action.color, round: state.round });
+    }
+    state.phase = 'play';
+    finishTurn(state);
+    return { ok: true, state };
+  }
+  if (action.type === 'ban') return fail(input, '금난전권은 육의전 가게를 들일 때 써요.');
 
   if (state.phase === 'discard' && isDhs(state)) {
     const due = taxDue(state, seat);
@@ -558,7 +666,8 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
         return fail(input, '찜할 카드를 골라 주세요.');
       }
       p.reserved.push(id);
-      const gold = !isDhs(state) && state.bank[GOLD] > 0;
+      // 거상은 찜할 때마다, 대행수는 장시 현판이 있을 때만 엽전 1개
+      const gold = (!isDhs(state) || hasSpecial(p, 'fair')) && state.bank[GOLD] > 0;
       if (gold) {
         state.bank[GOLD] -= 1;
         p.tokens[GOLD] += 1;
@@ -586,6 +695,11 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       }
       p.cards.push(action.card);
       state.log.push({ seat, kind: 'buy', card: action.card, round: state.round });
+      // 육의전 가게를 들이면 금난전권: 한 바퀴 동안 남이 못 받을 물산을 고른다
+      if (isDhs(state) && card(action.card).tier === 3) {
+        state.phase = 'ban';
+        return { ok: true, state };
+      }
       break;
     }
     case 'sell': {
@@ -600,14 +714,17 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       const back: Six = [0, 0, 0, 0, 0, 0];
       for (const g of gems) back[g] += 1;
       if (back.some((n, g) => n > p.tokens[g])) return fail(input, '가진 물산보다 많이 팔 수 없어요.');
-      if (state.bank[GOLD] <= 0) return fail(input, '창고에 엽전이 없어요.');
+      let coins = sellCoins(p, gems.length);
+      if (state.bank[GOLD] < coins) return fail(input, state.bank[GOLD] ? '창고에 엽전이 모자라요. 물산을 1개만 팔아 보세요.' : '창고에 엽전이 없어요.');
+      // 평안 국경 장: 엽전 1개 더 (창고에 있으면)
+      if (state.stage === 'pyeongan' && state.bank[GOLD] > coins) coins += 1;
       for (let g = 0; g < 5; g += 1) {
         p.tokens[g] -= back[g];
         state.bank[g] += back[g];
       }
-      state.bank[GOLD] -= 1;
-      p.tokens[GOLD] += 1;
-      state.log.push({ seat, kind: 'sell', gems: gems.slice() });
+      state.bank[GOLD] -= coins;
+      p.tokens[GOLD] += coins;
+      state.log.push({ seat, kind: 'sell', gems: gems.slice(), coins });
       break;
     }
     case 'line': {
@@ -625,6 +742,25 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       p.extra = (p.extra ?? 0) + fame;
       p.lines = [...(p.lines ?? []), action.court];
       state.log.push({ seat, kind: 'line', court: action.court, fame, round: state.round });
+      break;
+    }
+    case 'order': {
+      if (!isDhs(state) || !state.orders?.includes(action.id)) return fail(input, '그 의뢰는 지금 없어요.');
+      if (!orderReady(p.tokens, action.id)) return fail(input, '의뢰한 물산이 모자라요. 엽전으로는 대신할 수 없어요.');
+      orderGoods(action.id).forEach((n, g) => {
+        p.tokens[g] -= n;
+        state.bank[g] += n;
+      });
+      const coin = Math.min(ORDER_COIN, state.bank[GOLD]);
+      state.bank[GOLD] -= coin;
+      p.tokens[GOLD] += coin;
+      const fame = orderFame(state);
+      p.extra = (p.extra ?? 0) + fame;
+      const at = state.orders.indexOf(action.id);
+      const fresh = state.orderDeck?.shift();
+      state.orders.splice(at, 1, ...(fresh ? [fresh] : []));
+      state.orderDeck?.push(action.id); // 끝낸 의뢰는 맨 뒤로: 긴 판에서도 의뢰가 마르지 않는다
+      state.log.push({ seat, kind: 'order', id: action.id, fame, coin, round: state.round });
       break;
     }
     case 'drop': {

@@ -702,10 +702,6 @@ img { max-width: 100%; }
 .phase-bar > b { font-size: 0.95rem; color: var(--candle-hot); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phase-bar .bar-tools { margin-left: auto; display: flex; gap: 0.5rem; }
 .phase-bar .bar-tools button { min-height: 32px; font-size: 0.78rem; padding: 0.15rem 0.45rem; }
-.step-track { list-style: none; margin: 0; padding: 0.3rem 0.5rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: rgba(8, 6, 8, 0.78); }
-.step-track li { text-align: center; font-size: 0.74rem; padding: 0.2rem 0; background: #231a1e; color: #8d7a6c; }
-.step-track li.is-done { color: var(--muted); }
-.step-track li.is-on { background: #9a3a2c; color: #fff; }
 
 .round-table { position: relative; min-height: 0; margin: 0.4rem 0.3rem 0.6rem; grid-row: 3; }
 .table-top {
@@ -783,10 +779,6 @@ img { max-width: 100%; }
 .split-me .morning-card { margin: 0; }
 
 /* 다음 단계 동의 */
-.agree-next { display: grid; gap: 0.2rem; justify-items: center; min-height: 58px; background: #2a2030; white-space: normal; }
-.agree-next b { font-size: 1.05rem; }
-.agree-next small { font-size: 0.72rem; color: var(--muted); text-align: center; }
-.agree-next.is-on { background: #24502c; box-shadow: 4px 0 0 #9ff0b0, -4px 0 0 #9ff0b0, 0 4px 0 #9ff0b0, 0 -4px 0 #9ff0b0; }
 /* 폰: 다음 단계가 되면 번개가 두 번 번쩍인다 */
 .flash.is-thunder { animation: phone-bolt 0.9s linear; }
 @keyframes phone-bolt {
@@ -1050,24 +1042,9 @@ img { max-width: 100%; }
 }
 
 /* 내 이름 + 하루의 흐름: 한 덩어리 */
-.me-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.45rem; }
-.me-name { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.5rem 0.15rem 0.2rem; background: #1c2a36; box-shadow: 2px 0 0 #8fd0ff, -2px 0 0 #8fd0ff, 0 2px 0 #8fd0ff, 0 -2px 0 #8fd0ff; max-width: 9.5em; }
-.me-name img { width: 26px; height: 26px; }
-.me-name b { font-weight: 400; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.me-head .step-track { padding: 0; background: none; gap: 3px; }
-.me-head .step-track li { font-size: 0.7rem; padding: 0.3rem 0; white-space: nowrap; }
 .split-me .guide { font-size: 0.98rem; padding: 0.45rem 0.55rem; background: rgba(30, 20, 24, 0.95); }
-.split-me .night-confirm, .split-me .target.abstain, .split-me .agree-next { min-height: 52px; }
+.split-me .night-confirm, .split-me .target.abstain { min-height: 52px; }
 /* 자주 쓰는 단추 묶음: 같은 크기 타일로 모아 둔다 */
-.tool-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
-.tool-grid button { min-height: 46px; padding: 0.2rem 0.25rem; font-size: 0.78rem; line-height: 1.2; white-space: normal; word-break: keep-all; }
-.tool-grid button[aria-pressed="true"][data-act="toggle-card"] { background: #3b1512; }
-.tool-grid:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (orientation: landscape) and (min-width: 520px) {
-  .me-head { grid-template-columns: minmax(0, 1fr); }
-  .me-name { justify-self: start; }
-  .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 /* 방장 참가 모드: 내 화면 칸이 내용 크기로 줄어들지 않고 화면을 꽉 채우게 한다.
    (.screen-host의 place-items:center가 블록 자식에게도 적용돼 폭이 줄어든다) */
 .screen-host.is-participant { place-items: stretch; }
@@ -1112,12 +1089,9 @@ img { max-width: 100%; }
 @media (orientation: landscape) and (max-height: 500px) {
   .split-me { gap: 0.35rem; padding: 0.4rem 0.5rem 0.5rem; }
   .split-me .guide { font-size: 0.86rem; padding: 0.3rem 0.45rem; }
-  .split-me .night-confirm, .split-me .target.abstain, .split-me .agree-next { min-height: 42px; }
+  .split-me .night-confirm, .split-me .target.abstain { min-height: 42px; }
   .split-me .echo { padding: 0.3rem; font-size: 0.92rem; }
   .split-me .echo b { font-size: 1rem; }
-  .tool-grid button { min-height: 36px; font-size: 0.72rem; }
-  .me-head .step-track li { padding: 0.15rem 0; }
-  .me-name img { width: 20px; height: 20px; }
 }
 
 /* ── 무시무시한 연출: 밤의 경고, 유령 선고, 의심 경고창 ── */
@@ -1176,16 +1150,15 @@ img { max-width: 100%; }
 
 /* ── 러시안 룰렛 장면: 그림자들이 앉은 탁자, 가운데에서 도는 총 ── */
 .roulette-scene { position: relative; width: min(100%, 420px); aspect-ratio: 5 / 4; margin: 0.4rem auto; container-type: size; }
-.rt-table {
-  position: absolute; left: 50%; top: 50%; width: 58%; height: 54%; transform: translate(-50%, -50%); border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, #4a2c1c 0%, #2a170f 62%, #140a07 100%);
-  box-shadow: 0 0 0 4px #5e3c24, 0 0 0 8px #24150e, 0 0 40px rgba(180, 30, 20, 0.45);
-}
-.shade { position: absolute; width: 17cqmin; transform: translate(-50%, -50%); display: grid; justify-items: center; font-style: normal; }
-.shade svg { width: 100%; fill: #050305; filter: drop-shadow(0 0 6px rgba(255, 60, 40, 0.55)); }
-.shade b { position: absolute; top: 100%; white-space: nowrap; font-weight: 400; font-size: clamp(0.8rem, 5cqmin, 1.3rem); color: #ffd36b; text-shadow: 0 0 4px #000; }
-.shade.is-hit svg { fill: #6e0a08; filter: drop-shadow(0 0 12px rgba(255, 40, 30, 0.95)); }
-.is-dark .shade.is-hit svg, .is-done .shade.is-hit svg { opacity: 0.6; transform: rotate(78deg); transition: transform 0.5s steps(4), opacity 0.5s; }
+.rt-table { position: absolute; left: 50%; top: 50%; width: 66%; height: 62%; max-width: none; transform: translate(-50%, -50%); object-fit: fill; filter: brightness(0.8) drop-shadow(0 0 26px rgba(200, 40, 24, 0.5)); }
+.shade { position: absolute; width: 29cqmin; transform: translate(-50%, -50%); display: grid; justify-items: center; font-style: normal; z-index: 1; }
+.shade > span { display: block; width: 100%; aspect-ratio: 1; box-sizing: border-box; overflow: hidden; background: #0b0609; border: 1.6cqmin solid transparent; border-image: url('./art/portrait-frame.webp') 33 / 1.8cqmin stretch; filter: drop-shadow(0 0 7px rgba(255, 60, 40, 0.55)); }
+.shade img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 12%; }
+.shade:not(.is-hit) img { transform: scale(1.75); transform-origin: 52% 22%; filter: brightness(1.55) contrast(1.05); }
+.shade b { position: absolute; top: 100%; white-space: nowrap; font-weight: 400; font-size: clamp(0.8rem, 5cqmin, 1.3rem); color: #ffd36b; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.shade.is-hit { z-index: 2; }
+.shade.is-hit > span { filter: drop-shadow(0 0 14px rgba(255, 40, 30, 0.95)); }
+.is-dark .shade.is-hit > span, .is-done .shade.is-hit > span { filter: grayscale(1) brightness(0.55); transform: rotate(14deg) translateY(6%); transition: transform 0.5s steps(4), filter 0.5s; }
 .rt-gun {
   position: absolute; left: 50%; top: 50%; height: 44cqmin; width: auto;
   transform: translate(-50%, -50%) rotate(var(--aim, 0deg));
@@ -1249,14 +1222,7 @@ img { max-width: 100%; }
   justify-items: stretch;
 }
 .split-me > * { width: auto; }
-.split-me.is-log-hidden { grid-template-columns: 2.6rem minmax(0, 1fr); }
 .split.is-gate .split-me { grid-template-columns: minmax(0, 1fr); }
-.me-info {
-  min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
-  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.45rem;
-  padding: 0.5rem max(0.5rem, env(safe-area-inset-right, 0px)) max(0.8rem, env(safe-area-inset-bottom, 0px)) 0.5rem;
-}
-.me-info > * { width: 100%; box-sizing: border-box; }
 .me-log {
   min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr);
   background: rgba(6, 4, 6, 0.75); border-right: 3px solid var(--edge);
@@ -1276,20 +1242,8 @@ img { max-width: 100%; }
 .log-feed .log-talk img { width: 1.25em; height: 1.25em; vertical-align: -0.25em; margin-right: 0.2em; }
 .log-feed .log-talk b { font-weight: 720; color: var(--candle-hot); }
 .me-log.is-hidden { display: grid; grid-template-rows: none; place-items: stretch; }
-.log-toggle { position: relative; min-height: 0; height: 100%; width: 100%; padding: 0.3rem 0.1rem; font-size: 0.72rem; line-height: 1.3; writing-mode: horizontal-tb; background: rgba(20, 12, 14, 0.95); }
-.log-toggle i { position: absolute; top: 0.3rem; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 0.66rem; padding: 0 0.3em; background: #d2453a; color: #fff; }
 /* 좁은 정보 칸: 단계 표시와 단추를 두 줄로 */
-.me-info .me-head { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
-.me-info .me-name { justify-self: start; }
-.me-info .step-track li { font-size: 0.64rem; }
-.me-info .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.me-info .guide { font-size: 0.86rem; padding: 0.35rem 0.45rem; }
-.me-info .agree-next b { font-size: 0.92rem; }
-.me-info .agree-next small { font-size: 0.64rem; }
-.me-info .echo { font-size: 0.9rem; padding: 0.35rem; }
-.me-info .echo b { font-size: 1rem; }
 /* 표 공개·결과 칸은 정보 칸 안에 */
-.me-info .news { padding: 0.4rem 0.45rem; }
 /* 세로: 아래쪽 칸 높이 */
 .split-me { max-height: none; height: 44svh; }
 .split.is-gate .split-me, .split.is-card .split-me { height: 70svh; max-height: none; }
@@ -1300,7 +1254,6 @@ img { max-width: 100%; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .log-feed li { font-size: 0.72rem; }
-  .me-info .guide { font-size: 0.78rem; }
 }
 @media (min-height: 700px) and (orientation: landscape) {
   .log-feed li { font-size: clamp(0.82rem, 1.7vh, 1.05rem); }
@@ -1368,7 +1321,6 @@ img { max-width: 100%; }
 .split-board > .phase-banner { z-index: 8; top: 50%; transform: translate(-50%, -50%); animation-name: banner-mid; box-sizing: border-box; }
 @keyframes banner-mid { 0% { opacity: 0; transform: translate(-50%, -56%); } 8% { opacity: 1; transform: translate(-50%, -50%); } 85% { opacity: 1; } 100% { opacity: 0; } }
 /* 나가기: 단추 묶음 맨 아래 한 줄, 눈에 띄게 */
-.tool-grid .leave-game { grid-column: 1 / -1; min-height: 38px; background: #3a1212; color: #ffc9b8; }
 
 /* ── 말풍선 글씨가 두 겹으로 보이던 문제: 밝은 말풍선에는 그림자를 쓰지 않는다 ── */
 .talk-bubble, .talk-bubble * { text-shadow: none !important; }
@@ -1725,7 +1677,6 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 }
 
 /* ───────── 낮 토론 채팅: 대사 세 가지 가운데 하나 ───────── */
-.me-info { grid-template-columns: minmax(0, 1fr); }
 /* 기록과 내 정보 아래, 칸 전체 너비로 깔린다. 세 대사가 한눈에 보여야 한다. */
 .split-me { grid-template-rows: minmax(0, 1fr) auto; }
 .split-me > .say-bar { grid-column: 1 / -1; grid-row: 2; }
@@ -2118,15 +2069,15 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .rg-head { display: flex; justify-content: space-between; align-items: center; }
 .rg-head h2 { margin: 0; font-size: 1.4rem; color: #ffd36b; font-weight: 400; }
 .rg-lead { margin: 0.4rem 0 0.7rem; font-size: 0.88rem; line-height: 1.5; color: #d8c6aa; }
-.rg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.55rem; margin-bottom: 0.8rem; }
-.rg-card { padding: 0.6rem 0.7rem; background: #231915; box-shadow: inset 4px 0 0 #6b5544; }
+.rg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 0.55rem; margin-bottom: 0.8rem; }
+.rg-card { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 0.75rem; align-items: start; padding: 0.6rem 0.7rem 0.6rem 0.8rem; background: #231915; box-shadow: inset 4px 0 0 #6b5544; }
 .rg-card.is-mafia { box-shadow: inset 4px 0 0 #b0302a; }
 .rg-card.is-town { box-shadow: inset 4px 0 0 #3f7a4a; }
 .rg-card.is-other { box-shadow: inset 4px 0 0 #c05a8a; }
-.rg-card header { display: grid; grid-template-columns: auto 1fr auto; gap: 0.45rem; align-items: center; }
+.rg-card header { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem; align-items: center; }
 .rg-card h3 { margin: 0; font-size: 1.1rem; font-weight: 400; }
 .rg-card em { font-style: normal; font-size: 0.72rem; color: #c9b597; }
-.rg-icon { font-size: 1.4rem; }
+.rg-art { display: block; width: 108px; aspect-ratio: 3 / 4; object-fit: cover; object-position: 50% 12%; }
 .rg-card p { margin: 0.35rem 0; font-size: 0.88rem; line-height: 1.45; }
 .rg-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.5rem; font-size: 0.8rem; line-height: 1.4; }
 .rg-card dt { color: #ffd36b; }
@@ -2164,7 +2115,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 
 /* 글 속 총 아이콘: 🔫 이모지 대신 도트 리볼버 그림. 글자 크기를 따라간다. */
 .gun-inline { display: inline-block; height: 1em; width: auto; vertical-align: -0.12em; image-rendering: pixelated; border: 0; background: none; filter: drop-shadow(0 0 1px rgba(255, 226, 200, 0.7)); }
-.rg-icon .gun-inline, .replay i .gun-inline { height: 0.95em; }
+.replay i .gun-inline { height: 0.95em; }
 .nt-title .gun-inline { height: 1.25em; vertical-align: -0.25em; filter: drop-shadow(0 0 1px #ffe2c8) drop-shadow(0 0 3px #ff2a2a); }
 
 /* ── 대기실 초상화 고르기: 한 화면에 모두 보이게(안쪽 스크롤 없음) ── */
@@ -2262,7 +2213,6 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .night-veil .nv-head { padding-left: 2.8rem; padding-right: 2.8rem; box-sizing: border-box; max-width: 100%; }
 @media (orientation: landscape) and (min-width: 600px) { .night-veil .nv-head { padding-left: 0; padding-right: 0; } }
 /* '다음 단계로' 단추: 안의 작은 설명 줄이 잘리지 않게 높이를 내용에 맞춘다 */
-.screen-player button.agree-next { height: auto; min-height: 52px; white-space: normal; }
 /* 태블릿: 밤에 고르는 사람 카드와 투표 카드를 손가락에 맞게 키운다 */
 @media (min-width: 700px) and (min-height: 700px), (min-width: 1000px) and (min-height: 600px) {
   .night-veil .target img, .nv-grid .target img { width: 76px; height: 76px; }
@@ -2294,21 +2244,10 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .screen-player .me-log button.log-speed-btn { min-height: 24px; padding: 0 0.3rem; font-size: 0.62rem; box-shadow: 1px 0 0 #6d4a66, -1px 0 0 #6d4a66, 0 1px 0 #6d4a66, 0 -1px 0 #6d4a66; background: #22161e; color: #d8c4b0; }
 
 /* ── 내 직업: 이름 옆에 늘 보이는 작은 단추 ── */
-.me-info .me-head { grid-template-columns: auto minmax(0, 1fr); }
-.me-info .me-head .step-track { grid-column: 1 / -1; }
-.screen-player .me-head button.me-role {
-  justify-self: start; min-height: 30px; padding: 0.05rem 0.55rem; font-size: 0.8rem;
-  background: #3b1f12; color: #ffe2b8; box-shadow: 2px 0 0 #d99a5a, -2px 0 0 #d99a5a, 0 2px 0 #d99a5a, 0 -2px 0 #d99a5a;
-}
-.screen-player .me-head button.me-role.is-on { background: #6e2c28; color: #fff; }
 /* 채팅 기록 칸을 내 정보 칸보다 넓게: 채팅이 잘 보이는 게 먼저 */
-.split-me:not(.is-log-hidden) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 .split.is-gate .split-me { grid-template-columns: minmax(0, 1fr); }
 .screen-player .say-bar button.claim-toggle { min-height: 26px; height: auto; padding: 0.05rem 0.4rem; font-size: 0.7rem; }
 /* 좁은 내 정보 칸에서도 '내 직업' 단추가 잘리지 않게 줄을 넘긴다 */
-.me-info .me-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
-.me-info .me-head .step-track { flex: 1 1 100%; }
-.me-info .me-name { max-width: 100%; }
 
 /* ── 정전 창: 어둠 속에서도 경고 문구는 또렷하게 ── */
 .blackout-card { filter: none; background: rgba(14, 8, 8, 0.96); width: min(94vw, 460px); box-shadow: 3px 0 0 #5a1a14, -3px 0 0 #5a1a14, 0 3px 0 #5a1a14, 0 -3px 0 #5a1a14, 0 0 40px rgba(255, 40, 20, 0.25); }
@@ -2331,10 +2270,10 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .icon-picker, .icon-picker .icon-grid { width: 100%; max-width: 100%; box-sizing: border-box; }
 /* 폰 머리줄 제목은 길면 줄을 넘긴다(한 줄 고정이면 옆 칸을 덮는다) */
 .screen-player .player-top h1 { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
-.me-info .guide, .me-info p, .split-me p { overflow-wrap: anywhere; word-break: keep-all; min-width: 0; }
+.split-me p { overflow-wrap: anywhere; word-break: keep-all; min-width: 0; }
 
 /* ── 사람 이름은 3글자까지라 줄임표(…) 없이 다 보여 준다 ── */
-.seat-card span, .me-name b, .nt-votes li span, .seat-pick span, .target span, .nv-seat span, .survivors span, .chip-name {
+.seat-card span, .nt-votes li span, .seat-pick span, .target span, .nv-seat span, .survivors span, .chip-name {
   text-overflow: clip; overflow: visible;
 }
 

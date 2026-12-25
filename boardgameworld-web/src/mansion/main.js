@@ -1,60 +1,59 @@
 import './style.css';
 import { createScene } from './scene.js';
-import { LOOP, LAST_LOOP, ANSWER_TIME, LIVES, ROUNDS, newGame, tick, buzz, point, next, current, loopOf, sceneTime, points, isLocked, winners } from './rules.js';
+import { createSound } from './sound.js';
+import { dining } from './rooms/dining.js';
+import { hall } from './rooms/hall.js';
+import { LOOP, ANSWER_TIME, LIVES, NIGHTS, DARK, TOP_SCORE, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, loopOf, sceneTime, points, pages, seen, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
+const rooms = [dining, hall];
 const colors = ['#e5484d', '#4f9cf0', '#f2b134', '#46b47a', '#b07be8', '#ef7fb0'];
 const names = ['빨강', '파랑', '노랑', '초록', '보라', '분홍'];
+const nights = ['첫째 밤', '둘째 밤', '셋째 밤', '넷째 밤', '마지막 밤'];
 const app = document.getElementById('app');
 app.innerHTML = `<div class="stage"><div class="side left"></div>
-<div class="frame"><canvas aria-label="움직이는 저택 식당"></canvas><i class="ring" hidden></i><i class="miss" hidden></i></div>
-<div class="side right"></div><div class="hud"></div><div class="panel"></div></div>`;
+<div class="frame"><canvas aria-label="움직이는 저택 그림"></canvas><i class="ring" hidden></i><i class="miss" hidden></i></div>
+<div class="side right"></div><div class="hud"></div><div class="dusk" aria-live="polite"></div><div class="panel"></div></div>`;
 const $ = (s) => app.querySelector(s);
-const [stage, frame, canvas, ring, missMark, hud, panel] = ['.stage', '.frame', 'canvas', '.ring', '.miss', '.hud', '.panel'].map($);
+const [stage, frame, canvas, ring, missMark, hud, dusk, panel] = ['.stage', '.frame', 'canvas', '.ring', '.miss', '.hud', '.dusk', '.panel'].map($);
 
 const store = {
   get(key, fallback) {
     try {
-      return JSON.parse(localStorage.getItem(key)) ?? fallback;
+      return JSON.parse(localStorage.getItem('mansion-' + key)) ?? fallback;
     } catch {
       return fallback;
     }
   },
   set(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem('mansion-' + key, JSON.stringify(value));
     } catch {}
   },
 };
 
 let screen = 'title'; // title → calm(평소 모습) → play → end
 let game = null;
-let players = store.get('mansion-players', 1);
-let sound = store.get('mansion-sound', true);
+let room = rooms.find((r) => r.id === store.get('room', '')) ?? dining;
+let players = store.get('players', 1);
+let sound = store.get('sound', true);
 let clock = 0; // 제목·평소 모습에서 흐르는 시간
 let shown = 0; // 정답 화면에서 흐른 시간
+let depth = 0.45; // 지금 화면이 어두운 정도
 let view = [640, 360, 1];
-let draw = null;
+let scene = null;
+let fresh = []; // 이번 판에 새로 풀린 이야기
 
-// ---- 소리
-const clips = {};
-for (const name of ['wind', 'slam', 'solved', 'start', 'door']) {
-  clips[name] = new Audio(base + name + '.mp3');
-  clips[name].preload = 'auto';
-}
-clips.wind.loop = true;
-clips.wind.volume = 0.3;
-function fx(name, volume = 0.7) {
-  if (!sound) return;
-  clips[name].currentTime = 0;
-  clips[name].volume = volume;
-  void clips[name].play().catch(() => {});
-}
-function wind() {
-  if (sound && screen !== 'title' && !document.hidden) void clips.wind.play().catch(() => {});
-  else clips.wind.pause();
-}
-document.addEventListener('visibilitychange', wind);
+const audio = createSound(base + 'sfx/');
+audio.toggle(sound);
+const fx = (name, volume = 0.7) => audio.play(name, volume);
+addEventListener('pointerdown', audio.unlock, true);
+addEventListener('keydown', audio.unlock, true);
+document.addEventListener('visibilitychange', () => audio.hide(document.hidden));
+
+/** 방마다 지금까지 풀린 이야기 */
+const readPages = (r) => store.get('pages-' + r.id, r.story.map(() => false));
+const solved = () => rooms.every((r) => readPages(r).every(Boolean));
 
 // ---- 크기: 세로로 든 휴대폰에서도 그림이 크게 보이도록 놀이 중에는 화면을 눕힌다
 function layout() {
@@ -79,37 +78,53 @@ function go(to) {
   screen = to;
   layout();
   paint();
-  wind();
 }
+const diary = (r, news = []) => {
+  const open = readPages(r);
+  return `<section class="diary"><h3>${r.diary}</h3><ol>${r.story
+    .map((line, i) => (open[i] ? `<li${news.includes(i) ? ' class="new"' : ''}>${line}</li>` : `<li class="smudge" aria-label="번져서 읽을 수 없는 줄"><i style="width:${62 + ((i * 17) % 30)}%"></i></li>`))
+    .join('')}</ol>${open.every(Boolean) ? '' : '<p>하룻밤의 이상한 일을 모두 찾으면 한 줄을 읽을 수 있어요.</p>'}</section>`;
+};
 function paint() {
+  panel.classList.remove('high');
   const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>`;
   const g = game;
   if (screen === 'title') {
     hud.innerHTML = `<a class="quiet" href="../">게임 목록</a>${soundButton}`;
-    panel.innerHTML = `<h1>수상한 저택</h1><p class="lead">움직이는 그림에서 이상한 움직임을 찾아요</p>
+    panel.innerHTML = `<div class="fit"><h1>수상한 저택</h1><p class="lead">${solved() ? '비어 있던 두 자리가 채워졌어요. 저택의 이야기를 모두 읽었어요.' : '살아 움직이는 그림에서 이상한 일을 찾아요'}</p>
+      <div class="rooms" role="group" aria-label="어느 방으로 갈까요?">${rooms
+        .map((r) => `<button data-room="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>이야기 ${readPages(r).filter(Boolean).length}/${r.story.length}</small></button>`)
+        .join('')}</div>
       <div class="count" role="group" aria-label="몇 명이서 할까요?">${[1, 2, 3, 4, 5, 6]
         .map((n) => `<button data-players="${n}" aria-pressed="${n === players}">${n === 1 ? '혼자' : n + '명'}</button>`)
         .join('')}</div>
-      <button class="main" data-do="calm">저택에 들어가기</button>
+      <button class="main" data-do="calm">${room.name}에 들어가기</button>
       <p class="how">${
         players === 1
           ? `이상한 곳을 바로 누르세요. 틀리면 촛불이 하나 꺼져요. 촛불은 ${LIVES}개예요.`
           : `화면 하나를 둘러싸고 해요. 먼저 '찾았다!'를 누르고 ${ANSWER_TIME}초 안에 그곳을 짚으세요. 틀리면 한 바퀴를 쉬어요.`
-      } 일찍 찾을수록 점수가 커요.</p>`;
+      } 아주 천천히 변하는 것이 많으니, 다른 곳을 보다가 다시 돌아와 보세요.</p></div>`;
   }
   if (screen === 'calm') {
     hud.innerHTML = `<button class="quiet" data-do="quit">나가기</button><span class="track"><i></i></span>${soundButton}`;
-    panel.innerHTML = `<div class="note"><b>평소의 저택이에요</b><span>10초 동안 잘 봐 두세요</span><button data-do="begin">다 봤어요</button></div>`;
+    panel.innerHTML = '<button class="main" data-do="begin">다 봤어요</button>';
   }
   if (screen === 'play') {
-    hud.innerHTML = `<button class="quiet" data-do="quit">나가기</button><span class="round">밤 ${g.round + 1}<small>/ ${ROUNDS}</small></span><span class="track"><i></i></span><span class="worth"></span>${
+    const marks = tonight(g);
+    hud.innerHTML = `<button class="quiet" data-do="quit">나가기</button><span class="round">${nights[g.night]}</span>${
+      marks.length > 1 ? `<span class="marks" aria-label="이상한 곳 ${marks.length}군데 가운데 ${marks.filter((v) => v !== null).length}군데 확인">${marks.map((v) => `<i class="${v === null ? '' : v < 0 ? 'lost' : 'got'}"></i>`).join('')}</span>` : ''
+    }<span class="track"><i></i></span><span class="worth"></span>${
       g.solo ? `<span class="lives" aria-label="남은 촛불 ${g.lives}개">${Array.from({ length: LIVES }, (_, i) => `<i class="${i < g.lives ? '' : 'out'}"></i>`).join('')}</span>` : ''
     }${soundButton}`;
     if (g.phase === 'reveal') {
-      const o = current(g);
-      const last = g.round + 1 >= g.order.length || (g.solo && g.lives <= 0);
-      const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${loopOf(g)}바퀴 만에 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
-      panel.innerHTML = `<div class="card" ${g.by >= 0 && !g.solo ? `style="--c:${colors[g.by]}"` : ''}><div><small>이상한 ${o.kind}</small><h2>${o.name}</h2><p>${o.text}</p></div><div class="after"><b>${who}</b><button class="main" data-do="next">${last ? '결과 보기' : '다음 밤으로'}</button></div></div>`;
+      const o = oddity(g, g.target);
+      const over = g.solo && g.lives <= 0;
+      const rest = !over && !lastOfNight(g);
+      const label = over || (!rest && g.night + 1 >= NIGHTS) ? '결과 보기' : rest ? (g.by < 0 ? '나머지 보기' : '하나 더 찾기') : '다음 밤으로';
+      const line = pages(g)[g.night] ? room.story[g.night] : '';
+      panel.classList.toggle('high', place(o).high);
+      const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${loopOf(g) === 1 ? '첫 바퀴에' : `${loopOf(g)}바퀴 만에`} 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
+      panel.innerHTML = `<div class="card" ${g.by >= 0 && !g.solo ? `style="--c:${colors[g.by]}"` : ''}><div><small>이상한 ${o.kind}</small><h2>${o.name}</h2><p>${o.text}</p>${line ? `<q>${line}</q>` : ''}</div><div class="after"><b>${who}</b><button class="main" data-do="next">${label}</button></div></div>`;
     } else if (g.phase === 'answer') {
       panel.innerHTML = `<div class="note ask" style="--c:${colors[g.by]}"><b>${names[g.by]}, 이상한 곳을 짚으세요</b><span class="left"></span></div>`;
     } else panel.innerHTML = '';
@@ -119,19 +134,22 @@ function paint() {
     hud.innerHTML = `<button class="quiet" data-do="quit">처음으로</button>${soundButton}`;
     const total = g.scores[0];
     const win = winners(g);
-    panel.innerHTML = `<div class="final"><h2>${
+    const other = rooms.find((r) => r !== room);
+    const all = pages(g).every(Boolean);
+    panel.innerHTML = `<div class="fit final"><h2>${
       g.solo
-        ? g.found === ROUNDS ? '저택의 비밀을 모두 밝혔어요' : g.lives <= 0 ? '촛불이 모두 꺼졌어요' : `이상한 일 ${g.found}가지를 찾았어요`
+        ? all ? `${room.name}의 이상한 일을 모두 찾았어요` : g.lives <= 0 ? '촛불이 모두 꺼졌어요' : `이상한 일 ${g.found}가지를 찾았어요`
         : win.length === 0 ? '저택이 이겼어요' : win.length === 1 ? `${names[win[0]]} 승리` : `${win.map((i) => names[i]).join(', ')} 공동 승리`
     }</h2>${
       g.solo
-        ? `<p class="total">${total}<small>점 / 25점</small></p><p>가장 높은 점수 ${store.get('mansion-best', 0)}점</p>`
-        : `<ol>${g.scores
+        ? `<p class="total">${total}<small>점 / ${TOP_SCORE}점</small></p><p>가장 높은 점수 ${store.get('best-' + room.id, 0)}점</p>`
+        : `<ol class="scores">${g.scores
             .map((v, i) => ({ v, i }))
             .sort((a, b) => b.v - a.v)
             .map(({ v, i }) => `<li style="--c:${colors[i]}"><span>${names[i]}</span><b>${v}점</b></li>`)
             .join('')}</ol>`
-    }<button class="main" data-do="again">다시 하기</button></div>`;
+    }${diary(room, fresh)}${solved() ? '<p class="secret">그날 밤, 식탁의 두 자리가 채워졌다. 저택의 이야기를 모두 읽었어요.</p>' : ''}
+    <div class="ways"><button class="main" data-do="again">다시 하기</button><button class="plain" data-room="${other.id}">${other.name} 가기</button></div></div>`;
   }
 }
 function paintSides() {
@@ -143,8 +161,34 @@ function paintSides() {
       <span>${locked ? '쉬는 중' : '찾았다!'}</span><b>${g.scores[i]}</b></button>`;
   };
   const all = [...Array(g.players).keys()];
-  $('.left').innerHTML = all.filter((i) => i % 2 === 0).map(cell).join('');
-  $('.right').innerHTML = all.filter((i) => i % 2 === 1).map(cell).join('');
+  $('.side.left').innerHTML = all.filter((i) => i % 2 === 0).map(cell).join('');
+  $('.side.right').innerHTML = all.filter((i) => i % 2 === 1).map(cell).join('');
+}
+/** 그림 위에 잠깐 떠오르는 글 */
+function announce(title, more = '') {
+  dusk.innerHTML = `<b>${title}</b>${more && `<span>${more}</span>`}`;
+  hush();
+  dusk.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], more ? 2800 : 1900);
+}
+const hush = () => dusk.getAnimations().forEach((a) => a.cancel());
+/** 정답을 크게 보여 줄 자리. 설명 칸을 아래에 둘지 위에 둘지 덜 가리는 쪽으로 고른다. */
+function place(o) {
+  const H = stage.offsetHeight,
+    h = frame.offsetHeight,
+    unit = h / 720,
+    top = (H - h) / 2;
+  const roof = Math.max(0, (52 - top) / unit); // 위쪽 단추 줄
+  const low = Math.min(720, (H - 164 - top) / unit), // 아래 칸의 윗선
+    high = Math.max(0, (204 - top) / unit); // 위 칸의 아랫선
+  const z = Math.max(1, Math.min(2.4, (low - roof) / 2.1 / o.ry, 520 / o.rx));
+  const look = (from, to) => {
+    const y = Math.max(360 / z, Math.min(720 - 360 / z, o.y - ((from + to) / 2 - 360) / z));
+    const at = (o.y - y) * z + 360;
+    return { goal: [Math.max(640 / z, Math.min(1280 - 640 / z, o.x)), y, z], hidden: Math.max(0, from - (at - o.ry * z)) + Math.max(0, at + o.ry * z - to) };
+  };
+  const a = look(roof, low),
+    b = look(high, 720);
+  return b.hidden < a.hidden - 8 ? { ...b, high: true } : { ...a, high: false };
 }
 function set(to) {
   const from = game;
@@ -159,55 +203,81 @@ function set(to) {
     missMark.animate([{ opacity: 1, scale: 1.4 }, { opacity: 1, scale: 1, offset: 0.2 }, { opacity: 0, scale: 1 }], 900).onfinish = () => (missMark.hidden = true);
     fx('door', 0.6);
   }
-  if (from && to.phase !== from.phase) {
+  const turned = !from || to.phase !== from.phase || to.target !== from.target;
+  if (from && turned) {
     if (to.phase === 'answer') fx('slam', 0.5);
     if (to.phase === 'reveal') {
       shown = 0;
+      hush();
       if (to.by >= 0) fx('solved');
     }
     if (from.phase === 'answer' && to.phase === 'watch' && !wrong) fx('door', 0.6);
   }
-  if (!from || to.phase !== from.phase || to.round !== from.round || to.lives !== from.lives) paint();
+  if (!from || to.night !== from.night) announce(nights[to.night], tonight(to).length > 1 ? '오늘 밤은 두 곳이 이상해요' : '');
+  if (turned || to.night !== from.night || to.lives !== from.lives) paint();
 }
 function begin() {
-  const g = newGame(players, crypto.getRandomValues(new Uint32Array(1))[0], store.get('mansion-recent', []));
+  const g = newGame(room, players, crypto.getRandomValues(new Uint32Array(1))[0], store.get('recent-' + room.id, []));
   game = null;
   screen = 'play';
   layout();
   set(g);
-  wind();
+}
+function finish(g) {
+  game = g;
+  globalThis.dispatchEvent?.(new Event('bichum:finish'));
+  view = [640, 360, 1];
+  store.set('recent-' + room.id, seen(g));
+  if (g.solo) store.set('best-' + room.id, Math.max(store.get('best-' + room.id, 0), g.scores[0]));
+  const old = readPages(room),
+    now = pages(g);
+  fresh = now.flatMap((v, i) => (v && !old[i] ? [i] : []));
+  store.set('pages-' + room.id, old.map((v, i) => v || now[i]));
+  go('end');
+}
+/** 방을 바꾼다. 그림이 다 올 때까지는 지금 방이 그대로 보인다. */
+async function enter(id) {
+  room = rooms.find((r) => r.id === id);
+  store.set('room', id);
+  audio.enter(room);
+  const want = room;
+  stage.dataset.busy = 'true';
+  try {
+    await scene.load(want);
+  } catch (e) {
+    fail(e);
+  }
+  if (room !== want) return;
+  delete stage.dataset.busy;
 }
 const actions = {
   sound() {
     sound = !sound;
-    store.set('mansion-sound', sound);
-    wind();
+    store.set('sound', sound);
+    audio.toggle(sound);
     paint();
   },
   calm() {
+    if (scene?.room !== room) return;
     clock = 0;
     fx('start', 0.5);
     go('calm');
+    announce(`평소의 ${room.name}`, '무엇이 어떻게 움직이는지 봐 두세요');
   },
   begin,
   quit() {
     game = null;
     view = [640, 360, 1];
     ring.hidden = true;
+    hush();
     go('title');
   },
   again: begin,
   next() {
     const g = next(game);
     ring.hidden = true;
-    if (g.phase === 'end') {
-      game = g;
-      view = [640, 360, 1];
-      const ids = g.order.slice(0, g.round + 1);
-      store.set('mansion-recent', ids.map((i) => current({ order: [i], round: 0 }).id));
-      if (g.solo) store.set('mansion-best', Math.max(store.get('mansion-best', 0), g.scores[0]));
-      go('end');
-    } else set(g);
+    if (g.phase === 'end') finish(g);
+    else set(g);
   },
 };
 app.addEventListener('click', (e) => {
@@ -215,9 +285,13 @@ app.addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.players) {
     players = +b.dataset.players;
-    store.set('mansion-players', players);
+    store.set('players', players);
     layout();
     paint();
+  } else if (b.dataset.room) {
+    if (b.dataset.room !== room.id) void enter(b.dataset.room);
+    if (screen === 'end') actions.quit();
+    else paint();
   } else if (b.dataset.do) actions[b.dataset.do]();
 });
 // '찾았다!'는 손을 대는 순간 멈춰야 공평하다.
@@ -241,7 +315,9 @@ function step(now) {
   requestAnimationFrame(step);
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
-  if (document.hidden || !draw) return;
+  if (document.hidden || !scene) return;
+  const dim = screen === 'play' ? DARK[game.night] : screen === 'calm' ? 0 : 0.45;
+  depth += (dim - depth) * (1 - Math.exp(-dt * 1.8));
   if (screen !== 'play') {
     clock += dt;
     if (screen === 'calm') {
@@ -249,29 +325,37 @@ function step(now) {
       if (bar) bar.style.transform = `scaleX(${Math.min(1, clock / LOOP)})`;
       if (clock >= LOOP) return begin();
     }
-    return draw(clock % LOOP);
+    const time = clock % LOOP;
+    audio.follow(time, [], screen === 'calm' ? 1 : 0.5);
+    return scene.draw(time, [], depth);
   }
   set(tick(game, dt));
   const g = game,
-    o = current(g),
-    index = g.order[g.round];
+    reveal = g.phase === 'reveal';
+  const mark = (o, k) => ({ id: o.id, slot: o.slot, k });
+  let list = hiding(g).map((i) => mark(oddity(g, i), progress(oddity(g, i), g.clock)));
   let time = sceneTime(g);
   let goal = [640, 360, 1];
-  if (g.phase === 'reveal') {
-    // 이상한 순간만 되풀이해서 보여 준다.
+  if (reveal) {
+    // 일어나는 때가 있으면 그때만 되풀이하고, 천천히 변하는 것은 빨리감기로 보여 준다.
+    const o = oddity(g, g.target);
     shown += dt;
     const [from, to] = o.at || [0, LOOP];
     const a = o.at ? from - 0.8 : 0,
       span = o.at ? to - from + 1.6 : LOOP;
     time = (a + (shown % span) + LOOP) % LOOP;
-    const z = Math.min(2.4, 300 / o.ry, 520 / o.rx);
-    goal = [Math.max(640 / z, Math.min(1280 - 640 / z, o.x)), Math.max(360 / z, Math.min(720 - 360 / z, o.y + 50 / z)), z];
+    const s = shown % 6.6,
+      x = Math.max(0, Math.min(1, (s - 0.6) / 2.8, (6.6 - s) / 0.7));
+    list = [mark(o, o.always ? 1 : x * x * (3 - 2 * x))];
+    goal = place(o).goal;
   }
   const speed = 1 - Math.exp(-dt * 6);
-  view = g.phase === 'reveal' ? view.map((v, i) => v + (goal[i] - v) * speed) : goal;
-  draw(time, index, o, view);
-  ring.hidden = g.phase !== 'reveal';
-  if (!ring.hidden) {
+  view = reveal ? view.map((v, i) => v + (goal[i] - v) * speed) : goal;
+  scene.draw(time, list, depth, view);
+  audio.follow(time, list, g.phase === 'answer' ? 0.12 : 1);
+  ring.hidden = !reveal;
+  if (reveal) {
+    const o = oddity(g, g.target);
     const [cx, cy, z] = view;
     Object.assign(ring.style, {
       left: (((o.x - cx) * z) / 1280 + 0.5) * 100 + '%',
@@ -281,10 +365,10 @@ function step(now) {
     });
   }
   const bar = $('.track i');
-  if (bar) bar.style.transform = `scaleX(${(g.clock % LOOP) / LOOP})`;
+  if (bar) bar.style.transform = `scaleX(${((g.clock - g.since) % LOOP) / LOOP})`;
   const worth = $('.worth');
-  if (worth) worth.textContent = g.phase === 'reveal' ? '' : `지금 찾으면 ${points(g)}점`;
-  const left = $('.left:not(.side)');
+  if (worth) worth.textContent = reveal ? '' : `지금 찾으면 ${points(g)}점`;
+  const left = $('.ask .left');
   if (left) left.textContent = Math.ceil(g.left);
   const key = g.locked.map((_, i) => +isLocked(g, i)).join('') + g.phase;
   if (key !== lockKey) {
@@ -292,13 +376,15 @@ function step(now) {
     paintSides();
   }
 }
+function fail(e) {
+  screen = 'title';
+  panel.innerHTML = `<div class="fit final"><h2>저택 문이 열리지 않아요</h2><p>${e.message}</p></div>`;
+}
 
 go('title');
-createScene(canvas, base, matchMedia('(prefers-reduced-motion: reduce)').matches)
-  .then((d) => {
-    draw = d;
-    requestAnimationFrame(step);
-  })
-  .catch((e) => {
-    panel.innerHTML = `<div class="final"><h2>저택 문이 열리지 않아요</h2><p>${e.message}</p></div>`;
-  });
+try {
+  scene = createScene(canvas, base, { calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  void enter(room.id).then(() => requestAnimationFrame(step));
+} catch (e) {
+  fail(e);
+}

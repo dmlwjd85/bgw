@@ -1,5 +1,7 @@
 import { isLevel,levels,preset,type SoloLevel } from '../game/solo-level';
-import { makePlan, type Plan, type Choice } from '../game/casebook';
+import { makePlan, stories, type Plan, type Choice } from '../game/casebook';
+import { HEARD_KEEP } from '../game/line-memory';
+import { clearedStory } from '../game/hearing';
 import { dealEpisode } from '../game/reconstruction';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
 import { goalById, MISSION_BOTS } from '../game/missions';
@@ -45,6 +47,15 @@ import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, t
 
 const HOST_SESSION = 'mafia-host-v1';
 const SOLO_SESSION = 'mafia-solo-v1';
+/** 지난 판들에서 들은 AI 대사. 다음 판에서 같은 말을 뒤로 미루는 데 쓴다. */
+const HEARD = 'mafia-heard-v1';
+function loadHeard():string[] {
+  try {
+    const stored:unknown=JSON.parse(localStorage.getItem(HEARD)??'[]');
+    if(Array.isArray(stored) && stored.every((mark)=>typeof mark==='string')) return stored.slice(-HEARD_KEEP);
+  } catch { /* storage may be blocked */ }
+  return [];
+}
 const SOLO_NAME = 'mafia-solo-name-v1';
 
 // Solo traffic stays inside this document, even if another local game is open.
@@ -184,7 +195,7 @@ export class LocalHost implements HostHandle {
         }
       }catch{ /* Session-only play */ }
     }
-    const size=levels[room.public.config.soloLevel??'normal'].bots+1;
+    const size=levels[room.public.config.soloLevel??'normal'].file+1;
     if(room.public.joined>size)room=clearBots(room);
     while(room.public.joined<size){
       const next=addBot(room);
@@ -224,6 +235,7 @@ export class LocalHost implements HostHandle {
     const res=startCase(lobby,plan,Date.now(),crypto.randomUUID(),previous);
     if(res.error) return this.tell(res.error);
     if(deck) try { localStorage.setItem(key,JSON.stringify(deck)); } catch { /* session only */ }
+    res.state.secret.heard=loadHeard();
     this.state=res.state;
     // Hold the clock until the role is read and the opening notebook closes.
     pauseCase(this.state,true,Date.now());
@@ -242,6 +254,19 @@ export class LocalHost implements HostHandle {
     // Send the lobby snapshot first so the player's previous role and vote UI reset.
     await this.queue;
     if(this.state===lobby) this.startMystery(plan);
+  }
+
+  /** 결말에서 바로 다음 판으로. 이야기는 다음 장(못 풀었으면 같은 장), 나머지는 새 사건. */
+  async nextMystery() {
+    const m=this.state?.secret.mystery;
+    if(!m || this.sessionKey!==SOLO_SESSION || this.state?.public.phase!=='ended') return;
+    const {mode,chapter}=m.plan, cleared=clearedStory(this.state);
+    this.rematch(this.state.seatTokens[0]!);
+    const lobby=this.state;
+    await this.queue;
+    if(this.state!==lobby) return;
+    const story=mode==='story' && !(cleared && chapter===stories.length-1);
+    this.startMystery(story?makePlan('story',cleared?chapter+1:chapter):makePlan(mode==='custom'?'custom':'quick'));
   }
 
   study(open:boolean) {
@@ -420,6 +445,8 @@ export class LocalHost implements HostHandle {
     }
   }
 
+  private lastHeard:string|undefined;
+
   private persist() {
     const store = sessionStore();
     if (!this.state || !store) return;
@@ -442,6 +469,10 @@ export class LocalHost implements HostHandle {
     recordEnd(state);
     if(this.sessionKey===SOLO_SESSION&&state.public.phase==='ended'&&state.secret.file){
       try{localStorage.setItem('mafia-diamond-previous',JSON.stringify(state.secret.file.recent));}catch{ /* Session-only play */ }
+    }
+    if(this.sessionKey===SOLO_SESSION&&state.secret.heard&&state.secret.heard.at(-1)!==this.lastHeard){
+      this.lastHeard=state.secret.heard.at(-1);
+      try{localStorage.setItem(HEARD,JSON.stringify(state.secret.heard));}catch{ /* Session-only play */ }
     }
     this.persist();
     for (const cb of this.listeners) cb(state);
@@ -688,7 +719,7 @@ export class LocalPlayer implements PlayerHandle {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.waitPublic = null;
-        resolve('교실 화면이 응답하지 않습니다. 방 코드와 선생님 화면을 확인하세요.');
+        resolve('방장 화면이 응답하지 않아요. 방 번호와 방장 화면을 확인하세요.');
       }, 4000);
       this.waitPublic = () => {
         clearTimeout(timer);
@@ -705,7 +736,7 @@ export class LocalPlayer implements PlayerHandle {
       const timer = setTimeout(() => {
         this.waitPrivate = null;
         this.waitNotice = null;
-        resolve('교실 화면이 응답하지 않습니다.');
+        resolve('방장 화면이 응답하지 않아요.');
       }, 4000);
       const done = (message: string | null) => {
         clearTimeout(timer);

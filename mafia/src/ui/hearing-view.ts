@@ -57,14 +57,15 @@ export function hearingView(s:GameState) {
   const ready=canRead(m,h);
   const roles=h.seats.map(j=>name(s,j)+(j===0?'(나)':'')).join(' · ');
   return `<section class="trial-proof">${top}
-    <p>네 명이 한 번씩 다녀간 옛 기록이에요. <b>${h.slot+1}번</b>에 내 이름이 덧씌워졌어요. 투표 전에 반박하지 않으면 의심이 커져요.</p>
+    <p><b>${h.slot+1}번</b>에 누가 내 이름을 덧썼어요. 투표 전에 진짜 주인을 찾아야 의심이 풀려요.</p>
     <div class="trial-roster">${roles}</div>
     ${!ready?`<h3>증언과 영수증 모으기</h3>
-      <p>세 사람의 기록을 누르세요. 자리를 떠난 사람의 증언도 남아 있어요.</p>
+      <p>세 사람의 기록부터 받아요. 자리를 떠난 사람의 기록도 남아 있어요.</p>
+      <button type="button" class="case-gold" data-file="hearall">기록 모두 받기</button>
       <div class="trial-people">${h.witnesses.map(i=>'<button data-file="recover-'+i+'" '+(read(i)?'disabled':'')+'>'+face(s,i)+'<b>'+name(s,i)+'</b><small>'+(read(i)?'✓ 확인':'기록 받기')+'</small></button>').join('')}</div>`:
       `<h3>영수증 세 장 고르기　${h.selected.length} / 3</h3>
-       <p>장부와 별개로 영수증은 모두 사실이에요. 고른 세 장만으로 <b>${h.slot+1}번</b>이 한 사람으로 좁혀져야 해요. 내가 아닐 거라는 가정도 쓸 수 없어요.</p>
-       ${h.cards.map((_,i)=>'<button class="receipt" data-file="exhibit-'+i+'" aria-pressed="'+h.selected.includes(i)+'" '+(!h.selected.includes(i)&&h.selected.length===3?'disabled':'')+'><b>'+(i+1)+'</b><span>'+clue(s,h,i)+'</span></button>').join('')}
+       <p>영수증은 모두 사실이에요. 고른 세 장만으로 <b>${h.slot+1}번</b>이 한 사람으로 좁혀져야 해요.${h.given!=null?' <b>첫 장은 골라 뒀어요. 두 장만 더 찾아요.</b>':''}</p>
+       ${h.cards.map((_,i)=>'<button class="receipt" data-file="exhibit-'+i+'" aria-pressed="'+h.selected.includes(i)+'" '+(i===h.given||!h.selected.includes(i)&&h.selected.length===3?'disabled':'')+'><b>'+(i+1)+'</b><span>'+(i===h.given?'<small class="trial-given">길잡이</small>':'')+clue(s,h,i)+'</span></button>').join('')}
        <h3>실제 ${h.slot+1}번은 누구였나요?</h3>
        <div class="trial-people">${h.seats.filter(i=>i!==0).map(i=>'<button data-file="identify-'+i+'" aria-pressed="'+(h.target===i)+'">'+face(s,i)+'<b>'+name(s,i)+'</b></button>').join('')}</div>
        <button class="case-gold" data-file="defend" ${h.target==null||h.selected.length!==3?'disabled':''}>반박 제출 · 오늘 한 번</button>

@@ -55,17 +55,32 @@ export interface Player {
 /** geosang: 조선의 거상 · daehaengsu: 조선 대행수 */
 export type Variant = 'geosang' | 'daehaengsu';
 
-/** prov: 조선 대행수 시작 때 선 차례부터 출신 도 고르기 */
-export type Phase = 'prov' | 'play' | 'discard' | 'noble' | 'over';
+/**
+ * prov: 조선 대행수 시작 때 선 차례부터 출신 도 고르기
+ * rumor: 명성이 가장 낮은 사람이 다음 장날 소문을 고르는 중 (turn이 그 사람)
+ * ban: 육의전 가게를 들인 사람이 금난전권으로 막을 물산을 고르는 중
+ */
+export type Phase = 'prov' | 'rumor' | 'play' | 'ban' | 'discard' | 'noble' | 'over';
+
+/** 팔도 여정의 도 */
+export type StageId = 'jeolla' | 'gangwon' | 'hwanghae' | 'pyeongan' | 'gyeonggi';
 
 /** 세계관과 무관하게 남기고, 글은 화면이 테마 이름으로 만든다 */
 export type LogEntry =
   | { seat: number; kind: 'take'; gems: Color[] }
   | { seat: number; kind: 'reserve'; card: string | null; tier: Tier; gold: boolean }
   | { seat: number; kind: 'buy'; card: string; partner?: number; round?: number }
-  | { seat: number; kind: 'sell'; gems: Color[] }
+  | { seat: number; kind: 'sell'; gems: Color[]; coins?: number }
   | { seat: number; kind: 'line'; court: string; fame: number; round?: number }
   | { seat: number; kind: 'event'; card: string; round?: number; hit?: number[] }
+  /** 납품 의뢰를 채움 */
+  | { seat: number; kind: 'order'; id: string; fame: number; coin: number; round: number }
+  /** 명성이 가장 낮은 사람이 다음 장날 소문을 퍼뜨림 */
+  | { seat: number; kind: 'spread'; card: string; round: number }
+  /** 금난전권: 한 바퀴 동안 남이 이 물산을 못 받는다 */
+  | { seat: number; kind: 'ban'; color: Color; round: number }
+  /** 팔도 여정: 도의 특별 규칙이 벌어짐 (전라 가마) */
+  | { seat: number; kind: 'stage'; stage: StageId; round: number }
   | { seat: number; kind: 'tax'; gems: Gem[]; round?: number }
   /** 신분이 오름 (1 객주 · 2 거상 · 3 대행수 후보) */
   | { seat: number; kind: 'rank'; rank: number; round: number }
@@ -123,6 +138,15 @@ export interface GameState {
   quiet?: number;
   /** 장날이 서는 바퀴들 (판 전체에 고르게 미리 정함) */
   eventRounds?: number[];
+  /** 펼친 납품 의뢰와 남은 의뢰 더미 */
+  orders?: string[];
+  orderDeck?: string[];
+  /** 소문 고르는 중: 두 장 가운데 한 장 */
+  rumorPick?: [string, string] | null;
+  /** 금난전권이 걸린 물산 (그 사람 차례가 돌아오면 풀린다) */
+  ban?: { seat: number; color: Color } | null;
+  /** 팔도 여정 판이면 어느 도인지 */
+  stage?: StageId;
   /** 펼친 측근과 자리(먼저 온 순서대로 자리 번호) */
   courts?: { id: string; slots: number[] }[];
 }
@@ -135,6 +159,10 @@ export type Move =
   | { type: 'buy'; card: string; partner?: boolean }
   | { type: 'sell'; gems: Color[] }
   | { type: 'line'; court: string }
+  | { type: 'order'; id: string }
+  | { type: 'rumor'; card: string }
+  /** 금난전권: 막을 물산 (null이면 쓰지 않음) */
+  | { type: 'ban'; color: Color | null }
   | { type: 'discard'; gems: Gem[] }
   | { type: 'noble'; noble: string }
   | { type: 'pass' }

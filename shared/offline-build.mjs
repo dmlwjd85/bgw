@@ -52,3 +52,15 @@ export function offlineBuild(game) {
     },
   };
 }
+
+// Run before each game's module, including standalone invitation URLs.
+export function trialGate() {
+  if (process.env.VITE_BGW_APP === '1') return false;
+  const source = readFileSync(new URL('./bichum-trial.js', import.meta.url), 'utf8');
+  return {
+    name: 'bichum-playground',
+    transformIndexHtml(html) {
+      return html.replace('<head>', () => '<head><script>' + source + '</script>');
+    },
+  };
+}

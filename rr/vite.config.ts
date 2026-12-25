@@ -1,3 +1,4 @@
+import { trialGate } from '../shared/offline-build.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vitest/config';
@@ -46,7 +47,7 @@ function classroomAssets(): Plugin {
 const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
   base: appBuild ? '/rr/' : '/bgw/rr/',
-  plugins: [classroomAssets()],
+  plugins: [trialGate(), classroomAssets()],
   build: { sourcemap: false },
   test: {
     environment: 'node',

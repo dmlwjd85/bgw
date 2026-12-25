@@ -972,7 +972,7 @@ export class FirebasePlayer implements PlayerHandle {
         settled = true;
         resolve(message);
       };
-      const timer = setTimeout(() => finish('없는 방 코드이거나 선생님 화면이 아직 없습니다.'), 4000);
+      const timer = setTimeout(() => finish('없는 방 번호이거나 방장 화면이 아직 열리지 않았어요.'), 4000);
       const stop = onValue(
         ref(this.db, `mafiaRooms/${this.code}/public`),
         (snap) => {

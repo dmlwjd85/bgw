@@ -1,6 +1,8 @@
+import { levels } from './solo-level';
 import { dealDiamond, fileAction, fileAdvance, fileLeave, handFor, readFilePick } from './diamond';
 import { startIncident, testify, incidents, premise } from './witness';
 import { beginHearing } from './hearing';
+import { beginAlibi } from './alibi';
 import { varyStoryRoles, type StoryDeal } from './story-deal';
 import { padList } from '../sync/fb-clean';
 import { createDirective, directiveSucceeds, livingIndexes, livingMafia, NIGHT_DIRECTIVE_KINDS } from './directives';
@@ -268,7 +270,7 @@ export function createRoom(code: string): GameState {
       phaseEndsAt: null,
       phaseDurationMs: 0,
       caption: '저택의 문이 열렸습니다.',
-      subcaption: '앉아 있는 학생만 이 밤에 들어갑니다.',
+      subcaption: '자리에 앉은 사람만 이 밤에 들어갑니다.',
       morningText: '',
       outcome: '',
       voteCounts: null,
@@ -336,7 +338,7 @@ export function refreshRoster(state: GameState) {
 
 export function roleWarning(playerCount: number, config: Pick<RoomConfig, 'mafia' | 'police' | 'doctor'>): string {
   const n = playerCount;
-  if (n <= 0) return '아직 앉은 학생이 없습니다.';
+  if (n <= 0) return '아직 앉은 사람이 없습니다.';
   if (n < MIN_PLAYERS) return `최소 ${MIN_PLAYERS}명이 앉아야 합니다.`;
   const { mafia, police, doctor } = config;
   if (mafia + police + doctor > n) return '직업 수가 참여 인원보다 많습니다.';
@@ -378,8 +380,8 @@ export function startBlockReason(state: GameState): string | null {
   if (tally.ready < tally.joined) {
     const waiting = tally.joined - tally.ready;
     return waiting === 1
-      ? '아직 준비하지 않은 학생이 1명 있습니다.'
-      : `아직 준비하지 않은 학생이 ${waiting}명 있습니다.`;
+      ? '아직 준비하지 않은 사람이 1명 있습니다.'
+      : `아직 준비하지 않은 사람이 ${waiting}명 있습니다.`;
   }
   return null;
 }
@@ -1305,6 +1307,7 @@ function enterDay(state: GameState, now: number): GameState {
   clearNextReady(state);
   refreshRoster(state);
   beginHearing(state);
+  beginAlibi(state);
   return state;
 }
 
@@ -1365,6 +1368,10 @@ export const BLACKOUT_LATE_GRACE_MS = 500;
 export const HIDE_MISS_CHANCE = 0.25;
 /** 시민(과 혼자 남은 마피아)이 어둠 속에서 고르는 몸짓. */
 export const HIDE_OPTIONS = ['가만히 있기', '탁자 밑으로 숨기', '고개 숙이기', '의자 뒤로 숨기'] as const;
+/** 혼자 하기의 숨을 곳. 소리가 나는 쪽만 피하면 산다: 운이 아니라 들은 것으로 살아남는다. */
+export const SOLO_HIDES = ['커튼 뒤', '탁자 밑', '의자 뒤', '벽난로 옆'] as const;
+/** 읽고 고를 틈이 있게 혼자 하기의 어둠은 이만큼은 이어진다. */
+export const SOLO_DARK_MS = 6500;
 
 /** 같은 판·같은 순간이면 같은 값이 나오는 0~1 난수(호스트가 바뀌어도 결과가 같게). */
 function mixRand(...parts: number[]): number {
@@ -1410,6 +1417,12 @@ function stepBlackout(state: GameState, now: number): GameState {
     nb.picks = Array(SEAT_COUNT).fill(null);
     nb.hides = Array(SEAT_COUNT).fill(null);
     nb.shot = null;
+    if (next.secret.mystery) {
+      const danger = levels[next.secret.mystery.plan.level ?? 'normal'].noise;
+      const first = Math.floor(mixRand(next.secret.flavor ?? 0, next.public.day, 41) * SOLO_HIDES.length);
+      nb.noise = Array.from({ length: danger }, (_, i) => (first + i * 2 + (i ? Math.floor(mixRand(next.secret.flavor ?? 0, next.public.day, 43) * 2) : 0)) % SOLO_HIDES.length);
+      nb.darkMs = Math.max(nb.darkMs, SOLO_DARK_MS);
+    }
     const lightAt = now + nb.darkMs;
     next.public.blackout = { state: 'dark', lightAt, closeAt: lightAt + BLACKOUT_TAIL_MS, shotAt: null };
     next.public.caption = '정전!';
@@ -1441,6 +1454,8 @@ function lightsOn(state: GameState, now: number): GameState | null {
   pb.closeAt = now + BLACKOUT_TAIL_MS;
   state.public.caption = '불이 다시 들어왔습니다.';
   const shot = b.shot;
+  // 혼자 하기: 총성이 먼저 울렸어도, 불이 켜질 때까지 고른 자리로 살았는지 정한다.
+  if (shot && shot.target === 0 && b.noise) shot.hit = b.hides?.[0] == null || b.noise.includes(b.hides[0]!);
   if (!shot) {
     state.public.subcaption = '깜빡이던 불이 돌아왔습니다. 다행히 모두 무사합니다… 정말 그럴까요?';
     state.public.outcome = state.public.subcaption;
@@ -2132,7 +2147,7 @@ function clearSuspects(state: GameState) {
   refreshSuspectCounts(state);
 }
 
-function refreshSuspectCounts(state: GameState) {
+export function refreshSuspectCounts(state: GameState) {
   if (!canMarkSuspect(state.public.phase)) {
     state.public.suspectCounts = Array(SEAT_COUNT).fill(0);
     return;
@@ -2255,7 +2270,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
             // 어둠 속이라 같은 편 마피아도 서로 누구를 겨눴는지 모른다.
             mates: [],
           }
-        : { mode: 'hide' as const, pick: null, hide: sb.hides?.[seat] ?? null, mates: [] }
+        : { mode: 'hide' as const, pick: null, hide: sb.hides?.[seat] ?? null, noise: seat === 0 ? sb.noise : undefined, mates: [] }
       : null;
   const vote = state.secret.votes[seat];
   const canSeeSuspect = alive && canMarkSuspect(state.public.phase);
