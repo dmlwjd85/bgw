@@ -1,3 +1,4 @@
+import { privateFindings } from '../game/case-memory';
 import { caseCover, coverArt, coverY } from '../assets';
 import { canRead,clearedStory,currentHearing,proven } from '../game/hearing';
 import { hearingButton,hearingReport,hearingView } from './hearing-view';
@@ -79,7 +80,11 @@ export function caseBrief(s:GameState|null) {
   const line=m.signature?.identified?'수첩: 목격자까지 찾았어요':m.reconstruction?.complete?'수첩: 사건을 풀었어요':
     m.solved?'수첩: 거짓말을 찾았어요. 사건을 마저 풀어요':'수첩: 들은 말 '+found+'/'+m.suspects.length+' · 거짓말을 찾아요';
   const goal=goalById(m.plan.goal), letter=currentAlibi(s), fresh=!!letter&&!letter.result;
-  return {line:fresh?'아침 쪽지가 왔어요. 수첩에서 풀어 봐요':line,fresh,clear:cleared(m),done:!fresh&&(!!m.signature?.identified||!!m.reconstruction?.complete),goal:goal?goal.name+' · '+goal.text:'내 목표 · '+mission[s.secret.roles[0]!]};
+  // 내가 경찰로 알아낸 것. 지난 밤 결과에 덮이지 않게, 아직 살아 있고 오늘 말하지 않은 마피아를 먼저 알린다.
+  const mine=privateFindings(s,0);
+  const told=(i:number)=>s.public.botTalk?.some(l=>l.seat===0&&l.to===i&&l.tag==='police-mafia'&&l.key==='day:'+s.public.day);
+  const report=mine.found.find(i=>!told(i))??null;
+  return {line:fresh?'아침 쪽지가 왔어요. 수첩에서 풀어 봐요':line,fresh,clear:[...new Set([...cleared(m),...mine.clear])],found:mine.found,report,done:!fresh&&(!!m.signature?.identified||!!m.reconstruction?.complete),goal:goal?goal.name+' · '+goal.text:'내 목표 · '+mission[s.secret.roles[0]!]};
 }
 
 function soloGuide() {
@@ -234,7 +239,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
   function report(s:GameState) {
     const m=s.secret.mystery!;
     if(page==='ghost') return `<p>다른 사람의 직업은 결말까지 비밀이에요. 지켜보거나 바로 결말을 확인해요.</p>
-      ${s.secret.roles[0]==='mafia'?'':m.final!=null?'<h3>마지막 추리 · '+name(s,m.final)+'</h3>':'<h3>마피아 한 명을 맞혀 보세요</h3><div class="case-faces">'+m.actors.map(i=>act('guess-'+i,portrait(s,i)+'<span>'+name(s,i)+'</span>')).join('')+'</div>'}
+      ${s.secret.roles[0]==='mafia'?'':m.final!=null?'<h3>마지막 추리 · '+name(s,m.final)+'</h3>':'<h3>마피아 한 명을 맞혀 보세요</h3><div class="case-faces">'+m.actors.filter(i=>!s.public.seats[i].deadRole).map(i=>act('guess-'+i,portrait(s,i)+'<span>'+name(s,i)+'</span>')).join('')+'</div>'}
       ${act('finish','결말 바로 보기','case-gold')}${act('close','계속 지켜보기')}`;
     const i=m.changed;
     const win=(s.secret.roles[0]==='mafia'?'mafia':'town')===s.public.winner;

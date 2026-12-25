@@ -805,6 +805,8 @@ function suspicion(c: Ctx, i: number): number {
     }
   }
   if (m && i === 0) w *= levels[m.plan.level ?? 'normal'].calm;
+  // 내 결백을 밝혀 준 사람은 쉽게 의심하지 않는다. 쪽지를 풀어 준 보람이 투표에서 돌아온다.
+  if (m && i === 0 && c.role !== 'mafia' && cleared(m).includes(c.seat)) w *= 0.45;
   // 아침 쪽지로 결백이 밝혀진 사람은 시민이 의심하지 않고, 마피아도 몰아가기를 포기한다. 쪽지가 숨겨진 사람은 해명할 길이 없다.
   if (m && cleared(m).includes(i)) return c.role === 'mafia' ? Math.max(0.15, w * 0.4) : 0.15;
   if (m && c.role !== 'mafia' && buried(m).includes(i)) w += 2.5;

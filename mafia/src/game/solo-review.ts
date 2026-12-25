@@ -26,9 +26,12 @@ export function soloReview(s:GameState):Review|null {
       (evil?'시민에게':'마피아에게')+' 던진 표가 '+votes.length+'표 중 '+hits.length+'표예요.'},
     {ok:alive,title:'살아남기',text:alive?'끝까지 자리를 지켰어요.':(out?out.day+'일차 '+how+' 떠났어요.':'도중에 떠났어요.')},
   ];
+  const caught=role==='police' && s.secret.investigations.some(r=>r.seat===0&&r.mafia);
+  const reported=m.history?.some(h=>h.seat===0&&h.tag==='police-mafia');
   const orderLost=evil && !won && s.public.winReason.includes('지령');
   const tip=
     orderLost?'마피아는 수가 앞서도 두목의 지령을 어기면 져요. 화면 위에 뜨는 지령부터 지켜요.':
+    !won && caught && !reported?'조사로 마피아를 찾았는데 아무도 몰랐어요. 낮에 ‘조사 결과’를 눌러 모두에게 알려 봐요.':
     !m.solved?(evil?'수첩을 풀면 시민 한 명의 거짓말이 드러나요. 의심을 그쪽으로 돌려 봐요.':'사건 수첩을 먼저 풀어 봐요. 거짓말을 밝히면 친구들이 내 말을 더 믿어 줘요.'):
     !won && m.alibis?.some(a=>!a.result)?(evil?'아침 쪽지를 먼저 숨기면 결백한 사람도 의심받게 할 수 있어요.':'아침마다 오는 쪽지를 풀어 봐요. 결백한 사람을 하나씩 빼면 마피아가 좁혀져요.'):
     out?.kind==='blackout'?'정전 때는 구두 소리가 나지 않는 곳에 숨어요.':

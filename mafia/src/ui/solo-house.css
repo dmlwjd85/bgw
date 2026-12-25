@@ -679,3 +679,28 @@ body:has(.solo-house)>.mafia-home, .solo-house .screen-player button.phone-voice
 @media (max-height:345px) and (orientation:landscape) {
   .case-desk:not([data-first]) .case-lead,.case-desk .junior:has(.junior-pair) h3 {display:none}
 }
+
+/* 내가 알아낸 것은 또렷하게: 밤 결과, 자리 표시, 조사 결과 말하기 */
+.night-result {display:grid;justify-items:center;gap:6px;margin:10px auto 0;padding:14px 16px;max-width:420px;border:2px solid #8fa9c6;border-radius:4px;background:#0c1b30f2;text-align:center;animation:result-in .45s cubic-bezier(.2,1.4,.4,1) both}
+.night-result img {width:96px;height:96px;border:3px solid #ffda91;box-shadow:0 0 0 2px #050c18}
+.night-result p {margin:4px 0 0;font:400 clamp(1.15rem,5.6vw,1.6rem)/1.3 var(--pixel-face);color:#fff3d9;word-break:keep-all}
+.night-result p b {font-weight:400;color:#ffe08a}
+.night-result small {font-size:.95rem;color:#cfe0f3}
+.night-result.is-mafia {border-color:#ff6a50;background:linear-gradient(#4a100fed,#1c0709f5);box-shadow:0 0 34px 6px #ff3a2455}
+.night-result.is-mafia img {border-color:#ff6a50}
+.night-result.is-town {border-color:#7be8c8;background:linear-gradient(#103d42ed,#0b1f2cf5)}
+.night-result.is-town img {border-color:#7be8c8}
+@keyframes result-in {from {opacity:0;transform:scale(.82)}}
+.solo-house .seat-card .me-tag.is-found {background:#e0402c;color:#fff}
+.solo-house .split .say-bar button.say-opt.is-key {--key-line:#ffda91;background:linear-gradient(#5a1a14,#38100e);animation:guide-ring 1.4s ease-in-out infinite}
+.solo-house .say-bar button.say-opt.is-key em {background:#ffda91;color:#3a1408}
+@media (max-height:500px) and (orientation:landscape) {
+  .night-result {grid-template-columns:auto 1fr;justify-items:start;text-align:left;column-gap:14px;padding:8px 12px}
+  .night-result img {grid-row:1/3;width:64px;height:64px}
+}
+@media (prefers-reduced-motion:reduce) {.night-result,.solo-house .split .say-bar button.say-opt.is-key {animation:none}}
+/* 고른 뒤에는 결과만 한가운데 */
+.night-veil:has(.night-result) :is(.nv-grid,.nv-memo,.nv-ask) {display:none}
+/* 투표 때 아래쪽 자리의 말풍선이 남은 시간을 가리지 않게, 시간만 위로 올린다 */
+.solo-house .round-table:has(.seat-card .talk-bubble.is-above:not(.discussion)) .table-top>:is(b,small) {visibility:hidden}
+.solo-house .round-table:has(.seat-card .talk-bubble.is-above:not(.discussion)) .table-top>em {translate:0 -1.7em}

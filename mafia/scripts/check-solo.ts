@@ -65,7 +65,7 @@ function defend(s: GameState, t: number) {
 }
 
 for (const level of wanted) for (const who of players) {
-  const st = { town: 0, townWin: 0, maf: 0, mafWin: 0, alive: 0, firstOut: 0, days: 0, sec: 0, goal: 0, voteHit: 0, votes: 0, exMaf: 0, exTown: 0, outDay: 0, outs: 0, liarMaf: 0, stall: 0, quick: 0, early: 0, night: 0, dark: 0, vote: 0, other: 0, darkKill: 0, nightKill: 0, order: 0 };
+  const st = { town: 0, townWin: 0, maf: 0, mafWin: 0, alive: 0, firstOut: 0, days: 0, sec: 0, goal: 0, voteHit: 0, votes: 0, exMaf: 0, exTown: 0, outDay: 0, outs: 0, liarMaf: 0, stall: 0, quick: 0, early: 0, night: 0, dark: 0, vote: 0, other: 0, darkKill: 0, nightKill: 0, order: 0, betrayed: 0, helped: 0, found: 0, told: 0, foundWin: 0 };
   for (let k = 0; k < games; k++) {
     const seed = (Math.imul(k + 1, 2654435761) ^ 0x3e802) >>> 0;
     const rng = randomFor(seed ^ 72), mine = randomFor(seed ^ 0x672);
@@ -76,11 +76,14 @@ for (const level of wanted) for (const who of players) {
     const m0 = s.secret.mystery!;
     const town = s.secret.roles[0] !== 'mafia';
     st.liarMaf += Number(s.secret.roles[m0.changed] === 'mafia');
-    let prev = '', at = epoch, lastSay = 0, out = 0, t = epoch, sawVote2 = false, aliveVote2 = false;
+    let prev = '', at = epoch, lastSay = 0, out = 0, t = epoch, ballots: number[] = [], foundMaf = false, toldMaf = false, sawVote2 = false, aliveVote2 = false;
     for (t = epoch + 1000; t <= epoch + 3_600_000 && s.public.phase !== 'ended'; t += 1000) {
       const p = s.public;
       const key = p.phase + p.day + !!p.runoff;
       if (key !== prev) { prev = key; at = t; }
+      if (p.phase === 'vote') ballots = s.secret.votes.map((v) => v?.target ?? -9);
+      foundMaf ||= s.secret.roles[0] === 'police' && privateFindings(s, 0).found.length > 0;
+      toldMaf ||= (p.botTalk ?? []).some((l) => l.seat === 0 && l.tag === 'police-mafia');
       const el = t - at;
       // 둘째 투표까지 살아서 가 봤는지: 혼자 하는 사람이 한 판에서 최소한 두 번은 추리를 써 봐야 한다.
       if (p.phase === 'vote' && p.day >= 2) { sawVote2 = true; aliveVote2 ||= p.seats[0].alive; }
@@ -113,10 +116,11 @@ for (const level of wanted) for (const who of players) {
           }
           if (who !== 'random' && el > 12000 && t - lastSay > 15000) {
             const priv = buildPrivate(s, 0);
-            const inv = priv.investigations?.at(-1) ?? null;
-            const opts = sayOptions(p, 0, { mark: s.secret.suspects[0], inv: inv ? { target: inv.target, mafia: inv.mafia } : null, hint: priv.sayHint ?? null });
+            const found = privateFindings(s, 0).found.find((i) => !(p.botTalk ?? []).some((l) => l.seat === 0 && l.to === i && l.tag === 'police-mafia' && l.key === `day:${p.day}`));
+            const inv = found != null ? { target: found, mafia: true } : priv.investigation ? { target: priv.investigation.seat, mafia: priv.investigation.mafia } : null;
+            const opts = sayOptions(p, 0, { mark: s.secret.suspects[0], inv, hint: priv.sayHint ?? null });
             // 추리하는 사람은 흐름에 맞는 말을 고르고, 나머지는 맨 앞 것을 누른다
-            const pick = who === 'sleuth' ? opts.find((o) => ['object', 'catch', 'police-mafia'].includes(o.kind)) ?? opts.find((o) => ['defend', 'accuse', 'agree', 'ask-vote'].includes(o.kind)) ?? opts[0] : opts[0];
+            const pick = opts.find((o) => o.kind === 'police-mafia') ?? (who === 'sleuth' ? opts.find((o) => ['object', 'catch', 'police-mafia'].includes(o.kind)) ?? opts.find((o) => ['defend', 'accuse', 'agree', 'ask-vote'].includes(o.kind)) ?? opts[0] : opts[0]);
             if (pick) s = applyHumanSay(s, 0, pick, t).state;
             lastSay = t;
           }
@@ -148,18 +152,21 @@ for (const level of wanted) for (const who of players) {
     }
     if (s.public.phase !== 'ended') { st.stall++; continue; }
     const win = s.public.winner === 'town';
+    const thanks = cleared(s.secret.mystery!);
+    st.helped += Number(town && thanks.length > 0);
+    if (foundMaf) { st.found++; st.told += Number(toldMaf); st.foundWin += Number(win); }
     if (town) { st.town++; st.townWin += Number(win); } else { st.maf++; st.mafWin += Number(!win); st.order += Number(win && s.public.winReason.includes('지령')); }
     st.alive += Number(s.public.seats[0].alive);
     if (!s.public.seats[0].alive) { st.outs++; st.outDay += out || s.public.day; st.firstOut += Number((out || s.public.day) <= 1); }
     for (const e of s.public.replay ?? []) {
       if (e.kind === 'blackout') { st.darkKill++; if (e.seat === 0) st.dark++; }
       if (e.kind === 'death') { st.nightKill++; if (e.seat === 0) st.night++; }
-      if (e.kind === 'exile' && e.seat === 0) st.vote++;
+      if (e.kind === 'exile' && e.seat === 0) { st.vote++; if (town && thanks.some((i) => ballots[i] === 0)) st.betrayed++; }
     }
     st.quick += Number(!sawVote2); st.early += Number(!aliveVote2);
     st.days += s.public.day; st.sec += (t - epoch) / 1000; st.goal += Number(missionDone(s));
     for (const e of s.public.replay ?? []) if (e.kind === 'exile') s.secret.roles[e.seat] === 'mafia' ? st.exMaf++ : st.exTown++;
   }
   const pc = (a: number, b: number) => `${Math.round((100 * a) / Math.max(1, b))}%`;
-  console.log(level.padEnd(9), who.padEnd(7), `시민일 때 승 ${pc(st.townWin, st.town)}`, `마피아일 때 승 ${pc(st.mafWin, st.maf)}(지령 탓 패 ${pc(st.order, st.maf)})`, `끝까지 생존 ${pc(st.alive, games)}`, `투표 한 번에 끝 ${pc(st.quick, games)}`, `둘째 투표를 못 함 ${pc(st.early, games)}`, `내가 떠난 까닭 밤${pc(st.night, games)}·정전${pc(st.dark, games)}·투표${pc(st.vote, games)}`, `한 판 희생 밤${(st.nightKill / games).toFixed(1)}·정전${(st.darkKill / games).toFixed(1)}`, `내 표 적중 ${pc(st.voteHit, st.votes)}`, `추방 마${(st.exMaf / games).toFixed(2)}/시${(st.exTown / games).toFixed(2)}`, `목표 ${pc(st.goal, games)}`, `${(st.days / games).toFixed(1)}일 ${(st.sec / games / 60).toFixed(1)}분`, `거짓말=마피아 ${pc(st.liarMaf, games)}`, `멈춤 ${st.stall}`);
+  console.log(level.padEnd(9), who.padEnd(7), `시민일 때 승 ${pc(st.townWin, st.town)}`, `마피아일 때 승 ${pc(st.mafWin, st.maf)}(지령 탓 패 ${pc(st.order, st.maf)})`, `끝까지 생존 ${pc(st.alive, games)}`, `투표 한 번에 끝 ${pc(st.quick, games)}`, `둘째 투표를 못 함 ${pc(st.early, games)}`, `내가 떠난 까닭 밤${pc(st.night, games)}·정전${pc(st.dark, games)}·투표${pc(st.vote, games)}`, `한 판 희생 밤${(st.nightKill / games).toFixed(1)}·정전${(st.darkKill / games).toFixed(1)}`, `내 표 적중 ${pc(st.voteHit, st.votes)}`, `추방 마${(st.exMaf / games).toFixed(2)}/시${(st.exTown / games).toFixed(2)}`, `목표 ${pc(st.goal, games)}`, `${(st.days / games).toFixed(1)}일 ${(st.sec / games / 60).toFixed(1)}분`, `도와준 사람이 나를 내보냄 ${st.betrayed}/${st.helped}판`, `경찰로 찾음 ${st.found} 알림 ${pc(st.told, st.found)} 승 ${pc(st.foundWin, st.found)}`, `거짓말=마피아 ${pc(st.liarMaf, games)}`, `멈춤 ${st.stall}`);
 }
