@@ -1,9 +1,9 @@
 import { card, noble } from './cards';
 import { orderFame, orderGoods, orderReady } from './orders';
 import { act, bannedFor, PALPO, shelf, bonuses, canDrop, goalTarget, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { BALANCE_LINES, cartLoad, gateToll, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtGoods, courtMet, courtOpen, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, isBoon, pairFloor, sellCoins, takeMax, rumor, taxLimit } from './daehaengsu';
+import { BALANCE_LINES, canShareHere, cartLoad, fallen, risen, SHARE_GOODS, specialOf, gateToll, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtGoods, courtMet, courtOpen, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, isBoon, pairFloor, sellCoins, takeMax, rumor, taxLimit } from './daehaengsu';
 import { W } from './world';
-import { onPath, pathHave, shopsFull } from './paths';
+import { MASTER, masterHave, onPath, pathHave, shopsFull, type PathId } from './paths';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -121,6 +121,27 @@ function pathWorth(state: GameState, p: Player, cardId: string): number {
       return c.points * 2 + (p.reserved.includes(cardId) ? 4 : 0);
     case 'swift':
       return c.points * 1.5;
+    case 'lead':
+      return c.points * 1.2;
+    case 'signs':
+      return specialOf(cardId) ? 5 : 0;
+    case 'free': {
+      // 한두 색을 깊이 쌓아 두면 그 색으로 값이 매겨진 가게가 거저가 된다
+      const cost = c.cost.reduce((a, b) => a + b, 0);
+      return own[c.color] * 0.9 + (c.tier === 1 && cost <= 4 ? 1 : 0);
+    }
+    case 'master': {
+      const left = (id: PathId) => masterHave(state, id) < MASTER.find((m) => m.id === id)!.need;
+      let v = 0;
+      if (left('five') && !own[c.color]) v += 2.5;
+      if (left('mono')) v += own[c.color] * 0.6;
+      if (left('tops') && c.tier >= 2) v += 2;
+      if (left('crown') && c.tier === 3) v += 3;
+      if (left('slim') && c.points >= 4) v += 2;
+      if (left('signs') && specialOf(cardId)) v += 2.5;
+      if (left('deeds') && p.reserved.includes(cardId)) v += 3;
+      return v;
+    }
     case 'slim': {
       const left = (rule.cap ?? 9) - p.cards.length;
       const need = Math.max(0, rule.need - points(p));
@@ -330,12 +351,13 @@ function sellAction(state: GameState, target: string | null): Action | null {
   const short = need.reduce((a, n, c) => a + Math.max(0, n - p.tokens[c]), 0) + (target ? gateToll(state, target) : 0) - p.tokens[GOLD];
   // 풍년 값 폭락에 걸리면 그 물산은 못 판다
   const glut = eventFor(state, p, 'har');
+  const low = fallen(state);
   const spare = ([0, 1, 2, 3, 4] as Color[])
-    .filter((c) => c !== glut)
+    .filter((c) => c !== glut && c !== low)
     .flatMap((c) => Array.from({ length: Math.max(0, p.tokens[c] - need[c]) }, () => c))
     .sort((a, b) => p.tokens[b] - p.tokens[a]);
   const one = hasSpecial(p, 'pawn');
-  const trade = eventIs(state, 'trade');
+  const trade = eventIs(state, 'trade') ?? risen(state);
   if (trade !== null && spare.includes(trade) && short >= 1) return { type: 'sell', gems: [trade] };
   const crowded = goodsCount(p) >= taxLimit(state, p);
   if ((short >= 1 && short <= 2) || crowded) {
@@ -408,9 +430,65 @@ function banAction(state: GameState): Action {
   return { type: 'ban', color: open.sort((a, b) => want[b] - want[a] || state.bank[a] - state.bank[b])[0] };
 }
 
+/** 나눌 물산 셋: 넉넉한 것부터. 옆 사람에게 가는 첫 물산은 그 사람이 이미 많이 가진 것으로 */
+function shareAction(state: GameState): Action | null {
+  if (!canShareHere(state)) return null;
+  const p = state.players[state.turn];
+  const have = ([0, 1, 2, 3, 4] as Color[]).filter((c) => p.tokens[c] > 0).sort((a, b) => p.tokens[b] - p.tokens[a]);
+  if (have.length < SHARE_GOODS) return null;
+  const friend = state.players[(state.turn + 1) % state.players.length];
+  return { type: 'share', gems: have.slice(0, SHARE_GOODS).sort((a, b) => friend.tokens[b] - friend.tokens[a]) };
+}
+
+/** 나눔의 길: 서로 다른 물산이 모이게 받는다 */
+function shareTake(state: GameState): Action | null {
+  const p = state.players[state.turn];
+  const open = openColorsDhs(state).sort((a, b) => p.tokens[a] - p.tokens[b] || state.bank[b] - state.bank[a]);
+  const n = Math.min(takeMax(state, p), open.length, Math.max(0, taxLimit(state, p) - goodsCount(p)));
+  return n > 0 ? { type: 'take', gems: open.slice(0, n) } : null;
+}
+
 /** 길에 바로 보탬이 되는 수 */
 function pathStep(state: GameState, id: string): Action | null {
   const p = state.players[state.turn];
+  if (id === 'share') {
+    // 신분을 올릴 가게 셋까지는 들이고, 그다음은 나눔에 집중
+    if (p.cards.length < 3 && goodsCount(p) < 7) return null;
+    return shareAction(state) ?? lineAction(state, 3) ?? (p.cards.length >= 3 ? shareTake(state) : null);
+  }
+  if (id === 'free') {
+    const open = candidates(state, p).filter((x) => payment(p, x, state)?.every((n) => n === 0));
+    if (open.length) return { type: 'buy', card: open.sort((a, b) => card(b).points - card(a).points)[0] };
+    return null;
+  }
+  if (id === 'master') {
+    const left = (w: PathId) => masterHave(state, w) < MASTER.find((m) => m.id === w)!.need;
+    const zero = candidates(state, p).filter((x) => payment(p, x, state)?.every((n) => n === 0));
+    if (left('free') && zero.length) return { type: 'buy', card: zero[0] };
+    const mine = p.reserved.find((x) => !shopLocked(state, p, x) && payment(p, x, state));
+    if (left('deeds') && mine) return { type: 'buy', card: mine };
+    if (left('lines')) {
+      const ln = lineAction(state, 1);
+      if (ln) return ln;
+    }
+    if (left('orders')) {
+      const od = orderAction(state);
+      if (od) return od;
+    }
+    if (left('share') && goodsCount(p) >= 6) {
+      const sh = shareAction(state);
+      if (sh) return sh;
+    }
+    if (left('coins') && goodsCount(p) >= 6 && state.bank[GOLD] >= sellCoins(p, 2)) {
+      const goods = ([0, 1, 2, 3, 4] as Color[]).flatMap((c) => Array.from({ length: p.tokens[c] }, () => c)).sort((a, b) => p.tokens[b] - p.tokens[a]);
+      return { type: 'sell', gems: [goods[0], goods[1]] };
+    }
+    if (left('deeds') && !p.reserved.length && p.cards.length >= 2) {
+      const t = pickTarget(state, p);
+      if (t && shelf(state).includes(t)) return { type: 'reserve', card: t };
+    }
+    return null;
+  }
   if (id === 'orders') return orderAction(state) ?? lineAction(state, 2) ?? orderTake(state);
   if (id === 'lines') return lineAction(state, 0) ?? deedAction(state, pickTarget(state, p));
   if (id === 'coins') {
@@ -685,6 +763,8 @@ function candidateActions(state: GameState): Action[] {
     const sell = sellAction(state, pickTarget(state, p));
     if (sell) out.push(sell);
     for (const id of state.orders ?? []) if (orderReady(p.tokens, id)) out.push({ type: 'order', id });
+    const sh = shareAction(state);
+    if (sh && (state.path?.id === 'master' || state.path?.id === 'share') && (goodsCount(p) >= 5 || onPath(state, state.turn))) out.push(sh);
   }
   out.push(merchantAction(state));
   return out;
@@ -975,7 +1055,7 @@ export function braceAction(state: GameState): Action | null {
     if (state.bank[GOLD] <= 0) return null;
     const spare = ([0, 1, 2, 3, 4] as Color[])
       .filter((c) => only === undefined || c === only)
-      .filter((c) => c !== eventFor(state, p, 'har'))
+      .filter((c) => c !== eventFor(state, p, 'har') && c !== fallen(state))
       .flatMap((c) => Array.from({ length: spareOf(c) }, () => c))
       .sort((a, b) => p.tokens[b] - p.tokens[a]);
     if (spare.length >= 2 && state.bank[GOLD] >= sellCoins(p, 2)) return { type: 'sell', gems: [spare[0], spare[1]] };

@@ -1,4 +1,5 @@
 import { CHINA } from './worlds/china';
+import { JAPAN } from './worlds/japan';
 import { JOSEON } from './worlds/joseon';
 import type { World, WorldId } from './worlds/types';
 
@@ -6,7 +7,7 @@ export type { RumorKind, SpecialKind, World, WorldId } from './worlds/types';
 export { euro, eulReul, eunNeun, iGa, josa } from './worlds/josa';
 
 /** 판의 세계: 본편과 확장편. 규칙은 같고 옷만 갈아입는다 */
-export const WORLDS: Record<WorldId, World> = { joseon: JOSEON, china: CHINA };
+export const WORLDS: Record<WorldId, World> = { joseon: JOSEON, china: CHINA, japan: JAPAN };
 
 let now: World = JOSEON;
 

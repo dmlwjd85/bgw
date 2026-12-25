@@ -4,11 +4,11 @@ import { CARDS } from './cards';
 import { act, createGame, type JourneySetup } from './engine';
 import { ACTS, FILMS } from './film';
 import { easedNeed } from '../journeyStore';
-import { CHINA_STAGES, pathText, STAGES, stageOf, starsOf } from './journey';
+import { CHINA_STAGES, JAPAN_STAGES, pathText, STAGES, stageOf, starsOf } from './journey';
 import { pathDone, pathHave, shopsFull } from './paths';
 import { GOLD, type BotLevel, type GameState, type StageId } from './types';
 
-const ALL = [...STAGES, ...CHINA_STAGES];
+const ALL = [...STAGES, ...CHINA_STAGES, ...JAPAN_STAGES];
 function game(id: StageId, bot = false): GameState {
   const s = stageOf(id);
   const setup: JourneySetup = { stage: id, color: s.color, rival: 1, gift: [] };

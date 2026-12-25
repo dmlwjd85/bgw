@@ -35,6 +35,11 @@ import {
   isBoon,
   specialOf,
   sellCoins,
+  boardAt,
+  windNow,
+  risen,
+  fallen,
+  SHARE_GOODS,
   taxDue,
   taxLimit,
   type SpecialKind,
@@ -250,7 +255,7 @@ export function banPickHtml(state: GameState, me: number | null): string {
     .map((g) => `<button class="ban-pick g${g}" data-act="ban" data-color="${g}"><img src="${coinArt(g)}" alt="" /><b>${esc(gemName(g))}</b><small>남은 ${state.bank[g]}</small></button>`)
     .join('');
   return `<div class="veil"></div><div class="sheet ban-sheet" role="dialog">
-    <p class="sheet-title">${W().w.ban} <small class="hanja">禁亂廛權</small></p>
+    <p class="sheet-title">${W().w.ban} <small class="hanja">${W().w.banHanja}</small></p>
     <p class="sheet-sub">${W().w.top} 상인만의 특권이에요. 물산 하나를 고르면, <b>내 차례가 돌아올 때까지 남들은 그 물산을 못 받아요.</b></p>
     <div class="ban-picks">${piles}</div>
     <div class="sheet-btns"><button class="btn ghost" data-act="ban" data-color="none">이번엔 안 쓸래요</button></div>
@@ -273,6 +278,15 @@ export function stageBand(state: GameState, me: number | null = null): string {
   } else if (s.id === 'simyang') now = snowRound(state.round) ? '눈보라! 이번 바퀴엔 물산 1개만' : `같은 물산 3개까지 · 눈보라 ${state.round + (3 - (state.round % 3))}바퀴째`;
   else if (s.id === 'sanhae') now = '회관·노포: 은자 1 더, 물산 2 덜';
   else if (s.id === 'yurichang') now = '더미 맨 위 가게도 들이거나 계약';
+  else if (s.id === 'tsushima') now = windNow(state) ? (state.again ? '순풍! 한 번 더 둘 차례예요' : '순풍! 이번 바퀴엔 두 번씩') : `순풍은 ${state.round + (3 - (state.round % 3))}바퀴째`;
+  else if (s.id === 'tomo') now = '서로 다른 물산 3개 → 명성 1 · 첫 물산은 옆 사람에게';
+  else if (s.id === 'osaka') {
+    const a = boardAt(state, state.round)!;
+    const b = boardAt(state, state.round + 1)!;
+    const n = (c: Color) => W().goods[c].name;
+    now = `▲${n(a.up)} ▼${n(a.down)} · 다음 ▲${n(b.up)} ▼${n(b.down)}`;
+  } else if (s.id === 'kyoto') now = '색마다 첫 가게 +1개 · 둘째부터 −1개';
+  else if (s.id === 'edo') now = '팔릴 때마다 맨 왼쪽 가게도 바뀜 · 나누기 가능';
   else now = feastNow(state) ? '잔칫날! 모든 귀인이 문을 열고 명성 +1' : `잔칫날은 ${state.round + (4 - (state.round % 4))}바퀴째`;
   return `<div class="stage-band"${tip(`${s.name} ${s.town} · ${s.rule}\n${s.ruleText}`)}><i class="sb-seal">${s.seal}</i><b>${esc(s.rule)}</b><em>${esc(now)}</em></div>`;
 }
@@ -388,6 +402,27 @@ export function courtSheet(state: GameState, me: number | null, id: string, seat
     </div>`;
 }
 
+/** 나누기 창: 서로 다른 물산 3개를 내어 주고 명성 1점 (첫 물산은 옆 사람에게) */
+export function shareSheet(state: GameState, me: number, picks: Color[]): string {
+  const p = state.players[me];
+  const friend = state.players[(me + 1) % state.players.length];
+  const piles = ([0, 1, 2, 3, 4] as Color[])
+    .filter((g) => p.tokens[g] > 0)
+    .map((g) => {
+      const at = picks.indexOf(g);
+      return `<button class="pile g${g}${at >= 0 ? ' sel1' : ''}" data-sell="${g}"><span class="stack g${g}" style="--coin:url('${coinArt(g)}');--n:1"><i style="--i:0"></i><b class="stack-n">${p.tokens[g] - (at >= 0 ? 1 : 0)}</b></span>${at === 0 ? `<em>${esc(friend.name)}에게</em>` : at > 0 ? '<em>잔칫상</em>' : ''}</button>`;
+    })
+    .join('');
+  return `<p class="sheet-title">물산 나누기</p>
+    <p class="sheet-sub">서로 다른 물산 ${SHARE_GOODS}개를 내어 주면 <b>명성 1점</b>. 처음 고른 물산은 ${esc(friend.name)}${josa(friend.name, '이', '가').slice(friend.name.length)} 받아요. 지금까지 ${p.shares ?? 0}번 나눴어요.</p>
+    <div class="bank">${piles || '<span class="empty">나눌 물산이 없어요</span>'}</div>
+    <div class="sheet-btns">
+      <button class="btn ghost" data-act="sell-reset">다시</button>
+      <button class="btn go" data-act="share"${off(picks.length !== SHARE_GOODS)}>나누기 · 명성 1</button>
+      <button class="btn ghost" data-act="close">닫기</button>
+    </div>`;
+}
+
 /** 팔기 창: 물산 2개 → 엽전 1개 (전당포는 판 물산마다 1개, 청나라 교역 물산은 1개만 팔아도) */
 export function sellSheet(state: GameState, me: number, picks: Color[]): string {
   const p = state.players[me];
@@ -399,9 +434,11 @@ export function sellSheet(state: GameState, me: number, picks: Color[]): string 
     .map((g) => `<button class="pile g${g}${marked(g) ? ' sel1' : ''}" data-sell="${g}"><span class="stack g${g}" style="--coin:url('${coinArt(g)}');--n:1"><i style="--i:0"></i><b class="stack-n">${p.tokens[g] - marked(g)}</b></span>${marked(g) ? `<em>-${marked(g)}</em>` : ''}</button>`)
     .join('');
   const trade = state.event && rumor(state.event).kind === 'trade' ? rumor(state.event).color : null;
-  const coins = sellCoins(p, Math.max(1, picks.length));
-  const rule = (one ? `${iGa(W().specials.pawn.name)} 있어서 판 물산마다 ${W().coin} 1개를 받아요(1~2개).` : trade !== null ? `${W().rumors.trade.name}: ${eunNeun(gemName(trade))} 1개만 팔아도 돼요.` : `아무 물산 2개를 ${W().coin} 1개로 바꿔요.`) + (glut !== null ? ` ${W().rumors.har.name}: ${eunNeun(gemName(glut))} 이번 바퀴 못 팔아요.` : '');
-  const ok = (picks.length === 2 || (picks.length === 1 && (one || picks[0] === trade))) && state.bank[GOLD] >= coins;
+  const up = risen(state);
+  const low = fallen(state);
+  const coins = Math.max(sellCoins(p, Math.max(1, picks.length)), picks.filter((g) => g === up).length);
+  const rule = (up !== null && low !== null ? `시세판: 오른 ${eunNeun(gemName(up))} 1개에 ${W().coin} 1개, 내린 ${eunNeun(gemName(low))} 못 팔아요. ` : '') + (one ? `${iGa(W().specials.pawn.name)} 있어서 판 물산마다 ${W().coin} 1개를 받아요(1~2개).` : trade !== null ? `${W().rumors.trade.name}: ${eunNeun(gemName(trade))} 1개만 팔아도 돼요.` : `아무 물산 2개를 ${W().coin} 1개로 바꿔요.`) + (glut !== null ? ` ${W().rumors.har.name}: ${eunNeun(gemName(glut))} 이번 바퀴 못 팔아요.` : '');
+  const ok = (picks.length === 2 || (picks.length === 1 && (one || picks[0] === trade || picks[0] === up))) && !(low !== null && picks.includes(low)) && state.bank[GOLD] >= coins;
   return `<p class="sheet-title">물산 팔기</p>
     <p class="sheet-sub">${rule} ${eunNeun(W().coin)} 아무 물산 대신 쓸 수 있어요. (남은 ${W().coin} ${state.bank[GOLD]})</p>
     <div class="bank">${piles || '<span class="empty">팔 물산이 없어요</span>'}</div>
@@ -440,7 +477,7 @@ export function dhsHelp(goal: number): string {
       <li>좋은 일 카드 2장도 섞여 있어요: ${W().rumors.fest.name}(그 물산 가게 1개씩 싸짐) · ${W().rumors.trade.name}(그 물산 1개만 팔아도 ${W().coin}). 모두가 받아요.</li>
       <li>계약은 시장 가게만, 2장까지. 계약한 가게는 들일 때 1개 깎아 줘요. ${eunNeun(W().coin)} ${W().specials.fair.name} 현판이 있을 때만 줘요.</li>
       <li>물산 2개를 팔면 ${W().coin} 1개. ${eunNeun(W().coin)} 아무 물산 대신.</li>
-      <li><b>${W().w.court} 줄대기는 사람마다 방식과 때가 달라요.</b> 선물 · 골라 바치기 · 값 올리기(앞사람보다 1개 더) · 고루 갖추기 · 가게 자랑 · 납품 실적 · 소개받기 · 몽땅 싣기${W().id === 'joseon' ? ' · 문서 보이기' : ''}. 초상 아래 꼬리표가 문 여는 때예요. 초록이면 지금 만날 수 있어요. 명성은 먼저 온 순서로 더 많이.</li>
+      <li><b>${W().w.court} 줄대기는 사람마다 방식과 때가 달라요.</b> 선물 · 골라 바치기 · 값 올리기(앞사람보다 1개 더) · 고루 갖추기 · 가게 자랑 · 납품 실적 · 소개받기 · 몽땅 싣기${W().id === 'joseon' ? ' · 문서 보이기' : W().id === 'japan' ? ' · 문서 보이기 · 빈손으로 찾기 · 한 가지로 채우기' : ''}. 초상 아래 꼬리표가 문 여는 때예요. 초록이면 지금 만날 수 있어요. 명성은 먼저 온 순서로 더 많이.</li>
       <li>차례가 끝날 때 물산이 8개(${W().rumors.insp.name} 땐 6개, ${W().specials.port.name} 현판이 있으면 2개 더)를 넘으면 넘친 만큼 + 1개를 세금으로.</li>
       <li>시작할 때 선 차례부터 한 명씩 출신 ${eulReul(W().w.home)} 골라요.</li>
 ${end}

@@ -51,6 +51,8 @@ export interface Player {
   lines?: string[];
   /** 납품 의뢰를 해 본 횟수 */
   orders?: number;
+  /** 물산을 나눈 횟수 */
+  shares?: number;
   /** 지금까지 오른 신분 (0 보부상 ~ 3 대행수 후보) */
   rank?: number;
   /** (예전 판) 동업패를 썼나 */
@@ -67,15 +69,15 @@ export type Variant = 'geosang' | 'daehaengsu';
  */
 export type Phase = 'prov' | 'rumor' | 'play' | 'ban' | 'discard' | 'noble' | 'over';
 
-/** 여정의 고장: 본편 팔도 여정 다섯 · 중국편 연행길 다섯 */
-export type StageId = 'jeolla' | 'gangwon' | 'hwanghae' | 'pyeongan' | 'gyeonggi' | 'chaekmun' | 'simyang' | 'sanhae' | 'yurichang' | 'yeolha';
+/** 여정의 고장: 본편 팔도 여정 다섯 · 중국편 연행길 다섯 · 일본편 뱃길 다섯 */
+export type StageId = 'jeolla' | 'gangwon' | 'hwanghae' | 'pyeongan' | 'gyeonggi' | 'chaekmun' | 'simyang' | 'sanhae' | 'yurichang' | 'yeolha' | 'tsushima' | 'tomo' | 'osaka' | 'kyoto' | 'edo';
 
 /** 세계관과 무관하게 남기고, 글은 화면이 테마 이름으로 만든다 */
 export type LogEntry =
   | { seat: number; kind: 'take'; gems: Color[]; round?: number }
   | { seat: number; kind: 'reserve'; card: string | null; tier: Tier; gold: boolean; /** 유리창: 더미 맨 위 가게를 계약 */ top?: boolean }
-  | { seat: number; kind: 'buy'; card: string; partner?: number; round?: number; /** 유리창: 더미 맨 위 가게를 들임 */ top?: boolean; /** 계약해 둔 가게를 들임 */ deed?: boolean }
-  | { seat: number; kind: 'sell'; gems: Color[]; coins?: number }
+  | { seat: number; kind: 'buy'; card: string; partner?: number; round?: number; /** 유리창: 더미 맨 위 가게를 들임 */ top?: boolean; /** 계약해 둔 가게를 들임 */ deed?: boolean; /** 물산도 엽전도 내지 않고 들임 */ free?: boolean }
+  | { seat: number; kind: 'sell'; gems: Color[]; coins?: number; /** 오사카: 오른 물산을 팖 */ up?: boolean }
   | { seat: number; kind: 'line'; court: string; fame: number; round?: number }
   | { seat: number; kind: 'event'; card: string; round?: number; hit?: number[] }
   /** 납품 의뢰를 채움 */
@@ -86,6 +88,10 @@ export type LogEntry =
   | { seat: number; kind: 'ban'; color: Color; round: number }
   /** 여정: 고장의 특별 규칙이 벌어짐 (강진 가마 · 책문 팔포 · 심양 눈보라 · 열하 등불 잔치) */
   | { seat: number; kind: 'stage'; stage: StageId; round: number }
+  /** 나눔: 서로 다른 물산 3개를 내어 줌 (도모노우라·에도) */
+  | { seat: number; kind: 'share'; gems: Color[]; round: number }
+  /** 에도: 지나온 길 하나를 다시 밟음 */
+  | { seat: number; kind: 'mastered'; way: string; round: number }
   | { seat: number; kind: 'tax'; gems: Gem[]; round?: number }
   /** 신분이 오름 (1 객주 · 2 거상 · 3 대행수 후보) */
   | { seat: number; kind: 'rank'; rank: number; round: number }
@@ -156,6 +162,10 @@ export interface GameState {
   stage?: StageId;
   /** 이 고장의 승리 길 (예전에 저장한 판에는 없다: 그때는 보통 판처럼 명성으로 겨룬다) */
   path?: PathRule;
+  /** 쓰시마 순풍: 한 번 더 두는 중 */
+  again?: boolean;
+  /** 에도 달인의 길: 다시 밟은 길들 (한 번 밟으면 남는다) */
+  mastered?: string[];
   /** 펼친 측근과 자리(먼저 온 순서대로 자리 번호) */
   courts?: { id: string; slots: number[] }[];
 }
@@ -169,6 +179,8 @@ export type Move =
   | { type: 'sell'; gems: Color[] }
   | { type: 'line'; court: string }
   | { type: 'order'; id: string }
+  /** 나눔: 서로 다른 물산 3개를 내어 주고 명성 1점 */
+  | { type: 'share'; gems: Color[] }
   | { type: 'rumor'; card: string }
   /** 금난전권: 막을 물산 (null이면 쓰지 않음) */
   | { type: 'ban'; color: Color | null }

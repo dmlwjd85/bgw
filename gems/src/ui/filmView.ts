@@ -1,7 +1,7 @@
 import { BASE_ART } from '../art';
 import { FILMS, filmOf, actOf, type Shot, type ShotArt } from '../game/film';
 import { pathText, stageOf, stagesOf } from '../game/journey';
-import { onPath, pathHave } from '../game/paths';
+import { MASTER, onPath, pathHave } from '../game/paths';
 import { balanced, rankOf } from '../game/daehaengsu';
 import { points } from '../game/engine';
 import type { GameState, StageId } from '../game/types';
@@ -17,7 +17,7 @@ import { rankArt } from './dhsView';
 const esc = (s: string) => s.replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
 const filmArt = (a: ShotArt) => `${BASE_ART}film/${a}.webp`;
 /** 세로 화면 카메라: 어디서 어디로 */
-const PAN: Partial<Record<ShotArt, [number, number]>> = { elder: [0.06, 0.86], ledger: [0.95, 0.55], three: [0, 0.8], rice: [0.85, 0.32], ship: [0.75, 0.36] };
+const PAN: Partial<Record<ShotArt, [number, number]>> = { elder: [0.06, 0.86], ledger: [0.95, 0.55], three: [0, 0.8], rice: [0.85, 0.32], ship: [0.75, 0.36], reunion: [0.1, 0.55], child: [0.9, 0.3] };
 const NO = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
 
 function shoot(s: Shot, id: StageId, rank = 0) {
@@ -36,7 +36,7 @@ export function openScenes(id: StageId, first: boolean) {
   const act = actOf(id);
   const n = stagesOf(s.world).findIndex((x) => x.id === id);
   if (film && first) {
-    filmScene({ kind: 'poster', no: film.no, title: film.title, tag: film.tag, bg: s.world === 'joseon' ? filmArt('elder') : filmArt('three'), pan: s.world === 'joseon' ? 0.95 : 0.12 });
+    filmScene({ kind: 'poster', no: film.no, title: film.title, tag: film.tag, bg: filmArt(s.world === 'joseon' ? 'elder' : s.world === 'japan' ? 'ship' : 'three'), pan: s.world === 'joseon' ? 0.95 : s.world === 'japan' ? 0.7 : 0.12 });
     for (const x of film.prologue) shoot(x, id);
   }
   filmScene({ kind: 'act', no: `${NO[n]} 막`, title: act.name, tag: `${s.season}, ${s.name} ${s.town}`, bg: stageArt(id) });
@@ -111,7 +111,15 @@ export function raceHtml(state: GameState): string {
   return `<div class="race" aria-label="나 ${me.unit} ${me.have}/${me.need}, ${esc(state.players[r.seat].name)} ${foe}">
     <span class="rc me${me.at >= 0.75 ? ' hot' : ''}"><b>나</b><i style="--p:${Math.round(me.at * 100)}%"></i><em>${esc(me.unit)} ${Math.min(me.have, me.need)}/${me.need}${left}</em></span>
     <span class="rc foe${r.at >= 0.8 ? ' hot' : ''}"><b>${esc(state.players[r.seat].name)}</b><i style="--p:${Math.round(r.at * 100)}%"></i><em>${foe}</em></span>
+    ${masterStrip(state)}
   </div>`;
+}
+
+/** 판 위: 도장 열네 개가 하나씩 켜진다 */
+export function masterStrip(state: GameState): string {
+  if (state.path?.id !== 'master') return '';
+  const done = new Set(state.mastered ?? []);
+  return `<div class="mstrip" aria-hidden="true">${MASTER.map((m) => `<i class="${done.has(m.id) ? 'on' : ''}">${m.seal}</i>`).join('')}</div>`;
 }
 
 // ---------- 판 중간 자막 ----------
@@ -144,7 +152,7 @@ export const climax = (state: GameState): boolean => {
 };
 
 // ---------- 달인의 장부 ----------
-const BOOK: WorldId[] = ['joseon', 'china'];
+const BOOK: WorldId[] = ['joseon', 'china', 'japan'];
 export function masteryCount(j: JourneySave = readJourney()): number {
   return BOOK.reduce((n, w) => n + stagesOf(w).filter((s) => cleared(j, s.id)).length, 0);
 }
@@ -166,7 +174,7 @@ export function ledgerHtml(open: WorldId[]): string {
     <p class="sheet-sub">고장마다 이기는 길이 달라요. 그 길로 이기면 도장과 비법이 하나씩 남아요.</p>
     <p class="lg-sum"><b>${esc(masteryTitle(n))}</b> 도장 ${n} / 15</p>
     ${pages}
-    ${rest ? `<p class="lg-rest">남은 ${rest}칸은 바다 건너 이야기에서 채워져요.</p>` : ''}
+    ${rest ? `<p class="lg-rest">남은 ${rest}칸은 ${rest > 5 ? '다음 편 이야기에서' : '바다 건너 이야기에서'} 채워져요.</p>` : ''}
     <div class="sheet-btns"><button class="btn ghost" data-act="ledger-close">닫기</button></div>
   </div>`;
 }

@@ -135,6 +135,12 @@ button:focus-visible {
 [data-world='china'] .g3 { --c: #e3eedd; --c2: #a9c3ad; --ink: #23382c; }
 [data-world='china'] .g4 { --c: #33333f; --c2: #15151c; --ink: #fff; }
 [data-world='china'] .g5 { --c: #8b95a1; --c2: #535c68; --ink: #fff; }
+[data-world='japan'] .g0 { --c: #2a4f8f; --c2: #162f5c; --ink: #fff; }
+[data-world='japan'] .g1 { --c: #bf3b2c; --c2: #74201a; --ink: #fff; }
+[data-world='japan'] .g2 { --c: #d6a83c; --c2: #93661a; --ink: #2c1d05; }
+[data-world='japan'] .g3 { --c: #f3dfe2; --c2: #cf9fa8; --ink: #4a2630; }
+[data-world='japan'] .g4 { --c: #33333a; --c2: #141418; --ink: #fff; }
+[data-world='japan'] .g5 { --c: #b0703f; --c2: #6b3f1f; --ink: #fff; }
 
 .gem {
   display: inline-grid;
@@ -5345,6 +5351,19 @@ body.climax .rc.hot i::after { animation: rc-beat 1.1s ease-in-out infinite; }
 .jpath b { font-family: var(--serif, 'Gowun Batang', serif); font-size: 18px; color: #f4d38e; }
 .jpath em { font-style: normal; font-size: 15px; line-height: 1.5; }
 .jpath small { color: #cbbd9f; font-size: 13px; }
+.mroad { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 6px; text-align: left; }
+.mroad li { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid rgb(214 178 104 / 26%); border-radius: 6px; background: rgb(20 15 18 / 45%); opacity: 0.82; }
+.mroad li.on { opacity: 1; border-color: rgb(226 190 116 / 75%); background: rgb(226 190 116 / 14%); }
+.mroad i, .mstrip i { font-style: normal; display: grid; place-items: center; border-radius: 4px; font-family: var(--serif, 'Gowun Batang', serif); border: 1px solid rgb(226 190 116 / 40%); color: rgb(240 221 184 / 62%); }
+.mroad i { width: 28px; height: 28px; font-size: 16px; }
+.mroad .on i, .mstrip i.on { background: #a8231d; border-color: #e7b37a; color: #fff2df; }
+.mroad span { display: grid; gap: 1px; word-break: keep-all; }
+.mroad b { font-size: 14px; color: #f4d38e; }
+.mroad em { font-style: normal; font-size: 12.5px; line-height: 1.35; color: #e6dac2; }
+.mstrip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; margin-top: 2px; }
+.mstrip i { aspect-ratio: 1; max-height: 24px; width: 100%; font-size: 13px; }
+.mstrip i.on { animation: ms-in 0.5s ease-out; }
+@keyframes ms-in { from { transform: scale(1.7); } }
 .lg-open { display: block; width: 100%; margin: 8px 0; padding: 11px 12px; border: 1px solid rgb(226 190 116 / 45%); border-radius: 6px; background: rgb(226 190 116 / 8%); color: #f0e2c4; font: inherit; font-size: 14px; cursor: pointer; }
 .lg-open b { color: #f4d38e; }
 .ledger .lg-sum { text-align: center; font-size: 15px; }
@@ -5379,6 +5398,8 @@ body.climax .rc.hot i::after { animation: rc-beat 1.1s ease-in-out infinite; }
   .dhs-side .race { padding: 4px 8px; gap: 2px; margin: 0; }
   .dhs-side .rc { font-size: 11.5px; grid-template-columns: 3.6em 1fr auto; }
   .dhs-side .rc i { height: 5px; }
+  .dhs-side .mstrip { gap: 2px; }
+  .dhs-side .mstrip i { font-size: 10px; max-height: 16px; aspect-ratio: auto; height: 16px; }
   .saying { bottom: 8px; left: 30%; width: 56vw; min-height: 58px; }
   .saying p { font-size: 14px; }
 }

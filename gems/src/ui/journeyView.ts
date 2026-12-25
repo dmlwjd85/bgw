@@ -1,4 +1,5 @@
 import { pathText, stageOf, stagesOf, taskDone, type Stage } from '../game/journey';
+import { MASTER, masterHave } from '../game/paths';
 import type { GameState, StageId } from '../game/types';
 import { cleared, easedLevel, easedNeed, journeyDone, nextStage, readJourney, retryCoins, starCount, totalStars, travelGift, unlocked, type JourneySave, type StageMark, type StageResult } from '../journeyStore';
 import { W, WORLDS } from '../game/world';
@@ -28,6 +29,14 @@ function pathBox(s: Stage, need = s.path.rule.need): string {
   return `<div class="jpath"><i>${s.path.seal}</i><span><b>${esc(s.path.name)}</b><em>${esc(pathText(s, need))}</em>${need < s.path.rule.need ? '<small>여러 번 겨룬 사이라 조금 덜 채워도 돼요.</small>' : ''}${s.path.rule.id === 'crown' ? '' : s.path.rule.foe ? `<small>${esc(s.rivals[0].name)}도 같은 길로 겨뤄요. 맞수는 ${esc(s.path.unit)} ${s.path.rule.foe}번이면 이겨요.</small>` : `<small>맞수는 명성 ${s.goal}점과 자격을 갖춰 추천을 노려요.</small>`}</span></div>`;
 }
 
+/** 에도 달인의 길: 열네 칸 가운데 무엇을 채웠나 */
+export function masterHtml(state: GameState | null): string {
+  const done = new Set(state?.mastered ?? []);
+  return `<ol class="mroad" aria-label="다시 밟은 길 ${done.size}가지">${MASTER.map((m) => {
+    const have = state ? Math.min(m.need, masterHave(state, m.id)) : 0;
+    return `<li class="${done.has(m.id) ? 'on' : ''}"><i>${m.seal}</i><span><b>${m.name}</b><em>${esc(m.text)}${!state || done.has(m.id) || m.need === 1 ? '' : ` · ${have}/${m.need}`}</em></span></li>`;
+  }).join('')}</ol>`;
+}
 /** 별 세 개를 따는 법 */
 function starList(s: Stage, m?: StageMark, live?: { have: number; need: number; round: number }): string {
   const rows: [boolean, string][] = [
@@ -53,7 +62,7 @@ export function journeyHtml(open: StageId | null): string {
     return `<li class="jstop${can ? '' : ' shut'}${done ? ' done' : ''}${s.id === now ? ' now' : ''}">
       <button data-stage="${s.id}"${can ? '' : ' aria-disabled="true"'} style="--art:url('${stageArt(s.id)}')">
         <span class="js-no">${i + 1}</span>
-        <span class="js-txt"><small>${esc(s.season)}</small><b>${esc(s.name)} ${esc(s.town)}</b><em>${esc(can ? s.title : i ? `${STAGES[i - 1].town}부터 이겨야 길이 열려요` : '첫째 편을 끝내면 길이 열려요')}</em></span>
+        <span class="js-txt"><small>${esc(s.season)}</small><b>${esc(s.name)} ${esc(s.town)}</b><em>${esc(can ? s.title : i ? `${STAGES[i - 1].town}부터 이겨야 길이 열려요` : `${W().id === 'japan' ? '둘째' : '첫째'} 편을 끝내면 길이 열려요`)}</em></span>
         ${can ? starRow(j.marks[s.id]) : '<span class="js-lock" aria-hidden="true">鎖</span>'}
         ${done ? `<i class="js-seal" aria-hidden="true">${s.seal}</i>` : ''}
       </button>
@@ -85,7 +94,7 @@ function stageSheet(id: StageId, j: JourneySave): string {
   return `<div class="veil" data-act="stage-close"></div><div class="sheet jsheet jn-${id}" role="dialog" aria-label="${esc(s.name)} ${esc(s.town)}">
     <div class="jhero" style="--art:url('${stageArt(id)}')"><img src="${rivalArt(id)}" alt="" /><div class="jh-txt"><small>${esc(s.season)} · ${esc(s.name)} ${esc(s.town)}</small><b>${esc(s.title)}</b></div></div>
     <p class="jrival"><b>${esc(s.rivals[0].name)}</b> ${esc(s.rival.title)} <small>${LEVELS()[level]} 실력${level < s.rivals[0].level ? ' (여러 번 겨룬 사이라 한 수 봐줘요)' : ''}${s.rivals.length > 1 ? ` · 길동무 ${s.rivals.slice(1).map((r) => esc(r.name)).join(', ')}` : ''} · ${esc(gemName(s.color))} 특산</small></p>
-    ${pathBox(s, easedNeed(j, id))}
+    ${pathBox(s, easedNeed(j, id))}${s.id === 'edo' ? masterHtml(null) : ''}
     <div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>
     ${starList(s, j.marks[id])}
     ${gift.length ? `<p class="jgifts"><b>노잣돈</b> 시작할 때 쥐고 가요 ${giftHtml(gift)}</p>` : `<p class="jgifts dim">이기면 ${esc(gemName(s.color))} 1개가 노잣돈이 되어, 다음 ${W().w.home}부터 쥐고 시작해요.</p>`}
@@ -99,7 +108,7 @@ function stageSheet(id: StageId, j: JourneySave): string {
 export function stageGoals(state: GameState): string {
   if (!state.stage) return '';
   const s = stageOf(state.stage);
-  return `${pathBox(s, state.path?.need)}<div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>${starList(s, undefined, { ...taskDone(state), round: state.round })}`;
+  return `${pathBox(s, state.path?.need)}${s.id === 'edo' ? masterHtml(state) : ''}<div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>${starList(s, undefined, { ...taskDone(state), round: state.round })}`;
 }
 
 /** 끝난 판: 이번에 딴 별과 다음 길 */
@@ -131,6 +140,11 @@ const FX: Record<StageId, { cls: string; n: number }> = {
   sanhae: { cls: 'rain', n: 14 },
   yurichang: { cls: 'fluff', n: 18 },
   yeolha: { cls: 'spark', n: 20 },
+  tsushima: { cls: 'petal', n: 14 },
+  tomo: { cls: 'glint', n: 18 },
+  osaka: { cls: 'spark', n: 22 },
+  kyoto: { cls: 'leaf', n: 18 },
+  edo: { cls: 'snow', n: 14 },
 };
 export function stageFx(id: StageId): string {
   const { cls, n } = FX[id];

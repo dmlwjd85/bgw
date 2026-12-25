@@ -1,13 +1,13 @@
 import { card, noble } from '../game/cards';
 import { act, bannedFor, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, roundCap, points, RESERVE_PENALTY, reserveLimit, shelf, tokenCount } from '../game/engine';
-import { courtSeatsLeft, gateToll, rankOf, dhsNeed, ENDLESS_CAP, goodsCount, specialOf, taxLimit, topRank } from '../game/daehaengsu';
+import { canShareHere, SHARE_GOODS, courtSeatsLeft, gateToll, rankOf, dhsNeed, ENDLESS_CAP, goodsCount, specialOf, taxLimit, topRank } from '../game/daehaengsu';
 import { courtTitle, eulReul, eunNeun, euro, W } from '../game/world';
 import { tip } from './tips';
 import type { StageResult } from '../journeyStore';
 import { pathText, stageOf } from '../game/journey';
 import { raceHtml } from './filmView';
 import { rivalArt, stageFx, stageOver } from './journeyView';
-import { banPickHtml, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
+import { banPickHtml, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, shareSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { canOfferReward, rewardButtonLabel } from '../../../shared/ads/rewarded.js';
@@ -31,6 +31,7 @@ export interface Ui {
     | { kind: 'court'; id: string }
     | { kind: 'order'; id: string }
     | { kind: 'sell' }
+    | { kind: 'share' }
     | null;
   /** 팔려고 고른 물산 (대행수) */
   sell: Color[];
@@ -235,7 +236,7 @@ function dockHtml(state: GameState, me: number, ui: Ui, myTurn: boolean): string
 function takeBar(state: GameState, me: number, ui: Ui): string {
   if (!ui.picks.length) {
     if (dhs()) {
-      return `<div class="takebar dhs"><span class="hint"${tip(`내 차례엔 하나만 해요.\n· 물산 받기: 창고 동전을 눌러 고르기\n· 가게 들이기 · 계약: 가게 카드를 눌러서\n· 줄대기: ${eulReul(W().w.court)} 눌러서\n· 팔기: 물산 2개 → ${W().coin} 1개`)}>물산을 고르거나, 가게·${eulReul(W().w.court)} 눌러 보세요</span><button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
+      return `<div class="takebar dhs"><span class="hint"${tip(`내 차례엔 하나만 해요.\n· 물산 받기: 창고 동전을 눌러 고르기\n· 가게 들이기 · 계약: 가게 카드를 눌러서\n· 줄대기: ${eulReul(W().w.court)} 눌러서\n· 팔기: 물산 2개 → ${W().coin} 1개`)}>물산을 고르거나, 가게·${eulReul(W().w.court)} 눌러 보세요</span>${canShareHere(state) ? `<button class="btn" data-act="share-open"${off(state.players[me].tokens.slice(0, 5).filter((n) => n > 0).length < SHARE_GOODS)}>나누기</button>` : ''}<button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
     }
     return `<p class="hint">물산을 눌러 고르거나, 가게를 눌러 들이거나 찜하기</p>`;
   }
@@ -419,6 +420,8 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     body = courtSheet(state, me, sheet.id, seated, myTurn);
   } else if (sheet.kind === 'order') {
     body = orderSheet(state, me, sheet.id, seated, myTurn);
+  } else if (sheet.kind === 'share') {
+    body = me !== null ? shareSheet(state, me, ui.sell) : '';
   } else if (sheet.kind === 'sell') {
     body = me !== null ? sellSheet(state, me, ui.sell) : '';
   } else if (sheet.kind === 'goal') {

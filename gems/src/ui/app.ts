@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { APP_BUILD, shareRoot } from '../../../shared/app-shell.js';
 import { showRewarded } from '../../../shared/ads/rewarded.js';
 import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
-import { cartLoad, provinceOf, rankOf, rumor, RUMOR_VOICE } from '../game/daehaengsu';
+import { SHARE_GOODS, cartLoad, provinceOf, rankOf, rumor, RUMOR_VOICE } from '../game/daehaengsu';
 import { eunNeun, setWorld, W, WORLDS, type WorldId } from '../game/world';
 import { editions, pickedEdition, pickEdition } from '../dlc';
 import { addRecord } from '../records';
@@ -23,6 +23,7 @@ import { climax, closeScene, endFilm, ledgerHtml, masteryCount, masteryTitle, ne
 import { showBeat, hideBeat } from './beat';
 import { easedLevel, easedNeed, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, worldOpen, type StageResult } from '../journeyStore';
 import { snowRound, stageOf, stagesOf } from '../game/journey';
+import { MASTER } from '../game/paths';
 import { clearSolo, readSolo, saveSolo, type SoloSave } from '../soloSave';
 import { closeTip, openTip, tipHtml } from './tips';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
@@ -227,7 +228,7 @@ export function boot(root: HTMLElement) {
           <div class="field"><span>컴퓨터 실력</span><div class="segs">${levelSegs()}</div></div>
           <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         </div>
-        ${!main ? '<p class="tag">중국편은 혼자 하기 전용이에요. 규칙은 본편과 같아요.</p>' : navigator.onLine ? `<div class="split"><span>친구들과 함께</span></div>
+        ${!main ? `<p class="tag">${W().name}은 혼자 하기 전용이에요. 규칙은 본편과 같아요.</p>` : navigator.onLine ? `<div class="split"><span>친구들과 함께</span></div>
         <div class="two">
           <button class="btn" data-act="host-phones">방 만들기<small>각자 휴대폰으로</small></button>
           <button class="btn" data-act="to-join">방 들어가기<small>방 번호 5자리</small></button>
@@ -257,7 +258,7 @@ export function boot(root: HTMLElement) {
   function journeyDoor(): string {
     const j = readJourney();
     const road = stagesOf(W().id);
-    if (!worldOpen(j, W().id)) return `<button class="jdoor shut" data-act="journey" style="--art:url('${stageArt(road[0].id)}')"><b>${W().w.road}</b><small>첫째 편 《빈 장부》를 끝내면 길이 열려요</small></button>`;
+    if (!worldOpen(j, W().id)) return `<button class="jdoor shut" data-act="journey" style="--art:url('${stageArt(road[0].id)}')"><b>${W().w.road}</b><small>${W().id === 'japan' ? '둘째 편 《삼십 년의 빚》을' : '첫째 편 《빈 장부》를'} 끝내면 길이 열려요</small></button>`;
     const now = road.find((s) => unlocked(j, s.id) && !j.marks[s.id]?.win) ?? road[road.length - 1];
     const stars = totalStars(j, W().id);
     return `<button class="jdoor" data-act="journey" style="--art:url('${stageArt(now.id)}')"><b>${W().w.road}</b><small>${stars ? `별 ${stars}/${road.length * 3} · 다음은 ${now.name} ${now.town}` : W().w.roadDoor}</small></button><button class="lg-open" data-act="ledger"><b>달인의 장부</b> ${masteryTitle(masteryCount(j))} · 도장 ${masteryCount(j)}/15</button>`;
@@ -489,6 +490,14 @@ export function boot(root: HTMLElement) {
       } else if (e.kind === 'spread') void sfx('shuffle', 0.6);
       else if (e.kind === 'ban') void sfx('last', vol * 0.6);
       else if (e.kind === 'stage') void sfx('take', 1);
+      else if (e.kind === 'share') {
+        void sfx('take', vol);
+        void sfx('reserve', vol * 0.6, 0.15);
+      } else if (e.kind === 'mastered') {
+        const m = MASTER.find((x) => x.id === e.way);
+        void sfx('reserve', 1);
+        if (m) toast(`${m.seal} ${m.name}의 길을 다시 밟았어요 · ${state.mastered?.length ?? 0}/${state.path?.need ?? 0}`);
+      }
       else if (e.kind === 'sell') {
         void sfx('pay', vol);
         void sfx('take', vol * 0.7, 0.15);
@@ -828,7 +837,7 @@ export function boot(root: HTMLElement) {
     // ---- 판 밖 ----
     if (!table || (room && room.status() === 'lobby')) {
       if (d.stage) {
-        if (!unlocked(readJourney(), d.stage as StageId)) return toast(stagesOf(stageOf(d.stage as StageId).world)[0].id === d.stage ? '첫째 편을 먼저 끝내면 길이 열려요.' : '앞 고장을 먼저 이기면 길이 열려요.');
+        if (!unlocked(readJourney(), d.stage as StageId)) return toast(stagesOf(stageOf(d.stage as StageId).world)[0].id === d.stage ? `${W().id === 'japan' ? '둘째' : '첫째'} 편을 먼저 끝내면 길이 열려요.` : '앞 고장을 먼저 이기면 길이 열려요.');
         openStage = d.stage as StageId;
         void sfx('pick', 0.8);
         return render();
@@ -979,6 +988,13 @@ export function boot(root: HTMLElement) {
       if (me === null) return;
       const g = Number(d.sell) as Color;
       const p = state.players[me];
+      if (ui.sheet?.kind === 'share') {
+        // 나눔: 서로 다른 물산 셋. 다시 누르면 빼기
+        if (ui.sell.includes(g)) ui.sell = ui.sell.filter((x) => x !== g);
+        else if (ui.sell.length < SHARE_GOODS) ui.sell = [...ui.sell, g];
+        void sfx('pick', 0.8);
+        return render();
+      }
       if (ui.sell.length >= 2) return explain({ title: '2개까지 골라요', lines: ['다시를 눌러 바꿔 고르세요.'] });
       if (ui.sell.filter((x) => x === g).length < p.tokens[g]) ui.sell = [...ui.sell, g];
       void sfx('pick', 0.8);
@@ -1011,7 +1027,7 @@ export function boot(root: HTMLElement) {
                   : whyNotNow(state, me);
       if (blocked(why)) return;
     }
-    if (me !== null && ['sell-open', 'sell', 'line', 'order', 'buy-partner'].includes(d.act ?? '')) {
+    if (me !== null && ['sell-open', 'share-open', 'share', 'sell', 'line', 'order', 'buy-partner'].includes(d.act ?? '')) {
       if (blocked(whyNotNow(state, me))) return;
     }
     switch (d.act) {
@@ -1019,6 +1035,15 @@ export function boot(root: HTMLElement) {
         ui.sell = [];
         ui.sheet = { kind: 'sell' };
         return render();
+      case 'share-open':
+        ui.sell = [];
+        ui.sheet = { kind: 'share' };
+        return render();
+      case 'share': {
+        const gems = ui.sell;
+        ui.sell = [];
+        return send({ type: 'share', gems });
+      }
       case 'sell-reset':
         ui.sell = [];
         return render();

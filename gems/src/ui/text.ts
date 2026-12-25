@@ -4,6 +4,7 @@ import type { GameState, LogEntry } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { nobleName } from '../art';
 import { closedWhy, provinceOf, rumor } from '../game/daehaengsu';
+import { MASTER } from '../game/paths';
 import { courtTitle, iGa, W } from '../game/world';
 
 function josaIGa(word: string): string {
@@ -52,7 +53,14 @@ export function logText(state: GameState, entry: LogEntry): string {
       if (entry.stage === 'chaekmun') return `${who}: 팔포를 꼭 채워 ${THEME.gold} 1개`;
       if (entry.stage === 'simyang') return '눈보라! 이번 바퀴엔 물산을 1개만 받아요';
       if (entry.stage === 'yeolha') return '등불 잔치! 이번 바퀴엔 모든 귀인이 문을 열고, 줄을 대면 명성 1점 더';
+      if (entry.stage === 'tsushima') return '순풍! 이번 바퀴엔 모두 두 번씩 두어요';
       return '가마가 열렸어요! 모두 청자 1개를 받아요';
+    case 'share':
+      return `${who}: ${entry.gems.map(gemName).join('·')} 나눔 (명성 +1)`;
+    case 'mastered': {
+      const m = MASTER.find((x) => x.id === entry.way);
+      return m ? `${who}: ${m.name}의 길을 다시 밟음 (${state.mastered?.length ?? 0}/${state.path?.need ?? 0})` : '';
+    }
     case 'tax':
       return `${who}: ${W().w.office} 세금으로 ${THEME.token} ${entry.gems.length}개`;
     case 'discard':

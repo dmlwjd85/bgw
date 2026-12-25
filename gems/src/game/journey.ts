@@ -5,7 +5,7 @@ import type { WorldId } from './worlds/types';
 
 /**
  * 여정 (혼자 하기): 편마다 다섯 고장을 차례로 돌며 그 고장의 이름난 상인과 겨룬다.
- * 본편은 팔도 여정(조선), 확장편은 연행길 여정(중국). 고장마다 계절과 특별 규칙이 하나씩.
+ * 본편은 팔도 여정(조선), 확장편은 연행길 여정(중국)과 뱃길 여정(일본). 고장마다 계절과 특별 규칙이 하나씩.
  * 규칙 자체는 engine.ts·daehaengsu.ts가 state.stage를 보고 적용한다.
  */
 export interface Stage {
@@ -321,9 +321,146 @@ export const CHINA_STAGES: Stage[] = [
   },
 ];
 
-const ALL: Stage[] = [...STAGES, ...CHINA_STAGES];
+/** 확장편: 뱃길 여정 (일본, 에도 시대 중엽) */
+export const JAPAN_STAGES: Stage[] = [
+  {
+    id: 'tsushima',
+    world: 'japan',
+    color: 0,
+    name: '쓰시마',
+    town: '이즈하라',
+    season: '이른 봄',
+    seal: '風',
+    title: '바람을 기다리는 항구',
+    rule: '순풍',
+    ruleText: '세 바퀴마다 순풍이 불어요. 그 바퀴엔 모두가 차례를 두 번씩 이어서 두어요.',
+    goal: 14,
+    rivals: [{ name: '하루', level: 3 }],
+    rival: {
+      title: '검은 돛배를 모는 젊은 선장',
+      hello: '이 배를 탈 사람은 바람보다 앞서야 해요. 먼저 갈 자신 있어요?',
+      lose: '와, 진짜 앞질러 버렸네! 좋아요, 이 배의 가장 앞자리는 손님 거예요.',
+      win: '바람을 놓쳤네요? 괜찮아요. 바람은 사흘에 한 번은 꼭 돌아와요.',
+    },
+    arrive: '동백꽃이 바다 위로 진다. 검은 돛배가 등불 하나를 달고 안개 속 부두에 닿는다.',
+    leave: '돛이 부풀었다. 섬과 섬 사이로 잔잔한 안쪽 바다가 열린다.',
+    path: { rule: { id: 'lead', need: 5 }, name: '앞바람의 길', seal: '先', text: '명성에서 하루를 {n}점 앞지르면 이겨요. 많이 쌓는 것보다 차이를 벌리는 게 중요해요.', unit: '앞선 명성', lesson: '한 걸음 앞선 사람에게는 바람도 편을 든다.' },
+    task: '순풍 바퀴에 가게 3곳 들이기',
+    fast: 24,
+    history: '쓰시마는 조선과 일본 사이의 외교와 장사를 이어 주던 섬이에요. 오랫동안 끊겼던 사신의 길이 1607년에 다시 열린 뒤, 조선 통신사의 배도 이 섬에 먼저 들렀어요.',
+  },
+  {
+    id: 'tomo',
+    world: 'japan',
+    color: 3,
+    name: '빈고',
+    town: '도모노우라',
+    season: '초여름',
+    seal: '宴',
+    title: '물때를 기다리는 잔칫상',
+    rule: '함께 먹는 상',
+    ruleText: '차례에 서로 다른 물산 3개를 잔칫상에 올릴 수 있어요. 명성 1점을 얻고, 처음 고른 물산은 옆 사람이 받아요.',
+    goal: 15,
+    rivals: [{ name: '겐타', level: 3 }],
+    rival: {
+      title: '글씨를 모으는 술도가 주인',
+      hello: '물때가 바뀔 때까지 배는 못 떠나오. 그동안 상이나 한번 차려 보시구려.',
+      lose: '하하, 온 부두가 배부르게 먹었소! 이런 상은 삼십 년 만이구먼.',
+      win: '상이 아직 헐렁하구려. 우리 집 솥은 크니, 다시 채워 보시오.',
+    },
+    arrive: '쪽빛 바다에 작은 섬들이 떠 있다. 언덕 위 누각에서 밥 짓는 냄새가 내려온다.',
+    leave: '물때가 바뀌었다. 부두 사람들이 모두 나와 손을 흔든다. 배는 오사카로 간다.',
+    path: { rule: { id: 'share', need: 9 }, name: '나눔의 길', seal: '分', text: '서로 다른 물산 3개를 잔칫상에 올려, 모두 {n}번 나누면 이겨요. 처음 고른 물산은 겐타가 받아요.', unit: '나눔', lesson: '나누어 준 것은 사라지지 않고 길이 된다.' },
+    task: '납품 의뢰도 2번 채우기',
+    fast: 22,
+    history: '도모노우라는 물때를 기다리던 항구예요. 조선 통신사가 묵던 누각 대조루가 지금도 남아 있고, 1711년 이방언은 그 경치를 “일동 제일형승”이라고 적었어요.',
+  },
+  {
+    id: 'osaka',
+    world: 'japan',
+    color: 1,
+    name: '셋쓰',
+    town: '오사카',
+    season: '한여름 밤',
+    seal: '市',
+    title: '간판이 잠들지 않는 거리',
+    rule: '시세판',
+    ruleText: '바퀴마다 물산 하나는 오르고 하나는 내려요. 오른 물산은 1개만 팔아도 동전 1개, 내린 물산은 못 팔아요. 다음 바퀴 시세도 미리 보여요.',
+    goal: 15,
+    rivals: [
+      { name: '나미', level: 3 },
+      { name: '진금수', level: 2 },
+    ],
+    rival: {
+      title: '주판보다 빠른 도매상의 딸',
+      hello: '쌀 한 톨, 동전 한 닢까지 셈이 맞아야 잠이 와요. 손님 장부는 셈이 맞나요?',
+      lose: '…한 알이 남네요. 처음이에요, 제 셈이 틀린 건. 기분이 나쁘지 않아서 더 이상해요.',
+      win: '셈은 거짓말을 안 해요. 손님 간판이 두 개 모자랐어요. 다시 세어 볼까요?',
+    },
+    arrive: '운하마다 등불을 단 배가 지나간다. 다리 양쪽으로 간판이 하늘을 가리도록 걸렸다.',
+    leave: '밤하늘에 불꽃이 피었다 진다. 강을 거슬러 오르면 옛 도읍 교토다.',
+    path: { rule: { id: 'signs', need: 9 }, name: '간판의 길', seal: '額', text: '현판이 달린 가게를 {n}곳 들이면 이겨요. 카드에 붙은 여관·부두·전당포·축제 이름표가 현판이에요.', unit: '현판 가게', lesson: '이름을 거는 순간, 가게는 힘을 갖는다.' },
+    task: '오른 물산 팔기 3번',
+    fast: 24,
+    history: '오사카에는 온 나라의 쌀이 모이는 큰 시장이 있었어요. 쌀값이 정해지면 산마루마다 깃발을 흔들어 먼 고을까지 알렸다고 해요.',
+  },
+  {
+    id: 'kyoto',
+    world: 'japan',
+    color: 2,
+    name: '야마시로',
+    town: '교토',
+    season: '가을',
+    seal: '織',
+    title: '베틀 소리 나는 골목',
+    rule: '단골집',
+    ruleText: '색마다 첫 가게는 물산이 1개 더 들고, 둘째 가게부터는 단골이라 1개씩 덜 들어요.',
+    goal: 15,
+    rivals: [{ name: '기쿠', level: 3 }],
+    rival: {
+      title: '삼대째 베를 짜는 골목의 어른',
+      hello: '처음 온 손님에게는 문을 반만 열지. 섭섭해 말게. 두 번째 오면 활짝 열어 줄 테니.',
+      lose: '빈손으로 왔는데 문이 다 열리는구나. 그게 단골이란다. 이제 여기도 네 집이야.',
+      win: '실이 엉켰구나. 엉킨 실은 잡아당기지 말고, 처음부터 천천히 풀어 보렴.',
+    },
+    arrive: '단풍잎이 좁은 골목에 쌓인다. 창문마다 베틀 소리가 달각달각 박자를 맞춘다.',
+    leave: '첫눈이 올 것 같은 하늘이다. 동쪽으로 난 큰길을 따라가면, 그 끝이 에도다.',
+    path: { rule: { id: 'free', need: 10 }, name: '빈손의 길', seal: '空', text: '물산도 동전도 내지 않고 가게를 {n}곳 들이면 이겨요. 가게가 쌓이면 값이 깎여서 빈손으로도 들일 수 있어요.', unit: '빈손 가게', lesson: '잘 쌓아 온 사람은 빈손으로도 문을 연다.' },
+    task: '같은 색 가게 4곳 들이기',
+    fast: 28,
+    history: '교토의 니시진은 비단을 짜는 집들이 모인 거리예요. 여러 집이 실 꼬기, 물들이기, 짜기를 나누어 맡아 한 필의 천을 함께 만들었어요.',
+  },
+  {
+    id: 'edo',
+    world: 'japan',
+    color: 4,
+    name: '무사시',
+    town: '에도',
+    season: '겨울 새벽',
+    seal: '橋',
+    title: '모든 길이 만나는 다리',
+    rule: '붐비는 다리 앞',
+    ruleText: '가게가 하나 팔릴 때마다 같은 줄 맨 왼쪽 가게도 팔려 나가고 새 가게가 깔려요. 물산 나누기도 할 수 있어요. 가네야는 무쇠솥 1개와 동전 1개를 쥐고 시작해요.',
+    goal: 15,
+    rivals: [{ name: '가네야', level: 4 }],
+    rival: {
+      title: '큰 다리 앞을 지키는 이름 없는 거상',
+      hello: '여기까지 온 사람은 네가 처음이다. 열네 가지 길을 걸었다지? 어디, 내 앞에서 다시 걸어 보아라.',
+      lose: '…됐다. 이제 이 장부는 다 찼다. 삼십 년 만에 다리가 가볍구나.',
+      win: '하나의 길만 믿으면 다리에서 떨어진다. 다시 걸어오너라. 나는 여기 있을 테니.',
+    },
+    arrive: '새벽안개 너머로 커다란 나무다리가 떠오른다. 다섯 갈래 큰길이 모두 이 다리에서 시작된다.',
+    leave: '해가 떠오르자 다리 위로 사람들이 쏟아져 나온다. 봇짐 속 장부가 처음으로 묵직하다.',
+    path: { rule: { id: 'master', need: 9 }, name: '달인의 길', seal: '達', text: '지금까지 걸어온 열네 가지 길을 조금씩 다시 밟아요. 그 가운데 {n}가지를 채우면 이겨요.', unit: '다시 밟은 길', lesson: '모든 길을 걸어 본 사람에게는, 정해진 길이 없다.' },
+    task: '세금을 한 번도 안 내기',
+    fast: 28,
+    history: '에도의 니혼바시는 온 나라로 뻗는 다섯 큰길이 시작되는 다리였어요. 그 앞에는 큰 가게와 어시장이 늘어섰어요. 에도는 오늘날의 도쿄예요.',
+  },
+];
+
+const ALL: Stage[] = [...STAGES, ...CHINA_STAGES, ...JAPAN_STAGES];
 /** 그 편의 고장 다섯 */
-export const stagesOf = (world: WorldId): Stage[] => (world === 'china' ? CHINA_STAGES : STAGES);
+export const stagesOf = (world: WorldId): Stage[] => (world === 'china' ? CHINA_STAGES : world === 'japan' ? JAPAN_STAGES : STAGES);
 
 /** 이기는 법 글 (여러 번 진 고장은 채워야 할 수가 줄어든다) */
 export const pathText = (s: Stage, need = s.path.rule.need): string => s.path.text.replace('{n}', String(need));
@@ -342,6 +479,9 @@ export const kilnOpens = (round: number) => round > 1 && round % 3 === 0;
 
 /** 심양: 이 바퀴에 눈보라가 치나 */
 export const snowRound = (round: number) => round % 3 === 0;
+
+/** 쓰시마: 이 바퀴에 순풍이 부나 */
+export const windRound = (round: number) => round % 3 === 0;
 
 /** 열하: 이 바퀴가 잔칫날인가 */
 export const feastDay = (round: number) => round % 4 === 0;
@@ -372,6 +512,16 @@ export function taskDone(state: GameState, seat = 0): { have: number; need: numb
       return { have: state.log.filter((e) => e.kind === 'reserve' && e.seat === seat && e.top).length, need: 2 };
     case 'yeolha':
       return { have: state.log.filter((e) => e.kind === 'line' && e.seat === seat && feastDay(e.round ?? 0)).length, need: 2 };
+    case 'tsushima':
+      return { have: state.log.filter((e) => e.kind === 'buy' && e.seat === seat && windRound(e.round ?? 0)).length, need: 3 };
+    case 'tomo':
+      return { have: p.orders ?? 0, need: 2 };
+    case 'osaka':
+      return { have: state.log.filter((e) => e.kind === 'sell' && e.seat === seat && e.up).length, need: 3 };
+    case 'kyoto':
+      return { have: Math.max(...[0, 1, 2, 3, 4].map((c) => p.cards.filter((id) => card(id).color === c).length)), need: 4 };
+    case 'edo':
+      return { have: state.log.some((e) => e.kind === 'tax' && e.seat === seat) ? 0 : 1, need: 1 };
     default:
       return { have: 0, need: 1 };
   }

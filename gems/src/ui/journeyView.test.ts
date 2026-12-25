@@ -8,7 +8,7 @@ import { heroArt, journeyHtml, rivalArt, stageArt } from './journeyView';
 afterEach(() => void setWorld('joseon'));
 
 describe('여정 화면', () => {
-  it.each(['joseon', 'china'] as WorldId[])('%s: 첫 화면 바탕과 길 지도, 고장마다 안내가 그려진다', (id) => {
+  it.each(['joseon', 'china', 'japan'] as WorldId[])('%s: 첫 화면 바탕과 길 지도, 고장마다 안내가 그려진다', (id) => {
     setWorld(id);
     expect(heroArt()).toMatch(/art\/.+\.webp$/);
     expect(journeyHtml(null)).toContain(WORLDS[id].w.roadEnd);

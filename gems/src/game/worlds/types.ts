@@ -4,7 +4,7 @@ import type { Color } from '../types';
  * 판의 세계(본편 조선, 확장편 중국…). 규칙과 숫자는 모두 같고, 이름과 글과 그림 묶음만 다르다.
  * 새 편을 더할 때는 이 틀을 채운 파일 하나와 고장 다섯(journey.ts)만 있으면 된다.
  */
-export type WorldId = 'joseon' | 'china';
+export type WorldId = 'joseon' | 'china' | 'japan';
 
 export type SpecialKind = 'inn' | 'port' | 'pawn' | 'fair' | 'post' | 'academy';
 export type RumorKind = 'har' | 'dro' | 'sink' | 'qing' | 'insp' | 'fest' | 'trade' | 'calm';
