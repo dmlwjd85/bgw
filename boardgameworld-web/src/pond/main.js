@@ -8,6 +8,7 @@ import popularURL from './popular.webp';
 import rareURL from './rare.webp';
 import { Pond } from './simulation';
 import { caretaker } from './caretaker';
+import { setupFullscreen } from '../../../shared/fullscreen.js';
 import { Surface } from './water';
 import { renderer } from './renderer';
 import { waterSound, dropSound, playMusic, stopMusic } from './sound';
@@ -134,17 +135,9 @@ $('audio').onclick = () => {
     localStorage.setItem('bgw-pond-audio', sound ? 'on' : 'off');
   } catch {}
 };
-$('full').hidden = !document.fullscreenEnabled;
-$('full').onclick = async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-    keeper.tools(false);
-  } catch {
-    tell('이 기기에서는 전체 화면을 지원하지 않아요');
-  }
-};
+setupFullscreen();
 document.addEventListener('fullscreenchange', () => {
+  keeper.tools(false);
   $('full').textContent = document.fullscreenElement ? '전체 화면 종료' : '전체 화면';
 });
 function pointers() {

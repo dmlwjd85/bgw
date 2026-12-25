@@ -1,6 +1,7 @@
 import React, { useRef, useState, useMemo, useLayoutEffect } from 'react';
 import { Crowd } from './Crowd.jsx';
 import { Alterations } from './Alterations.jsx';
+import FullButton from '../FullButton.jsx';
 import { scenes, number } from './scenes.js';
 import { layout, hit, score, count, duration, hintCost } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
@@ -131,6 +132,7 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
         <span>
           {found} / {g.found.length}
         </span>
+        <FullButton className="full" />
       </header>
       <div className="track">
         <div style={{ width: (100 * seconds) / duration(g.stage) + '%' }} />
