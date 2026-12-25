@@ -65,6 +65,14 @@ export function easedLevel(j: JourneySave, id: StageId, level: BotLevel): BotLev
   return !cleared(j, id) && (j.tries[id] ?? 0) >= 3 ? (Math.max(1, level - 1) as BotLevel) : level;
 }
 
+/** 세 번, 다섯 번 넘게 진 고장에서는 채워야 할 수도 조금씩 줄어든다 (정식 길은 맞수가 봐주는 것으로만) */
+export function easedNeed(j: JourneySave, id: StageId): number {
+  const { id: way, need } = stageOf(id).path.rule;
+  const n = j.tries[id] ?? 0;
+  if (cleared(j, id) || way === 'crown' || n < 3) return need;
+  return need - (n >= 5 ? 2 : 1) * Math.max(1, Math.round(need * 0.08));
+}
+
 /** 시작할 때 쥐고 가는 것 전부 */
 export function startGift(j: JourneySave, id: StageId): Gem[] {
   return [...travelGift(j, id), ...Array<Gem>(retryCoins(j, id)).fill(GOLD)];

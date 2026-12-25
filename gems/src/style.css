@@ -5333,9 +5333,8 @@ button.hub-link {
 .saying b { display: block; font-family: var(--serif, 'Gowun Batang', serif); color: #f0c878; font-size: 14px; }
 .saying.out { opacity: 0; transition: opacity 0.4s; }
 @keyframes beat-in { from { opacity: 0; transform: translateX(-50%) translateY(16px); } to { opacity: 1; transform: translateX(-50%); } }
-body.climax::before, body.climax::after { content: ''; position: fixed; z-index: 40; left: 0; right: 0; height: 9px; background: #000; pointer-events: none; }
-body.climax::before { top: 0; }
-body.climax::after { bottom: 0; }
+body.climax::before { content: ''; position: fixed; z-index: 40; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px 10px rgba(20, 4, 2, 0.72), inset 0 0 26px rgba(196, 62, 32, 0.42); animation: climax-glow 3.2s ease-in-out infinite; }
+@keyframes climax-glow { 50% { opacity: 0.62; } }
 body.climax .jn-back { filter: brightness(0.62) contrast(1.12) saturate(1.15); transition: filter 1.4s; }
 body.climax .rc.hot i::after { animation: rc-beat 1.1s ease-in-out infinite; }
 @keyframes rc-beat { 50% { filter: brightness(1.45); } }
@@ -5362,7 +5361,7 @@ body.climax .rc.hot i::after { animation: rc-beat 1.1s ease-in-out infinite; }
 .lg-page li:not(.on) b { color: #6f5a43; font-weight: 500; }
 .lg-rest { text-align: center; font-size: 14px; color: #cbbd9f; }
 @media (min-width: 900px) and (orientation: landscape) { .saying { bottom: 40px; left: 34%; } }
-@media (prefers-reduced-motion: reduce) { .film .fm-land, .fm-card *, .saying { animation: none; } .fm-roll { animation: none; top: 0; bottom: 0; overflow-y: auto; padding-top: 12vh; } body.climax .rc.hot i::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .film .fm-land, .fm-card *, .saying { animation: none; } .fm-roll { animation: none; top: 0; bottom: 0; overflow-y: auto; padding-top: 12vh; } body.climax::before, body.climax .rc.hot i::after { animation: none; } }
 
 /* 영화 장면: 세로 화면에서는 카메라가 사람과 물건을 따라 훑고, 그림을 덜 어둡게 */
 .ns.land.panned::before { animation: ns-pan2 7.5s 0.2s cubic-bezier(0.4, 0, 0.35, 1) both; }

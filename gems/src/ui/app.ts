@@ -21,7 +21,7 @@ import { markNewsSeen, newsButton, newsSheet, newsUnread } from './news';
 import { heroArt, journeyHtml, rivalArt, stageArt } from './journeyView';
 import { climax, closeScene, endFilm, ledgerHtml, masteryCount, masteryTitle, nextBeat, openScenes, rematchScene } from './filmView';
 import { showBeat, hideBeat } from './beat';
-import { easedLevel, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, worldOpen, type StageResult } from '../journeyStore';
+import { easedLevel, easedNeed, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, worldOpen, type StageResult } from '../journeyStore';
 import { snowRound, stageOf, stagesOf } from '../game/journey';
 import { clearSolo, readSolo, saveSolo, type SoloSave } from '../soloSave';
 import { closeTip, openTip, tipHtml } from './tips';
@@ -590,7 +590,7 @@ export function boot(root: HTMLElement) {
     dress(s.world);
     // 편을 처음 시작할 때 여는 이야기
     const first = !again && !j.tries[id] && stagesOf(s.world)[0].id === id;
-    beginSolo(new SoloTable(seats, undefined, undefined, s.goal, true, { journey: { stage: id, color: s.color, rival: 1, gift: startGift(j, id) } }));
+    beginSolo(new SoloTable(seats, undefined, undefined, s.goal, true, { journey: { stage: id, color: s.color, rival: 1, gift: startGift(j, id), need: easedNeed(j, id) } }));
     if (again) rematchScene(id);
     else openScenes(id, first);
   }

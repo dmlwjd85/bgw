@@ -4,7 +4,7 @@ import { courtSeatsLeft, gateToll, rankOf, dhsNeed, ENDLESS_CAP, goodsCount, spe
 import { courtTitle, eulReul, eunNeun, euro, W } from '../game/world';
 import { tip } from './tips';
 import type { StageResult } from '../journeyStore';
-import { stageOf } from '../game/journey';
+import { pathText, stageOf } from '../game/journey';
 import { raceHtml } from './filmView';
 import { rivalArt, stageFx, stageOver } from './journeyView';
 import { banPickHtml, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
@@ -340,7 +340,7 @@ function roundTip(state: GameState): string {
   const head = `${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.`;
   if (isEndless(state))
     return `${head}\n끝까지 가기 판: ${ENDLESS_CAP}바퀴째가 되거나, ${W().w.court} 자리가 모두 차거나(남은 자리 ${courtSeatsLeft(state)}개), 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝나요.`;
-  if (state.stage && state.path && state.path.id !== 'crown') return `${head}\n이 고장에서는 ${stageOf(state.stage).path.text}\n맞수가 명성 ${state.goal}점과 자격을 갖춰 먼저 추천을 받으면, 내게 한 차례만 남아요.`;
+  if (state.stage && state.path && state.path.id !== 'crown') return `${head}\n이 고장에서는 ${pathText(stageOf(state.stage), state.path.need)}\n맞수가 명성 ${state.goal}점과 자격을 갖춰 먼저 추천을 받으면, 내게 한 차례만 남아요.`;
   return `${head}\n자격(${W().w.top} 가게 1곳 + ${W().w.court} 2명)을 갖추고 명성 ${state.goal}점에 누군가 닿으면 그 바퀴까지 하고 끝나요. 아무도 못 닿으면 ${roundCap(state)}바퀴째에 ${W().w.closingWho}.`;
 }
 
@@ -554,7 +554,7 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     ${beatLine}
     ${opts.stage ? stageOver(state, opts.stage) : ''}
     <ol class="rank">${rows}</ol>
-    ${dhs() && me !== null ? `<div class="chron"><p class="chron-t">내가 걸어온 길</p><ol>${chronicle(state, me).map((l) => `<li>${esc(l)}</li>`).join('')}</ol></div>${recordsHtml()}` : ''}
+    ${dhs() && me !== null ? `<div class="chron"><p class="chron-t">내가 걸어온 길</p><ol>${chronicle(state, me).map((l) => `<li>${esc(l)}</li>`).join('')}</ol></div>${state.path && state.path.id !== 'crown' ? '' : recordsHtml()}` : ''}
     <div class="sheet-btns">
       ${!opts.code && !iWon && canOfferReward() ? `<button class="btn" data-act="reward-tip">${rewardButtonLabel('광고 보고 다음 판 조언', '다음 판 조언 보기')}</button>` : ''}
       ${opts.stage?.now.win && opts.nextStage ? `<button class="btn go" data-act="next-stage">다음 ${euro(W().w.home)}</button>` : ''}${againHtml(opts)}

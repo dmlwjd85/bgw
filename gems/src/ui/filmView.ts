@@ -1,13 +1,13 @@
 import { BASE_ART } from '../art';
 import { FILMS, filmOf, actOf, type Shot, type ShotArt } from '../game/film';
-import { stageOf, stagesOf } from '../game/journey';
+import { pathText, stageOf, stagesOf } from '../game/journey';
 import { onPath, pathHave } from '../game/paths';
 import { balanced, rankOf } from '../game/daehaengsu';
 import { points } from '../game/engine';
 import type { GameState, StageId } from '../game/types';
 import { W, WORLDS } from '../game/world';
 import type { WorldId } from '../game/worlds/types';
-import { cleared, readJourney, type JourneySave } from '../journeyStore';
+import { cleared, easedNeed, readJourney, type JourneySave } from '../journeyStore';
 import { filmScene, storyScene } from './cutscene';
 import { heroArt, rivalArt, stageArt } from './journeyView';
 import { rankArt } from './dhsView';
@@ -42,13 +42,13 @@ export function openScenes(id: StageId, first: boolean) {
   filmScene({ kind: 'act', no: `${NO[n]} 막`, title: act.name, tag: `${s.season}, ${s.name} ${s.town}`, bg: stageArt(id) });
   storyScene({ img: '', bg: stageArt(id), herald: `${s.season} · ${s.name}`, name: s.town, seal: s.seal, title: s.title, line: s.arrive, story: `이곳의 규칙 · ${s.rule}` });
   shoot(act.open, id);
-  storyScene({ img: rivalArt(id), bg: stageArt(id), herald: '이기는 길', name: s.path.name, seal: s.path.seal, title: `${s.rivals[0].name}${s.path.rule.foe ? '도 같은 길로 겨룬다' : `, ${s.rival.title}`}`, line: s.path.text, story: s.path.rule.id === 'crown' ? `명성 ${s.goal}점 · 먼저 추천받으면 이겨요` : `${s.rivals[0].name}보다 먼저 닿아야 해요` });
+  storyScene({ img: rivalArt(id), bg: stageArt(id), herald: '이기는 길', name: s.path.name, seal: s.path.seal, title: `${s.rivals[0].name}${s.path.rule.foe ? '도 같은 길로 겨룬다' : `, ${s.rival.title}`}`, line: pathText(s, easedNeed(readJourney(), id)), story: s.path.rule.id === 'crown' ? `명성 ${s.goal}점 · 먼저 추천받으면 이겨요` : `${s.rivals[0].name}보다 먼저 닿아야 해요` });
 }
 
 /** 바로 다시 겨룰 때 */
 export function rematchScene(id: StageId) {
   const s = stageOf(id);
-  storyScene({ img: rivalArt(id), bg: stageArt(id), herald: '다시 겨루기', name: s.rivals[0].name, seal: s.path.seal, title: s.rival.title, line: s.rival.hello, story: `${s.path.name} · ${s.path.text}` });
+  storyScene({ img: rivalArt(id), bg: stageArt(id), herald: '다시 겨루기', name: s.rivals[0].name, seal: s.path.seal, title: s.rival.title, line: s.rival.hello, story: `${s.path.name} · ${pathText(s, easedNeed(readJourney(), id))}` });
 }
 
 /** 처음 이겼을 때: 도장과 함께 비법이 떠오른다 */

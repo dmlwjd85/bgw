@@ -3,7 +3,8 @@ import { botAction } from './bots';
 import { CARDS } from './cards';
 import { act, createGame, type JourneySetup } from './engine';
 import { ACTS, FILMS } from './film';
-import { CHINA_STAGES, STAGES, stageOf, starsOf } from './journey';
+import { easedNeed } from '../journeyStore';
+import { CHINA_STAGES, pathText, STAGES, stageOf, starsOf } from './journey';
 import { pathDone, pathHave, shopsFull } from './paths';
 import { GOLD, type BotLevel, type GameState, type StageId } from './types';
 
@@ -27,6 +28,16 @@ describe('승리 길', () => {
     expect(new Set(ALL.map((s) => s.path.rule.id)).size).toBe(ALL.length);
     expect(new Set(ALL.map((s) => s.path.name)).size).toBe(ALL.length);
     expect(new Set(ALL.map((s) => s.path.lesson)).size).toBe(ALL.length);
+  });
+
+  it('이기는 법 글의 수가 실제로 채워야 할 수와 같고, 여러 번 지면 조금 줄어든다', () => {
+    for (const s of ALL) expect(pathText(s)).toContain(String(s.path.rule.need));
+    for (const s of ALL) expect(pathText(s)).not.toContain('{n}');
+    const lost = (n: number) => ({ marks: {}, tries: { simyang: n, gyeonggi: 9 } });
+    expect(easedNeed(lost(2), 'simyang')).toBe(14);
+    expect(easedNeed(lost(3), 'simyang')).toBe(13);
+    expect(easedNeed(lost(6), 'simyang')).toBe(12);
+    expect(easedNeed(lost(0), 'gyeonggi')).toBe(15);
   });
 
   it('길에 닿으면 그 자리에서 이긴다 (구색의 길)', () => {
@@ -105,7 +116,7 @@ describe('승리 길', () => {
     g.players[0].tokens = [5, 5, 5, 5, 5, 2];
     const r = act(g, 0, { type: 'buy', card: g.market[0].find((x) => !!x)! });
     expect(r.ok).toBe(false);
-    expect(r.error).toContain('9곳');
+    expect(r.error).toContain(`${g.path!.cap}곳`);
   });
 
   it('문서의 길: 계약해 둔 가게만 센다', () => {

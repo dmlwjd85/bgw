@@ -131,6 +131,8 @@ export interface JourneySetup {
   rival: number;
   /** 노잣돈(지나온 도의 물산)과 다시 온 손님 엽전 */
   gift: Gem[];
+  /** 여러 번 진 고장: 채워야 할 수를 줄여서 */
+  need?: number;
 }
 
 /**
@@ -213,7 +215,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
 /** 팔도 여정: 맞수의 도를 정하고, 도마다 다른 준비를 한다 */
 function setUpJourney(state: GameState, j: JourneySetup) {
   state.stage = j.stage;
-  state.path = { ...stageOf(j.stage).path.rule };
+  state.path = { ...stageOf(j.stage).path.rule, ...(j.need ? { need: j.need } : {}) };
   state.players.forEach((p, i) => {
     if (i === j.rival) p.prov = j.color;
   });

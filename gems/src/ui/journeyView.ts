@@ -1,6 +1,6 @@
-import { stageOf, stagesOf, taskDone, type Stage } from '../game/journey';
+import { pathText, stageOf, stagesOf, taskDone, type Stage } from '../game/journey';
 import type { GameState, StageId } from '../game/types';
-import { cleared, easedLevel, journeyDone, nextStage, readJourney, retryCoins, starCount, totalStars, travelGift, unlocked, type JourneySave, type StageMark, type StageResult } from '../journeyStore';
+import { cleared, easedLevel, easedNeed, journeyDone, nextStage, readJourney, retryCoins, starCount, totalStars, travelGift, unlocked, type JourneySave, type StageMark, type StageResult } from '../journeyStore';
 import { W, WORLDS } from '../game/world';
 import { coinArt } from '../art';
 import { gemName, THEME } from '../theme';
@@ -24,8 +24,8 @@ function starRow(m?: StageMark): string {
 }
 
 /** 이 고장의 이기는 길 */
-function pathBox(s: Stage): string {
-  return `<div class="jpath"><i>${s.path.seal}</i><span><b>${esc(s.path.name)}</b><em>${esc(s.path.text)}</em>${s.path.rule.id === 'crown' ? '' : s.path.rule.foe ? `<small>${esc(s.rivals[0].name)}도 같은 길로 겨뤄요. 맞수는 ${esc(s.path.unit)} ${s.path.rule.foe}번이면 이겨요.</small>` : `<small>맞수는 명성 ${s.goal}점과 자격을 갖춰 추천을 노려요.</small>`}</span></div>`;
+function pathBox(s: Stage, need = s.path.rule.need): string {
+  return `<div class="jpath"><i>${s.path.seal}</i><span><b>${esc(s.path.name)}</b><em>${esc(pathText(s, need))}</em>${need < s.path.rule.need ? '<small>여러 번 겨룬 사이라 조금 덜 채워도 돼요.</small>' : ''}${s.path.rule.id === 'crown' ? '' : s.path.rule.foe ? `<small>${esc(s.rivals[0].name)}도 같은 길로 겨뤄요. 맞수는 ${esc(s.path.unit)} ${s.path.rule.foe}번이면 이겨요.</small>` : `<small>맞수는 명성 ${s.goal}점과 자격을 갖춰 추천을 노려요.</small>`}</span></div>`;
 }
 
 /** 별 세 개를 따는 법 */
@@ -85,7 +85,7 @@ function stageSheet(id: StageId, j: JourneySave): string {
   return `<div class="veil" data-act="stage-close"></div><div class="sheet jsheet jn-${id}" role="dialog" aria-label="${esc(s.name)} ${esc(s.town)}">
     <div class="jhero" style="--art:url('${stageArt(id)}')"><img src="${rivalArt(id)}" alt="" /><div class="jh-txt"><small>${esc(s.season)} · ${esc(s.name)} ${esc(s.town)}</small><b>${esc(s.title)}</b></div></div>
     <p class="jrival"><b>${esc(s.rivals[0].name)}</b> ${esc(s.rival.title)} <small>${LEVELS()[level]} 실력${level < s.rivals[0].level ? ' (여러 번 겨룬 사이라 한 수 봐줘요)' : ''}${s.rivals.length > 1 ? ` · 길동무 ${s.rivals.slice(1).map((r) => esc(r.name)).join(', ')}` : ''} · ${esc(gemName(s.color))} 특산</small></p>
-    ${pathBox(s)}
+    ${pathBox(s, easedNeed(j, id))}
     <div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>
     ${starList(s, j.marks[id])}
     ${gift.length ? `<p class="jgifts"><b>노잣돈</b> 시작할 때 쥐고 가요 ${giftHtml(gift)}</p>` : `<p class="jgifts dim">이기면 ${esc(gemName(s.color))} 1개가 노잣돈이 되어, 다음 ${W().w.home}부터 쥐고 시작해요.</p>`}
@@ -99,7 +99,7 @@ function stageSheet(id: StageId, j: JourneySave): string {
 export function stageGoals(state: GameState): string {
   if (!state.stage) return '';
   const s = stageOf(state.stage);
-  return `${pathBox(s)}<div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>${starList(s, undefined, { ...taskDone(state), round: state.round })}`;
+  return `${pathBox(s, state.path?.need)}<div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>${starList(s, undefined, { ...taskDone(state), round: state.round })}`;
 }
 
 /** 끝난 판: 이번에 딴 별과 다음 길 */
