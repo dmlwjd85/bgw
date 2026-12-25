@@ -5380,7 +5380,7 @@ body.climax .rc.hot i::after { animation: rc-beat 1.1s ease-in-out infinite; }
 .lg-page b { font-size: 16px; }
 .lg-page em { font-style: normal; font-size: 14px; line-height: 1.45; color: #5b4632; }
 .lg-page li:not(.on) b { color: #6f5a43; font-weight: 500; }
-.lg-rest { text-align: center; font-size: 14px; color: #cbbd9f; }
+.lg-rest { text-wrap: balance; text-align: center; font-size: 14px; color: #cbbd9f; }
 @media (min-width: 900px) and (orientation: landscape) { .saying { bottom: 40px; left: 34%; } }
 @media (prefers-reduced-motion: reduce) { .film .fm-land, .fm-card *, .saying { animation: none; } .fm-roll { animation: none; top: 0; bottom: 0; overflow-y: auto; padding-top: 12vh; } body.climax::before, body.climax .rc.hot i::after { animation: none; } }
 

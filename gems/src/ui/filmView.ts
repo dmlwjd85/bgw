@@ -174,7 +174,7 @@ export function ledgerHtml(open: WorldId[]): string {
     <p class="sheet-sub">고장마다 이기는 길이 달라요. 그 길로 이기면 도장과 비법이 하나씩 남아요.</p>
     <p class="lg-sum"><b>${esc(masteryTitle(n))}</b> 도장 ${n} / 15</p>
     ${pages}
-    ${rest ? `<p class="lg-rest">남은 ${rest}칸은 ${rest > 5 ? '다음 편 이야기에서' : '바다 건너 이야기에서'} 채워져요.</p>` : ''}
+    ${rest ? `<p class="lg-rest">남은 ${rest}칸은 ${rest > 5 ? '다음 편 이야기에서' : '바다 건너 이야기에서'} 채워져요.${open.length < BOOK.length ? ' 지금 만들고 있어요.' : ''}</p>` : ''}
     <div class="sheet-btns"><button class="btn ghost" data-act="ledger-close">닫기</button></div>
   </div>`;
 }
