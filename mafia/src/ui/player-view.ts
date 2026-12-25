@@ -7,6 +7,7 @@ import { juniorRoles } from '../game/case-language';
 import { soloLobby } from './case-desk';
 import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
+import { GUIDE_HAND, guideDone, guideFaces, guideOn } from './first-guide';
 import { roleArt, ART } from '../assets';
 import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
@@ -183,6 +184,13 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 단계가 바뀌거나 결과 문장이 바뀌면 해설 줄을 남긴다. */
   /** 혼자 하기: 아침 쪽지로 결백이 밝혀진 자리. */
   let provenClear = new Set<number>();
+  // 첫 판 손가락 안내가 짚는 자리와 시작 시각.
+  let guideKey = '';
+  let guideSince = 0;
+  let guideShown: number | null = null;
+  let goSince = 0;
+  let goShown = false;
+  let praised = '';
   let lastLeftAt = 0;
   let lastOutcome = '';
   function noteProgress(state: PublicState) {
@@ -1369,7 +1377,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const next=Math.max(0,Math.min(3,Math.floor((hostNow()-pub.phaseAt!)/4000)));
       if(next!==df.frame){df.frame=next;draw();}
     }
-    if (speechUntil && hostNow() >= speechUntil) draw();
+    if ((speechUntil && hostNow() >= speechUntil) || (startSolo && (guideSeat() !== guideShown || guideGo() !== goShown))) draw();
     else paintClock();
     paintSay();
   }, 200);
@@ -1474,6 +1482,48 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       tapFeedback();
       draw();
     }
+  }
+
+  /** 쉬움은 시간이 흐르지 않아 '투표하러 가기'를 눌러야 넘어간다. 첫 판에만, 물음표를 붙이고 잠시 뒤 그 단추를 짚는다. */
+  function guideGo(): boolean {
+    const wait = !!startSolo && !!pub && !!self && !pub.file && pub.config.soloLevel === 'easy' && pub.phase === 'day' && self.alive
+      && !guideOn('mark') && guideOn('vote') && mySuspect() != null && pub.nextReady?.[self.seat] !== true && !document.querySelector('.case-desk[open]');
+    if (!wait) goSince = 0;
+    else if (!goSince) goSince = Date.now();
+    return wait && Date.now() - goSince > 7000;
+  }
+
+  /** 첫 판 손가락이 지금 짚을 자리. 낮에는 의심할 얼굴, 투표 때는 떠나보낼 얼굴 셋을 돌아가며 짚는다. */
+  function guideSeat(): number | null {
+    if (!startSolo || !pub || !self || pub.file) return null;
+    if (pub.phase === 'ended') {
+      guideDone('book', 'mark', 'vote');
+      return null;
+    }
+    const vote = effectiveActKind(pub, self) === 'vote';
+    const step = vote ? 'vote' : pub.phase === 'day' ? 'mark' : null;
+    if (!step || !guideOn(step) || !self.alive || self.spectate) return null;
+    if ((vote ? myVote() : mySuspect()) != null) {
+      guideDone(step);
+      if (vote) praised = phaseKey();
+      return null;
+    }
+    if (needsRoleCheck() || covered || cut || pub.blackout || pub.revenge || pub.runoff) return null;
+    // 수첩을 덮고 탁자를 한 번 둘러볼 틈을 준 뒤에 짚는다.
+    if (document.querySelector('.case-desk[open]')) {
+      guideKey = '';
+      return null;
+    }
+    const key = `${phaseKey()}:${step}`;
+    if (guideKey !== key) {
+      guideKey = key;
+      guideSince = Date.now();
+    }
+    const passed = Date.now() - guideSince - (vote ? 2400 : 3000);
+    // 낮에는 네 바퀴쯤 돌고 쉰다. 대화를 읽는 동안 눈에 걸리지 않게 하고, 다음 날 다시 짚는다.
+    if (passed < 0 || (!vote && passed > 15600)) return null;
+    const faces = guideFaces(pub.seats.flatMap((_, i) => (i !== self!.seat && pub!.seats[i]?.alive && cardTappable(i) ? [i] : [])));
+    return faces[Math.floor(passed / 1300) % faces.length] ?? null;
   }
 
   /** 다음 단계가 되면 폰에서 번개가 치고 천둥이 울리고 진동한다. */
@@ -1817,7 +1867,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub.phase === 'vote') {
       const vote = myVote();
       if (vote === ABSTAIN_TARGET) return { big: '기권했어요', small: '마감 전까지 바꿀 수 있어요', tone: 'done' };
-      if (vote != null) return { big: `내 표 → ${nameOf(vote)}`, small: '마감 전까지 바꿀 수 있어요', tone: 'done' };
+      if (vote != null) return { big: `내 표 → ${nameOf(vote)}`, small: praised === phaseKey() ? '잘했어요! 이제 혼자서도 할 수 있어요' : '마감 전까지 바꿀 수 있어요', tone: 'done' };
       if (pub.runoff) return { big: '결선! 후보를 눌러요', small: '가장 많이 받은 사람이 떠나요', tone: 'vote' };
       return { big: '떠나보낼 사람을 눌러요', small: soloOrder() || `${majorityNeed(pub.alive)}표가 모이면 떠나요`, tone: 'vote' };
     }
@@ -1854,7 +1904,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const mine = pub.nextReady?.[self.seat] === true;
       const tally = nextAgreeTally(pub);
       // 단추 바탕이 동의한 만큼 차오른다: 몇 명이 더 누르면 넘어가는지 숫자를 몰라도 보인다.
-      return `<button type="button" class="now-go is-fill ${mine ? 'is-on' : ''}" data-act="agree-next" aria-pressed="${mine}" style="--fill:${Math.min(100, Math.round((tally.agree / Math.max(1, tally.need)) * 100))}%"><b>${mine ? '✓ 기다리는 중' : '투표하러 가기'}</b><small>${startSolo && pub.config.soloLevel === 'easy' ? '다 읽고 눌러요' : `${tally.agree}/${tally.need}명 찬성`}</small></button>`;
+      return `<button type="button" class="now-go is-fill ${mine ? 'is-on' : ''} ${guideGo() ? 'is-guided' : ''}" data-act="agree-next" aria-pressed="${mine}" style="--fill:${Math.min(100, Math.round((tally.agree / Math.max(1, tally.need)) * 100))}%"><b>${mine ? '✓ 기다리는 중' : '투표하러 가기'}</b><small>${startSolo && pub.config.soloLevel === 'easy' ? '다 읽고 눌러요' : `${tally.agree}/${tally.need}명 찬성`}</small>${guideGo() ? GUIDE_HAND : ''}</button>`;
     }
     return '';
   }
@@ -1980,6 +2030,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const active = currentSpeech(pub,hostNow());
     speechUntil = active?.until ?? 0;
     if (startSolo) provenClear = new Set(soloBrief?.()?.clear ?? (pub.phase === 'lobby' ? [] : [...provenClear]));
+    guideShown = guideSeat();
+    goShown = guideGo();
     const cards = seats
       .map((index, order) => {
         const angle = Math.PI / 2 + ((order - mine) * 2 * Math.PI) / n;
@@ -2086,12 +2138,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const fellow = myFellows().some((f) => f.seat === index) && index !== self.seat;
     const tappable = !gone && !needsRoleCheck() && cardTappable(index);
     const marks = suspectMarksHtml(pub, index);
+    const guided = guideShown === index;
     const cand = !!pub.runoff && pub.phase === 'vote' && pub.runoff.cands.includes(index);
     const known = shownRole(index);
-    return `<button type="button" class="seat-card ${pub.phase === 'reveal' && leading(index) ? 'is-leading' : ''} ${cand ? 'is-runoff' : ''} ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''} ${known && pub.phase === 'ended' ? ((known === 'mafia') === (pub.winner === 'mafia') ? 'is-won' : 'is-lost') : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
+    return `<button type="button" class="seat-card ${guided ? 'is-guided' : ''} ${pub.phase === 'reveal' && leading(index) ? 'is-leading' : ''} ${cand ? 'is-runoff' : ''} ${pick ? 'is-pick' : ''} ${gone ? 'is-gone' : ''} ${index === self.seat ? 'is-me' : ''} ${fellow ? 'is-fellow' : ''} ${known && pub.phase === 'ended' ? ((known === 'mafia') === (pub.winner === 'mafia') ? 'is-won' : 'is-lost') : ''}" data-seat-card="${index}" style="${place}" ${tappable ? '' : 'disabled'} ${tag ? `data-tag="${tag}"` : ''} aria-pressed="${pick}">
       ${marks}
       ${bubble}
       ${ballotPile(index)}
+      ${guided ? GUIDE_HAND : ''}
       ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : !gone && provenClear.has(index) ? '<i class="me-tag is-clear">결백</i>' : ''}
       ${gone ? `<img src="${seatIcon(seat, index)}" alt="">` : faceHtml(pub, seat, index, hostNow())}
       <span>${esc(seat.name)}</span>
