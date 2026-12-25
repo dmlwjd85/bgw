@@ -1,10 +1,14 @@
 import { CARDS, NOBLES, card, noble } from './cards';
+import { stageOf } from './journey';
 import { ORDER_COIN, ORDER_SHOW, orderFame, orderIds, orderReady, orderGoods } from './orders';
+import { eulReul, eunNeun, euro, iGa, josa, W, type WorldId } from './world';
 import {
-  COURTS,
+  courtsOf,
   canLine,
-  court,
+  cartLoad,
+  gateToll,
   courtPayment,
+  nextFame,
   dhsNeed,
   eventFor,
   eventIs,
@@ -130,7 +134,7 @@ export interface JourneySetup {
 /**
  * pickProv: 조선 대행수에서 도를 무작위로 주지 않고, 선 차례부터 한 명씩 고르게 한다 (튜토리얼·시험은 무작위)
  */
-export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, first = 0, variant: Variant = 'geosang', pickProv = false, journey?: JourneySetup): GameState {
+export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, first = 0, variant: Variant = 'geosang', pickProv = false, journey?: JourneySetup, world?: WorldId): GameState {
   if (seats.length < MIN_PLAYERS || seats.length > MAX_PLAYERS) throw new Error('players');
   const rand = rng(seed);
   const each = tokensFor(seats.length);
@@ -174,6 +178,8 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
   };
   if (dhs) {
     state.variant = 'daehaengsu';
+    const edition = journey ? stageOf(journey.stage).world : world;
+    if (edition && edition !== 'joseon') state.world = edition;
     state.prices = [0, 0, 0, 0, 0];
     // 도가 정해져 있으면 바로 장날 카드를 만든다 (예전 판과 같은 순서로 섞이게 여기서)
     if (!pickProv) {
@@ -183,7 +189,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
     state.rumor = null;
     state.event = null;
     if (journey) setUpJourney(state, journey);
-    state.courts = shuffle(COURTS.map((c) => c.id), rand)
+    state.courts = shuffle(courtsOf(state.world).map((c) => c.id), rand)
       .slice(0, seats.length + 2)
       .map((id) => ({ id, slots: [] }));
     // 의뢰서는 판의 다른 뽑기를 흔들지 않게 따로 섞는다
@@ -216,6 +222,14 @@ function setUpJourney(state: GameState, j: JourneySetup) {
   if (j.stage === 'gyeonggi') {
     // 송상의 텃세: 고장 물산과 돈을 쥐고 시작 (가게를 주면 할인이 판 내내 쌓여 이길 수가 없다)
     for (const c of [j.color, j.color, GOLD, GOLD]) {
+      if (state.bank[c] <= 0) continue;
+      state.bank[c] -= 1;
+      state.players[j.rival].tokens[c] += 1;
+    }
+  }
+  if (j.stage === 'yeolha') {
+    // 하대인: 옥과 은자를 1개씩 쥐고 시작 (2개씩이면 '어려움'도 열에 셋밖에 못 이긴다)
+    for (const c of [j.color, GOLD]) {
       if (state.bank[c] <= 0) continue;
       state.bank[c] -= 1;
       state.players[j.rival].tokens[c] += 1;
@@ -301,6 +315,9 @@ export function payment(player: Player, cardId: string, state?: GameState, partn
   if (goldNeed > player.tokens[GOLD]) return null;
   // 청나라 사신 접대: 엽전을 물산 대신 쓸 수 없다
   if (goldNeed > 0 && state && isDhs(state) && eventFor(state, player, 'qing') !== null) return null;
+  // 산해관 통행세
+  if (state && isDhs(state)) goldNeed += gateToll(state, cardId);
+  if (goldNeed > player.tokens[GOLD]) return null;
   pay[GOLD] = goldNeed;
   return pay;
 }
@@ -312,10 +329,21 @@ export function nobleFits(player: Player, nobleId: string): boolean {
   return need.every((n, c) => have[c] >= n);
 }
 
+/** 유리창: 진열대가 아니라 더미 맨 위에 펼쳐진 자리 */
+export const TOP = -1;
+
+/** 지금 들이거나 계약할 수 있게 펼쳐진 가게 전부 (유리창에서는 세 더미의 맨 위 가게도) */
+export function shelf(state: GameState): string[] {
+  const out = state.market.flat().filter((id): id is string => !!id);
+  if (state.stage === 'yurichang') for (const d of state.decks) if (d[0]) out.push(d[0]);
+  return out;
+}
+
 export function marketTier(state: GameState, cardId: string): { tier: number; slot: number } | null {
   for (let t = 0; t < 3; t += 1) {
     const slot = state.market[t].indexOf(cardId);
     if (slot >= 0) return { tier: t, slot };
+    if (state.stage === 'yurichang' && state.decks[t][0] === cardId) return { tier: t, slot: TOP };
   }
   return null;
 }
@@ -363,11 +391,15 @@ export function hasMove(state: GameState, seat: number): boolean {
     if (state.market.some((row) => row.some((id) => id))) return true;
     if (state.decks.some((d) => d.length > 0)) return true;
   }
-  const buyable = [...state.market.flat(), ...p.reserved].filter((id): id is string => !!id);
+  const buyable = [...shelf(state), ...p.reserved];
   return buyable.some((id) => payment(p, id, state));
 }
 
 function refill(state: GameState, tier: number, slot: number) {
+  if (slot === TOP) {
+    state.decks[tier].shift(); // 맨 위 가게를 가져가면 다음 가게가 펼쳐진다
+    return;
+  }
   state.market[tier][slot] = state.decks[tier].shift() ?? null;
 }
 
@@ -375,14 +407,18 @@ function refill(state: GameState, tier: number, slot: number) {
 function checkTakeDhs(state: GameState, p: Player, gems: Color[]): string | null {
   const floor = pairFloor(p, state);
   const cap = takeMax(state, p);
-  if (!Array.isArray(gems) || gems.length < 1 || gems.length > cap) return `물산은 ${cap}개까지 받을 수 있어요.`;
+  const cart = Array.isArray(gems) && gems.length === 3 && new Set(gems).size === 1 && cartLoad(state, gems[0]);
+  if (state.stage === 'simyang' && cap === 1 && Array.isArray(gems) && gems.length > 1) return '눈보라가 쳐서 이번 바퀴엔 물산을 1개만 받을 수 있어요.';
+  if (!Array.isArray(gems) || gems.length < 1 || (gems.length > cap && !cart)) return `물산은 ${cap}개까지 받을 수 있어요.`;
   if (gems.some((g) => !Number.isInteger(g) || g < 0 || g > 4)) return '그 물산은 받을 수 없어요.';
   const sunk = eventFor(state, p, 'sink');
-  if (sunk !== null && gems.includes(sunk)) return '조운선이 가라앉아 이번 바퀴엔 그 물산을 받을 수 없어요.';
+  if (sunk !== null && gems.includes(sunk)) return `${W().rumors.sink.name}: 이번 바퀴엔 그 물산을 받을 수 없어요.`;
   const seat = state.players.indexOf(p);
   const shut = gems.find((g) => bannedFor(state, seat, g));
-  if (shut !== undefined) return `${state.players[state.ban!.seat].name}의 금난전권으로 이번엔 그 물산을 받을 수 없어요.`;
-  if (gems.length === 3 && new Set(gems).size < 3) return '보부상 발품은 서로 다른 물산 3개예요. 같은 물산은 2개만 따로 받아요.';
+  if (shut !== undefined) return `${state.players[state.ban!.seat].name}의 ${euro(W().w.ban)} 이번엔 그 물산을 받을 수 없어요.`;
+  if (cart) return null;
+  if (state.stage === 'simyang' && gems.length === 3 && new Set(gems).size === 1) return `수레로 같은 물산 3개를 받으려면 그 물산이 4개 이상 남아야 해요.`;
+  if (gems.length === 3 && new Set(gems).size < 3) return `${W().ranks[0]} 발품은 서로 다른 물산 3개예요. 같은 물산은 2개만 따로 받아요.`;
   const count = new Map<number, number>();
   for (const g of gems) count.set(g, (count.get(g) ?? 0) + 1);
   for (const [g, n] of count) {
@@ -408,6 +444,9 @@ function checkTake(state: GameState, gems: Color[]): string | null {
   return null;
 }
 
+/** 책문 팔포: 여덟 꾸러미 */
+export const PALPO = 8;
+
 /** 차례를 마무리: 토큰 초과 → 버리기, 귀족 → 방문, 그다음 다음 사람 */
 function finishTurn(state: GameState) {
   const seat = state.turn;
@@ -418,6 +457,12 @@ function finishTurn(state: GameState) {
       p.rank = r;
       state.log.push({ seat, kind: 'rank', rank: r, round: state.round });
     }
+  }
+  // 책문 팔포: 차례를 마칠 때 짐이 꼭 여덟이면 은자 1개
+  if (state.stage === 'chaekmun' && goodsCount(p) === PALPO && state.bank[GOLD] > 0) {
+    state.bank[GOLD] -= 1;
+    p.tokens[GOLD] += 1;
+    state.log.push({ seat, kind: 'stage', stage: 'chaekmun', round: state.round });
   }
   if (isDhs(state) ? taxDue(state, seat) > 0 : tokenCount(p) > TOKEN_LIMIT) {
     state.phase = 'discard';
@@ -543,8 +588,8 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
   const p = state.players[seat];
 
   if (state.phase === 'prov') {
-    if (action.type !== 'prov') return fail(input, '먼저 출신 도를 골라 주세요.');
-    if (!freeProvs(state).includes(action.color)) return fail(input, '이미 누가 고른 도예요.');
+    if (action.type !== 'prov') return fail(input, `먼저 출신 ${eulReul(W().w.home)} 골라 주세요.`);
+    if (!freeProvs(state).includes(action.color)) return fail(input, `이미 누가 고른 ${josa(W().w.home, '이에요', '예요')}.`);
     p.prov = action.color;
     state.log.push({ seat, kind: 'prov', color: action.color });
     if (state.players.every((x) => x.prov !== undefined)) {
@@ -557,7 +602,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
     } else state.turn = nextToPick(state, seat);
     return { ok: true, state };
   }
-  if (action.type === 'prov') return fail(input, '도는 판을 시작할 때만 골라요.');
+  if (action.type === 'prov') return fail(input, `${eunNeun(W().w.home)} 판을 시작할 때만 골라요.`);
 
   if (state.phase === 'rumor') {
     if (action.type !== 'rumor' || !state.rumorPick?.includes(action.card)) return fail(input, '퍼뜨릴 소문을 골라 주세요.');
@@ -575,7 +620,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
   if (action.type === 'rumor') return fail(input, '지금은 소문을 고를 때가 아니에요.');
 
   if (state.phase === 'ban') {
-    if (action.type !== 'ban') return fail(input, '금난전권으로 막을 물산을 골라 주세요.');
+    if (action.type !== 'ban') return fail(input, `${euro(W().w.ban)} 막을 물산을 골라 주세요.`);
     if (action.color !== null) {
       if (!Number.isInteger(action.color) || action.color < 0 || action.color > 4) return fail(input, '그 물산은 막을 수 없어요.');
       state.ban = { seat, color: action.color };
@@ -585,14 +630,14 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
     finishTurn(state);
     return { ok: true, state };
   }
-  if (action.type === 'ban') return fail(input, '금난전권은 육의전 가게를 들일 때 써요.');
+  if (action.type === 'ban') return fail(input, `${eunNeun(W().w.ban)} ${W().w.top} 가게를 들일 때 써요.`);
 
   if (state.phase === 'discard' && isDhs(state)) {
     const due = taxDue(state, seat);
-    if (action.type !== 'discard') return fail(input, `관아 세금: 물산 ${due}개를 내 주세요.`);
+    if (action.type !== 'discard') return fail(input, `${W().w.office} 세금: 물산 ${due}개를 내 주세요.`);
     const back: Six = [0, 0, 0, 0, 0, 0];
     for (const g of action.gems ?? []) {
-      if (!Number.isInteger(g) || g < 0 || g > 4) return fail(input, '세금은 물산으로만 내요. 엽전은 세지 않아요.');
+      if (!Number.isInteger(g) || g < 0 || g > 4) return fail(input, `세금은 물산으로만 내요. ${eunNeun(W().coin)} 세지 않아요.`);
       back[g] += 1;
     }
     if (back.some((n, g) => n > p.tokens[g])) return fail(input, '가진 것보다 많이 낼 수 없어요.');
@@ -681,7 +726,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       if (!fromMarket && fromHand < 0) return fail(input, '살 수 있는 카드가 아니에요.');
       const partner: Color | null = null;
       if (action.partner) return fail(input, '동업패는 이제 쓰지 않아요.');
-      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, `육의전 가게는 거상부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳과 측근 1명을 먼저 갖추세요.`);
+      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, `${W().w.top} 가게는 ${W().ranks[2]}부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳과 ${W().w.court} 1명을 먼저 갖추세요.`);
       const pay = payment(p, action.card, state, partner);
       if (!pay) return fail(input, '토큰이 모자라요.');
       for (let g = 0; g < 6; g += 1) {
@@ -694,7 +739,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
         p.hidden = p.hidden.filter((id) => id !== action.card);
       }
       p.cards.push(action.card);
-      state.log.push({ seat, kind: 'buy', card: action.card, round: state.round });
+      state.log.push({ seat, kind: 'buy', card: action.card, round: state.round, ...(fromMarket?.slot === TOP ? { top: true } : {}) });
       // 육의전 가게를 들이면 금난전권: 한 바퀴 동안 남이 못 받을 물산을 고른다
       if (isDhs(state) && card(action.card).tier === 3) {
         state.phase = 'ban';
@@ -708,14 +753,14 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       if (gems.some((g) => !Number.isInteger(g) || g < 0 || g > 4)) return fail(input, '물산만 팔 수 있어요.');
       const trade = eventIs(state, 'trade');
       const one = hasSpecial(p, 'pawn') || (trade !== null && gems.length === 1 && gems[0] === trade);
-      if (gems.length !== (one && gems.length === 1 ? 1 : 2)) return fail(input, one ? '물산 1개 또는 2개를 팔아요.' : '물산 2개를 팔아 엽전 1개를 받아요.');
+      if (gems.length !== (one && gems.length === 1 ? 1 : 2)) return fail(input, one ? '물산 1개 또는 2개를 팔아요.' : `물산 2개를 팔아 ${W().coin} 1개를 받아요.`);
       const glut = eventFor(state, p, 'har');
-      if (glut !== null && gems.includes(glut)) return fail(input, '풍년으로 값이 폭락해서 이번 바퀴엔 그 물산을 팔 수 없어요.');
+      if (glut !== null && gems.includes(glut)) return fail(input, `${W().rumors.har.name}: 이번 바퀴엔 그 물산을 팔 수 없어요.`);
       const back: Six = [0, 0, 0, 0, 0, 0];
       for (const g of gems) back[g] += 1;
       if (back.some((n, g) => n > p.tokens[g])) return fail(input, '가진 물산보다 많이 팔 수 없어요.');
       let coins = sellCoins(p, gems.length);
-      if (state.bank[GOLD] < coins) return fail(input, state.bank[GOLD] ? '창고에 엽전이 모자라요. 물산을 1개만 팔아 보세요.' : '창고에 엽전이 없어요.');
+      if (state.bank[GOLD] < coins) return fail(input, `창고에 ${iGa(W().coin)} ${state.bank[GOLD] ? '모자라요. 물산을 1개만 팔아 보세요.' : '없어요.'}`);
       // 평안 국경 장: 엽전 1개 더 (창고에 있으면)
       if (state.stage === 'pyeongan' && state.bank[GOLD] > coins) coins += 1;
       for (let g = 0; g < 5; g += 1) {
@@ -731,13 +776,13 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       if (!isDhs(state)) return fail(input, '지금은 그 행동을 할 수 없어요.');
       const err = canLine(state, seat, action.court);
       if (err) return fail(input, err);
-      const pay = courtPayment(p, action.court, eventFor(state, p, 'qing') !== null)!;
+      const pay = courtPayment(p, action.court, eventFor(state, p, 'qing') !== null, state.courts!.find((c) => c.id === action.court)!.slots.length)!;
       for (let g = 0; g < 6; g += 1) {
         p.tokens[g] -= pay[g];
         state.bank[g] += pay[g];
       }
       const row = state.courts!.find((c) => c.id === action.court)!;
-      const fame = court(action.court).fame[row.slots.length];
+      const fame = nextFame(state, action.court);
       row.slots.push(seat);
       p.extra = (p.extra ?? 0) + fame;
       p.lines = [...(p.lines ?? []), action.court];
@@ -746,7 +791,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
     }
     case 'order': {
       if (!isDhs(state) || !state.orders?.includes(action.id)) return fail(input, '그 의뢰는 지금 없어요.');
-      if (!orderReady(p.tokens, action.id)) return fail(input, '의뢰한 물산이 모자라요. 엽전으로는 대신할 수 없어요.');
+      if (!orderReady(p.tokens, action.id)) return fail(input, `의뢰한 물산이 모자라요. ${euro(W().coin)}는 대신할 수 없어요.`);
       orderGoods(action.id).forEach((n, g) => {
         p.tokens[g] -= n;
         state.bank[g] += n;
@@ -760,6 +805,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       const fresh = state.orderDeck?.shift();
       state.orders.splice(at, 1, ...(fresh ? [fresh] : []));
       state.orderDeck?.push(action.id); // 끝낸 의뢰는 맨 뒤로: 긴 판에서도 의뢰가 마르지 않는다
+      p.orders = (p.orders ?? 0) + 1;
       state.log.push({ seat, kind: 'order', id: action.id, fame, coin, round: state.round });
       break;
     }

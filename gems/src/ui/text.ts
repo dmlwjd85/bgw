@@ -1,9 +1,10 @@
-import { ORDER_FROM } from '../game/orders';
+import { orderFrom } from '../game/orders';
 import { card, noble } from '../game/cards';
 import type { GameState, LogEntry } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { nobleName } from '../art';
-import { closedWhy, court, provinceOf, RANK_NAMES, rumor, RUMOR_INFO } from '../game/daehaengsu';
+import { closedWhy, provinceOf, rumor } from '../game/daehaengsu';
+import { courtTitle, iGa, W } from '../game/world';
 
 function josaIGa(word: string): string {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
@@ -36,21 +37,24 @@ export function logText(state: GameState, entry: LogEntry): string {
     case 'sell':
       return `${who}: ${entry.gems.map(gemName).join('·')} 팔아 ${THEME.gold} ${entry.coins ?? 1}개`;
     case 'line':
-      return `${who}: ${court(entry.court).title}에게 줄대기 (명성 +${entry.fame})`;
+      return `${who}: ${courtTitle(entry.court)}에게 줄대기 (명성 +${entry.fame})`;
     case 'event': {
       const r = rumor(entry.card);
-      return `장날 · ${RUMOR_INFO[r.kind].name}: ${RUMOR_INFO[r.kind].text(gemName(r.color))}`;
+      return `장날 · ${W().rumors[r.kind].name}: ${W().rumors[r.kind].text(gemName(r.color))}`;
     }
     case 'order':
-      return `${who}: ${ORDER_FROM[entry.id] ?? ''} 의뢰 납품 (명성 +${entry.fame}${entry.coin ? `, ${THEME.gold} ${entry.coin}` : ''})`;
+      return `${who}: ${orderFrom(entry.id)} 의뢰 납품 (명성 +${entry.fame}${entry.coin ? `, ${THEME.gold} ${entry.coin}` : ''})`;
     case 'spread':
-      return `${who}${josaIGa(who)} 소문을 퍼뜨렸어요: ${RUMOR_INFO[rumor(entry.card).kind].name}`;
+      return `${iGa(who)} 소문을 퍼뜨렸어요: ${W().rumors[rumor(entry.card).kind].name}`;
     case 'ban':
-      return `${who}의 금난전권: 한 바퀴 동안 ${gemName(entry.color)}${josaEulReul(gemName(entry.color))} 남이 못 받아요`;
+      return `${who}의 ${W().w.ban}: 한 바퀴 동안 ${gemName(entry.color)}${josaEulReul(gemName(entry.color))} 남이 못 받아요`;
     case 'stage':
+      if (entry.stage === 'chaekmun') return `${who}: 팔포를 꼭 채워 ${THEME.gold} 1개`;
+      if (entry.stage === 'simyang') return '눈보라! 이번 바퀴엔 물산을 1개만 받아요';
+      if (entry.stage === 'yeolha') return '등불 잔치! 이번 바퀴엔 모든 귀인이 문을 열고, 줄을 대면 명성 1점 더';
       return '가마가 열렸어요! 모두 청자 1개를 받아요';
     case 'tax':
-      return `${who}: 관아 세금으로 ${THEME.token} ${entry.gems.length}개`;
+      return `${who}: ${W().w.office} 세금으로 ${THEME.token} ${entry.gems.length}개`;
     case 'discard':
       return `${who}: ${THEME.token} ${entry.gems.length}개 내려놓음`;
     case 'noble':
@@ -59,20 +63,20 @@ export function logText(state: GameState, entry: LogEntry): string {
       return `${who}: 할 수 있는 게 없어 넘김`;
     case 'last':
       return state.variant === 'daehaengsu'
-        ? `${who}${josaIGa(who)} 육의전 추천을 받았어요! 이번 바퀴가 마지막이에요`
+        ? `${iGa(who)} ${W().w.guild} 추천을 받았어요! 이번 바퀴가 마지막이에요`
         : `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
     case 'prov': {
       const pv = provinceOf(entry.color);
       return `${who}: ${pv.name}(${pv.town}) 상인으로 시작 · ${gemName(entry.color)} 1개 덜 내요`;
     }
     case 'closing':
-      return state.goal === 0 ? `${closedWhy(state)}! 이번 바퀴가 마지막이에요` : `${entry.round}바퀴째, 임금께서 부르셨어요! 이번 바퀴를 끝으로 가장 이름난 상인을 대행수로 세워요`;
+      return state.goal === 0 ? `${closedWhy(state)}! 이번 바퀴가 마지막이에요` : `${entry.round}바퀴째, ${W().w.closing}`;
     case 'rank':
-      return `${who}${josaIGa(who)} ${RANK_NAMES[entry.rank]}${entry.rank === 3 ? '가' : '이'} 되었어요!`;
+      return `${iGa(who)} ${W().ranks[entry.rank]}${entry.rank === 3 ? '가' : '이'} 되었어요!`;
     case 'start':
-      return '봇짐 하나 메고 한양 장터에 섰어요. 보부상에서 대행수까지!';
+      return W().w.start;
     case 'hold':
-      return `${who}${josaIGa(who)} 찜한 ${state.variant === 'daehaengsu' ? '계약' : '카드'} ${entry.left}장을 아직 들고 있어요. 다 처리할 때까지 한 바퀴 더!`;
+      return `${iGa(who)} 찜한 ${state.variant === 'daehaengsu' ? '계약' : '카드'} ${entry.left}장을 아직 들고 있어요. 다 처리할 때까지 한 바퀴 더!`;
     case 'drop':
       return `${who}: 찜한 ${cardLabel(entry.card)} 내려놓음`;
     case 'timeout':

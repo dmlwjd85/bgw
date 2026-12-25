@@ -2,7 +2,7 @@ import { card } from '../game/cards';
 import { bonuses, payment } from '../game/engine';
 import { GOLD, type Color, type GameState } from '../game/types';
 import { THEME, gemName } from '../theme';
-import { josa } from './why';
+import { josa } from '../game/world';
 
 const eul = (w: string) => josa(w, '을', '를');
 

@@ -1,35 +1,21 @@
 /**
- * 조선 대행수: 거상 위에 얹는 규칙 데이터.
+ * 조선 대행수: 거상 위에 얹는 규칙 데이터. 이름과 글은 worlds/(조선·중국)에 있고 여기엔 규칙과 숫자만 둔다.
  * 측근 12명 · 장날 카드 24장 · 특수 가게 24장 · 도(특산물).
  * 엔진(engine.ts)이 이 표를 읽어 판을 굴린다.
  */
 import { CARDS, card } from './cards';
-import { highTide, kilnOpens } from './journey';
+import { feastDay, highTide, kilnOpens, snowRound } from './journey';
+import { courtTitle, eulReul, eunNeun, euro, iGa, W, type RumorKind, type SpecialKind, type WorldId } from './world';
 import { GOLD, type Color, type Five, type GameState, type Player, type Six } from './types';
 
-// ---------------- 도 ----------------
-export const PROVINCES: { name: string; town: string; color: Color }[] = [
-  { name: '경기', town: '개성', color: 1 },
-  { name: '전라', town: '강진', color: 0 },
-  { name: '평안', town: '납청', color: 2 },
-  { name: '강원', town: '원주', color: 3 },
-  { name: '황해', town: '해주', color: 4 },
-];
-
+// ---------------- 출신 ----------------
 export function provinceOf(color: Color) {
-  return PROVINCES.find((p) => p.color === color) ?? PROVINCES[0];
+  const list = W().provinces;
+  return list.find((p) => p.color === color) ?? list[0];
 }
 
 // ---------------- 특수 가게 ----------------
-export type SpecialKind = 'inn' | 'port' | 'pawn' | 'fair' | 'post' | 'academy';
-export const SPECIAL_INFO: Record<SpecialKind, { name: string; text: string }> = {
-  inn: { name: '객주', text: '2개만 남아도 같은 물산 2개' },
-  port: { name: '포구', text: '세금 없이 짐 2개 더' },
-  pawn: { name: '전당포', text: '판 물산마다 엽전 1개' },
-  fair: { name: '장시', text: '계약하면 엽전 1개' },
-  post: { name: '역참', text: '계약증 3장까지' },
-  academy: { name: '서원', text: '줄대기 가게 수 1곳 덜' },
-};
+export type { RumorKind, SpecialKind } from './world';
 /**
  * 현판은 4종만 쓴다 (역참·서원은 효과가 작고 외울 것만 늘려서 뺌. 타입은 예전 판을 위해 남김).
  * 네 현판의 힘이 비슷하게 맞춰져 있다: 가게 1곳을 미리 쥔 2명 판 승률이
@@ -62,7 +48,22 @@ export function pairFloor(p: Player, state?: GameState): number {
 
 /** 한 번에 받을 수 있는 물산 수: 보부상은 발품을 팔아 서로 다른 것 3개까지, 객주부터는 2개 */
 export function takeMax(state: GameState, p: Player): number {
+  if (state.stage === 'simyang' && snowRound(state.round)) return 1; // 심양 눈보라
   return rankOf(state, p) === 0 ? 3 : 2;
+}
+
+/** 심양 수레: 눈보라가 안 치는 바퀴에, 더미에 4개 이상 남은 물산은 같은 것 3개까지 */
+export function cartLoad(state: GameState, color: Color): boolean {
+  return state.stage === 'simyang' && !snowRound(state.round) && state.bank[color] >= 4;
+}
+
+/** 열하 등불 잔치: 이 바퀴엔 모든 귀인이 때를 가리지 않고 만나 주고, 줄을 대면 명성 1점 더 */
+export const feastNow = (state: GameState, round = state.round): boolean => state.stage === 'yeolha' && feastDay(round);
+
+/** 산해관 통행세: 2·3단계 가게는 엽전(은자) 1개를 더 내고, 물산은 2개 덜 낸다 */
+export const GATE_CUT = 2;
+export function gateToll(state: GameState, cardId: string): number {
+  return state.stage === 'sanhae' && card(cardId).tier >= 2 ? 1 : 0;
 }
 
 /** 팔 때 받는 엽전: 보통 1개, 전당포 현판이 있으면 판 물산마다 1개 */
@@ -84,19 +85,6 @@ export function hasSpecial(p: Player, kind: SpecialKind): boolean {
  * 판에 앉은 사람들의 도 수만큼만 카드를 만들고(1대1), 한 판에 한 번씩만, 한 바퀴 동안 적용.
  * 한 바퀴 전에 소문이 돈다: 다음 바퀴에 터질 카드를 미리 보여 줘서 팔아 두거나 세금에 대비할 수 있게 한다.
  */
-export type RumorKind = 'har' | 'dro' | 'sink' | 'qing' | 'insp' | 'fest' | 'trade' | 'calm';
-export const RUMOR_INFO: Record<RumorKind, { name: string; art: number; text: (c: string) => string }> = {
-  har: { name: '풍년 값 폭락', art: 0, text: (c) => `이번 바퀴엔 ${c}을 팔 수 없어요` },
-  dro: { name: '가뭄', art: 1, text: (c) => `이번 바퀴엔 ${c}이 드는 가게가 1개씩 비싸요` },
-  sink: { name: '조운선 침몰', art: 2, text: (c) => `이번 바퀴엔 ${c}을 받을 수 없어요` },
-  qing: { name: '청나라 사신 접대', art: 3, text: () => '이번 바퀴엔 엽전을 물산 대신 쓸 수 없어요' },
-  insp: { name: '암행어사 출두', art: 4, text: () => '이번 바퀴 세금 기준이 6개로 내려가요' },
-  // 좋은 일 카드 2장 (모두에게, 면역 없음)
-  fest: { name: '대풍년', art: 0, text: (c) => `이번 바퀴엔 ${c}이 드는 가게가 1개씩 싸요` },
-  trade: { name: '청나라 교역', art: 3, text: (c) => `이번 바퀴엔 ${c} 1개만 팔아도 엽전` },
-  calm: { name: '평온한 장날', art: -1, text: () => '오늘은 장이 평온해요' },
-};
-
 /** 장날 카드마다 해설 음성 (일레븐랩스 도윤) */
 export const RUMOR_VOICE: Record<RumorKind, number> = { fest: 0, dro: 1, sink: 2, trade: 3, insp: 4, calm: 5, har: 6, qing: 7 };
 
@@ -111,17 +99,6 @@ export const IMMUNE_TO: Record<number, RumorKind> = {
   3: 'sink', // 강원: 뱃길 대신 산길로 나름
   4: 'har', // 황해: 해주 먹은 풍년에도 값이 안 떨어짐
 };
-export const IMMUNE_WHY: Record<RumorKind, string> = {
-  insp: '한양 코앞이라 장부가 늘 깨끗',
-  dro: '벽골제 저수지가 있어 끄떡없음',
-  qing: '의주 상인이라 사신 접대에 익숙',
-  sink: '뱃길 대신 산길로 물산을 나름',
-  har: '먹은 풍년에도 값이 안 떨어짐',
-  fest: '',
-  trade: '',
-  calm: '',
-};
-
 /** 이 장날 카드에 면역인 도 (특산물 색) */
 export function immuneProv(kind: RumorKind): Color | null {
   const hit = Object.entries(IMMUNE_TO).find(([, k]) => k === kind);
@@ -167,7 +144,7 @@ export function isImmune(state: GameState, p: Player): boolean {
   if (isBoon(kind)) return false; // 좋은 일은 모두 받는다
   if (p.prov !== undefined && IMMUNE_TO[p.prov] === kind) return true;
   const seat = state.players.indexOf(p);
-  return !!state.courts?.some((r) => r.id === 'sangseon' && r.slots.includes(seat));
+  return !!state.courts?.some((r) => court(r.id).shield && r.slots.includes(seat));
 }
 
 /** 이 장날 카드가 터지면 이 사람도 걸리는가 (소문 미리 보기용: 좋은 일은 모두, 나쁜 일은 면역이면 안 걸림) */
@@ -176,7 +153,7 @@ export function cardHits(state: GameState, p: Player, id: string): boolean {
   if (isBoon(kind)) return true;
   if (p.prov !== undefined && IMMUNE_TO[p.prov] === kind) return false;
   const seat = state.players.indexOf(p);
-  return !state.courts?.some((r) => r.id === 'sangseon' && r.slots.includes(seat));
+  return !state.courts?.some((r) => court(r.id).shield && r.slots.includes(seat));
 }
 
 /** 이 사람에게 걸리는 장날 효과 (면역이면 없음) */
@@ -264,6 +241,10 @@ export function startRound(state: GameState) {
     }
     state.log.push({ seat: -1, kind: 'stage', stage: 'jeolla', round: state.round });
   }
+  // 심양: 눈보라가 치는 바퀴
+  if (state.stage === 'simyang' && snowRound(state.round)) state.log.push({ seat: -1, kind: 'stage', stage: 'simyang', round: state.round });
+  // 열하: 네 바퀴마다 등불 잔치
+  if (feastNow(state)) state.log.push({ seat: -1, kind: 'stage', stage: 'yeolha', round: state.round });
 }
 
 /** 소문을 퍼뜨릴 사람: 명성이 가장 낮은 사람 (같으면 먼저 두는 사람: 시험해 보니 선 차례가 조금 불리해서 덜어 준다) */
@@ -284,22 +265,55 @@ export type CourtNeed =
   | { kind: 'color'; color: Color; n: number }
   | { kind: 'tier'; tier: 1 | 2 | 3; n: number }
   | { kind: 'distinct'; n: number }
-  | { kind: 'all5' };
+  | { kind: 'all5' }
+  /** 두 색 가운데 하나라도 */
+  | { kind: 'oneof'; colors: Color[]; n: number }
+  /** 납품 의뢰를 해 본 횟수 */
+  | { kind: 'orders'; n: number }
+  /** 먼저 줄을 댄 다른 사람 수 (소개) */
+  | { kind: 'lines'; n: number };
 
-export type CourtPay = { goods?: Partial<Record<Color, number>>; coin?: number; anyGoods?: number; distinct5?: boolean };
+export type CourtPay = {
+  goods?: Partial<Record<Color, number>>;
+  coin?: number;
+  anyGoods?: number;
+  distinct5?: boolean;
+  /** 서로 다른 물산 몇 가지를 1개씩 */
+  kinds?: number;
+  /** 이 가운데 한 가지를 골라 */
+  either?: [Color, number][];
+  /** 앞사람보다 1개씩 더 (첫 사람이 base개) */
+  rising?: { color: Color; base: number };
+  /** 가진 물산을 몽땅 (이 수 이상일 때만) */
+  allGoods?: number;
+};
+
+/** 문을 여는 때 (없으면 언제나) */
+export type CourtWhen =
+  | { kind: 'odd' }
+  | { kind: 'even' }
+  | { kind: 'every'; n: number }
+  | { kind: 'until'; round: number }
+  | { kind: 'from'; round: number }
+  /** 장날이 선 바퀴에만 */
+  | { kind: 'event' }
+  /** 혼자 1등인 사람은 빼고 */
+  | { kind: 'humble' };
 
 export interface Court {
+  /** 이름과 대사는 worlds/의 courts[id] */
   id: string;
-  /** 측근 자리 이름 */
-  title: string;
   /** 쓰는 초상(귀인 0~11) */
   portrait: number;
   need: CourtNeed;
   pay: CourtPay | null;
   /** 1·2·3번째 자리 명성 */
   fame: [number, number, number];
-  /** 상선: 줄을 대면 장날 카드에 면역 */
+  /** 상선·표국 총수: 줄을 대면 장날 카드에 면역 */
   shield?: boolean;
+  when?: CourtWhen;
+  /** 이 신분부터 (보통 1 객주·점주. 0이면 봇짐장수도) */
+  from?: Rank;
 }
 
 /**
@@ -307,24 +321,109 @@ export interface Court {
  * 엽전을 두 번 팔아야 했던 호조판서와 엽전까지 달라던 제조상궁은 바칠 것을 줄였다.
  */
 export const COURTS: Court[] = [
-  { id: 'seja', title: '세자', portrait: 9, need: { kind: 'distinct', n: 3 }, pay: { distinct5: true }, fame: [3, 2, 1] },
-  { id: 'jejo', title: '제조상궁', portrait: 6, need: { kind: 'tier', tier: 2, n: 1 }, pay: { goods: { 0: 1, 1: 1, 3: 1 } }, fame: [3, 2, 1] },
-  { id: 'byeong', title: '병조판서', portrait: 8, need: { kind: 'color', color: 2, n: 1 }, pay: { goods: { 2: 3 } }, fame: [3, 2, 1] },
-  { id: 'daebi', title: '대비마마', portrait: 3, need: { kind: 'color', color: 1, n: 1 }, pay: { goods: { 1: 3 } }, fame: [3, 2, 1] },
-  { id: 'doseung', title: '도승지', portrait: 0, need: { kind: 'color', color: 3, n: 1 }, pay: { goods: { 3: 2, 4: 2 } }, fame: [3, 2, 1] },
-  { id: 'yejo', title: '예조판서', portrait: 4, need: { kind: 'color', color: 0, n: 1 }, pay: { goods: { 0: 2, 2: 2 } }, fame: [3, 2, 1] },
-  { id: 'hojo', title: '호조판서', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 1 }, fame: [3, 2, 1] },
-  { id: 'sangseon', title: '상선', portrait: 7, need: { kind: 'any', n: 2 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], shield: true },
-  { id: 'yeong', title: '영의정', portrait: 5, need: { kind: 'tier', tier: 3, n: 1 }, pay: null, fame: [3, 2, 1] },
-  { id: 'jwa', title: '좌의정', portrait: 1, need: { kind: 'any', n: 6 }, pay: null, fame: [2, 2, 1] },
-  { id: 'u', title: '우의정', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [2, 1, 1] },
-  { id: 'jungjeon', title: '중전', portrait: 11, need: { kind: 'all5' }, pay: null, fame: [3, 2, 1] },
+  { id: 'seja', portrait: 9, need: { kind: 'distinct', n: 3 }, pay: { distinct5: true }, fame: [3, 2, 1] },
+  { id: 'jejo', portrait: 6, need: { kind: 'tier', tier: 2, n: 1 }, pay: { goods: { 0: 1, 1: 1, 3: 1 } }, fame: [3, 2, 1] },
+  { id: 'byeong', portrait: 8, need: { kind: 'color', color: 2, n: 1 }, pay: { goods: { 2: 3 } }, fame: [3, 2, 1] },
+  { id: 'daebi', portrait: 3, need: { kind: 'color', color: 1, n: 1 }, pay: { goods: { 1: 3 } }, fame: [3, 2, 1] },
+  { id: 'doseung', portrait: 0, need: { kind: 'color', color: 3, n: 1 }, pay: { goods: { 3: 2, 4: 2 } }, fame: [3, 2, 1] },
+  { id: 'yejo', portrait: 4, need: { kind: 'color', color: 0, n: 1 }, pay: { goods: { 0: 2, 2: 2 } }, fame: [3, 2, 1] },
+  { id: 'hojo', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 1 }, fame: [3, 2, 1] },
+  { id: 'sangseon', portrait: 7, need: { kind: 'any', n: 2 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], shield: true },
+  { id: 'yeong', portrait: 5, need: { kind: 'tier', tier: 3, n: 1 }, pay: null, fame: [3, 2, 1] },
+  { id: 'jwa', portrait: 1, need: { kind: 'any', n: 6 }, pay: null, fame: [2, 2, 1] },
+  { id: 'u', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [2, 1, 1] },
+  { id: 'jungjeon', portrait: 11, need: { kind: 'all5' }, pay: null, fame: [3, 2, 1] },
 ];
 
+/**
+ * 중국편의 귀인 12명: 청나라 대신들과 지어낸 중요 인물.
+ * 본편은 '가게 조건 + 바칠 것' 한 가지지만, 여기서는 사람마다 줄 대는 방식과 문 여는 때가 다르다.
+ */
+export const CHINA_COURTS: Court[] = [
+  { id: 'hobu', portrait: 0, need: { kind: 'any', n: 3 }, pay: { coin: 1 }, fame: [3, 2, 1] },
+  { id: 'yebu', portrait: 1, need: { kind: 'color', color: 0, n: 1 }, pay: { goods: { 0: 2, 2: 2 } }, fame: [3, 2, 1], when: { kind: 'even' } },
+  { id: 'byeongbu', portrait: 2, need: { kind: 'color', color: 2, n: 1 }, pay: { rising: { color: 2, base: 3 } }, fame: [3, 3, 3] },
+  { id: 'taehu', portrait: 3, need: { kind: 'color', color: 1, n: 1 }, pay: { goods: { 1: 3 } }, fame: [3, 2, 1], when: { kind: 'humble' } },
+  { id: 'daehak', portrait: 4, need: { kind: 'oneof', colors: [3, 4], n: 1 }, pay: { either: [[3, 3], [4, 3]] }, fame: [3, 2, 1], when: { kind: 'odd' } },
+  { id: 'ibu', portrait: 5, need: { kind: 'orders', n: 2 }, pay: null, fame: [3, 2, 1], when: { kind: 'from', round: 8 } },
+  { id: 'gongbu', portrait: 6, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [2, 2, 1], when: { kind: 'until', round: 14 } },
+  { id: 'gungi', portrait: 7, need: { kind: 'tier', tier: 3, n: 1 }, pay: null, fame: [3, 2, 1] },
+  { id: 'chinwang', portrait: 8, need: { kind: 'distinct', n: 3 }, pay: { kinds: 4 }, fame: [4, 3, 2], when: { kind: 'event' } },
+  { id: 'gongju', portrait: 9, need: { kind: 'lines', n: 1 }, pay: { anyGoods: 2 }, fame: [3, 2, 1] },
+  { id: 'pyoguk', portrait: 10, need: { kind: 'any', n: 1 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], shield: true, from: 0 },
+  { id: 'joun', portrait: 11, need: { kind: 'any', n: 4 }, pay: { allGoods: 5 }, fame: [3, 2, 1], when: { kind: 'every', n: 3 } },
+];
+
+/** 그 편에서 줄을 댈 수 있는 사람들 */
+export const courtsOf = (world: WorldId | undefined): Court[] => (world === 'china' ? CHINA_COURTS : COURTS);
+
+const COURT_BY_ID = new Map([...COURTS, ...CHINA_COURTS].map((c) => [c.id, c]));
 export function court(id: string): Court {
-  const c = COURTS.find((x) => x.id === id);
+  const c = COURT_BY_ID.get(id);
   if (!c) throw new Error(`unknown court ${id}`);
   return c;
+}
+
+const fameOf = (p: Player) => p.cards.reduce((n, id) => n + card(id).points, p.extra ?? 0);
+
+/** 지금 문이 열려 있나 (round를 주면 그 바퀴에 열리나) */
+export function courtOpen(state: GameState, seat: number, id: string, round = state.round): boolean {
+  if (feastNow(state, round)) return true;
+  const w = court(id).when;
+  switch (w?.kind) {
+    case undefined:
+      return true;
+    case 'odd':
+      return round % 2 === 1;
+    case 'even':
+      return round % 2 === 0;
+    case 'every':
+      return round % w.n === 0;
+    case 'until':
+      return round <= w.round;
+    case 'from':
+      return round >= w.round;
+    case 'event':
+      return round === state.round ? !!state.event : round === state.round + 1 && !!state.rumor;
+    case 'humble':
+      return state.players.some((p, i) => i !== seat && fameOf(p) >= fameOf(state.players[seat]));
+  }
+}
+
+/** 문 여는 때: 짧은 꼬리표와 풀어 쓴 말 */
+export function whenText(id: string): { tag: string; long: string } {
+  const w = court(id).when;
+  switch (w?.kind) {
+    case undefined:
+      return { tag: '언제나', long: '언제나 만날 수 있어요' };
+    case 'odd':
+      return { tag: '홀수 바퀴', long: '홀수 바퀴에만 문을 열어요' };
+    case 'even':
+      return { tag: '짝수 바퀴', long: '짝수 바퀴에만 문을 열어요' };
+    case 'every':
+      return { tag: `${w.n}·${w.n * 2}·${w.n * 3}바퀴`, long: `${w.n}의 배수 바퀴에만 만날 수 있어요` };
+    case 'until':
+      return { tag: `${w.round}바퀴까지`, long: `${w.round}바퀴까지만 머물러요. 그 뒤엔 떠나요` };
+    case 'from':
+      return { tag: `${w.round}바퀴부터`, long: `${w.round}바퀴부터 만날 수 있어요` };
+    case 'event':
+      return { tag: '장날에만', long: '장날이 선 바퀴에만 나타나요' };
+    case 'humble':
+      return { tag: '1등 빼고', long: '명성이 혼자 1등인 사람은 안 만나 줘요' };
+  }
+}
+
+/** 줄 대는 방식의 이름 */
+export function wayName(id: string): string {
+  const c = court(id);
+  if (c.need.kind === 'orders') return '납품 실적';
+  if (c.need.kind === 'lines') return '소개받기';
+  if (!c.pay) return '가게 자랑';
+  if (c.pay.rising) return '값 올리기';
+  if (c.pay.either) return '골라 바치기';
+  if (c.pay.allGoods) return '몽땅 싣기';
+  if (c.pay.distinct5 || c.pay.kinds) return '고루 갖추기';
+  return '선물';
 }
 
 /** 줄대기 조건(가게) 설명 */
@@ -335,21 +434,32 @@ export function needText(need: CourtNeed, colorName: (c: number) => string): str
     case 'color':
       return `${colorName(need.color)} 가게 ${need.n}곳`;
     case 'tier':
-      return `${need.tier}단계 가게 ${need.n}곳`;
+      return `${W().id === 'joseon' ? `${need.tier}단계` : W().tiers[need.tier - 1]} 가게 ${need.n}곳`;
     case 'distinct':
       return `서로 다른 색 가게 ${need.n}곳`;
     case 'all5':
       return '다섯 색 가게 1곳씩';
+    case 'oneof':
+      return `${need.colors.map(colorName).join('·')} 가게 ${need.n}곳`;
+    case 'orders':
+      return `납품 의뢰 ${need.n}번`;
+    case 'lines':
+      return `먼저 줄댄 ${W().w.court} ${need.n}명`;
   }
 }
 
-export function payText(pay: CourtPay | null, colorName: (c: number) => string): string {
+/** taken: 먼저 줄을 댄 사람 수 (값 올리기에서 얼마를 내야 하는지) */
+export function payText(pay: CourtPay | null, colorName: (c: number) => string, taken = 0): string {
   if (!pay) return '보여 주기만';
   const parts: string[] = [];
+  if (pay.kinds) parts.push(`서로 다른 물산 ${pay.kinds}가지`);
+  if (pay.either) parts.push(pay.either.map(([c, n]) => `${colorName(c)} ${n}`).join(' 또는 '));
+  if (pay.rising) parts.push(`${colorName(pay.rising.color)} ${pay.rising.base + Math.min(taken, 2)}`);
+  if (pay.allGoods) parts.push(`가진 물산 몽땅 (${pay.allGoods}개부터)`);
   if (pay.distinct5) parts.push('서로 다른 물산 5개');
   for (const [c, n] of Object.entries(pay.goods ?? {})) parts.push(`${colorName(Number(c))} ${n}`);
   if (pay.anyGoods) parts.push(`아무 물산 ${pay.anyGoods}`);
-  if (pay.coin) parts.push(`엽전 ${pay.coin}`);
+  if (pay.coin) parts.push(`${W().coin} ${pay.coin}`);
   return parts.join(' · ');
 }
 
@@ -370,6 +480,12 @@ export function courtProgress(p: Player, id: string): { have: number; need: numb
       return { have: colors, need: need.n - easy };
     case 'all5':
       return { have: colors, need: 5 };
+    case 'oneof':
+      return { have: cards.filter((c) => need.colors.includes(c.color)).length, need: need.n };
+    case 'orders':
+      return { have: p.orders ?? 0, need: need.n };
+    case 'lines':
+      return { have: p.lines?.length ?? 0, need: need.n };
   }
 }
 
@@ -379,11 +495,36 @@ export function courtMet(p: Player, id: string): boolean {
   return have >= need;
 }
 
+/** 정해진 물산으로 바칠 것 (고를 수 있으면 내가 더 많이 가진 쪽) */
+export function courtGoods(p: Player, id: string, taken = 0): Five {
+  const pay = court(id).pay;
+  const out: Five = [0, 0, 0, 0, 0];
+  if (!pay) return out;
+  if (pay.distinct5) for (let c = 0; c < 5; c += 1) out[c] += 1;
+  for (const [c, n] of Object.entries(pay.goods ?? {})) out[Number(c)] += n ?? 0;
+  if (pay.kinds) {
+    // 가진 것부터 고른다
+    const best = [0, 1, 2, 3, 4].sort((a, b) => p.tokens[b] - p.tokens[a]).slice(0, pay.kinds);
+    for (const c of best) out[c] += 1;
+  }
+  if (pay.rising) out[pay.rising.color] += pay.rising.base + taken;
+  if (pay.either) {
+    const [c, n] = [...pay.either].sort((a, b) => a[1] - p.tokens[a[0]] - (b[1] - p.tokens[b[0]]))[0];
+    out[c] += n;
+  }
+  return out;
+}
+
 /** 바칠 것 (모자란 물산은 엽전이 대신). 못 바치면 null */
-export function courtPayment(p: Player, id: string, noSubst = false): Six | null {
+export function courtPayment(p: Player, id: string, noSubst = false, taken = 0): Six | null {
   const pay = court(id).pay;
   const out: Six = [0, 0, 0, 0, 0, 0];
   if (!pay) return out;
+  if (pay.allGoods) {
+    if (goodsCount(p) < pay.allGoods) return null;
+    for (let c = 0; c < 5; c += 1) out[c] = p.tokens[c];
+    return out;
+  }
   const left = p.tokens.slice() as Six;
   let gold = 0;
   const takeGood = (c: number, n: number) => {
@@ -392,8 +533,7 @@ export function courtPayment(p: Player, id: string, noSubst = false): Six | null
     out[c] += use;
     gold += n - use;
   };
-  if (pay.distinct5) for (let c = 0; c < 5; c += 1) takeGood(c, 1);
-  for (const [c, n] of Object.entries(pay.goods ?? {})) takeGood(Number(c), n ?? 0);
+  courtGoods(p, id, taken).forEach((n, c) => n && takeGood(c, n));
   if (pay.anyGoods) {
     for (let k = 0; k < pay.anyGoods; k += 1) {
       const c = [0, 1, 2, 3, 4].sort((a, b) => left[b] - left[a])[0];
@@ -413,12 +553,14 @@ export function courtPayment(p: Player, id: string, noSubst = false): Six | null
 export function canLine(state: GameState, seat: number, id: string): string | null {
   const p = state.players[seat];
   const row = state.courts?.find((c) => c.id === id);
-  if (!row) return '그 측근은 지금 없어요.';
-  if (row.slots.includes(seat)) return '한 측근에게는 한 번만 줄을 댈 수 있어요.';
-  if (row.slots.length >= 3) return '그 측근은 자리가 다 찼어요.';
-  if (!canCourt(state, p)) return `보부상은 문전박대예요. 가게 ${RANK_SHOPS[1]}곳을 들여 객주가 되면 줄을 댈 수 있어요.`;
-  if (!courtMet(p, id)) return `조건이 모자라요: ${needText(court(id).need, (c) => ['청자', '홍삼', '유기', '한지', '먹'][c])}`;
-  if (!courtPayment(p, id, eventFor(state, p, 'qing') !== null)) return eventFor(state, p, 'qing') !== null ? '청나라 사신 접대로 이번 바퀴엔 엽전을 물산 대신 못 써요.' : '바칠 물산·엽전이 모자라요.';
+  const who = W().w.court;
+  if (!row) return `그 ${eunNeun(who)} 지금 없어요.`;
+  if (row.slots.includes(seat)) return `한 ${who}에게는 한 번만 줄을 댈 수 있어요.`;
+  if (row.slots.length >= 3) return `그 ${eunNeun(who)} 자리가 다 찼어요.`;
+  if (rankOf(state, p) < (court(id).from ?? 1)) return `${eunNeun(W().ranks[0])} 문전박대예요. 가게 ${RANK_SHOPS[1]}곳을 들여 ${iGa(W().ranks[1])} 되면 줄을 댈 수 있어요.`;
+  if (!courtOpen(state, seat, id)) return `지금은 만날 수 없어요. ${eunNeun(courtTitle(id))} ${whenText(id).long}.`;
+  if (!courtMet(p, id)) return `조건이 모자라요: ${needText(court(id).need, (c) => W().goods[c].name)}`;
+  if (!courtPayment(p, id, eventFor(state, p, 'qing') !== null, row.slots.length)) return eventFor(state, p, 'qing') !== null ? `${W().rumors.qing.name}: 이번 바퀴엔 ${eulReul(W().coin)} 물산 대신 못 써요.` : `바칠 물산·${iGa(W().coin)} 모자라요.`;
   return null;
 }
 
@@ -426,7 +568,7 @@ export function canLine(state: GameState, seat: number, id: string): string | nu
 export function nextFame(state: GameState, id: string): number {
   const row = state.courts?.find((c) => c.id === id);
   if (!row || row.slots.length >= 3) return 0;
-  return court(id).fame[row.slots.length];
+  return court(id).fame[row.slots.length] + (feastNow(state) ? 1 : 0);
 }
 
 // ---------------- 값 계산 ----------------
@@ -443,8 +585,9 @@ export function dhsNeed(state: GameState, p: Player, cardId: string, partner: Co
     const price = (eventFor(state, p, 'dro') === k ? 1 : 0) - (eventIs(state, 'fest') === k ? 1 : 0);
     need[k] = Math.max(0, c.cost[k] + price - bonus[k]);
   }
-  if (p.reserved.includes(cardId)) {
-    // 계약 1개 깎기: 가진 물산으로 못 채우는 색부터
+  // 깎기: 계약은 1개, 산해관 통행세를 낸 가게는 2개. 가진 물산으로 못 채우는 색부터
+  const cuts = (p.reserved.includes(cardId) ? 1 : 0) + (gateToll(state, cardId) ? GATE_CUT : 0);
+  for (let cut = 0; cut < cuts; cut += 1) {
     let at = -1;
     for (let k = 0; k < 5; k += 1) {
       if (need[k] <= 0) continue;
@@ -494,7 +637,6 @@ export function taxDue(state: GameState, seat: number): number {
 // ---------------- 신분 (바닥에서 대행수까지) ----------------
 /** 0 보부상 · 1 객주 · 2 거상 · 3 대행수 후보 */
 export type Rank = 0 | 1 | 2 | 3;
-export const RANK_NAMES = ['보부상', '객주', '거상', '대행수 후보'] as const;
 /** 객주·거상이 되는 가게 수 */
 export const RANK_SHOPS = [0, 3, 6] as const;
 /** 거상이 되려면 가게와 함께 줄을 댄 측근도 있어야 */
@@ -522,21 +664,21 @@ export function shopLocked(state: GameState, p: Player, cardId: string): boolean
 export function rankNext(state: GameState, p: Player): string {
   const r = rankOf(state, p);
   const shops = p.cards.length;
-  if (r === 0) return `가게 ${RANK_SHOPS[1] - shops}곳 더 들이면 객주 (측근 줄대기가 열려요)`;
+  if (r === 0) return `가게 ${RANK_SHOPS[1] - shops}곳 더 들이면 ${W().ranks[1]} (${W().w.court} 줄대기가 열려요)`;
   if (r === 1) {
     const need: string[] = [];
     if (shops < RANK_SHOPS[2]) need.push(`가게 ${RANK_SHOPS[2] - shops}곳`);
-    if ((p.lines?.length ?? 0) < RANK_LINES) need.push(`측근 ${RANK_LINES}명`);
-    return `${need.join(' · ')} 더 갖추면 거상 (육의전 가게가 열려요)`;
+    if ((p.lines?.length ?? 0) < RANK_LINES) need.push(`${W().w.court} ${RANK_LINES}명`);
+    return `${need.join(' · ')} 더 갖추면 ${W().ranks[2]} (${W().w.top} 가게가 열려요)`;
   }
   if (r === 2) {
     const need: string[] = [];
-    if (topShops(p) < 1) need.push('육의전 가게 1곳');
+    if (topShops(p) < 1) need.push(`${W().w.top} 가게 1곳`);
     const ln = BALANCE_LINES - (p.lines?.length ?? 0);
-    if (ln > 0) need.push(`측근 ${ln}명`);
-    return `${need.join(' · ')} 더 갖추면 대행수 후보`;
+    if (ln > 0) need.push(`${W().w.court} ${ln}명`);
+    return `${need.join(' · ')} 더 갖추면 ${W().ranks[3]}`;
   }
-  return '명성을 채워 육의전 추천을 받으면 대행수!';
+  return `명성을 채워 ${W().w.guild} 추천을 받으면 ${W().hero}!`;
 }
 
 /** 한 길만 파서는 못 이긴다: 육의전 가게 1곳 + 측근 줄 2명을 둘 다 갖춰야 추천을 받는다 */
@@ -575,7 +717,7 @@ export function fairClosed(state: GameState): boolean {
 /** 끝까지 가기 판에서 장이 파하는 까닭 (안내 글) */
 export function closedWhy(state: GameState): string {
   if (shopsGone(state)) return '가게 한 단계가 바닥났어요';
-  if (courtsDone(state)) return '측근 자리가 모두 찼어요';
+  if (courtsDone(state)) return `${W().w.court} 자리가 모두 찼어요`;
   return `${state.round}바퀴째, 해가 저물어 장이 파해요`;
 }
 
@@ -593,51 +735,25 @@ export function recommended(state: GameState, p: Player, fame: number): boolean 
   return false;
 }
 
-// ---------------- 여정 이야기 (글) ----------------
-/** 판을 여는 첫 장면: 도마다 봇짐에 든 것 */
-export const START_LORE: Record<number, string> = {
-  1: '개성 삼밭에서 캔 홍삼 몇 뿌리. 봇짐에 든 건 그게 전부다.',
-  0: '강진 가마에서 받아 온 청자 몇 점. 깨질세라 품에 안고 올라왔다.',
-  2: '납청 유기 몇 벌을 지고 천 리 길을 걸었다. 걸음마다 놋그릇이 운다.',
-  3: '원주 한지 한 짐. 비에 젖을세라 기름종이로 싸매고 고개를 넘었다.',
-  4: '해주 먹 몇 자루. 글 읽는 이 많은 한양이라면 값을 쳐 주겠지.',
-};
-export const START_VOW = '가진 건 봇짐 하나. 언젠가 육의전 대행수가 되리라.';
-
-/** 신분이 오를 때 (1 객주 · 2 거상 · 3 대행수 후보) */
-export const RANK_LORE: Record<number, { seal: string; title: string; line: string; opens: string }> = {
-  1: { seal: '客', title: '장터에 내 가게를 낸 상인', line: '좌판을 걷고 가게 문을 열었다. 이제 궐 안 사람들도 내 이름을 듣기 시작한다.', opens: '측근 줄대기가 열렸어요' },
-  2: { seal: '巨', title: '팔도에 이름난 큰 상인', line: '기와 올린 점포가 여섯, 궐에도 줄이 닿았다. 육의전 어른들이 나를 눈여겨보기 시작했다.', opens: '육의전 가게를 들일 수 있어요' },
-  3: { seal: '行', title: '육의전이 주목하는 이름', line: '육의전에 현판을 걸고, 궐에 줄도 닿았다. 이제 남은 건 이름값뿐이다.', opens: '명성을 채우면 육의전 추천!' },
-};
-
-/** 측근 집 문 앞: 신분에 따라 대접이 달라진다 */
-export const DOOR_LINES = [
-  '문지기가 앞을 막았다. "봇짐장수가 감히 어디를! 가게라도 내고 오게."',
-  '청지기가 한참을 세워 두고서야 안으로 들였다.',
-  '거상이 왔다는 기별에 사랑채 문이 먼저 열렸다.',
-  '측근이 버선발로 나와 손을 잡았다. "대행수 감이 오셨구려!"',
-] as const;
-
 /** 소문을 들었을 때 미리 할 일 */
 export const RUMOR_PREP: Record<RumorKind, (c: string) => string> = {
-  har: (c) => `대비: 남는 ${c}은 이번 바퀴에 팔아 두세요`,
-  dro: (c) => `대비: ${c}이 드는 가게는 이번 바퀴에 들이세요`,
-  sink: (c) => `대비: 필요한 ${c}은 이번 바퀴에 받아 두세요`,
-  qing: () => '대비: 엽전으로 메울 가게·줄대기는 이번 바퀴에 하세요',
+  har: (c) => `대비: 남는 ${eunNeun(c)} 이번 바퀴에 팔아 두세요`,
+  dro: (c) => `대비: ${iGa(c)} 드는 가게는 이번 바퀴에 들이세요`,
+  sink: (c) => `대비: 필요한 ${eunNeun(c)} 이번 바퀴에 받아 두세요`,
+  qing: () => `대비: ${euro(W().coin)} 메울 가게·줄대기는 이번 바퀴에 하세요`,
   insp: () => '대비: 물산을 6개 아래로 줄여 두세요 (가게 들이기·팔기)',
-  fest: (c) => `기회: ${c}이 드는 가게는 다음 바퀴에 들이면 싸요`,
+  fest: (c) => `기회: ${iGa(c)} 드는 가게는 다음 바퀴에 들이면 싸요`,
   trade: (c) => `기회: ${c} 1개는 남겨 뒀다 다음 바퀴에 파세요`,
   calm: () => '',
 };
 /** 장날에 걸렸을 때: 왜 걸렸고 다음엔 어떻게 막나 */
-export const RUMOR_LESSON: Record<RumorKind, string> = {
-  har: '다음엔 소문이 돌 때 미리 팔아 두면 피해요',
-  dro: '다음엔 소문이 돌 때 그 가게를 먼저 들이면 피해요',
-  sink: '다음엔 소문이 돌 때 미리 받아 두면 피해요',
-  qing: '다음엔 소문이 돌 때 엽전 쓸 일을 먼저 하면 피해요',
-  insp: '다음엔 소문이 돌 때 물산을 6개 아래로 줄이면 피해요',
-  fest: '',
-  trade: '',
-  calm: '',
-};
+export function rumorLesson(kind: RumorKind): string {
+  const how: Partial<Record<RumorKind, string>> = {
+    har: '미리 팔아 두면',
+    dro: '그 가게를 먼저 들이면',
+    sink: '미리 받아 두면',
+    qing: `${W().coin} 쓸 일을 먼저 하면`,
+    insp: '물산을 6개 아래로 줄이면',
+  };
+  return how[kind] ? `다음엔 소문이 돌 때 ${how[kind]} 피해요` : '';
+}

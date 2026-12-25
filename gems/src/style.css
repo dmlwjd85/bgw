@@ -128,6 +128,13 @@ button:focus-visible {
 .g3 { --c: #f3ede0; --c2: #c9bea6; --ink: #3a2f22; }
 .g4 { --c: #34313a; --c2: #0e0d11; --ink: #f1ead9; }
 .g5 { --c: #9c7a45; --c2: #5e4521; --ink: #fff3d6; }
+/* 확장편 중국: 도자기 쪽빛 · 비단 붉은빛 · 차 호박빛 · 옥 흰빛 · 서책 먹빛 · 은자 */
+[data-world='china'] .g0 { --c: #2f63a8; --c2: #1b3d6d; --ink: #fff; }
+[data-world='china'] .g1 { --c: #b92f3a; --c2: #721a23; --ink: #fff; }
+[data-world='china'] .g2 { --c: #cf9a35; --c2: #8a5f18; --ink: #2c1d05; }
+[data-world='china'] .g3 { --c: #e3eedd; --c2: #a9c3ad; --ink: #23382c; }
+[data-world='china'] .g4 { --c: #33333f; --c2: #15151c; --ink: #fff; }
+[data-world='china'] .g5 { --c: #8b95a1; --c2: #535c68; --ink: #fff; }
 
 .gem {
   display: inline-grid;
@@ -2836,6 +2843,7 @@ button:focus-visible {
 }
 .takebar.dhs .hint {
   margin: 0;
+  text-wrap: balance;
 }
 .court-hero {
   display: grid;
@@ -3384,7 +3392,7 @@ button.pv-row:focus-visible {
   background: var(--gc, #888);
   box-shadow: 0 0 0 1.5px var(--gold-lo);
 }
-.pv-dot.g0 { --gc: #4f9a94; }
+.pv-dot.g0 { --gc: var(--c, #4f9a94); }
 .pv-dot.g1 { --gc: #b8322c; }
 .pv-dot.g2 { --gc: #d9a521; }
 .pv-dot.g3 { --gc: #efe6d2; }
@@ -3536,6 +3544,43 @@ button.pv-row:focus-visible {
   font-size: 0.56rem;
   font-weight: 800;
   color: #ffcf9a;
+}
+/* 문 여는 때: 초상 아래 작은 꼬리표 (열렸으면 초록) */
+.ct-when {
+  display: block;
+  font-style: normal;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  color: #ff9f8a;
+}
+.ct-when.on {
+  color: #a6e3a1;
+}
+.ct-way b {
+  padding: 1px 8px;
+  margin-right: 4px;
+  color: #201608;
+  background: var(--gold-hi);
+  border-radius: 8px;
+}
+.ct-way {
+  word-break: keep-all;
+}
+.ct-way i {
+  display: inline-block;
+  font-style: normal;
+  font-weight: 700;
+  color: #ff9f8a;
+}
+.ct-way i.on {
+  color: #a6e3a1;
+}
+[data-world='china'] .deck-shut {
+  font-size: 0.5rem;
+  letter-spacing: -0.07em;
+  white-space: nowrap;
 }
 .court.shut .medal,
 .court.shut .ct-need,
@@ -4004,7 +4049,8 @@ button.pv-row:focus-visible {
   .game.dhs .court .ct-need {
     margin-top: 3px;
   }
-  .game.dhs .court .ct-shut {
+  .game.dhs .court .ct-shut,
+  .game.dhs .court .ct-when {
     position: absolute;
     top: 32px;
     left: 5px;
@@ -4610,6 +4656,80 @@ button.hub-link {
   border-color: var(--gold-lo);
 }
 
+/* 실제 역사 한 줄 */
+.jhist {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ivory2);
+  border-top: 1px solid var(--gold-lo);
+}
+.jhist b {
+  color: var(--gold-hi);
+  font-family: var(--serif);
+}
+/* 첫 화면: 본편과 확장판 고르기 */
+.editions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+.ed {
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  padding: 9px 8px;
+  font: inherit;
+  color: var(--ivory2);
+  border: 1px solid var(--gold-lo);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.04);
+  cursor: pointer;
+}
+.ed b {
+  font-family: var(--serif);
+  font-size: 1.02rem;
+}
+.ed small {
+  font-size: 0.72rem;
+  color: var(--dim);
+}
+.ed.on {
+  color: var(--gold-hi);
+  border-color: var(--gold-hi);
+  background: rgb(236 211 152 / 0.13);
+  box-shadow: inset 0 0 0 1px var(--gold-hi);
+}
+.jdoor.shut {
+  filter: grayscale(0.7) brightness(0.72);
+}
+/* 유리창: 더미 자리에 펼쳐진 맨 위 가게 */
+.deck-top {
+  position: relative;
+  display: block;
+}
+.deck-top > em {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #201608;
+  background: var(--gold-hi);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.deck-top > .card {
+  outline: 2px solid var(--gold-hi);
+  outline-offset: -1px;
+}
 /* ================= 팔도 여정: 판의 분위기 ================= */
 .jn-back {
   position: fixed;
@@ -4677,6 +4797,46 @@ button.hub-link {
   --jn-veil1: rgb(12 20 32 / 0.5);
   --jn-veil2: rgb(12 19 30 / 0.66);
   --jn-veil3: rgb(10 15 24 / 0.9);
+}
+.jn-chaekmun {
+  --jn-base: #1c1509;
+  --jn-hair: rgb(226 190 120 / 0.42);
+  --jn-tint: rgb(150 104 34 / 0.42);
+  --jn-veil1: rgb(26 17 6 / 0.42);
+  --jn-veil2: rgb(22 14 6 / 0.62);
+  --jn-veil3: rgb(16 10 5 / 0.9);
+}
+.jn-simyang {
+  --jn-base: #171a1e;
+  --jn-hair: rgb(214 208 190 / 0.4);
+  --jn-tint: rgb(120 112 92 / 0.42);
+  --jn-veil1: rgb(18 20 24 / 0.46);
+  --jn-veil2: rgb(16 18 22 / 0.64);
+  --jn-veil3: rgb(12 13 17 / 0.9);
+}
+.jn-sanhae {
+  --jn-base: #0c1722;
+  --jn-hair: rgb(150 190 215 / 0.42);
+  --jn-tint: rgb(40 92 128 / 0.44);
+  --jn-veil1: rgb(6 16 28 / 0.42);
+  --jn-veil2: rgb(6 15 25 / 0.62);
+  --jn-veil3: rgb(5 11 19 / 0.9);
+}
+.jn-yurichang {
+  --jn-base: #141a12;
+  --jn-hair: rgb(206 214 160 / 0.42);
+  --jn-tint: rgb(98 120 58 / 0.4);
+  --jn-veil1: rgb(16 20 10 / 0.46);
+  --jn-veil2: rgb(14 18 10 / 0.64);
+  --jn-veil3: rgb(10 13 8 / 0.9);
+}
+.jn-yeolha {
+  --jn-base: #0b1026;
+  --jn-hair: rgb(255 200 120 / 0.46);
+  --jn-tint: rgb(150 84 30 / 0.42);
+  --jn-veil1: rgb(8 10 30 / 0.3);
+  --jn-veil2: rgb(8 10 28 / 0.56);
+  --jn-veil3: rgb(6 8 20 / 0.9);
 }
 .jn-gyeonggi {
   --jn-base: #1e0f0d;
@@ -4778,6 +4938,22 @@ button.hub-link {
   background: #ffc46a;
   box-shadow: 0 0 6px #ff9a3c;
   animation: fx-spark 9s var(--d) linear infinite;
+}
+.jn-fx.leaf i {
+  width: calc(15px * var(--s));
+  height: calc(5px * var(--s));
+  border-radius: 90% 0 90% 0;
+  background: linear-gradient(100deg, #e2b45a, #a86f22);
+  opacity: 0.8;
+  animation: fx-petal 12s var(--d) linear infinite;
+}
+.jn-fx.fluff i {
+  width: calc(7px * var(--s));
+  height: calc(7px * var(--s));
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 20%, rgb(255 255 255 / 0.25) 60%, transparent 72%);
+  opacity: 0.75;
+  animation: fx-petal 17s var(--d) linear infinite;
 }
 @keyframes fx-petal {
   to {

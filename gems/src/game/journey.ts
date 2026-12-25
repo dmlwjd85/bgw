@@ -1,13 +1,17 @@
-import type { BotLevel, Color, GameState, StageId } from './types';
 import { card } from './cards';
+import type { BotLevel, Color, GameState, StageId } from './types';
+import type { WorldId } from './worlds/types';
 
 /**
- * 팔도 여정 (혼자 하기): 한 해 동안 다섯 도를 돌며 그 도의 이름난 상인과 겨루고 한양으로 간다.
- * 도마다 계절과 특별 규칙이 하나씩. 규칙 자체는 engine.ts가 state.stage를 보고 적용한다.
+ * 여정 (혼자 하기): 편마다 다섯 고장을 차례로 돌며 그 고장의 이름난 상인과 겨룬다.
+ * 본편은 팔도 여정(조선), 확장편은 연행길 여정(중국). 고장마다 계절과 특별 규칙이 하나씩.
+ * 규칙 자체는 engine.ts·daehaengsu.ts가 state.stage를 보고 적용한다.
  */
 export interface Stage {
   id: StageId;
-  /** 특산물 색 = 이 도 */
+  /** 어느 편인지 */
+  world: WorldId;
+  /** 특산물 색 = 이 고장 */
   color: Color;
   name: string;
   town: string;
@@ -18,7 +22,7 @@ export interface Stage {
   rule: string;
   ruleText: string;
   goal: number;
-  /** 첫 자리가 맞수(그 도 상인), 나머지는 길동무 */
+  /** 첫 자리가 맞수(그 고장 상인), 나머지는 길동무 */
   rivals: { name: string; level: BotLevel }[];
   rival: { title: string; hello: string; lose: string; win: string };
   /** 장면 글 */
@@ -27,11 +31,15 @@ export interface Stage {
   /** 별 과제 */
   task: string;
   fast: number;
+  /** 실제 역사 한 줄 (고장 안내 창) */
+  history?: string;
 }
 
+/** 본편: 팔도 여정 */
 export const STAGES: Stage[] = [
   {
     id: 'jeolla',
+    world: 'joseon',
     color: 0,
     name: '전라',
     town: '강진',
@@ -55,6 +63,7 @@ export const STAGES: Stage[] = [
   },
   {
     id: 'gangwon',
+    world: 'joseon',
     color: 3,
     name: '강원',
     town: '원주',
@@ -78,6 +87,7 @@ export const STAGES: Stage[] = [
   },
   {
     id: 'hwanghae',
+    world: 'joseon',
     color: 4,
     name: '황해',
     town: '해주',
@@ -104,6 +114,7 @@ export const STAGES: Stage[] = [
   },
   {
     id: 'pyeongan',
+    world: 'joseon',
     color: 2,
     name: '평안',
     town: '납청',
@@ -130,6 +141,7 @@ export const STAGES: Stage[] = [
   },
   {
     id: 'gyeonggi',
+    world: 'joseon',
     color: 1,
     name: '경기',
     town: '개성',
@@ -153,8 +165,144 @@ export const STAGES: Stage[] = [
   },
 ];
 
+/** 확장편: 연행길 여정 (중국, 1780년 무렵) */
+export const CHINA_STAGES: Stage[] = [
+  {
+    id: 'chaekmun',
+    world: 'china',
+    color: 1,
+    name: '요동',
+    town: '책문',
+    season: '늦가을',
+    seal: '門',
+    title: '국경 장이 서는 날',
+    rule: '팔포 채우기',
+    ruleText: '차례를 마칠 때 물산이 꼭 8개면 은자 1개를 받아요. 8개를 넘으면 평소처럼 세금을 내요.',
+    goal: 12,
+    rivals: [{ name: '진금수', level: 1 }],
+    rival: {
+      title: '말보다 손이 빠른 비단 장수',
+      hello: '어서 오세요, 조선 손님! 눈으로 보지 말고 손끝으로 보세요. 비단은 손끝을 못 속이거든요.',
+      lose: '아이고, 내 비단이 제 주인을 만났네! 이 한 필, 먼 길에 보태세요.',
+      win: '짐을 어설프게 싸셨네요. 책문 장은 또 서니까, 다시 묶어서 오세요!',
+    },
+    arrive: '압록강을 건너 사흘. 나무 울타리가 벌판 끝까지 이어지고, 커다란 문 하나가 열려 있다.',
+    leave: '울타리 문이 등 뒤로 멀어진다. 앞은 하늘과 땅이 맞붙은 요동 벌판이다.',
+    task: '팔포 채우기 3번',
+    fast: 28,
+    history: '책문은 조선 사신과 상인이 청나라로 들어가던 문이에요. 사람들은 인삼을 여덟 꾸러미, 곧 팔포로 싸 와서 장사 밑천으로 삼았어요.',
+  },
+  {
+    id: 'simyang',
+    world: 'china',
+    color: 2,
+    name: '요동',
+    town: '심양',
+    season: '초겨울',
+    seal: '車',
+    title: '수레 천 대의 벌판',
+    rule: '수레와 눈보라',
+    ruleText: '수레가 있어, 4개 이상 남은 물산은 같은 것 3개까지 받아요. 대신 세 바퀴마다 눈보라가 쳐서 1개만 받아요.',
+    goal: 13,
+    rivals: [{ name: '왕수련', level: 2 }],
+    rival: {
+      title: '수레 백 대를 모는 차 상단의 여주인',
+      hello: '벌판에선 셋 중 하나야. 빨리 가든가, 많이 싣든가, 눈에 묻히든가. 당신은 어느 쪽이지?',
+      lose: '바퀴 자국을 보니 알겠어. 당신, 길을 읽을 줄 아는군. 이 차 한 덩이 가져가.',
+      win: '눈보라 앞에서 욕심을 부렸지? 몸 녹이고 다시 와. 차는 따뜻하게 데워 둘게.',
+    },
+    arrive: '흙바람 끝에 첫눈이 섞인다. 차를 가득 실은 수레가 지평선까지 줄지어 섰다.',
+    leave: '수레 소리가 멀어지고 바다 냄새가 난다. 산과 바다가 만나는 곳에 큰 문이 있다고 한다.',
+    task: '같은 물산 3개 받기 3번',
+    fast: 28,
+    history: '박지원은 《열하일기》에서 청나라 사람들이 수레를 널리 쓰는 것을 눈여겨보고, 조선도 그래야 한다고 적었어요.',
+  },
+  {
+    id: 'sanhae',
+    world: 'china',
+    color: 0,
+    name: '직례',
+    town: '산해관',
+    season: '겨울',
+    seal: '關',
+    title: '산과 바다 사이의 문',
+    rule: '관문 통행세',
+    ruleText: '회관과 노포 가게를 들일 때는 통행세로 은자 1개를 더 내요. 대신 물산은 2개 덜 내요.',
+    goal: 14,
+    rivals: [{ name: '오장문', level: 3 }],
+    rival: {
+      title: '관문 창고 열쇠를 쥔 도자기 상인',
+      hello: '이 문은 힘으로 안 열립니다. 은자로 열리지요. 손님 주머니 소리부터 들어 봅시다.',
+      lose: '허, 통행세를 내고도 남는 장사라니. 깨지지 않게 싸 뒀으니 이 도자기를 받으시오.',
+      win: '문 앞에서 은자가 떨어졌구려. 창고 구석이라도 내줄 테니 다음 장을 보시오.',
+    },
+    arrive: '성벽이 바다로 걸어 들어간다. 파도가 얼어붙은 돌을 때릴 때마다 창고 문이 울린다.',
+    leave: '관문을 지나자 길이 넓어졌다. 봄기운이 도는 쪽, 그쪽이 북경이다.',
+    task: '회관·노포 가게 4곳 들이기',
+    fast: 30,
+    history: '산해관은 만리장성 동쪽 끝의 관문이에요. 산과 바다 사이가 좁아서, 오가는 사람과 짐이 모두 이 문을 지났어요.',
+  },
+  {
+    id: 'yurichang',
+    world: 'china',
+    color: 4,
+    name: '북경',
+    town: '유리창',
+    season: '봄',
+    seal: '書',
+    title: '책 향기 나는 거리',
+    rule: '미리 펼친 책장',
+    ruleText: '세 더미의 맨 위 가게가 늘 펼쳐져 있어요. 그 가게도 바로 들이거나 계약할 수 있어요.',
+    goal: 15,
+    rivals: [
+      { name: '서향', level: 3 },
+      { name: '만복', level: 2 },
+    ],
+    rival: {
+      title: '책 만 권을 외우는 책방 여주인',
+      hello: '다음 장에 무엇이 적혔는지 아는 사람이 이기는 법이지요. 손님은 몇 장 앞까지 읽으시나요?',
+      lose: '제가 못 읽은 장이 있었네요. 이 책은 선물입니다. 여백에 손님 이야기를 적어 주세요.',
+      win: '책장을 서둘러 넘기셨어요. 차 한 잔 드시고, 처음부터 다시 읽어 보세요.',
+    },
+    arrive: '버들솜이 눈처럼 날린다. 책방과 골동 가게가 거리 끝까지 문을 열었다.',
+    leave: '북쪽에서 말 탄 심부름꾼이 왔다. 열하 별궁에서 여름 잔치가 열린다고 한다.',
+    task: '더미 맨 위 가게 3곳 들이기',
+    fast: 32,
+    history: '유리창은 책방과 골동품 가게가 모인 북경의 거리예요. 조선에서 온 사신 일행도 이곳에서 책을 사고 글벗을 사귀었어요.',
+  },
+  {
+    id: 'yeolha',
+    world: 'china',
+    color: 3,
+    name: '승덕',
+    town: '열하',
+    season: '여름밤',
+    seal: '燈',
+    title: '별궁의 등불 잔치',
+    rule: '등불 잔치',
+    ruleText: '네 바퀴마다 잔칫날이에요. 모든 귀인이 문을 열고, 그날 줄을 대면 명성이 1점 더예요. 하대인은 옥 1개와 은자 1개를 쥐고 시작해요.',
+    goal: 15,
+    rivals: [{ name: '하대인', level: 4 }],
+    rival: {
+      title: '양주에서 온 천하의 옥 상인',
+      hello: '천 리를 걸어왔다고? 발은 장하구나. 이제 눈을 보자. 이 옥 열 개 중에 진짜는 하나뿐이다.',
+      lose: '…그 하나를 단번에 집는군. 오늘부터 이 자리의 주인은 자네일세.',
+      win: '옥은 천 번을 갈아야 빛이 나지. 자네는 아직 백 번쯤 갈렸구먼.',
+    },
+    arrive: '호수에 등불 천 개가 떴다. 온 천하의 상인이 별궁 앞마당에 모였다.',
+    leave: '등불이 하나둘 꺼지고 새벽이 온다. 봇짐 속에서 다섯 고장의 인장이 달그락거린다.',
+    task: '잔칫날에 줄대기 2번',
+    fast: 32,
+    history: '열하에는 청나라 황실이 여름을 나던 별궁이 있었어요. 1780년 박지원이 사신 일행을 따라 이곳까지 다녀와 《열하일기》를 썼어요.',
+  },
+];
+
+const ALL: Stage[] = [...STAGES, ...CHINA_STAGES];
+/** 그 편의 고장 다섯 */
+export const stagesOf = (world: WorldId): Stage[] => (world === 'china' ? CHINA_STAGES : STAGES);
+
 export function stageOf(id: StageId): Stage {
-  const s = STAGES.find((x) => x.id === id);
+  const s = ALL.find((x) => x.id === id);
   if (!s) throw new Error(`unknown stage ${id}`);
   return s;
 }
@@ -164,6 +312,12 @@ export const highTide = (round: number) => round % 2 === 1;
 
 /** 전라: 이 바퀴에 가마가 열리나 */
 export const kilnOpens = (round: number) => round > 1 && round % 3 === 0;
+
+/** 심양: 이 바퀴에 눈보라가 치나 */
+export const snowRound = (round: number) => round % 3 === 0;
+
+/** 열하: 이 바퀴가 잔칫날인가 */
+export const feastDay = (round: number) => round % 4 === 0;
 
 /** 별 과제를 채웠나 (0번 자리가 나) */
 export function taskDone(state: GameState, seat = 0): { have: number; need: number } {
@@ -180,6 +334,16 @@ export function taskDone(state: GameState, seat = 0): { have: number; need: numb
       return { have: count('sell'), need: 3 };
     case 'gyeonggi':
       return { have: p.cards.filter((id) => card(id).tier === 3).length, need: 2 };
+    case 'chaekmun':
+      return { have: state.log.filter((e) => e.kind === 'stage' && e.stage === 'chaekmun' && e.seat === seat).length, need: 3 };
+    case 'simyang':
+      return { have: state.log.filter((e) => e.kind === 'take' && e.seat === seat && e.gems.length === 3 && new Set(e.gems).size === 1).length, need: 3 };
+    case 'sanhae':
+      return { have: p.cards.filter((id) => card(id).tier >= 2).length, need: 4 };
+    case 'yurichang':
+      return { have: state.log.filter((e) => e.kind === 'buy' && e.seat === seat && e.top).length, need: 3 };
+    case 'yeolha':
+      return { have: state.log.filter((e) => e.kind === 'line' && e.seat === seat && feastDay(e.round ?? 0)).length, need: 2 };
     default:
       return { have: 0, need: 1 };
   }

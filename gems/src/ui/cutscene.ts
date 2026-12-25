@@ -1,8 +1,7 @@
-import { NOBLE_LORE, NOBLE_NAMES, nobleFull, nobleIndex } from '../art';
+import { artUrl, NOBLE_LORE, NOBLE_NAMES, nobleFull, nobleIndex } from '../art';
 import { sfx, speak, sting, stopSting, stopVoice, voice, type Voice } from '../audio';
 import { court } from '../game/daehaengsu';
-
-const BASE = import.meta.env.BASE_URL ?? '/';
+import { W } from '../game/world';
 
 /**
  * 귀인 등장 장면. 판 화면(morphdom) 바깥 body에 따로 띄우고, 눌러서 넘길 수 있다.
@@ -59,37 +58,18 @@ export function nobleScene(scene: Scene) {
   if (!playing) next();
 }
 
-/**
- * 조선 대행수 측근 대사 (일레븐랩스). 귀인 그림과 겹치는 측근은 그 귀인 목소리를 그대로,
- * 자리와 말이 맞지 않던 측근은 court-<id>.mp3 로 새로 녹음했다.
- */
-export const COURT_LORE: Record<string, { seal: string; title: string; line: string; voice: Voice }> = {
-  seja: { seal: '世', title: '조선의 내일', line: NOBLE_LORE[9].line, voice: 'noble-9' },
-  jejo: { seal: '宮', title: '수라간의 안주인', line: NOBLE_LORE[6].line, voice: 'noble-6' },
-  byeong: { seal: '兵', title: '팔도 군사의 우두머리', line: NOBLE_LORE[8].line, voice: 'noble-8' },
-  daebi: { seal: '慈', title: '궐의 큰 어른', line: '이 궐의 큰 어른으로서 이르노니, 그대의 정성은 내 오래 기억하겠소.', voice: 'court-daebi' },
-  doseung: { seal: '承', title: '전하의 붓', line: '전하께 올릴 장계에 그대의 이름을 먼저 적겠소. 이 도승지가 약조하오.', voice: 'court-doseung' },
-  yejo: { seal: '禮', title: '나라의 잔치를 여는 손', line: '예를 아는 상인이로군. 나라의 잔치마다 그대의 물산을 쓰리다.', voice: 'court-yejo' },
-  hojo: { seal: '戶', title: '나라 곳간의 열쇠', line: '나라 곳간을 맡은 몸이오. 셈이 이리 바른 장부는 처음 보는구려.', voice: 'court-hojo' },
-  sangseon: { seal: '內', title: '궐 안의 귀', line: '궐 안의 소문은 이 상선의 귀를 먼저 지나지요. 다음 장날 소식, 슬쩍 일러 드리리다.', voice: 'court-sangseon' },
-  yeong: { seal: '領', title: '백관의 으뜸', line: NOBLE_LORE[5].line, voice: 'noble-5' },
-  jwa: { seal: '左', title: '팔도를 살핀 눈', line: '팔도를 두루 살펴 왔소. 그대만 한 상단은 없더이다. 이 좌의정이 힘을 보태리다.', voice: 'court-jwa' },
-  u: { seal: '右', title: '조정의 저울', line: '허허허! 장부가 반듯하니 사람도 반듯하구려. 이 우의정, 조정에서 그대의 편에 서겠소.', voice: 'noble-10' },
-  jungjeon: { seal: '坤', title: '나라의 어머니', line: '그대의 이름이 궁궐 담장을 넘어왔습니다. 이 나라의 살림, 그대에게 맡겨도 되겠지요?', voice: 'noble-11' },
-};
-
 /** 측근에게 줄을 댔을 때 */
 export function courtScene(id: string, owner: string, mine: boolean, fame: number) {
   const c = court(id);
-  const lore = COURT_LORE[id];
+  const lore = W().courts[id];
   if (!lore) return;
   queue.push({
-    img: `${BASE}art/noble-full-${c.portrait}.webp`,
-    name: c.title,
+    img: artUrl(`noble-full-${c.portrait}.webp`),
+    name: lore.title,
     seal: lore.seal,
-    title: lore.title,
+    title: lore.sub,
     line: lore.line,
-    voice: lore.voice,
+    voice: lore.voice as Voice | undefined,
     herald: '줄을 대었소',
     verb: '줄대기',
     fame,
@@ -210,7 +190,7 @@ function show(scene: Shot) {
             : `<span class="ns-from">${esc(name)}</span><span class="ns-arrow" aria-hidden="true">▶</span><span class="ns-to">${scene.mine ? '나의 상단' : `${esc(scene.owner)}의 상단`}</span>`
         }
       </div>
-      <p class="ns-owner">${court ? (scene.mine ? '내가 줄을 댄 측근이에요' : `${esc(scene.owner)}가 줄을 댔어요`) : scene.mine ? '내가 영입한 귀인이에요' : `${esc(scene.owner)}에게 찾아왔어요`} <b>명성 +${scene.fame}</b></p>`
+      <p class="ns-owner">${court ? (scene.mine ? `내가 줄을 댄 ${W().w.court}이에요` : `${esc(scene.owner)}가 줄을 댔어요`) : scene.mine ? '내가 영입한 귀인이에요' : `${esc(scene.owner)}에게 찾아왔어요`} <b>명성 +${scene.fame}</b></p>`
       }
     </div>
     <div class="ns-line"><p></p></div>

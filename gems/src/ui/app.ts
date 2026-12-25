@@ -3,22 +3,24 @@ import QRCode from 'qrcode';
 import { APP_BUILD, shareRoot } from '../../../shared/app-shell.js';
 import { showRewarded } from '../../../shared/ads/rewarded.js';
 import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
-import { provinceOf, RANK_LORE, RANK_NAMES, rankOf, rumor, RUMOR_VOICE, START_LORE, START_VOW } from '../game/daehaengsu';
+import { cartLoad, provinceOf, rankOf, rumor, RUMOR_VOICE } from '../game/daehaengsu';
+import { eunNeun, euro, setWorld, W, WORLDS, type WorldId } from '../game/world';
+import { editions, pickedEdition, pickEdition } from '../dlc';
 import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
 import type { Move, BotLevel, Color, GameState, Gem, StageId, Tier } from '../game/types';
 import { getNet } from '../sync/net';
 import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, guestKey, saveHost, savedHostCode, type Room, type RoomMode } from '../sync/room';
 import { setTurnHold, SoloTable, type Table } from '../sync/table';
-import { THEME } from '../theme';
+import { paintTheme, THEME } from '../theme';
 import { card } from '../game/cards';
-import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
+import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setVoicePack, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp, rankArt, recordsHtml } from './dhsView';
 import { markNewsSeen, newsButton, newsSheet, newsUnread } from './news';
-import { journeyHtml, rivalArt, stageArt } from './journeyView';
-import { easedLevel, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, type StageResult } from '../journeyStore';
-import { STAGES, stageOf } from '../game/journey';
+import { heroArt, journeyHtml, rivalArt, stageArt } from './journeyView';
+import { easedLevel, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, worldOpen, type StageResult } from '../journeyStore';
+import { snowRound, stageOf, stagesOf } from '../game/journey';
 import { clearSolo, readSolo, saveSolo, type SoloSave } from '../soloSave';
 import { closeTip, openTip, tipHtml } from './tips';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
@@ -142,6 +144,19 @@ export function boot(root: HTMLElement) {
   window.addEventListener('offline', connectionChanged);
   window.addEventListener('online', connectionChanged);
 
+  /** 지금 그릴 편의 이름·색·소리로 갈아입는다 (판이 있으면 그 판의 편, 없으면 첫 화면에서 고른 편) */
+  let dressed = '';
+  function dress(id: WorldId = 'joseon') {
+    if (!isDhsApp()) return;
+    setWorld(id);
+    if (dressed === id) return;
+    dressed = id;
+    paintTheme();
+    setVoicePack(id === 'joseon'); // 확장편 목소리는 맨 마지막에 녹음한다
+    document.title = THEME.title;
+    document.documentElement.style.setProperty('--hero', `url('${heroArt()}')`);
+  }
+
   const paint = (html: string) => {
     const next = document.createElement('div');
     next.innerHTML = html;
@@ -179,17 +194,27 @@ export function boot(root: HTMLElement) {
     return `<label class="field"><span>내 이름</span><input id="name" maxlength="${NAME_MAX}" value="${esc(draftName)}" placeholder="안 쓰면 ‘나’로 나와요" autocomplete="off" /></label>`;
   }
 
+  /** 첫 화면의 편 고르기 (확장편이 있을 때만) */
+  function editionHtml(): string {
+    const list = editions();
+    if (!isDhsApp() || list.length < 2) return '';
+    const now = pickedEdition();
+    return `<div class="editions" role="group" aria-label="편 고르기">${list.map((id) => `<button class="ed${id === now ? ' on' : ''}" aria-pressed="${id === now}" data-edition="${id}"><b>${WORLDS[id].name}</b><small>${id === 'joseon' ? '본편' : '확장판'}</small></button>`).join('')}</div>`;
+  }
+
   function homeHtml(): string {
+    const main = !isDhsApp() || W().id === 'joseon';
     const bots = Number(load(BOTS_KEY, '2'));
     const botBtns = [1, 2, 3].map((n) => `<button class="seg${n === bots ? ' on' : ''}" aria-pressed="${n === bots}" data-bots="${n}">${n}명</button>`).join('');
     return `<div class="lobby">
       <div class="lobby-card">
         <a class="hub-link" href="${HUB_URL}" aria-label="보드게임월드 게임 목록으로 나가기">‹ 게임 목록</a>
         ${isDhsApp() ? newsButton() : ''}
-        <h1>${THEME.title}</h1>
+        <h1>${isDhsApp() ? WORLDS.joseon.title : THEME.title}</h1>
         <p class="tag">${THEME.tagline}</p>
+        ${editionHtml()}
         ${nameField()}
-        <button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배워 보기<small>처음부터 한 수씩 알려 줘요</small></button>
+        ${main ? `<button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배워 보기<small>처음부터 한 수씩 알려 줘요</small></button>` : ''}
         ${resumeHtml()}
         ${isDhsApp() ? journeyDoor() : ''}
         <button class="btn go big" data-act="solo">혼자 하기<small>컴퓨터 ${bots}명 · ${LEVEL_LABEL[savedLevel()]} · ${goalLabel(savedGoal())}</small></button>
@@ -199,7 +224,7 @@ export function boot(root: HTMLElement) {
           <div class="field"><span>컴퓨터 실력</span><div class="segs">${levelSegs()}</div></div>
           <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         </div>
-        ${navigator.onLine ? `<div class="split"><span>친구들과 함께</span></div>
+        ${!main ? '<p class="tag">중국편은 혼자 하기 전용이에요. 규칙은 본편과 같아요.</p>' : navigator.onLine ? `<div class="split"><span>친구들과 함께</span></div>
         <div class="two">
           <button class="btn" data-act="host-phones">방 만들기<small>각자 휴대폰으로</small></button>
           <button class="btn" data-act="to-join">방 들어가기<small>방 번호 5자리</small></button>
@@ -210,7 +235,7 @@ export function boot(root: HTMLElement) {
           <button class="btn ghost" data-act="home-help">규칙 보기</button>
           <button class="btn ghost" data-act="vol">소리 설정<small>${soundOn() ? `음악 ${Math.round(volume('bgm') * 100)} · 말 ${voiceOn() ? Math.round(volume('voice') * 100) : '끔'}` : '꺼짐'}</small></button>
         </div>
-        ${isDhsApp() ? recordsHtml() : ''}
+        ${isDhsApp() && main ? recordsHtml() : ''}
       </div>
       ${homeHelp ? `<div class="veil" data-act="close"></div><div class="sheet">${isDhsApp() ? dhsHelp(savedGoal()) : helpHtml(savedGoal())}</div>` : homeNews ? newsSheet() : ''}
     </div>`;
@@ -221,16 +246,18 @@ export function boot(root: HTMLElement) {
     const s = readSolo();
     if (!s) return '';
     const st = s.state;
-    const what = s.journey ? `팔도 여정 · ${stageOf(s.journey.stage).name} ${stageOf(s.journey.stage).town}` : `컴퓨터 ${s.seats.length - 1}명`;
-    return `<button class="btn resume" data-act="resume">하던 판 이어하기<small>${what} · ${st.phase === 'prov' ? '도 고르는 중' : `${st.round}바퀴째`}</small></button>`;
+    const what = s.journey ? `${WORLDS[stageOf(s.journey.stage).world].w.road} · ${stageOf(s.journey.stage).name} ${stageOf(s.journey.stage).town}` : `${st.world ? `${WORLDS[st.world].name} · ` : ''}컴퓨터 ${s.seats.length - 1}명`;
+    return `<button class="btn resume" data-act="resume">하던 판 이어하기<small>${what} · ${st.phase === 'prov' ? `출신 고르는 중` : `${st.round}바퀴째`}</small></button>`;
   }
 
   /** 첫 화면의 팔도 여정 문 */
   function journeyDoor(): string {
     const j = readJourney();
-    const now = STAGES.find((s) => unlocked(j, s.id) && !j.marks[s.id]?.win) ?? STAGES[STAGES.length - 1];
-    const stars = totalStars(j);
-    return `<button class="jdoor" data-act="journey" style="--art:url('${stageArt(now.id)}')"><b>팔도 여정</b><small>${stars ? `별 ${stars}/${STAGES.length * 3} · 다음은 ${now.name} ${now.town}` : '다섯 도의 이름난 상인과 겨루며 한양으로'}</small></button>`;
+    const road = stagesOf(W().id);
+    if (!worldOpen(j, W().id)) return `<button class="jdoor shut" data-act="journey" style="--art:url('${stageArt(road[0].id)}')"><b>${W().w.road}</b><small>본편 평안 납청을 이기면 의주에서 편지가 와요</small></button>`;
+    const now = road.find((s) => unlocked(j, s.id) && !j.marks[s.id]?.win) ?? road[road.length - 1];
+    const stars = totalStars(j, W().id);
+    return `<button class="jdoor" data-act="journey" style="--art:url('${stageArt(now.id)}')"><b>${W().w.road}</b><small>${stars ? `별 ${stars}/${road.length * 3} · 다음은 ${now.name} ${now.town}` : W().w.roadDoor}</small></button>`;
   }
 
   function joinHtml(): string {
@@ -295,6 +322,14 @@ export function boot(root: HTMLElement) {
     </div></div>`;
   }
 
+  function worldOfTable(): WorldId | undefined {
+    try {
+      return table?.state().world;
+    } catch {
+      return undefined; // 아직 판을 못 받은 손님
+    }
+  }
+
   function music() {
     let name = 'title';
     if (table && !(room && room.status() === 'lobby')) {
@@ -308,6 +343,7 @@ export function boot(root: HTMLElement) {
   }
 
   function render() {
+    dress(table && !(room && room.status() === 'lobby') ? worldOfTable() : pickedEdition());
     if (audioReady) music();
     if (room && room.status() === 'closed') {
       const wasHost = room.isHost;
@@ -409,11 +445,12 @@ export function boot(root: HTMLElement) {
     const p = me !== null ? state.players[me] : null;
     if (!p || p.prov === undefined || coach || state.stage) return false;
     const pv = provinceOf(p.prov);
-    storyScene({ img: rankArt(0), herald: '한양 가는 길', name: RANK_NAMES[0], seal: '負', title: `${pv.name} ${pv.town}에서 올라온 봇짐장수`, line: `${START_LORE[p.prov]} ${START_VOW}`, story: '보부상 → 객주 → 거상 → 대행수', voice: `dh-from-${p.prov}` });
+    storyScene({ img: rankArt(0), herald: W().w.startHerald, name: W().ranks[0], seal: '負', title: `${pv.name} ${pv.town}에서 올라온 봇짐장수`, line: `${W().startLore[p.prov]} ${W().startVow}`, story: `${W().ranks[0]} → ${W().ranks[1]} → ${W().ranks[2]} → ${W().hero}`, voice: `dh-from-${p.prov}` });
     return true;
   }
 
   function playSounds(state: GameState) {
+    dress(state.world);
     const me = table?.me ?? null;
     const tv = me === null;
     if (heard.seed !== state.seed || state.log.length < heard.log) {
@@ -482,8 +519,8 @@ export function boot(root: HTMLElement) {
         if (startScene(state, me)) spoke = true;
       } else if (e.kind === 'rank') {
         if (mine && !coach) {
-          const lore = RANK_LORE[e.rank];
-          storyScene({ img: rankArt(e.rank), herald: '신분이 올랐소', name: RANK_NAMES[e.rank], seal: lore.seal, title: lore.title, line: lore.line, story: lore.opens, voice: `dh-rank-${e.rank}` });
+          const lore = W().rankLore[e.rank];
+          storyScene({ img: rankArt(e.rank), herald: '신분이 올랐소', name: W().ranks[e.rank], seal: lore.seal, title: lore.title, line: lore.line, story: lore.opens, voice: `dh-rank-${e.rank}` });
           spoke = true;
         } else void sfx('reserve', 0.5);
       } else if (e.kind === 'last') {
@@ -499,7 +536,7 @@ export function boot(root: HTMLElement) {
       if (d && me !== null && !state.players[me].bot) {
         const p = state.players[me];
         if (state.stage) endStage(state);
-        addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) });
+        addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) }, state.world);
       }
       void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : state.winners.includes(me ?? -1) ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
     } else if (me !== null && state.turn === me && state.phase === 'discard' && heard.phase !== 'discard') {
@@ -533,11 +570,17 @@ export function boot(root: HTMLElement) {
     storyScene({ img: rivalArt(s.id), bg, herald: r.now.win ? '승부가 났소' : '다음을 기약하오', name: s.rivals[0].name, seal: s.seal, title: s.rival.title, line: r.now.win ? s.rival.lose : s.rival.win, story: r.now.win ? `${s.name} ${s.town}의 인장을 얻었다` : '다시 도전할 수 있어요' });
     if (r.firstClear) {
       const nx = nextStage(s.id);
-      storyScene({ img: rankArt(0), herald: '길을 나서며', name: '여정', seal: '路', title: nx ? `다음은 ${nx.season}의 ${nx.name} ${nx.town}` : '한양으로 가는 길', line: s.leave, story: nx ? '노잣돈이 하나 늘었어요' : '다섯 도의 인장을 모두 모았다' });
+      storyScene({ img: rankArt(0), herald: '길을 나서며', name: '여정', seal: '路', title: nx ? `다음은 ${nx.season}의 ${nx.name} ${nx.town}` : `${euro(W().w.capital)} 가는 길`, line: s.leave, story: nx ? '노잣돈이 하나 늘었어요' : `다섯 ${W().w.home === '도' ? '도' : '고장'}의 인장을 모두 모았다` });
+      // 납청을 이기면 확장편으로 가는 편지가 온다
+      if (s.id === 'pyeongan' && editions().includes('china')) {
+        const [letter] = WORLDS.china.prologue;
+        storyScene({ ...letter, img: '', bg: stageArt('chaekmun'), story: '첫 화면에서 중국편이 열렸어요' });
+      }
     }
     if (r.finished) {
-      storyScene({ img: '', bg: `${import.meta.env.BASE_URL}art/hero-dhs.webp`, herald: '여정의 끝', name: '한양', seal: '京', title: '숭례문을 지나 육의전으로', line: '다섯 도의 인장을 내보이자 문지기가 길을 비켰다. 멀리 운종가의 등불이 하나둘 켜진다.', story: '다섯 도를 모두 지났어요' });
-      storyScene({ img: rankArt(3), herald: '팔도 여정을 마치다', name: '대행수', seal: '行', title: '봇짐 하나로 시작한 사람', line: '봇짐장수가 육의전의 주인이 되었다. 대문 위에, 내 이름 석 자가 걸린다.', story: '이제 별 열다섯 개에 도전해 보세요', voice: 'dh-rank-3' });
+      const [gate, crown] = W().ending;
+      storyScene({ ...gate, img: '', bg: W().id === 'joseon' ? heroArt() : stageArt(s.id) });
+      storyScene({ ...crown, img: rankArt(3), ...(W().id === 'joseon' ? { voice: 'dh-rank-3' as Voice } : {}) });
     }
   }
 
@@ -548,8 +591,12 @@ export function boot(root: HTMLElement) {
     const s = stageOf(id);
     const seats = [{ id: 'me', name: myName(), bot: false }, ...s.rivals.map((r, i) => ({ id: `rival${i}`, name: r.name, bot: true, level: easedLevel(j, id, r.level) }))];
     openStage = null;
+    dress(s.world);
+    // 편을 처음 시작할 때 여는 이야기
+    const first = !again && !j.tries[id] && stagesOf(s.world)[0].id === id;
     beginSolo(new SoloTable(seats, undefined, undefined, s.goal, true, { journey: { stage: id, color: s.color, rival: 1, gift: startGift(j, id) } }));
     const bg = stageArt(id);
+    if (first) for (const sc of W().prologue) storyScene({ ...sc, img: '', bg });
     if (!again) storyScene({ img: '', bg, herald: `${s.season} · ${s.name}`, name: s.town, seal: s.seal, title: s.title, line: s.arrive, story: `이곳의 규칙 · ${s.rule}` });
     storyScene({ img: rivalArt(id), bg, herald: '맞수', name: s.rivals[0].name, seal: '商', title: s.rival.title, line: s.rival.hello, story: `명성 ${s.goal}점 · 먼저 추천받으면 이겨요` });
   }
@@ -643,14 +690,14 @@ export function boot(root: HTMLElement) {
     const level: BotLevel = tutorial ? 1 : savedLevel();
     const seats = [{ id: 'me', name, bot: false }, ...BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i}`, name: n, bot: true, level }))];
     coach = tutorial ? (isDhsApp() ? new DhsCoach() : new Coach()) : null;
-    beginSolo(tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, tutorialSeed(), undefined, false) : new SoloTable(seats, undefined, undefined, savedGoal()));
+    beginSolo(tutorial ? new SoloTable(seats, TUTORIAL_BOT_DELAY, tutorialSeed(), undefined, false) : new SoloTable(seats, undefined, undefined, savedGoal(), true, { world: W().id }));
   }
 
   /** 하던 판을 그대로 이어서 */
   function resumeSolo(s: SoloSave) {
     resumeAllowed = false;
     coach = null;
-    beginSolo(new SoloTable(s.seats, undefined, undefined, s.goal, true, { journey: s.journey, resume: s.state }));
+    beginSolo(new SoloTable(s.seats, undefined, undefined, s.goal, true, { journey: s.journey, resume: s.state, world: s.state.world }));
   }
 
   function beginSolo(solo: SoloTable) {
@@ -734,7 +781,7 @@ export function boot(root: HTMLElement) {
     }
     if (closeTip()) return render(); // 풍선을 닫는 손짓은 다른 동작으로 넘기지 않는다
     const el = (ev.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick],[data-order],[data-stage]',
+      '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick],[data-order],[data-stage],[data-edition]',
     );
     if (!el) return;
     const d = el.dataset;
@@ -759,6 +806,11 @@ export function boot(root: HTMLElement) {
       if (soundOn()) void sfx('pick');
       return render();
     }
+    if (d.edition) {
+      pickEdition(d.edition as WorldId);
+      void sfx('pick', 0.8);
+      return render();
+    }
     if (d.bots) {
       save(BOTS_KEY, d.bots);
       return render();
@@ -777,7 +829,7 @@ export function boot(root: HTMLElement) {
     // ---- 판 밖 ----
     if (!table || (room && room.status() === 'lobby')) {
       if (d.stage) {
-        if (!unlocked(readJourney(), d.stage as StageId)) return toast('앞 도를 먼저 이기면 길이 열려요.');
+        if (!unlocked(readJourney(), d.stage as StageId)) return toast(stagesOf(stageOf(d.stage as StageId).world)[0].id === d.stage ? '본편 평안 납청을 먼저 이기면 길이 열려요.' : '앞 고장을 먼저 이기면 길이 열려요.');
         openStage = d.stage as StageId;
         void sfx('pick', 0.8);
         return render();
@@ -886,7 +938,9 @@ export function boot(root: HTMLElement) {
       const picks = ui.picks;
       const same = picks.filter((x) => x === g).length;
       if (same) {
-        if (picks.length === 1 && same === 1) ui.picks = state.bank[g] >= 2 ? [g, g] : [];
+        if (picks.length === 1 && same === 1) ui.picks = state.bank[g] >= 2 && !(state.stage === 'simyang' && snowRound(state.round)) ? [g, g] : [];
+        else if (picks.length === 2 && same === 2 && cartLoad(state, g)) ui.picks = [g, g, g]; // 심양 수레
+        else if (picks.length === 3 && same === 3) ui.picks = [];
         else ui.picks = picks.filter((x, i) => !(x === g && i === picks.lastIndexOf(g)));
       } else if (picks.length >= 2 && picks[0] === picks[1]) {
         ui.picks = [g];
@@ -902,7 +956,7 @@ export function boot(root: HTMLElement) {
       const marked = ui.discard.filter((x) => x === g).length;
       const need = overflow(state, table.me ?? 0);
       if (ui.discard.length >= need) return explain({ title: `${need}개를 다 골랐어요`, lines: [`${isDhs(state) ? '세금 바치기' : '내려놓기'}를 누르거나, ${ui.draft ? '선택 지우기' : '다시'}를 눌러 바꿔 고르세요.`] });
-      if (isDhs(state) && g === 5) return explain({ title: '엽전은 세금으로 안 걷어요', lines: ['물산으로만 바쳐요.'] });
+      if (isDhs(state) && g === 5) return explain({ title: `${eunNeun(W().coin)} 세금으로 안 걷어요`, lines: ['물산으로만 바쳐요.'] });
       if (marked < p.tokens[g]) ui.discard = [...ui.discard, g];
       return render();
     }

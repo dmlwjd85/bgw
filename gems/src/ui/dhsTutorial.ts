@@ -1,10 +1,10 @@
 import { card } from '../game/cards';
-import { canLine, court, dhsNeed, eventFor, IMMUNE_TO, needText, payText, provinceOf, RUMOR_INFO, takeMax, taxLimit } from '../game/daehaengsu';
+import { canLine, court, dhsNeed, eventFor, IMMUNE_TO, needText, payText, provinceOf, takeMax, taxLimit } from '../game/daehaengsu';
 import { payment } from '../game/engine';
 import { GOLD, type Color, type GameState } from '../game/types';
 import { gemName } from '../theme';
 import type { CoachFocus, CoachView } from './tutorial';
-import { josa } from './why';
+import { courtTitle, josa, W } from '../game/world';
 
 /** 조선 대행수 배우며 한 판: 거상 튜토리얼과 같은 틀, 대행수 규칙 순서로 */
 
@@ -114,7 +114,7 @@ export class DhsCoach {
         };
       case 'fair': {
         const prov = p.prov !== undefined ? provinceOf(p.prov) : null;
-        const immune = p.prov !== undefined ? RUMOR_INFO[IMMUNE_TO[p.prov]].name : '';
+        const immune = p.prov !== undefined ? W().rumors[IMMUNE_TO[p.prov]].name : '';
         return {
           ...base,
           title: '장날 카드와 내 도',
@@ -187,7 +187,7 @@ export class DhsCoach {
           return {
             ...base,
             title: '측근에게 줄대기',
-            text: `${court(ready.id).title}에게 줄을 댈 수 있어요! 반짝이는 초상을 눌러 '줄대기'. 먼저 온 사람이 명성을 더 많이 받아요.`,
+            text: `${courtTitle(ready.id)}에게 줄을 댈 수 있어요! 반짝이는 초상을 눌러 '줄대기'. 먼저 온 사람이 명성을 더 많이 받아요.`,
             skip: '나중에',
             focus: { courts: [ready.id] },
           };
@@ -201,7 +201,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '측근에게 줄대기',
-          text: `초상은 왕의 측근이에요. 윗줄은 필요한 가게, 아랫줄은 바칠 물산이에요.${c ? ` 예: ${c.title} — ${needText(c.need, gemName)}이 있어야 하고, 바칠 것은 ${pay || '없음(보여 주기만)'}.` : ''} 아래 +3·+2·+1은 먼저 온 순서대로 받는 명성이에요. 줄대기는 객주(가게 3곳)부터 할 수 있고, 줄댈 수 있으면 금빛으로 빛나요.`,
+          text: `초상은 왕의 측근이에요. 윗줄은 필요한 가게, 아랫줄은 바칠 물산이에요.${c ? ` 예: ${courtTitle(c.id)} — ${needText(c.need, gemName)}이 있어야 하고, 바칠 것은 ${pay || '없음(보여 주기만)'}.` : ''} 아래 +3·+2·+1은 먼저 온 순서대로 받는 명성이에요. 줄대기는 객주(가게 3곳)부터 할 수 있고, 줄댈 수 있으면 금빛으로 빛나요.`,
           next: '다음',
           focus: { courts: (state.courts ?? []).map((r) => r.id) },
         };

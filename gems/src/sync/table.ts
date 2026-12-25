@@ -1,6 +1,7 @@
 import { botAction } from '../game/bots';
 import { act, createGame, DEFAULT_GOAL, isDhs, type Seat, type JourneySetup } from '../game/engine';
 import type { Action, ActionResult, GameState } from '../game/types';
+import type { WorldId } from '../game/worlds/types';
 import { VARIANT } from '../variant';
 
 /** 화면이 보는 판. 혼자 대전·방 대전·TV 모두 같은 모양으로 준다. */
@@ -184,8 +185,8 @@ export class SoloTable implements Table {
     private goal = DEFAULT_GOAL,
     /** 튜토리얼은 늘 내가 먼저 */
     private randomFirst = true,
-    /** 팔도 여정 준비 · 이어할 판 */
-    private extra: { journey?: JourneySetup; resume?: GameState } = {},
+    /** 여정 준비 · 이어할 판 · 어느 편인지 */
+    private extra: { journey?: JourneySetup; resume?: GameState; world?: WorldId } = {},
   ) {
     this.ref = new Referee(extra.resume ?? this.deal(seed), (s) => this.listeners.forEach((fn) => fn(s)), delay, this.randomFirst ? TURN_LIMIT_MS : 0);
   }
@@ -217,7 +218,7 @@ export class SoloTable implements Table {
   }
 
   private deal(seed: number): GameState {
-    return createGame(this.seats, seed, this.goal, this.firstSeat(), VARIANT, this.randomFirst, this.extra.journey);
+    return createGame(this.seats, seed, this.goal, this.firstSeat(), VARIANT, this.randomFirst, this.extra.journey, this.extra.world);
   }
 
   private firstSeat() {

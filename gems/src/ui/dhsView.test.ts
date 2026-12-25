@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS } from '../game/cards';
-import { court } from '../game/daehaengsu';
+import { courtTitle } from '../game/world';
 import { createGame } from '../game/engine';
 import type { Color, GameState } from '../game/types';
 import { courtSheet, dhsHelp, fairHtml, goalSheet, priced, rumorName } from './dhsView';
@@ -24,7 +24,7 @@ describe('대행수 안내 글', () => {
     const g = game();
     expect(courtSheet(g, 0, g.courts![0].id, true, true)).not.toContain('명성 조건이 낮아져요');
     expect(dhsHelp(15)).not.toContain('판 내내 판 내내');
-    expect(court(g.courts![0].id).title).toBeTruthy();
+    expect(courtTitle(g.courts![0].id)).toBeTruthy();
   });
   it('가뭄 값은 면역인 사람 카드엔 오르지 않은 값으로 보인다', () => {
     const g = game();
