@@ -2,12 +2,10 @@ import './style.css';
 import { pageHref } from '../../../shared/app-shell.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
-import { dining } from './rooms/dining.js';
-import { hall } from './rooms/hall.js';
+import { rooms } from './rooms/index.js';
 import { LOOP, STAGES, ANSWER_TIME, LIVES, NIGHTS, DARK, TOP_SCORE, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, timeLeft, sceneTime, points, pages, seen, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
-const rooms = [dining, hall];
 const colors = ['#e5484d', '#4f9cf0', '#f2b134', '#46b47a', '#b07be8', '#ef7fb0'];
 const names = ['빨강', '파랑', '노랑', '초록', '보라', '분홍'];
 const nights = ['첫째 밤', '둘째 밤', '셋째 밤', '넷째 밤', '마지막 밤'];
@@ -35,7 +33,7 @@ const store = {
 
 let screen = 'title'; // title → calm(평소 모습) → play → end
 let game = null;
-let room = rooms.find((r) => r.id === store.get('room', '')) ?? dining;
+let room = rooms.find((r) => r.id === store.get('room', '')) ?? rooms[0];
 let players = store.get('players', 1);
 let sound = store.get('sound', true);
 let clock = 0; // 제목·평소 모습에서 흐르는 시간
@@ -231,6 +229,7 @@ function set(to) {
 }
 function begin() {
   const g = newGame(room, players, crypto.getRandomValues(new Uint32Array(1))[0], store.get('recent-' + room.id, []));
+  void scene.ready(room, g.nights.flat().map((i) => room.oddities[i].id)).catch(() => {}); // 첫 변화가 시작되기 전에 받아 둔다
   game = null;
   screen = 'play';
   layout();
@@ -349,7 +348,7 @@ function step(now) {
   set(tick(game, dt));
   const g = game,
     reveal = g.phase === 'reveal';
-  const mark = (o, k) => ({ id: o.id, slot: o.slot, k });
+  const mark = (o, k) => ({ id: o.id, k });
   let list = hiding(g).map((i) => mark(oddity(g, i), progress(oddity(g, i), g.clock)));
   let time = sceneTime(g);
   let goal = [640, 360, 1];
