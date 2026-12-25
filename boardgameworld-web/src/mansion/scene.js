@@ -9,8 +9,8 @@ const W = 960,
   H = 540,
   DOT = W / 1280;
 const files = ['base.webp', 'life.webp', 'flash.webp', 'dark.webp', '../critters.webp'];
-/** 그림을 바꾸면 올린다. 기기에 남은 옛 그림과 섞이지 않는다. */
-const artVersion = 5;
+/** 벌레 그림을 바꾸면 올린다. 방 그림은 저마다 내용으로 정한 번호(art.v)를 쓴다. 기기에 남은 옛 그림과 섞이지 않는다. */
+const critterVersion = 6;
 
 const plane = `attribute vec2 a; varying vec2 v; void main(){ v = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
 const shaders = {
@@ -86,8 +86,8 @@ export function createScene(canvas, base, { calm = false } = {}) {
   let made = null, // 그림 카드에 올려 둔 것들
     room = null,
     lost = false;
-  const url = (path) => new URL(`${path}?v=${artVersion}`, new URL(base, location.href)).href;
-  const get = (path) => (pictures[path] ??= image(url(path)).then((img) => (pictures[path] = img), (e) => { delete pictures[path]; throw e; }));
+  const url = (path, v) => new URL(`${path}?v=${v}`, new URL(base, location.href)).href;
+  const get = (path, v = critterVersion) => (pictures[path] ??= image(url(path, v)).then((img) => (pictures[path] = img), (e) => { delete pictures[path]; throw e; }));
 
   function setup() {
     const program = ([vertex, fragment], names) => {
@@ -289,11 +289,11 @@ export function createScene(canvas, base, { calm = false } = {}) {
   return {
     /** 방의 그림을 내려받아 무대를 바꾼다. */
     async load(next) {
-      await Promise.all(files.map((f) => get(f.startsWith('../') ? f.slice(3) : `${next.id}/${f}`)));
+      await Promise.all(files.map((f) => f.startsWith('../') ? get(f.slice(3)) : get(`${next.id}/${f}`, next.art.v)));
       room = next;
     },
     /** 이번에 나올 이상한 점의 그림을 미리 받아 둔다. */
-    ready: (where, ids) => Promise.all(ids.filter((id) => where.art.odd[id]).map((id) => get(`${where.id}/${id}.webp`))),
+    ready: (where, ids) => Promise.all(ids.filter((id) => where.art.odd[id]).map((id) => get(`${where.id}/${id}.webp`, where.art.v))),
     get room() {
       return room;
     },
