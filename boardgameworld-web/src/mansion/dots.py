@@ -139,6 +139,9 @@ def relight(N, P, r=22, turns=3):
         w = (np.abs(n - p * gain).max(-1) < 24).astype(np.uint8); w = cv2.erode(cv2.morphologyEx(w, cv2.MORPH_OPEN, np.ones((5, 5))), np.ones((3, 3))).astype(np.float32); near, wide = [[soft(i[..., c] * w, q) for i in (n, p) for c in range(3)] for q in (r / 2, r * 2.5)]
         gain = np.dstack([(near[c] + .06 * wide[c] + .02) / (near[c + 3] + .06 * wide[c + 3] + .02) for c in range(3)]); mean = gain.mean(-1, keepdims=True); gain = np.clip(mean * np.clip(gain / mean, .9, 1.12), .5, 2.2)
     return np.clip(P * cv2.resize(gain.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR), 0, 255).astype(np.uint8)
+def level(N, P):
+    """빈 방 P가 평소 방 N과 거의 같은 빛일 때: 온 그림의 밝기만 살짝 맞춘다"""
+    n, p = N[::4, ::4].astype(np.float32), P[::4, ::4].astype(np.float32); m = np.abs(n - p).max(-1) < 16; return np.clip(P * (n[m].mean(0) / p[m].mean(0)), 0, 255).astype(np.uint8)
 def lifted(N, P, area, low=26, close=9, least=300, trim=True, only=None):
     """물건 하나를 그림자는 두고 떼어 낸다. P: 그 물건이 없는 방. only: 이 안에서만"""
     m = matte(N, P, area, low, close, least) * within(area); m = m if only is None else m * only
