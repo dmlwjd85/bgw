@@ -64,14 +64,14 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .fit { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 h1 { font-size: clamp(34px, min(10.4vw, 14vh), 84px); line-height: 1.1; white-space: nowrap; color: #fff0d9; text-shadow: 0 0 40px rgb(255 170 70 / 0.45), 0 3px 10px var(--soot); }
 .lead { font-size: clamp(17px, 4.6vw, 22px); text-shadow: 0 1px 6px var(--soot); }
-.rooms { display: flex; flex-wrap: wrap; gap: 8px; width: min(100%, 400px); }
-.rooms p { width: 100%; font-family: 'Gowun Batang', serif; font-size: 17px; text-shadow: 0 1px 6px var(--soot); }
+.rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; width: min(100%, 460px); }
+.rooms p { grid-column: 1 / -1; font-family: 'Gowun Batang', serif; font-size: 17px; text-shadow: 0 1px 6px var(--soot); }
 .meter { height: 5px; margin-top: 4px; border-radius: 3px; background: rgb(239 229 214 / 0.2); overflow: hidden; }
 .meter::before { content: ''; display: block; height: 100%; width: calc(var(--n) * 100%); border-radius: 3px; background: var(--flame); }
 .depth { display: flex; gap: 6px; }
 .depth button { min-height: 44px; padding: 8px 18px; border-radius: 8px; background: rgb(12 8 9 / 0.86); box-shadow: inset 0 0 0 1px rgb(239 229 214 / 0.28); font-size: 16px; }
 .depth [aria-pressed='true'] { background: var(--linen); color: #2a1512; font-weight: 700; }
-.rooms button { flex: 1; min-height: 64px; padding: 8px 10px; border-radius: 10px; background: rgb(12 8 9 / 0.86); box-shadow: inset 0 0 0 1px rgb(239 229 214 / 0.28); display: grid; gap: 2px; align-content: center; }
+.rooms button { min-height: 64px; padding: 8px 10px; border-radius: 10px; background: rgb(12 8 9 / 0.86); box-shadow: inset 0 0 0 1px rgb(239 229 214 / 0.28); display: grid; gap: 2px; align-content: center; }
 .rooms b { font-family: 'Gowun Batang', serif; font-size: 20px; }
 .rooms small { font-size: 14px; opacity: 0.85; }
 .rooms [aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--flame); color: #fff0d9; }
@@ -130,7 +130,6 @@ h1 { font-size: clamp(34px, min(10.4vw, 14vh), 84px); line-height: 1.1; white-sp
 .stage.album .frame { display: none; }
 .panel .album { width: min(100%, 980px); margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .album h2 { font-size: 30px; color: #fff0d9; }
-.album .rooms { width: min(100%, 460px); }
 .rank { font-size: 16px; line-height: 1.5; }
 .rank b { font-family: 'Gowun Batang', serif; font-size: 19px; color: var(--flame); margin-right: 6px; }
 .cards { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; text-align: center; }

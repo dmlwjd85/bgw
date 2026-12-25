@@ -188,7 +188,7 @@ function paint() {
     hud.innerHTML = `<button class="quiet" data-do="quit">처음으로</button>${soundButton}`;
     const total = g.scores[0];
     const win = winners(g);
-    const other = rooms.find((r) => r !== room);
+    const other = rooms.filter((r) => r !== room).sort((a, b) => readFound(a).length - readFound(b).length)[0];
     const mine = caught(g).map((id) => room.oddities.find((o) => o.id === id));
     const all = pages(g).every(Boolean);
     panel.innerHTML = `<div class="fit final"><h2>${
