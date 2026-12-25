@@ -12,7 +12,8 @@ VIVID = [(255, 74, 38), (214, 40, 28), (255, 150, 60), (255, 214, 72), (255, 240
 class Place:
     def __init__(s, name, base, light=(), colors=192, more=()):
         """base: 평소 그림. more: 색을 고를 때 함께 볼 다른 그림들"""
-        s.name, s.base = name, base; s.B = shrink(base, DW, DH); s.pal = np.concatenate([palette([s.B] + [shrink(m, DW, DH)[::3, ::3] for m in more], colors - len(VIVID)), lab(np.array(VIVID, np.float32) / 255)]); s.I = tidy(index(s.B, s.pal), s.pal); s.life, s.odd, s.spot = {}, {}, {}
+        s.name, s.base = name, base; s.B = shrink(base, DW, DH); s.pal = np.concatenate([palette([s.B] + [shrink(m, DW, DH)[::3, ::3] for m in more], colors - len(VIVID)), lab(np.array(VIVID, np.float32) / 255)]); s.I = tidy(index(s.B, s.pal), s.pal); s.life, s.odd, s.later, s.empties, s.empty, s.fine = {}, {}, {}, {}, None, False
+        from ways import ways; s.ways = ways(name); s.wanted = {a for _, a in s.ways.values() if a and a not in ('~', '+')}
         s.out = f'public/mansion/{name}'; shutil.rmtree(s.out, ignore_errors=True); os.makedirs(s.out)
     def dots(s, img, d):
         """img의 네모 d(칸)만 도트로"""
@@ -20,15 +21,14 @@ class Place:
         return tidy(index(L, s.pal), s.pal)[d[1] - y0:d[3] - y0, d[0] - x0:d[2] - x0]
     def changed(s, ix, d, least=.03):
         k = np.array([1, 1.7, 1.7]); b = s.I[d[1]:d[3], d[0]:d[2]]; m = np.sqrt((((s.pal[ix] - s.pal[b]) * k) ** 2).sum(-1)) > least; near = cv2.filter2D(m.astype(np.uint8), -1, np.ones((3, 3), np.uint8), borderType=cv2.BORDER_CONSTANT); return (m & (near > 1)) | (near > 6)
-    def pack(s, frames, area, glow=None, whole=False, only=None):
-        """frames: 온 그림들. whole이면 모든 장이 같은 칸을 덮고 맨 앞에 평소 모습을 넣는다(두 장을 섞어 천천히 바꾸려고)."""
+    def pack(s, frames, area, glow=None, only=None):
+        """frames: 온 그림들. 장마다 바탕과 달라진 칸만 담는다"""
         d = snap(area); I = [s.dots(f() if callable(f) else f, d) for f in frames]; M = [s.changed(i, d) for i in I]
         if only is not None: o = cv2.resize(only.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]] > .02; M = [m & o for m in M]
-        if whole: u = np.any(M, 0); I = [s.I[d[1]:d[3], d[0]:d[2]]] + I; M = [u] * len(I)
-        if glow is not None and not whole: M = [m | (cv2.resize(v.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]] > .5) for m, v in zip(M, glow)]   # 빛나는 칸은 바탕과 같아도 담는다
+        if glow is not None: g = glow if isinstance(glow, list) else [glow] * len(I); M = [m | (cv2.resize(v.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]] > .5) for m, v in zip(M, g)]   # 빛나는 칸은 바탕과 같아도 담는다
         u = np.any(M, 0); y, x = np.where(u); assert len(y), ('달라진 곳이 없다', s.name, area); q = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1)); G = [None] * len(I)
         if glow is not None:
-            g = glow if isinstance(glow, list) else [glow] * len(I); g = [np.zeros((H, W), np.float32)] + g if whole and len(g) < len(I) else g; G = [cv2.resize(v.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]][q] > .5 for v in g]
+            G = [cv2.resize(v.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]][q] > .5 for v in g]
         out = []
         for i, m, g in zip(I, M, G): c = picture(i[q], s.pal); a = m[q] * 255; a = np.where(g & (a > 0), 160, a) if g is not None else a; c[a == 0] = 0; out.append(np.dstack([c, a]).astype(np.uint8))
         return (d[0] + int(x.min()), d[1] + int(y.min()), int(x.max() - x.min() + 1), int(y.max() - y.min() + 1)), out
@@ -38,25 +38,57 @@ class Place:
         d = snap(area); m = cv2.resize(mask.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]] > .5; y, x = np.where(m); q = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1)); c = picture(s.I[d[1]:d[3], d[0]:d[2]][q], s.pal); c[~m[q]] = 0
         s.life[name] = ((d[0] + int(x.min()), d[1] + int(y.min()), c.shape[1], c.shape[0]), [np.dstack([c, m[q] * 255]).astype(np.uint8)])
     def morph(s, name, old, a, new, b, area, glow=None):
-        """떼어 낸 물건이 다른 모습으로 바뀐다. 차례로 앞 모습에만 있는 칸, 뒷모습에만 있는 칸, 둘 다 있는 칸의 앞과 뒤"""
-        up = lambda m: cv2.resize((cv2.resize(m.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA) > .5).astype(np.float32), (W, H), interpolation=cv2.INTER_NEAREST); a, b = up(a), up(b); none = np.zeros((H, W), np.float32); s.part(name, [old, new, old, new], [a * (1 - b), b * (1 - a), a * b, a * b], area, None if glow is None else [none, glow, none, glow])
+        """떼어 낸 물건이 다른 모습으로 바뀐다. 앞 모습, 뒷모습, 칸마다 넘어가는 차례"""
+        import turns
+        s.part(name, [old, new], [a, b], area, None if glow is None else [np.zeros((H, W), np.float32), glow]); f = s.life[name][1]; s.mapped(name, turns.order((f[0][..., 3] > 0) | (f[1][..., 3] > 0)))
+    def mapped(s, name, order):
+        """떼어 낸 물건 뒤에 칸마다 나타나는 차례(0~1)를 붙인다"""
+        o = (np.clip(order, 0, 1) * 255 / 4).round() * 4; s.life[name][1].append(np.dstack([o, o, o, np.full(o.shape, 255)]).astype(np.uint8))
     def part(s, name, imgs, masks, area, glow=None):
-        """둘레까지 떼어 낸 물건. 바탕과 견주지 않고 모양(mask)대로 담아서, 게임이 통째로 옮기거나 옅게 할 수 있다"""
+        """둘레까지 떼어 낸 물건. 바탕과 견주지 않고 모양(mask)대로 담아서, 게임이 통째로 옮길 수 있다"""
         d = snap(area); half = lambda m: cv2.resize(m.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]] > .5; I = [s.dots(i, d) for i in imgs]; M = [half(m) for m in masks]; y, x = np.where(np.any(M, 0)); q = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1)); out = []
         for n, (i, m) in enumerate(zip(I, M)):
             c = picture(i[q], s.pal); a = m[q] * 255
             if glow is not None: a = np.where(half(glow[n])[q] & (a > 0), 160, a)
             c[a == 0] = 0; out.append(np.dstack([c, a]).astype(np.uint8))
         s.life[name] = ((d[0] + int(x.min()), d[1] + int(y.min()), int(x.max() - x.min() + 1), int(y.max() - y.min() + 1)), out)
-    def strange(s, name, frames, area, **k):
-        """이상한 점: 평소에서 frames를 차례로 지나 마지막 모습까지 천천히 바뀐다"""
-        b, f = s.odd[name] = s.pack(frames if isinstance(frames, list) else [frames], area, whole=True, **k); s.put(np.concatenate(f, 1), f'{name}.webp'); return b
+    def strange(s, name, frames, area, glow=None):
+        """이상한 점. 여러 장이면 그대로 차례로 보여 주고, 한 장이면 ways.py에 적은 방법으로 사이 그림을 만든다(finish에서)"""
+        L = frames if isinstance(frames, list) else [frames]; way = s.ways.get(name, ('', ''))[0]
+        if name in s.wanted: s.empties[name] = L[-1]
+        if len(L) > 1 and not way: s.odd[name] = (*s.pack(L, area, glow), 0); return s.odd[name][0]
+        d = snap((area[0] - 12, area[1] - 12, area[2] + 12, area[3] + 12) if way in ('pose', 'turn', 'head', 'tumble', 'swap') else area); m = 9; D = (max(0, d[0] - m), max(0, d[1] - m), min(DW, d[2] + m), min(DH, d[3] + m)); q = s.cell(D); g = glow if isinstance(glow, list) else [glow] * len(L)
+        s.later[name] = (d, D, [np.dstack([f[q], np.zeros(f[q].shape[:2], np.uint8) if v is None else (v[q] * 255).astype(np.uint8)]) for f, v in zip(L, g)])
+    def cell(s, D): k = lambda v: int(round(v * S)); return (slice(k(D[1]), k(D[3])), slice(k(D[0]), k(D[2])))
+    def become(s, name):
+        try: s.between(name)
+        except AssertionError as e: raise AssertionError(f'{s.name} {name}: {e}') from e
+    def between(s, name):
+        """한 장짜리 이상한 점의 사이 그림을 만든다"""
+        import turns
+        turns.fine = s.fine; d, D, F = s.later.pop(name); q = s.cell(D); way, arg = s.ways.get(name, ('', '')); way = way or ('shrink' if name.endswith('Gone') else 'spread'); four = lambda i: np.dstack([i[q], np.zeros(i[q].shape[:2], np.uint8)]); N = four(s.base); r = (slice(d[1] - D[1], d[3] - D[1]), slice(d[0] - D[0], d[2] - D[0])); w, h = D[2] - D[0], D[3] - D[1]
+        look = lambda c: (tidy(index(shrink(c[..., :3], w, h), s.pal), s.pal)[r], (cv2.resize(c[..., 3], (w, h), interpolation=cv2.INTER_AREA) > 127)[r])
+        if way in turns.MADE:
+            only = tuple(map(int, arg.split(','))) if arg[:1].isdigit() else None; E = s.empties.get(arg, s.empty); E = None if E is None else four(E); L = []; P = N
+            for f in F: L += turns.MADE[way](turns.Window(P, f, q[1].start / K, q[0].start / K, turns.beside(P, f, E) if arg == '~' else E, only, arg == '+')); P = f
+            I = [look(c) for c in L]; M = [s.changed(i, d) | g for i, g in I]; kind = 0
+        else:
+            i, g = look(F[-1]); m = s.changed(i, d) | g; I, M = [(i, g)], [m]; kind = 2 if way == 'tint' else 1
+        y, x = np.where(np.any(M, 0)); assert len(y), ('달라진 곳이 없다', s.name, name); c = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1)); out = []
+        for (i, g), m in zip(I, M): a = np.where(g & m, 160, m * 255)[c]; p = picture(i[c], s.pal); p[a == 0] = 0; out.append(np.dstack([p, a]).astype(np.uint8))
+        if kind == 1: o = np.round(turns.order(M[0][c], turns.SPREAD[way]) * 255 / 4) * 4; o[~M[0][c]] = 0; out.append(np.dstack([o, o, o, M[0][c] * 255]).astype(np.uint8))
+        s.odd[name] = ((d[0] + int(x.min()), d[1] + int(y.min()), int(x.max() - x.min() + 1), int(y.max() - y.min() + 1)), out, kind)
+    def grid(s, name):
+        """장들을 바둑판처럼 담는다. 옛 기기는 한쪽이 4096까지다"""
+        (x, y, w, h), f, kind = s.odd[name]; n = len(f); per = int(np.clip(np.ceil(np.sqrt(n * h / w)), 1, min(n, 4096 // w))); rows = -(-n // per); assert rows * h <= 4096, (name, w, h, n); A = np.zeros((rows * h, per * w, 4), np.uint8)
+        for i, c in enumerate(f): A[i // per * h:, i % per * w:][:h, :w] = c
+        s.put(A, f'{name}.webp'); return [x, y, w, h, n if kind == 0 else 1, per, kind]
     def put(s, a, path): Image.fromarray(a).save(f'{s.out}/{path}', 'webp', lossless=True, quality=90, method=6, exact=True)
     def finish(s, glass=None, **info):
         """glass: 비가 보이는 곳. 바탕의 투명도에 담는다"""
         a = np.full((DH, DW), 255, np.uint8)
         if glass is not None: a[cv2.resize(glass.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA) > .5] = 160
-        s.put(np.dstack([picture(s.I, s.pal), a]), 'base.webp'); art = dict(life={}, odd={k: [*b, len(f)] for k, (b, f) in s.odd.items()}, **info)
+        s.put(np.dstack([picture(s.I, s.pal), a]), 'base.webp'); [s.become(k) for k in list(s.later)]; art = dict(life={}, odd={k: s.grid(k) for k in s.odd}, **info)
         # 늘 움직이는 것은 한 장에 모은다
         x = y = row = 0; at = {}; order = sorted(s.life.items(), key=lambda v: -v[1][0][3]); wide = 1024
         for k, (b, f) in order:
@@ -67,7 +99,7 @@ class Place:
         for k, (b, f) in s.life.items():
             X, Y, per = at[k]; art['life'][k] = [*b, len(f), X, Y, per]
             for i, c in enumerate(f): A[Y + i // per * (b[3] + 1):, X + i % per * (b[2] + 1):][:b[3], :b[2]] = c
-        s.put(A, 'life.webp'); art['v'] = hashlib.md5(b''.join(open(f'{s.out}/{f}', 'rb').read() for f in sorted(os.listdir(s.out)))).hexdigest()[:8]; open(f'src/mansion/rooms/{s.name}.art.js', 'w').write('// build_%s.py가 만든 파일. 직접 고치지 않는다.\nexport default ' % s.name + json.dumps(art, separators=(',', ':')) + ';\n'); n = {f: os.path.getsize(f'{s.out}/{f}') // 1000 for f in sorted(os.listdir(s.out))}; print(s.name, sum(n.values()), 'KB', A.shape, n)
+        assert not (left := {k for k in set(s.ways) - set(s.odd) if not k.startswith('cat')}), ('ways.py에 있지만 만들지 않은 것', left); s.put(A, 'life.webp'); art['v'] = hashlib.md5(b''.join(open(f'{s.out}/{f}', 'rb').read() for f in sorted(os.listdir(s.out)))).hexdigest()[:8]; open(f'src/mansion/rooms/{s.name}.art.js', 'w').write('// build_%s.py가 만든 파일. 직접 고치지 않는다.\nexport default ' % s.name + json.dumps(art, separators=(',', ':')) + ';\n'); n = {f: os.path.getsize(f'{s.out}/{f}') // 1000 for f in sorted(os.listdir(s.out))}; print(s.name, sum(n.values()), 'KB', A.shape, n)
 
 # ---- 움직임 만들기
 def lay(under, over, a): a = a[..., None]; return (under * (1 - a) + over * a + .5).astype(np.uint8)
@@ -81,13 +113,17 @@ def fill(img, mask, r=5):
     m = (mask > .02).astype(np.uint8); y, x = np.where(m); p = 30; b = (slice(max(0, y.min() - p), y.max() + p), slice(max(0, x.min() - p), x.max() + p)); out = img.copy(); out[b] = cv2.inpaint(img[b], m[b], r, cv2.INPAINT_TELEA); return out
 
 # ---- 이상한 점을 그리는 붓. 자리는 모두 1280×720, 원화 크기(2560×1440)에 그린 뒤 도트로 옮긴다
-steps = lambda n: np.linspace(0, 1, n + 1)[1:]
+steps = lambda n: np.linspace(0, 1, (n * 3 if n < 9 else n * 2) + 1)[1:]                       # 이웃한 두 장이 한두 칸만 다르도록 촘촘하게
 def within(a): return ((xx > a[0]) & (xx < a[2]) & (yy > a[1]) & (yy < a[3])).astype(np.float32)
 def edge(v, a, b): return np.clip((v - a) / (b - a), 0, 1)
 def oval(x, y, rx, ry, soft=.12): return np.clip((1 - np.hypot((xx - x) / rx, (yy - y) / ry)) / soft + .5, 0, 1).astype(np.float32)
 unlike = lambda a, b: np.clip((np.abs(a.astype(np.float32) - b).max(-1) / 255 - .02) / .07, 0, 1)
 def grow(img, foot, size, dx=0, dy=0): return shift(img, foot[0] + (xx - foot[0] - dx) / size - xx, foot[1] + (yy - foot[1] - dy) / size - yy)      # foot를 붙들고 키운다
 def flip(img, cx): return shift(img, 2 * cx - 2 * xx, xx * 0)
+def turned_over(area, k, lo=.34, hi=.66):
+    """휘어서 맞춘 두 모습이 가운데쯤에서 칸 단위로 넘어간다. 1이면 뒷모습 칸"""
+    from turns import grain
+    x0, y0, x1, y1 = area; b = box(*area); q = np.zeros((H, W), np.float32); far = np.hypot((xx[b] - (x0 + x1) / 2) / (x1 - x0), (yy[b] - (y0 + y1) / 2) / (y1 - y0)) * 1.4; q[b] = cv2.GaussianBlur((far + grain(far.shape) < edge(k, lo, hi) * 1.3 - .15).astype(np.float32), (0, 0), .8); return q
 def paste(img, src, m, where, to, size): f = lambda i: shift(i, where[0] + (xx - to[0]) / size - xx, where[1] + (yy - to[1]) / size - yy); return lay(img, f(src), f(m.astype(np.float32)))
 def dye(img, m, a=0, b=0, keep=0, gain=1, lift=0):
     """밝고 어두운 무늬는 두고 빛깔만 바꾼다(a 초록-빨강, b 파랑-노랑)"""

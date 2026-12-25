@@ -10,7 +10,7 @@ A, P, E1, E2, E3 = [unstar(load('art-src/park/carousel/' + n + '.webp')) for n i
 P = relight(A, P); M = horses(A, P); N, F = empty(A, P, M)
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); diff = lambda a, b, t=26: (np.abs(a.astype(int) - b).max(-1) > t).astype(np.uint8); one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k)
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a)
-place = Place('carousel', A, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.B = shrink(N, DW, DH); place.base = N; place.I = tidy(index(place.B, place.pal), place.pal)
+place = Place('carousel', A, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P; place.B = shrink(N, DW, DH); place.base = N; place.I = tidy(index(place.B, place.pal), place.pal)
 
 # ---- 말. 바탕에서 떼어 내 봉을 따라 오르내린다
 def whole(img, a, m, least=60, t=26):
@@ -23,8 +23,7 @@ place.morph('horseBone', A, M['white'], E1, whole(E1, AREA['white'], none), AREA
 place.morph('horseStare', A, M['black'], E1, whole(E1, (516, 384, 554, 440), M['black']), AREA['black'], glare(E1, (522, 402, 546, 416), 110))
 legs = within((710, 432, 786, 532)); place.morph('horseTail', A, M['grey'], E3, whole(E3, (712, 426, 786, 532), M['grey'] * (1 - legs) * (1 - polygon([(710, 384), (752, 384), (752, 430), (710, 432)]))) * (1 - within((700, 524, 800, 540))), (708, 384, 840, 536))
 place.morph('horseScream', A, M['cream'], E3, whole(E3, (856, 386, 908, 436), M['cream'] * (1 - polygon([(866, 386), (908, 386), (908, 432), (884, 432), (872, 420)]))), (834, 384, 910, 506))
-turned = flip(A, 645.3); place.morph('horseFlip', A, M['brown'], turned, flip(M['brown'], 645.3) * (1 - poles), (556, 390, 736, 536))
-girl = cv2.morphologyEx(diff(E2, A, 24) * (within((600, 384, 656, 484)) * (1 - within((634.5, 370, 672, 402)))).astype(np.uint8), cv2.MORPH_CLOSE, e(9)); place.part('horseGirl', [E2], [tuck(girl, .8)], (598, 382, 658, 486))
+girl = cv2.morphologyEx(diff(E2, A, 24) * (within((600, 384, 656, 484)) * (1 - within((634.5, 370, 672, 402)))).astype(np.uint8), cv2.MORPH_CLOSE, e(9)); girl = tuck(girl, .8); place.part('horseGirl', [spin(E2, 634, 462, 0, v) for v in np.linspace(0, 1, 21)[1:]], [spin(girl, 634, 462, 0, v) for v in np.linspace(0, 1, 21)[1:]], (598, 382, 658, 486)); place.part('creamGone', [spin(A, 872, 502, 0, v) for v in np.linspace(1, 0, 23)[1:-1]], [spin(M['cream'], 872, 502, 0, v) for v in np.linspace(1, 0, 23)[1:-1]], AREA['cream'])
 
 # ---- 늘 움직이는 것
 knot = (328, 548); balls = tuck(cv2.morphologyEx(diff(A, P, 24) * polygon([(280, 366), (372, 366), (372, 462), (336, 552), (322, 552), (308, 470), (280, 462)]).astype(np.uint8), cv2.MORPH_CLOSE, e(5)), .6); bare = lay(N, P, tuck(cv2.dilate(balls, e(7)), .8))

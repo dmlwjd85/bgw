@@ -20,7 +20,7 @@ export const attic = {
     { id: 'kingGone', level: 1, kind: '변화', name: '줄만 남은 임금님', text: '꼭두각시 임금님이 사라지고 줄만 늘어져요.', x: 1005, y: 297, rx: 52, ry: 105 },
     { id: 'bustless', level: 1, kind: '변화', name: '머리 없는 조각상', text: '하얀 조각상의 머리가 사라져요.', x: 923, y: 336, rx: 54, ry: 73 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 의자에 앉아 우리를 봐요.', x: 937, y: 537, rx: 67, ry: 68 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '천 위의 고양이가 조금씩 옅어져 사라져요.', x: 937, y: 558, rx: 67, ry: 43 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '천 위의 고양이가 조금씩 작아지다 사라져요.', x: 937, y: 558, rx: 67, ry: 43 },
     { id: 'chairRock', level: 1, kind: '이치', name: '혼자 흔들리는 의자', text: '아무도 밀지 않았는데 인형이 앉은 의자가 흔들려요.', x: 172, y: 578, rx: 112, ry: 136 },
     { id: 'horseGone', level: 1, kind: '변화', name: '사라진 목마', text: '흔들 목마가 조금씩 사라져요.', x: 396, y: 573, rx: 126, ry: 126 },
     { id: 'girlOut', level: 1, kind: '변화', name: '그림을 나간 소녀', text: '그림 속 소녀가 사라지고 빈 의자만 남아요.', x: 400, y: 465, rx: 45, ry: 63 },

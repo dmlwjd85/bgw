@@ -9,7 +9,7 @@ from dots import *
 A, P, E1, E2, E3 = [unstar(load('art-src/park/mirror/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = relight(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); diff = lambda a, b, t=26: (np.abs(a.astype(int) - b).max(-1) > t).astype(np.uint8); one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts])
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a)
-place = Place('mirror', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)])
+place = Place('mirror', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P
 
 # ---- 떼어 낸 물건
 cat = tuck(cv2.morphologyEx(diff(A, P, 30) * within((392, 478, 526, 548)).astype(np.uint8) * (A.min(-1) > 96).astype(np.uint8), cv2.MORPH_CLOSE, e(25)) * within((392, 478, 526, 548))); cat = tuck(cv2.dilate((cat > .5).astype(np.uint8), e(7)))

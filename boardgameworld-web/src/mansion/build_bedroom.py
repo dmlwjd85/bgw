@@ -12,7 +12,7 @@ cat = furry(A, one((674, 440, 768, 488), trim=False), 84); chair = one((246, 364
 left = polygon([(720, 638), (745, 638), (758, 641.5), (767, 650), (776, 658), (782.5, 668), (782, 680), (720, 680)]).astype(np.float32)
 
 # ---- 오르골의 발레리나는 바탕에서 지우고 따로 돌린다
-girl = polygon([(1161, 423), (1173, 423), (1175.5, 438), (1177.5, 443), (1175, 448), (1169, 449), (1168.6, 455), (1165.6, 455), (1165.4, 449), (1159, 448), (1156.5, 443), (1159.5, 438)]).astype(np.float32); N = fill(A, cv2.dilate(girl, np.ones((5, 5))), 5); place = Place('bedroom', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); girl = tuck(girl)
+girl = polygon([(1161, 423), (1173, 423), (1175.5, 438), (1177.5, 443), (1175, 448), (1169, 449), (1168.6, 455), (1165.6, 455), (1165.4, 449), (1159, 448), (1156.5, 443), (1159.5, 438)]).astype(np.float32); N = fill(A, cv2.dilate(girl, np.ones((5, 5))), 5); place = Place('bedroom', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P; girl = tuck(girl)
 def pose(w): w = np.sign(w) * max(.3, abs(w)); x = 1167.2 + (xx - 1167.2) / w - xx; return lay(N, shift(A, x, xx * 0), shift(girl, x, xx * 0))
 place.move('dancer', [pose(np.cos(tau * i / 12 + .01)) for i in range(12)], (1152, 420, 1182, 458))
 FLAMES = [(426, 250.5, 8), (854.3, 250, 8), (1219.5, 398, 9)]; candles(place, N, FLAMES)
@@ -31,7 +31,7 @@ for n, i, a in [('wardrobe', E1, (170, 194, 242, 548)), ('dollEyes', E1, (300, 4
                 ('legs', E3, (722, 552, 796, 660)), ('spiderBed', E3, (662, 222, 722, 288)), ('perfumeEye', E3, (1062, 424, 1084, 452)), ('hair', E3, (1076, 440, 1124, 526)), ('armCandle', E3, (410, 256, 462, 338)), ('woolEye', E3, (350, 555, 412, 596)), ('skullCrown', E3, (572, 97, 708, 138)), ('doorFace', E3, (128, 262, 172, 361)), ('pillowFace', E3, (564, 392, 616, 430))]: place.strange(n, cut_in(N, i, a), a)
 place.strange('ladyRed', cut_in(N, E2, (330, 242, 368, 280)), (330, 242, 368, 280), glow=glare(E2, (338, 250, 362, 262), 90)); place.strange('underEyes', cut_in(N, E1, (522, 582, 790, 626)), (522, 582, 790, 626), glow=glare(E1, (690, 592, 736, 612), 70))
 place.strange('windowFace', cut_in(N, np.clip(E2.astype(np.float32) * 1.45 + 6, 0, 255).astype(np.uint8), (1101, 244, 1131, 336)), (1086, 240, 1134, 340))
-place.strange('boneDancer', [pose(1), pose(1), lay(N, E2, girl)], (1152, 418, 1182, 458))
+place.strange('boneDancer', [N] * 6 + [lay(pose(1), lay(N, E2, girl), turned_over((1152, 418, 1182, 458), k, 0, 1)) for k in np.linspace(0, 1, 12)], (1152, 418, 1182, 458))      # 앞의 여섯 장은 도는 발레리나가 보이는 동안이다
 
 # ---- 떼고, 옮기고, 물들인 이상한 점
 cat_acts(place, N, quilt, cat, (722, 484), (670, 436, 774, 492)); place.strange('catTrunk', paste((N * (1 - .4 * oval(252, 616, 42, 7, .8))[..., None]).astype(np.uint8), N, cat, (722, 484), (250, 618), .82), (196, 568, 306, 628))

@@ -19,7 +19,7 @@ export const greenhouse = {
     { id: 'trap', level: 1, kind: '변화', name: '이빨 난 화분', text: '왼쪽 앞 고사리가 이빨을 드러낸 식충 식물로 변해요.', x: 114, y: 576, rx: 120, ry: 143 },
     { id: 'crowFly', level: 1, kind: '변화', name: '날개를 편 까마귀', text: '새장 속 까마귀가 날개를 펴고 울어요.', x: 176, y: 240, rx: 64, ry: 61 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 의자에 앉아 우리를 봐요.', x: 425, y: 561, rx: 62, ry: 60 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위의 고양이가 조금씩 옅어져 사라져요.', x: 425, y: 577, rx: 62, ry: 39 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위의 고양이가 조금씩 작아지다 사라져요.', x: 425, y: 577, rx: 62, ry: 39 },
     { id: 'roseWilt', level: 1, kind: '변화', name: '시든 장미', text: '빨간 장미가 까맣게 시들어 고개를 숙여요.', x: 252, y: 452, rx: 52, ry: 73 },
     { id: 'jack', level: 1, kind: '변화', name: '웃는 호박', text: '가장 큰 호박에 불 켜진 얼굴이 생겨요.', x: 961, y: 622, rx: 45, ry: 36 },
     { id: 'armorGone', level: 1, kind: '변화', name: '사라진 갑옷', text: '창을 든 갑옷이 조금씩 사라져요.', x: 1082, y: 493, rx: 104, ry: 215 },

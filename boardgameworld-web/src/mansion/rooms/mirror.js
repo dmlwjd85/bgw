@@ -21,7 +21,7 @@ export const mirror = {
     { id: 'mirrorShade', level: 1, kind: '변화', name: '거울 속의 그림자', text: '가운데 거울에 높은 모자를 쓴 까만 사람이 비쳐요.', x: 640, y: 382, rx: 54, ry: 112 },
     { id: 'ovalMan', level: 1, kind: '변화', name: '거울 속의 노인', text: '오른쪽 둥근 거울에 수염 난 노인의 얼굴이 떠올라요.', x: 894, y: 366, rx: 64, ry: 106 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 일어나 앉아 초록 눈으로 우리를 봐요.', x: 462, y: 484, rx: 58, ry: 66 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '빨간 의자 위 고양이가 조금씩 옅어져 사라져요.', x: 459, y: 514, rx: 66, ry: 40 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '빨간 의자 위 고양이가 조금씩 작아지다 사라져요.', x: 459, y: 514, rx: 66, ry: 40 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 둥실 떠올라요.', x: 459, y: 478, rx: 68, ry: 74 },
     { id: 'dummyJaw', level: 1, kind: '변화', name: '입을 벌린 인형', text: '의자에 앉은 인형의 눈이 하얘지고 턱이 활짝 벌어져요.', x: 1144, y: 440, rx: 40, ry: 46 },
     { id: 'dummyGone', level: 1, kind: '변화', name: '빈 의자', text: '의자에 앉아 있던 인형이 조금씩 사라져요.', x: 1122, y: 522, rx: 70, ry: 120 },

@@ -21,7 +21,7 @@ chess = shape((1050, 482, 1190, 532)) * (1 - stick); tall = tuck(within((87.5, 3
 desk = np.maximum(within((456, 452, 826, 545)), lamp); curtL, curtR = [shape(a, 20, 9, 2000) * (1 - desk) * (1 - w) for a, w in (((446, 60, 556, 542), (xx > 506) * (yy > 340)), ((724, 60, 842, 542), (xx < 768) * (yy > 446)))]
 drapes = np.maximum(curtL, curtR); no_drape = lay(N, P, tuck(cv2.dilate(drapes, np.ones((9, 9))) * (1 - desk)))
 without = lambda m, r=11: lay(N, P, tuck(cv2.dilate(m, np.ones((r, r)))))
-place = Place('library', N, more=[E1, E2, (P * .5).astype(np.uint8)])
+place = Place('library', N, more=[E1, E2, (P * .5).astype(np.uint8)]); place.empty = P
 only = lambda img, a: cut_in(N, img, a)
 
 # ---- 늘 움직이는 것
@@ -39,7 +39,7 @@ place.strange('owlRed', lay(only(E1, (236, 34, 276, 58)), np.array([255, 74, 38]
 for name, img, a in [('skullOpen', E1, (36, 334, 93, 404)), ('bustSmile', E1, (388, 272, 436, 332)), ('shipGone', E1, (844, 238, 942, 350)), ('ravenGone', E1, (966, 336, 1092, 434)), ('guest', E1, (578, 326, 704, 604)), ('catSit', E1, (670, 550, 802, 682)), ('secretDoor', E2, (170, 246, 270, 628)), ('headless', E2, (356, 272, 434, 350)),
                      ('lampOut', E2, (470, 344, 586, 482)), ('ravenWings', E2, (992, 334, 1118, 416)), ('skullGlobe', E2, (856, 400, 946, 496)), ('bookEyes', E2, (604, 444, 676, 464)), ('catArch', E2, (670, 552, 802, 680))]: place.strange(name, only(img, a), a)
 moon = only(E1, (668, 172, 716, 206)); place.strange('moonEye', moon, (664, 168, 720, 210), glow=hot(E1, 40) * within((668, 172, 716, 206)))
-place.strange('face', only(E2, (682, 348, 744, 426)), (680, 344, 746, 428)); reach = cv2.dilate((unlike(E1, N) > .4).astype(np.uint8), np.ones((7, 7))) * within((962, 286, 1014, 324)); place.strange('hand', [lay(N, shift(E1, 26 * (1 - k) * -np.ones_like(xx), xx * 0), tuck(shift(reach.astype(np.float32), 26 * (1 - k) * -np.ones_like(xx), xx * 0) * (xx < 1012))) for k in steps(8)], (960, 284, 1016, 326))
+place.strange('face', only(E2, (682, 348, 744, 426)), (680, 344, 746, 428)); reach = cv2.dilate((unlike(E1, N) > .4).astype(np.uint8), np.ones((7, 7))) * within((962, 286, 1014, 324)); place.strange('hand', [lay(N, shift(E1, 56 * (1 - k) * -np.ones_like(xx), xx * 0), tuck(shift(reach.astype(np.float32), 56 * (1 - k) * -np.ones_like(xx), xx * 0) * (xx < 1012))) for k in steps(8)], (960, 284, 1016, 326))
 
 # ---- 떼고, 옮기고, 물들인 이상한 점
 cat_acts(place, N, rug, cat, (738, 674), (672, 602, 802, 680)); place.strange('catDesk', paste((N * (1 - .4 * oval(700, 466, 44, 5, .8))[..., None]).astype(np.uint8), N, cat, (738, 674), (712, 467), .62), (660, 418, 764, 474))
@@ -47,7 +47,7 @@ bare_shelf = lay(N, P, tuck(within((174, 210, 341, 650)) * np.clip(cv2.dilate((u
 place.strange('ladderMove', [carried(bare_shelf, N, ladder, -46 * k, -13 * k) for k in steps(16)], (112, 184, 352, 656)); place.strange('ladderGone', bare_shelf, (170, 206, 346, 656))
 place.strange('owlGone', without(owl), (196, 16, 284, 146)); place.strange('skullGone', without(skull), (32, 332, 96, 406)); place.strange('globeGone', lay(N, P, tuck(cv2.dilate((unlike(P, N) > .3).astype(np.uint8), np.ones((41, 41))) * within((848, 390, 962, 572)))), (844, 386, 966, 574)); place.strange('glassGone', lay(N, P, tall), (84, 322, 130, 404)); place.strange('chessGone', lay(N, P, tuck(cv2.dilate(chess, np.ones((11, 11))) * (1 - stick))), (1044, 478, 1194, 536))
 no_books = without(books); place.strange('booksFloat', [carried((no_books * (1 - .45 * oval(842, 664, 42, 9, .7))[..., None]).astype(np.uint8), N, books, 0, -58 * k) for k in steps(12)], (790, 540, 894, 676))
-top_book = books * (yy < 632 + (xx - 800) * .02); place.strange('booksTall', [carried(carried(N, N, books, 2, -44 * min(1, k * 2)), N, books, -3, -88 * max(0, k * 2 - 1)) if k > .5 else carried(N, N, books, 2, -44 * k * 2) for k in steps(8)], (788, 506, 896, 676))
+top_book = books * (yy < 632 + (xx - 800) * .02); place.strange('booksTall', [carried(carried(N, N, books, 2, -44), N, books, 2 - 5 * (k * 2 - 1), -44 * k * 2) if k > .5 else carried(N, N, books, 2, -44 * k * 2) for k in steps(8)], (788, 506, 896, 676))
 pen = lay(N, P, tuck(cv2.dilate(quill, np.ones((9, 9))) * (1 - well)))
 def scribble(k): q = min(1, k * 1.6); dx, dy = 62 * q + 10 * max(0, k - .62) * np.sin(k * 60), -2 * q - 9 * np.sin(np.pi * min(1, q)); return carried(pen, N, tuck(quill), dx, dy)
 place.strange('quill', [scribble(k) for k in steps(14)], (552, 392, 670, 476)); no_stick = lay(N, P, tuck(cv2.dilate(stick, np.ones((9, 9))) * (1 - chess * (xx < 1186)))); place.strange('stickFloat', [carried((no_stick * (1 - .4 * oval(1204, 514, 26, 6, .8))[..., None]).astype(np.uint8), N, tuck(stick), 0, -40 * k) for k in steps(12)], (1160, 320, 1250, 520), glow=[shift(tuck(tips(FLAMES) > .5), xx * 0, 40 * k * np.ones_like(xx)) for k in steps(12)])
