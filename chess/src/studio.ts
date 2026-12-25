@@ -10,6 +10,7 @@ import { chapters, chessLessons, jChapters, janggiLessons, puzzle, solution } fr
 import { CLASSIC_SPRITE_SVG, pieceSvg, is3dId } from './pieces';
 import { loadSettings, loadGame } from './store';
 import { freshImport } from './stale';
+import { fullButton } from '../../shared/fullscreen.js';
 import type { Scene3D, Theme3DId } from './scene3d';
 import { Reader } from './reader';
 import { advice, immediateTask, illegalReason, ruleFor, quickPick, type Tip } from './coach';
@@ -794,7 +795,7 @@ function render() {
   const ordersScroll = shouldReset ? 0 : (root.querySelector('.orders')?.scrollTop ?? 0);
   const status = j && !compare && !end && !done && check(pos()) ? turn + ' · 장군!' : turn;
   root.innerHTML = `<main class="school mode-${mode} ${j ? 'oriental ' + (war ? 'war' : 'wood') : ''}">
- <header class="school-top">${j ? '<div class="game-links"><a href="../">‹ <span>게임&nbsp;</span>목록</a>' + button('options', '설정') + '</div>' : '<a href="#">‹ 체스</a>'}<nav>${j ? button('setup', '대국', mode === 'setup' || mode === 'match' ? 'active' : '') : ''}${paths.map((l, i) => button(['study', 'practice', 'watch'][i], l, mode === ['study', 'practice', 'watch'][i] ? 'active' : '')).join('')}</nav></header>
+ <header class="school-top">${j ? '<div class="game-links"><a href="../">‹ <span>게임&nbsp;</span>목록</a>' + button('options', '설정') + '</div>' : '<a href="#">‹ 체스</a>'}<nav>${j ? button('setup', '대국', mode === 'setup' || mode === 'match' ? 'active' : '') : ''}${paths.map((l, i) => button(['study', 'practice', 'watch'][i], l, mode === ['study', 'practice', 'watch'][i] ? 'active' : '')).join('')}${fullButton('full')}</nav></header>
  <section class="lesson-space">${j ? camps() : ''}${board()}<section class="lesson-panel">
  <div class="upper"><strong>${status}</strong>${button('letters', hangul ? '이름 켬' : '이름 끔')}${button('voice', voiceOn() ? '음성 켬' : '음성 끔', voiceOn() ? 'chosen' : '')}${mode !== 'setup' ? button('read', '다시 듣기') : ''}</div>
  ${voiceNote()}

@@ -1,6 +1,7 @@
 import {Tutor} from './tutor';
 import {readOut} from './voice';
 import {freshImport} from './stale';
+import { fullButton } from '../../shared/fullscreen.js';
 import { colorOf, inCheck, kingSquare, moveFromUci, moveToUci, sqName, typeOf, type Color, type Move, type PromoType } from './engine';
 import { AI_LEVELS, Engine, aiLevelById, sanitizeAiSeat, shouldBlunder } from './ai';
 import { layoutFor, type Seating } from './layout';
@@ -210,7 +211,7 @@ function panelHtml(seat: Seat, side: 'left' | 'right', rot: number): string {
     ? '<p class="hint">첫 수를 두면 시계가 시작돼요</p>' : '';
   return `<aside class="panel ${side}${turn}" data-panel="${seat}" style="grid-column:${side === 'left' ? 1 : 3}">
     <div class="frame r${rot}${swap}"><div class="fbody">
-      <div class="f-head"><i class="chip ${seat}"></i><div class="who"><span class="nm">${seatLabel(seat)}</span><div class="status">${statusHtml(seat)}</div></div></div>
+      <div class="f-head"><i class="chip ${seat}"></i><div class="who"><span class="nm">${seatLabel(seat)}</span><div class="status">${statusHtml(seat)}</div></div>${fullButton('full')}</div>
       <div class="f-pile${isAiSeat(seat)?' ai-pile':''}">${isAiSeat(seat)?`<div data-teacher>${tutor.html()}</div>`:''}<div class="tray">${pileHtml(seat)}</div>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}</div>
       <div class="f-clock">${clockHtml(seat)}${hint}</div>
       <div class="f-offer">${offerHtml(seat)}</div>
@@ -278,7 +279,7 @@ function menuCard(seat: Seat): string {
       ${toggleBtn('undoDirect', '묻지 않고 되돌리기', settings.undoMode === 'direct')}
     </div>
     <div class="row">
-      <button class="btn" data-act="fullscreen">전체 화면</button>
+      <button class="btn" data-fullscreen>전체 화면</button>
       <a class="btn" href="../">‹ 게임 목록</a>
     </div>
     <div class="row">
@@ -348,7 +349,7 @@ function render(): void {
     <main class="board-wrap"><div class="board" style="transform:rotate(${lay.board}deg)"><div class="grid">${boardHtml()}</div></div></main>
     ${overlayHtml()}
   </div>
-  <div class="portrait-note"><div><b>♞</b><p>둘이 두려면 <strong>가로로</strong> 돌려 주세요</p><section class="portrait-edu">${classes}<a href="#practice">한 수씩 연습</a><a href="#janggi">장기</a></section><a href="../">‹ 게임 목록</a></div></div>`;
+  <div class="portrait-note"><div><b>♞</b><p>둘이 두려면 <strong>가로로</strong> 돌려 주세요</p><section class="portrait-edu">${classes}<a href="#practice">한 수씩 연습</a><a href="#janggi">장기</a></section><a href="../">‹ 게임 목록</a>${fullButton('btn', '전체 화면')}</div></div>`;
   if (use3d() && scene) {
     const grid = app.querySelector<HTMLElement>('.grid');
     if (grid) {
@@ -487,18 +488,6 @@ function setSetting(update: Partial<Settings>): void {
   render();
 }
 
-async function goFullscreen(): Promise<void> {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else {
-      await document.documentElement.requestFullscreen();
-      await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape');
-    }
-  } catch {
-    /* 지원하지 않는 브라우저에서는 홈 화면에 설치한 앱으로 열면 주소 줄이 없다 */
-  }
-}
-
 app.addEventListener('click', (ev) => {
   const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!el) {
@@ -585,7 +574,6 @@ app.addEventListener('click', (ev) => {
       else if (val === 'shadows') setSetting({ shadows: shadowsOn() ? 'off' : 'on' });
       else setSetting({ [val]: !settings[val as 'flipBlack' | 'hints' | 'sound'] } as Partial<Settings>);
       break;
-    case 'fullscreen': void goFullscreen(); break;
   }
 });
 
