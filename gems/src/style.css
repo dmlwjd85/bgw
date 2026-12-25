@@ -3583,12 +3583,6 @@ button.pv-row:focus-visible {
 .ct-way i.on {
   color: #a6e3a1;
 }
-[data-world='china'] .deck-shut,
-[data-world='japan'] .deck-shut {
-  font-size: 0.5rem;
-  letter-spacing: -0.07em;
-  white-space: nowrap;
-}
 .court.shut .medal,
 .court.shut .ct-need,
 .court.shut .ct-pay {
@@ -5406,3 +5400,18 @@ body.climax .rc.hot i::after { animation: rc-beat 1.1s ease-in-out infinite; }
   .saying p { font-size: 14px; }
 }
 @media (orientation: landscape) and (max-height: 560px) { .ns.land.panned::before { background-position: center, 50% 78%; } }
+
+/* 가운뎃점으로 이은 말은 한 덩어리로 */
+.nb { white-space: nowrap; }
+.sheet-btns .btn { word-break: keep-all; }
+/* 잠긴 맨 위 더미: 이름·장수·신분이 액자 안에 다 들어오게, 글자 크기는 카드 너비를 따라간다 */
+.deck b { white-space: nowrap; }
+.deck small { font-size: calc(var(--cw) * 0.05 + 7.4px); line-height: 1; }
+.deck:has(.deck-shut) { gap: calc(var(--cw) * 0.05); }
+.deck:has(.deck-shut) b { font-size: calc(var(--cw) * 0.145); letter-spacing: 0.04em; }
+em.deck-shut { font-size: calc(var(--cw) * 0.06 + 4.8px); letter-spacing: -0.06em; line-height: 1; white-space: nowrap; }
+.deck-shut i { font-style: normal; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .deck-shut i { display: none; }
+}
+.ns .ns-title { word-break: keep-all; text-wrap: balance; }
