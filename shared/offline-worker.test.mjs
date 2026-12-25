@@ -68,7 +68,7 @@ async function setup(game, files, media = []) {
 
 test('six game routes load from their own caches without contacting the network', async () => {
   for (const [game, routes] of Object.entries({
-    hub: ['', 'hockey/', 'aquarium/', 'lens/'],
+    hub: ['', 'hockey/', 'aquarium/', 'lens/', 'mansion/'],
     mafia: [''], gems: ['dhs/'], chess: [''],
   })) {
     const { get, downloads, pack } = await setup(game, routes.map(path => path + 'index.html'));

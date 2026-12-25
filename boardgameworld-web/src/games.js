@@ -36,7 +36,7 @@ export const games = [
   {
     id: 'lens',
     name: '한눈탐정',
-    blurb: '다른 곳과 숨은 사람을 찾아요',
+    blurb: '틀린 · 숨은 · 수상한 그림 찾기',
     play: ['solo', 'pair', 'group'],
     href: './lens/',
     theme: 'lens',

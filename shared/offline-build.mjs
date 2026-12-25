@@ -19,7 +19,7 @@ export function offlineBuild(game) {
           for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
             const name = prefix + entry.name;
             if (entry.isDirectory()) {
-              if (!prefix && game === 'hub' && !['assets', 'hub', 'hockey', 'aquarium', 'lens'].includes(name)) continue;
+              if (!prefix && game === 'hub' && !['assets', 'hub', 'hockey', 'aquarium', 'lens', 'mansion'].includes(name)) continue;
               if (game === 'gems' && name === 'invite-assets') continue;
               walk(name + '/');
             } else if (entry.isFile() && name !== 'sw.js' && !name.endsWith('.map')) {
@@ -39,7 +39,7 @@ export function offlineBuild(game) {
           // Keep the initial hub light. Save the picture library and soundtracks
           // on request. The other two builds also have hundreds of font subsets.
           const deferred = game === 'hub'
-            ? (path.startsWith('lens/') && !path.endsWith('.html')) || path.endsWith('.mp3')
+            ? (/^(lens|mansion)\//.test(path) && !path.endsWith('.html')) || path.endsWith('.mp3')
             : game !== 'mafia' && !/\.(html|css|js|webmanifest|svg)$/.test(path);
           if (deferred) media.push([path, data.length, hash]);
           else files.push(path);
