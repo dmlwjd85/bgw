@@ -5,5 +5,6 @@ import { kitchen } from './kitchen.js';
 import { bedroom } from './bedroom.js';
 import { nursery } from './nursery.js';
 import { bathroom } from './bathroom.js';
+import { attic } from './attic.js';
 
-export const rooms = [dining, hall, library, kitchen, bedroom, nursery, bathroom];
+export const rooms = [dining, hall, library, kitchen, bedroom, nursery, bathroom, attic];
