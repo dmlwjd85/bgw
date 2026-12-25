@@ -124,3 +124,46 @@ def nightfall(img, lamps, path, moon=()):
 def cut_in(N, src, a, soft=1.2, all_=False):
     """고친 그림에서 그 네모 안의 달라진 곳만 오려 온다"""
     m = within(a) if all_ else cv2.dilate((unlike(src, N) > .35).astype(np.uint8), np.ones((13, 13))) * within(a); return lay(N, src, tuck(m, soft))
+def corner(img):
+    """오른쪽 아래 제미나이 표시 지우기"""
+    b = box(1200, 641, 1244, 685); g = cv2.cvtColor(img[b], cv2.COLOR_RGB2GRAY).astype(int); y, x = np.mgrid[-44:44, -44:44]; star = ((g - cv2.medianBlur(g.astype(np.uint8), 41)) > 7) & (np.hypot(x, y) < 40)
+    out = img.copy(); out[b] = cv2.inpaint(img[b], cv2.dilate(star.astype(np.uint8), np.ones((9, 9))), 5, cv2.INPAINT_TELEA); return out
+def bolt(panes, at, path, far=620):
+    """번개 친 순간의 빛을 셈한다. panes: 유리창, at: 창 가운데"""
+    y, x = np.mgrid[0:720, 0:1280].astype(np.float32); p = cv2.resize(panes.astype(np.float32), (1280, 720), interpolation=cv2.INTER_AREA)[..., None]; near = np.clip(1 - np.hypot(x - at[0], (y - at[1]) * .8) / far, 0, 1)[..., None]
+    r = np.array([1.0, 1.08, 1.22]) * (1.02 + .95 * near ** 1.4); Image.fromarray(to8(np.sqrt(np.clip(r * (1 - p) + np.array([2.5, 2.55, 2.45]) * p, 0, 4) / 4))).save(path, quality=86, method=6)
+def tips(points):
+    """촛불마다 불꽃의 자리. points: (x, y, 높이)"""
+    t = np.zeros((H, W), np.float32)
+    for x, y, h in points: t = np.maximum(t, np.clip(1.6 - np.hypot((xx - x) / (h * .42), (yy - (y - h * .1)) / (h * 1.15)), 0, 1))
+    return t
+def candles(place, N, points, r=205, g=88, b=190):
+    """촛불을 떼어 바람에 눕는 여덟 장으로 만든다(마지막 장은 꺼진 모습). 꺼진 그림을 돌려준다"""
+    R = flames(points); f = N.astype(np.float32); hot = ((f[..., 0] > r) & (f[..., 1] > g) & (f[..., 2] < b) & (f[..., 0] - f[..., 2] > 60)).astype(np.float32); wax = cv2.dilate(hot, np.ones((5, 5))) * (tips(points) > .2); bare = fill(N, cv2.dilate(wax, np.ones((5, 5))), 4); wax = tuck(wax, 1.2)
+    S = np.linspace(-1, 1, 7); blown = [lay(bare, shift(N, R * -6.5 * s, R * 1.6 * abs(s)), shift(wax, R * -6.5 * s, R * 1.6 * abs(s))) for s in S]; g_ = [shift(wax, R * -6.5 * s, R * 1.6 * abs(s)) for s in S] + [wax * 0]
+    for i, (x, y, h) in enumerate(points): place.move(f'flame{i}', blown + [bare], (x - h * 1.5, y - h * 2.2, x + h * 1.5, y + h * 1.3), glow=g_)
+    return bare
+def carried(under, img, m, dx=0, dy=0): o = np.ones_like(xx); return lay(under, shift(img, -dx * o, -dy * o), shift(m, -dx * o, -dy * o))      # 물건을 (dx, dy)만큼 옮긴다
+# ---- 장소마다 되풀이되는 일들
+def furry(N, m, top=92):
+    """느슨하게 떼어 낸 검은 고양이에서 둘레의 바닥을 덜어 낸다"""
+    g = cv2.GaussianBlur(N.max(-1), (0, 0), 2); ball = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); a = ((cv2.morphologyEx((m > .5).astype(np.uint8), cv2.MORPH_CLOSE, ball(81)) > 0) & (g < top)).astype(np.uint8); a = cv2.morphologyEx(a, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13)))
+    n, lab_, st, _ = cv2.connectedComponentsWithStats(a); a = (lab_ == 1 + st[1:, 4].argmax()).astype(np.uint8); a = cv2.morphologyEx(a, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))); return tuck(a)
+def wet_steps(N, prints, k):
+    """하나씩 찍히는 젖은 맨발 자국. prints: (x, y, 크기, 도는 각)"""
+    m = np.zeros((H, W), np.float32); n = len(prints)
+    for i, (x, y, s, a) in enumerate(prints):
+        if k > i / n:
+            side = 1 if i % 2 else -1; one = np.maximum.reduce([oval(x, y + 5 * s, 3.6 * s, 4.4 * s, .25), oval(x, y - 3 * s, 4.4 * s, 5.4 * s, .25)] + [oval(x + side * (j - 1.8) * 2.3 * s, y - (10.4 - .5 * (j - 1) ** 2) * s, (1.7 - .22 * j) * s, (1.9 - .22 * j) * s, .3) for j in range(5)])
+            m = np.maximum(m, spin(one, x, y, -a) * edge(k, i / n, i / n + .1))
+    return lay(lay(N, np.clip(N * 1.5 + 14, 0, 255).astype(np.uint8), shift(m, xx * 0 - 1.3, xx * 0 - 1.3) * .5), (N * np.array([.30, .36, .46])).astype(np.uint8), m * .9)
+def cat_acts(place, N, floor, cat, foot, area, size=.55, up=52):
+    """고양이에게 일어나는 일 다섯 가지. floor: 고양이가 없는 그림, foot: 발치"""
+    x, y = foot; place.strange('catGone', floor, area); shade = lambda k: (floor * (1 - .5 * k * oval(x, y - 9, (area[2] - area[0]) * .4, 9, .7))[..., None]).astype(np.uint8); place.strange('catFloat', [carried(shade(1), N, cat, 0, -up * k) for k in steps(12)], (area[0], area[1] - up - 4, area[2], area[3]))
+    f = dye(N, cat, .004, .012, 0, 1).astype(np.float32); f = np.where(f.mean(-1, keepdims=True) < 22, f + 40, 118 + f * 1.5); place.strange('catWhite', lay(floor, np.clip(f * np.array([1, .97, .93]), 0, 255).astype(np.uint8), tuck(cv2.erode(cat, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))))), area)
+    w = (area[2] - area[0]) * size; h = (area[3] - area[1]) * size; place.strange('catBig', [lay(floor, grow(N, foot, 1 + size * k), grow(cat, foot, 1 + size * k)) for k in steps(12)], (area[0] - w, area[1] - h, area[2] + w, area[3] + 4)); place.strange('catFlip', lay(floor, flip(N, x), flip(cat, x)), (area[0] - 14, area[1], area[2] + 14, area[3]))
+def written(N, text, x, y, size, k, turn=0, light=None):
+    """한 글자씩 나타나는 글씨. light를 주면 밝은 글씨"""
+    a = words(text, x, y, size, turn); w = len(text) * size * .5; a = a * edge(k * 1.3 - (xx - x + w) / (2 * w), 0, .25)
+    if light: return lay(N, np.array(light, np.uint8) * np.ones_like(N), (a * .85).astype(np.float32))
+    return lay(lay(N, np.clip(N * 1.45 + 18, 0, 255).astype(np.uint8), shift(a, xx * 0 - 1.2, xx * 0 - 1.2) * .5), (N * .36).astype(np.uint8), (a * .9).astype(np.float32))
