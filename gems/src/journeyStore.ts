@@ -1,7 +1,8 @@
-import { STAGES, starsOf, type Stage } from './game/journey';
+import { stageOf, stagesOf, starsOf, type Stage } from './game/journey';
 import { GOLD, type BotLevel, type Color, type GameState, type Gem, type StageId } from './game/types';
+import type { WorldId } from './game/worlds/types';
 
-/** 팔도 여정 진행 (이 기기에만 저장) */
+/** 여정 진행 (이 기기에만 저장). 편이 달라도 고장 이름표가 겹치지 않아 한곳에 적는다: 본편 기록은 그대로 남는다 */
 const KEY = 'dhs-journey';
 
 export interface StageMark {
@@ -30,19 +31,28 @@ export function readJourney(): JourneySave {
 
 export const starCount = (m?: StageMark) => (m ? Number(m.win) + Number(m.task) + Number(m.fast) : 0);
 export const cleared = (j: JourneySave, id: StageId) => !!j.marks[id]?.win;
-export const totalStars = (j: JourneySave) => STAGES.reduce((n, s) => n + starCount(j.marks[s.id]), 0);
-export const journeyDone = (j: JourneySave) => STAGES.every((s) => cleared(j, s.id));
+export const totalStars = (j: JourneySave, world: WorldId = 'joseon') => stagesOf(world).reduce((n, s) => n + starCount(j.marks[s.id]), 0);
+export const journeyDone = (j: JourneySave, world: WorldId = 'joseon') => stagesOf(world).every((s) => cleared(j, s.id));
 
-/** 앞 도를 이겨야 다음 도가 열린다 */
+/** 이 고장이 든 편의 고장들과 그 안에서의 차례 */
+function road(id: StageId): { list: Stage[]; i: number } {
+  const list = stagesOf(stageOf(id).world);
+  return { list, i: list.findIndex((s) => s.id === id) };
+}
+
+/** 다음 편의 문: 앞 편을 끝까지 본 사람에게 열린다 (개성에서 하대인의 이름을, 열하에서 검은 돛을 듣는다) */
+export const worldOpen = (j: JourneySave, world: WorldId): boolean => world === 'joseon' || cleared(j, world === 'japan' ? 'yeolha' : 'gyeonggi');
+
+/** 앞 고장을 이겨야 다음 고장이 열린다 */
 export function unlocked(j: JourneySave, id: StageId): boolean {
-  const i = STAGES.findIndex((s) => s.id === id);
-  return i <= 0 || cleared(j, STAGES[i - 1].id);
+  const { list, i } = road(id);
+  return i <= 0 ? worldOpen(j, stageOf(id).world) : cleared(j, list[i - 1].id);
 }
 
 /** 노잣돈: 앞서 이긴 도의 특산물을 1개씩 (지금 가는 도 것은 빼고, 여정 순서 앞쪽 것만) */
 export function travelGift(j: JourneySave, id: StageId): Color[] {
-  const i = STAGES.findIndex((s) => s.id === id);
-  return STAGES.slice(0, i).filter((s) => cleared(j, s.id)).map((s) => s.color);
+  const { list, i } = road(id);
+  return list.slice(0, i).filter((s) => cleared(j, s.id)).map((s) => s.color);
 }
 
 /** 다시 온 손님 대접: 아직 못 이긴 도에 다시 가면 진 횟수만큼 엽전 (2개까지) */
@@ -55,14 +65,22 @@ export function easedLevel(j: JourneySave, id: StageId, level: BotLevel): BotLev
   return !cleared(j, id) && (j.tries[id] ?? 0) >= 3 ? (Math.max(1, level - 1) as BotLevel) : level;
 }
 
+/** 세 번, 다섯 번 넘게 진 고장에서는 채워야 할 수도 조금씩 줄어든다 (정식 길은 맞수가 봐주는 것으로만) */
+export function easedNeed(j: JourneySave, id: StageId): number {
+  const { id: way, need } = stageOf(id).path.rule;
+  const n = j.tries[id] ?? 0;
+  if (cleared(j, id) || way === 'crown' || n < 3) return need;
+  return need - (n >= 5 ? 2 : 1) * Math.max(1, Math.round(need * 0.08));
+}
+
 /** 시작할 때 쥐고 가는 것 전부 */
 export function startGift(j: JourneySave, id: StageId): Gem[] {
   return [...travelGift(j, id), ...Array<Gem>(retryCoins(j, id)).fill(GOLD)];
 }
 
 export function nextStage(id: StageId): Stage | null {
-  const i = STAGES.findIndex((s) => s.id === id);
-  return STAGES[i + 1] ?? null;
+  const { list, i } = road(id);
+  return list[i + 1] ?? null;
 }
 
 export interface StageResult {
@@ -82,7 +100,8 @@ export function recordStage(state: GameState): StageResult | null {
   const now = { win: s.win, task: s.task, fast: s.fast };
   const old = j.marks[state.stage] ?? { win: false, task: false, fast: false };
   const fresh = { win: now.win && !old.win, task: now.task && !old.task, fast: now.fast && !old.fast };
-  const wasDone = journeyDone(j);
+  const world = stageOf(state.stage).world;
+  const wasDone = journeyDone(j, world);
   if (j.last !== state.seed) {
     j.last = state.seed;
     j.tries[state.stage] = (j.tries[state.stage] ?? 0) + 1;
@@ -93,5 +112,5 @@ export function recordStage(state: GameState): StageResult | null {
       /* 사생활 보호 모드 */
     }
   }
-  return { now, fresh, firstClear: fresh.win, finished: !wasDone && journeyDone(j) };
+  return { now, fresh, firstClear: fresh.win, finished: !wasDone && journeyDone(j, world) };
 }

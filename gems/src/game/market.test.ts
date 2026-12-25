@@ -4,7 +4,7 @@ import { CARDS } from './cards';
 import { rumorSeat, taxLimit } from './daehaengsu';
 import { act, bannedFor, createGame, tokenCount, type JourneySetup } from './engine';
 import { STAGES, starsOf, taskDone } from './journey';
-import { ORDER_FROM, orderGoods, orderReady } from './orders';
+import { orderFrom, orderGoods, orderIds, orderReady } from './orders';
 import type { BotLevel, Color, GameState, StageId } from './types';
 
 const seats = (levels: BotLevel[]) => levels.map((level, i) => ({ id: `b${i}`, name: `b${i}`, bot: true, level }));
@@ -19,9 +19,10 @@ const pts = (g: GameState, i: number) => g.players[i].extra ?? 0;
 
 describe('납품 의뢰', () => {
   it('의뢰서는 15가지, 모두 같은 것 2 + 다른 것 1', () => {
-    const ids = Object.keys(ORDER_FROM);
+    const ids = orderIds();
     expect(ids.length).toBe(15);
     for (const id of ids) expect([...orderGoods(id)].sort()).toEqual([0, 0, 0, 1, 2]);
+    for (const id of ids) expect(orderFrom(id)).toBeTruthy();
   });
   it('물산 3개를 내면 명성 1·엽전 1, 의뢰서는 새로 채워진다', () => {
     const g = fresh();

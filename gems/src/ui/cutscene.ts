@@ -1,8 +1,7 @@
-import { NOBLE_LORE, NOBLE_NAMES, nobleFull, nobleIndex } from '../art';
+import { artUrl, NOBLE_LORE, NOBLE_NAMES, nobleFull, nobleIndex } from '../art';
 import { sfx, speak, sting, stopSting, stopVoice, voice, type Voice } from '../audio';
 import { court } from '../game/daehaengsu';
-
-const BASE = import.meta.env.BASE_URL ?? '/';
+import { W } from '../game/world';
 
 /**
  * 귀인 등장 장면. 판 화면(morphdom) 바깥 body에 따로 띄우고, 눌러서 넘길 수 있다.
@@ -31,6 +30,27 @@ interface Shot {
   story?: string;
   /** 뒤에 까는 풍경 (팔도 여정) */
   bg?: string;
+  /** 영화 장면의 카메라: 세로 화면에서 그림의 어디서 어디로 훑을지 (0 왼쪽 끝 ~ 1 오른쪽 끝) */
+  pan?: [number, number];
+  /** 영화 화면(제목·막·자막 올리기)은 틀이 달라 따로 그린다 */
+  film?: FilmCard;
+}
+
+/** 영화 화면: 포스터 제목 · 막 제목 · 끝난 뒤 올라가는 자막 */
+export interface FilmCard {
+  kind: 'poster' | 'act' | 'credits';
+  no: string;
+  title: string;
+  tag?: string;
+  bg: string;
+  /** 세로 화면에서 보일 곳 (0~1) */
+  pan?: number;
+  /** credits: 나온 사람들 */
+  cast?: { img: string; name: string; role: string }[];
+  /** credits: 내가 이긴 길 */
+  roads?: { seal: string; name: string; note: string }[];
+  /** credits: 맨 끝 한 줄 */
+  end?: string;
 }
 
 const queue: Shot[] = [];
@@ -59,37 +79,18 @@ export function nobleScene(scene: Scene) {
   if (!playing) next();
 }
 
-/**
- * 조선 대행수 측근 대사 (일레븐랩스). 귀인 그림과 겹치는 측근은 그 귀인 목소리를 그대로,
- * 자리와 말이 맞지 않던 측근은 court-<id>.mp3 로 새로 녹음했다.
- */
-export const COURT_LORE: Record<string, { seal: string; title: string; line: string; voice: Voice }> = {
-  seja: { seal: '世', title: '조선의 내일', line: NOBLE_LORE[9].line, voice: 'noble-9' },
-  jejo: { seal: '宮', title: '수라간의 안주인', line: NOBLE_LORE[6].line, voice: 'noble-6' },
-  byeong: { seal: '兵', title: '팔도 군사의 우두머리', line: NOBLE_LORE[8].line, voice: 'noble-8' },
-  daebi: { seal: '慈', title: '궐의 큰 어른', line: '이 궐의 큰 어른으로서 이르노니, 그대의 정성은 내 오래 기억하겠소.', voice: 'court-daebi' },
-  doseung: { seal: '承', title: '전하의 붓', line: '전하께 올릴 장계에 그대의 이름을 먼저 적겠소. 이 도승지가 약조하오.', voice: 'court-doseung' },
-  yejo: { seal: '禮', title: '나라의 잔치를 여는 손', line: '예를 아는 상인이로군. 나라의 잔치마다 그대의 물산을 쓰리다.', voice: 'court-yejo' },
-  hojo: { seal: '戶', title: '나라 곳간의 열쇠', line: '나라 곳간을 맡은 몸이오. 셈이 이리 바른 장부는 처음 보는구려.', voice: 'court-hojo' },
-  sangseon: { seal: '內', title: '궐 안의 귀', line: '궐 안의 소문은 이 상선의 귀를 먼저 지나지요. 다음 장날 소식, 슬쩍 일러 드리리다.', voice: 'court-sangseon' },
-  yeong: { seal: '領', title: '백관의 으뜸', line: NOBLE_LORE[5].line, voice: 'noble-5' },
-  jwa: { seal: '左', title: '팔도를 살핀 눈', line: '팔도를 두루 살펴 왔소. 그대만 한 상단은 없더이다. 이 좌의정이 힘을 보태리다.', voice: 'court-jwa' },
-  u: { seal: '右', title: '조정의 저울', line: '허허허! 장부가 반듯하니 사람도 반듯하구려. 이 우의정, 조정에서 그대의 편에 서겠소.', voice: 'noble-10' },
-  jungjeon: { seal: '坤', title: '나라의 어머니', line: '그대의 이름이 궁궐 담장을 넘어왔습니다. 이 나라의 살림, 그대에게 맡겨도 되겠지요?', voice: 'noble-11' },
-};
-
 /** 측근에게 줄을 댔을 때 */
 export function courtScene(id: string, owner: string, mine: boolean, fame: number) {
   const c = court(id);
-  const lore = COURT_LORE[id];
+  const lore = W().courts[id];
   if (!lore) return;
   queue.push({
-    img: `${BASE}art/noble-full-${c.portrait}.webp`,
-    name: c.title,
+    img: artUrl(`noble-full-${c.portrait}.webp`),
+    name: lore.title,
     seal: lore.seal,
-    title: lore.title,
+    title: lore.sub,
     line: lore.line,
-    voice: lore.voice,
+    voice: lore.voice as Voice | undefined,
     herald: '줄을 대었소',
     verb: '줄대기',
     fame,
@@ -101,10 +102,17 @@ export function courtScene(id: string, owner: string, mine: boolean, fame: numbe
 }
 
 /** 여정 장면: 판을 여는 첫 장면, 신분이 오르는 장면 */
-export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice?: Voice; bg?: string }) {
+export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice?: Voice; bg?: string; pan?: [number, number] }) {
   queue.push({ ...o, verb: '여정', fame: 0, owner: '', mine: true });
   if (o.img) void warm(o.img);
   if (o.bg) void warm(o.bg);
+  if (!playing) next();
+}
+
+/** 영화의 제목·막·끝 자막 */
+export function filmScene(film: FilmCard) {
+  queue.push({ img: '', bg: film.bg, name: film.title, seal: '', title: '', line: '', herald: '', verb: '영화', fame: 0, owner: '', mine: true, film });
+  void warm(film.bg);
   if (!playing) next();
 }
 
@@ -147,7 +155,7 @@ function next() {
   playing = true;
   void Promise.race([warm(scene.img || scene.bg || ''), new Promise((r) => setTimeout(r, 1800))]).then(() => {
     // 기다리는 사이 판을 나갔으면(clearScenes) 열지 않는다
-    if (playing) show(scene);
+    if (playing) (scene.film ? showFilm(scene.film) : show(scene));
   });
 }
 
@@ -177,6 +185,42 @@ export function lineBreaks(line: string, max = 18): string {
     .join('\n');
 }
 
+function showFilm(f: FilmCard) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = document.createElement('div');
+  el.className = `ns film fm-${f.kind}`;
+  el.style.setProperty('--land', `url('${f.bg}')`);
+  if (f.pan !== undefined) el.style.setProperty('--px', `${f.pan * 100}%`);
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', f.title);
+  const roll = f.kind === 'credits'
+    ? `<div class="fm-roll"><p class="fm-no">${esc(f.no)}</p><h2>${esc(f.title)}</h2>
+        ${f.cast?.length ? `<h3>나온 사람들</h3><ul class="fm-cast">${f.cast.map((c) => `<li><img src="${c.img}" alt="" /><b>${esc(c.name)}</b><span>${esc(c.role)}</span></li>`).join('')}</ul>` : ''}
+        ${f.roads?.length ? `<h3>내가 걸어온 길</h3><ul class="fm-roads">${f.roads.map((r) => `<li><i>${r.seal}</i><b>${esc(r.name)}</b><span>${esc(r.note)}</span></li>`).join('')}</ul>` : ''}
+        ${f.end ? `<p class="fm-end">${esc(f.end)}</p>` : ''}</div>`
+    : `<div class="fm-card"><p class="fm-no">${esc(f.no)}</p><h2>${esc(f.title)}</h2>${f.tag ? `<p class="fm-tag">${esc(f.tag)}</p>` : ''}</div>`;
+  el.innerHTML = `<div class="fm-land"></div><div class="ns-dust" aria-hidden="true">${dust()}</div>${roll}<div class="ns-bar top"></div><div class="ns-bar bottom"></div><p class="ns-skip">눌러서 넘기기</p>`;
+  document.body.appendChild(el);
+  let done = false;
+  const secs = f.kind === 'credits' ? 9 + (f.cast?.length ?? 0) * 1.6 + (f.roads?.length ?? 0) * 1.4 : f.kind === 'poster' ? 5.2 : 3.4;
+  el.style.setProperty('--secs', `${secs}s`);
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    stopSting(1.2);
+    el.classList.add('out');
+    setTimeout(() => {
+      el.remove();
+      next();
+    }, reduce ? 0 : 450);
+  };
+  const timer = setTimeout(finish, (reduce && f.kind === 'credits' ? 60 : secs) * 1000);
+  el.addEventListener('click', finish);
+  if (f.kind !== 'act') void sting('noble');
+  void sfx('noble', f.kind === 'act' ? 0.35 : 0.6);
+}
+
 function show(scene: Shot) {
   const lore = scene;
   const text = lineBreaks(lore.line);
@@ -187,6 +231,11 @@ function show(scene: Shot) {
   el.className = `ns${scene.mine ? ' mine' : ''}${scene.story ? ' story' : ''}${scene.bg ? ' land' : ''}${scene.img ? '' : ' nofig'}`;
   el.style.setProperty('--ln', String(text.split('\n').length));
   if (scene.bg) el.style.setProperty('--land', `url('${scene.bg}')`);
+  if (scene.pan) {
+    el.classList.add('panned');
+    el.style.setProperty('--pa', String(scene.pan[0]));
+    el.style.setProperty('--pb', String(scene.pan[1]));
+  }
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', `${name} 등장`);
   el.innerHTML = `
@@ -210,7 +259,7 @@ function show(scene: Shot) {
             : `<span class="ns-from">${esc(name)}</span><span class="ns-arrow" aria-hidden="true">▶</span><span class="ns-to">${scene.mine ? '나의 상단' : `${esc(scene.owner)}의 상단`}</span>`
         }
       </div>
-      <p class="ns-owner">${court ? (scene.mine ? '내가 줄을 댄 측근이에요' : `${esc(scene.owner)}가 줄을 댔어요`) : scene.mine ? '내가 영입한 귀인이에요' : `${esc(scene.owner)}에게 찾아왔어요`} <b>명성 +${scene.fame}</b></p>`
+      <p class="ns-owner">${court ? (scene.mine ? `내가 줄을 댄 ${W().w.court}이에요` : `${esc(scene.owner)}가 줄을 댔어요`) : scene.mine ? '내가 영입한 귀인이에요' : `${esc(scene.owner)}에게 찾아왔어요`} <b>명성 +${scene.fame}</b></p>`
       }
     </div>
     <div class="ns-line"><p></p></div>

@@ -146,9 +146,12 @@ describe('토큰·점포 구분과 카드 이름', () => {
   it('카드 아래에 물건 이름이 쓰인다 (그림 15장 모두 이름이 있다)', async () => {
     const html = gameHtml(createGame(seats, 7), 0, emptyUi(), opts);
     expect(html).toContain('class="cd-name"');
-    const { ITEM_NAMES, cardItemName } = await import('../art');
-    expect(Object.keys(ITEM_NAMES)).toHaveLength(15);
-    for (const t of [1, 2, 3]) for (const c of [0, 1, 2, 3, 4]) expect(ITEM_NAMES[`t${t}-${c}`]).toBeTruthy();
+    const { cardItemName } = await import('../art');
+    const { WORLDS } = await import('../game/world');
+    for (const w of Object.values(WORLDS)) {
+      expect(Object.keys(w.items)).toHaveLength(15);
+      for (const t of [1, 2, 3]) for (const c of [0, 1, 2, 3, 4]) expect(w.items[`t${t}-${c}`]).toBeTruthy();
+    }
     expect(cardItemName('t2-2-0')).toBe('놋그릇 세 벌');
   });
 });

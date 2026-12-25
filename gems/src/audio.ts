@@ -152,6 +152,12 @@ export function soundOn(): boolean {
 
 const VOICE_KEY = 'gems-voice';
 
+/** 이 편의 목소리가 녹음돼 있나 (확장편은 맨 마지막에 녹음한다). 없으면 대사는 글로만 */
+let voicePack = true;
+export function setVoicePack(on: boolean) {
+  voicePack = on;
+}
+
 /** 말소리(대사)만 따로 켜고 끈다. 효과음·배경음은 그대로 */
 export function voiceOn(): boolean {
   try {
@@ -440,7 +446,7 @@ const VOICE_GAP = 0.18;
 /** 대사를 틀고 {길이, 시작까지 기다린 초}를 돌려준다(못 틀면 길이 0) */
 export async function speak(name: Voice, delay = 0.15, prio: VoicePrio = 1): Promise<{ secs: number; wait: number }> {
   const none = { secs: 0, wait: 0 };
-  if (!soundOn() || !voiceOn() || pageHidden) return none;
+  if (!voicePack || !soundOn() || !voiceOn() || pageHidden) return none;
   const c = context();
   if (!c || !master) return none;
   wake(c);
