@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, timeLeft, seen, LIMIT, STAGES, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, TOP_SCORE } from './rules.js';
+import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, timeLeft, seen, LIMIT, STAGES, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, DEEP_PLAN, topScore, caught } from './rules.js';
 import { dining } from './rooms/dining.js';
 import { hall } from './rooms/hall.js';
 import { rooms } from './rooms/index.js';
@@ -19,9 +19,32 @@ test('밤마다 정해진 어려움으로 나오고, 한 판에 겹치지 않으
       assert.deepEqual(a.map((n) => n.map((i) => oddities[i].level)), PLAN);
       for (const [x, y] of a.filter((n) => n.length > 1)) assert.ok(apart(oddities[x], oddities[y]));
       const recent = a.flat().map((i) => oddities[i].id);
-      const again = deal(oddities, seed + 1, recent).flat().filter((i) => recent.includes(oddities[i].id));
+      const again = deal(oddities, seed + 1, { recent }).flat().filter((i) => recent.includes(oddities[i].id));
       assert.ok(again.length <= 1, `${seed}: ${again.length}`);
     }
+});
+
+test('아직 못 찾은 것부터 나와서, 여덟아홉 판이면 거의 다 모은다', () => {
+  for (const { oddities } of rooms) {
+    assert.equal(oddities.length, 50);
+    const found = new Set();
+    let recent = [];
+    for (let game = 0; game < 9; game++) {
+      const ids = deal(oddities, 77 + game, { recent, found: [...found] }).flat().map((i) => oddities[i].id);
+      if (game < 4) assert.ok(ids.every((id) => !found.has(id)), `${game}판째에 벌써 찾은 것이 또 나왔다`);
+      ids.forEach((id) => found.add(id));
+      recent = ids;
+    }
+    assert.ok(found.size >= 44, String(found.size));
+  }
+});
+
+test('깊은 밤은 더 어려운 것으로 짜인다', () => {
+  for (const room of rooms) {
+    const g = newGame(room, 1, 3, { deep: true });
+    assert.deepEqual(g.nights.map((n) => n.map((i) => room.oddities[i].level)), DEEP_PLAN);
+    assert.equal(topScore(g), DEEP_PLAN.flat().length * 5);
+  }
 });
 
 test('이상한 점은 모두 그림 안에 있고 일어나는 때가 한 바퀴 안에 들어간다', () => {
@@ -112,9 +135,10 @@ test('넷째 밤부터는 두 가지를 하나씩 찾고, 하나를 찾으면 �
   g = solve(g);
   assert.ok(pages(g)[3]);
   g = next(solve(next(solve(next(g)))));
-  assert.deepEqual([g.phase, g.found, g.scores[0]], ['end', 7, TOP_SCORE - 1]);
+  assert.deepEqual([g.phase, g.found, g.scores[0]], ['end', 7, topScore(g) - 1]);
   assert.deepEqual(pages(g), Array(NIGHTS).fill(true));
   assert.equal(seen(g).length, 7);
+  assert.deepEqual(new Set(caught(g)), new Set(seen(g)));
 });
 
 test('끝까지 못 찾으면 남은 정답을 차례로 보여 주고, 다섯 밤이 지나면 끝난다', () => {

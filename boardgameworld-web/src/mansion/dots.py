@@ -8,10 +8,11 @@ tau = 2 * np.pi
 S = W / DW                                                                    # 한 칸 = 원화 2.667점
 snap = lambda a: (int(max(0, a[0] * .75 // 3 * 3)), int(max(0, a[1] * .75 // 3 * 3)), int(min(DW, -(-a[2] * .75 // 3) * 3)), int(min(DH, -(-a[3] * .75 // 3) * 3)))   # 1280×720 자리 → 3칸 단위로 맞춘 네모
 
+VIVID = [(255, 74, 38), (214, 40, 28), (255, 150, 60), (255, 214, 72), (255, 240, 170), (70, 130, 235), (120, 190, 255), (70, 200, 110), (244, 238, 226), (12, 9, 10)]      # 눈빛과 불빛처럼 그림에 드문 또렷한 색
 class Place:
     def __init__(s, name, base, light=(), colors=192, more=()):
         """base: 평소 그림. more: 색을 고를 때 함께 볼 다른 그림들"""
-        s.name, s.base = name, base; s.B = shrink(base, DW, DH); s.pal = palette([s.B] + [shrink(m, DW, DH)[::3, ::3] for m in more], colors); s.I = tidy(index(s.B, s.pal), s.pal); s.life, s.odd, s.spot = {}, {}, {}
+        s.name, s.base = name, base; s.B = shrink(base, DW, DH); s.pal = np.concatenate([palette([s.B] + [shrink(m, DW, DH)[::3, ::3] for m in more], colors - len(VIVID)), lab(np.array(VIVID, np.float32) / 255)]); s.I = tidy(index(s.B, s.pal), s.pal); s.life, s.odd, s.spot = {}, {}, {}
         s.out = f'public/mansion/{name}'; shutil.rmtree(s.out, ignore_errors=True); os.makedirs(s.out)
     def dots(s, img, d):
         """img의 네모 d(칸)만 도트로"""
@@ -67,3 +68,49 @@ def spin(img, cx, cy, a, size=1): return cv2.warpAffine(img, cv2.getRotationMatr
 def fill(img, mask, r=5):
     """가린 곳을 둘레 색으로 메운다"""
     m = (mask > .02).astype(np.uint8); y, x = np.where(m); p = 30; b = (slice(max(0, y.min() - p), y.max() + p), slice(max(0, x.min() - p), x.max() + p)); out = img.copy(); out[b] = cv2.inpaint(img[b], m[b], r, cv2.INPAINT_TELEA); return out
+
+# ---- 이상한 점을 그리는 붓. 자리는 모두 1280×720, 원화 크기(2560×1440)에 그린 뒤 도트로 옮긴다
+steps = lambda n: np.linspace(0, 1, n + 1)[1:]
+def within(a): return ((xx > a[0]) & (xx < a[2]) & (yy > a[1]) & (yy < a[3])).astype(np.float32)
+def edge(v, a, b): return np.clip((v - a) / (b - a), 0, 1)
+def oval(x, y, rx, ry, soft=.12): return np.clip((1 - np.hypot((xx - x) / rx, (yy - y) / ry)) / soft + .5, 0, 1).astype(np.float32)
+unlike = lambda a, b: np.clip((np.abs(a.astype(np.float32) - b).max(-1) / 255 - .02) / .07, 0, 1)
+def grow(img, foot, size, dx=0, dy=0): return shift(img, foot[0] + (xx - foot[0] - dx) / size - xx, foot[1] + (yy - foot[1] - dy) / size - yy)      # foot를 붙들고 키운다
+def flip(img, cx): return shift(img, 2 * cx - 2 * xx, xx * 0)
+def paste(img, src, m, where, to, size): f = lambda i: shift(i, where[0] + (xx - to[0]) / size - xx, where[1] + (yy - to[1]) / size - yy); return lay(img, f(src), f(m.astype(np.float32)))
+def dye(img, m, a=0, b=0, keep=0, gain=1, lift=0):
+    """밝고 어두운 무늬는 두고 빛깔만 바꾼다(a 초록-빨강, b 파랑-노랑)"""
+    q = np.where(m > 0); y0, y1, x0, x1 = q[0].min(), q[0].max() + 1, q[1].min(), q[1].max() + 1; r = (slice(y0, y1), slice(x0, x1)); L = lab(img[r].astype(np.float32) / 255); L[..., 0] = np.clip(L[..., 0] * gain + lift, 0, 1); s = np.clip(L[..., 0] * 1.6, .25, 1)
+    L[..., 1] = L[..., 1] * keep + a * s; L[..., 2] = L[..., 2] * keep + b * s; out = img.copy(); out[r] = lay(img[r], (rgb(L) * 255).astype(np.uint8), m[r].astype(np.float32)); return out
+def ink(lines, w):
+    m = np.zeros((H, W), np.uint8); [cv2.polylines(m, [np.int32(np.array(l) * K * 16)], False, 255, max(1, int(round(w * K))), cv2.LINE_AA, 4) for l in lines]; return m.astype(np.float32) / 255
+def crack(x, y, a, long, seed, bend=.5, twig=.22):
+    """갈라지며 뻗는 금. 앞에서부터 자라게 [(시작 정도, 선)]으로 준다"""
+    r = np.random.default_rng(seed); out = []
+    def run(x, y, a, long, at, depth):
+        p = [(x, y)]; n = int(long / 7)
+        for i in range(n):
+            a += r.uniform(-bend, bend); x += 7 * np.cos(a); y += 7 * np.sin(a); p.append((x, y))
+            if depth < 2 and r.random() < twig: run(x, y, a + r.choice([-1, 1]) * r.uniform(.5, 1.1), long * r.uniform(.25, .5) * (1 - i / n * .5), at + (i + 1) / n * (1 - at) * .8, depth + 1)
+        out.append((at, p))
+    run(x, y, a, long, 0, 0); return out
+def grown(cracks, k): return [p[:max(2, int(len(p) * min(1, (k - at) / max(.05, 1 - at))) + 1)] for at, p in cracks if k > at]
+def carve(img, lines, w=1.5, dark=.72, m=1): a = ink(lines, w) * m; hi = shift(ink(lines, w * .8) * 1., xx * 0 - 1.3, xx * 0 - 1.3) * m; return lay(lay(img, np.clip(img * 1.35 + 14, 0, 255).astype(np.uint8), hi * .45 * (1 - a)), (img * (1 - dark)).astype(np.uint8), a)
+def stare(img, pairs, k=1, color=(255, 214, 72)):
+    """어둠 속의 눈. pairs: (x, y, 크기). k만큼 뜬다. 그림과 빛나는 자리를 함께 준다"""
+    a = np.zeros((H, W), np.float32); out = img
+    for x, y, s in pairs:
+        for d in (-1, 1): cx = x + d * s * 1.35; e = oval(cx, y + d * d * 0, s, max(.4, s * .72 * k), .3); pupil = oval(cx, y, s * .26, max(.3, s * .62 * k), .3); out = lay(lay(out, np.full_like(img, 1) * np.array(color, np.uint8), e), np.zeros_like(img), pupil); a = np.maximum(a, e)
+    return out, a
+def words(text, x, y, size, turn=0):
+    from PIL import ImageDraw, ImageFont
+    f = Image.new('L', (W, H)); d = ImageDraw.Draw(f); d.text((x * K, y * K), text, font=ImageFont.truetype('/home/claude/dotlab/gowun.ttf', int(size * K)), fill=255, anchor='mm'); a = np.array(f).astype(np.float32) / 255
+    return spin(a, x, y, turn) if turn else a
+def hand(x, y, s, turn=0, right=1):
+    """손자국"""
+    m = oval(x, y, 9 * s, 10 * s, .25)
+    for i, (a, l) in enumerate([(-.42, 15), (-.13, 18), (.12, 17), (.38, 13)]): m = np.maximum(m, ink([[(x + right * (a * 17) * s, y - 7 * s), (x + right * (a * 17 + np.sin(a) * l) * s, y - (7 + np.cos(a) * l) * s)]], 4.4 * s))
+    m = np.maximum(m, ink([[(x - right * 7 * s, y + 3 * s), (x - right * 16 * s, y - 5 * s)]], 4.8 * s)); return spin(m, x, y, turn) if turn else m
+HAT = [(x / 3, (y - 570) / 3 + 280) for x, y in ((166, 660), (215, 636), (272, 630), (284, 672), (291, 714), (331, 714), (327, 732), (290, 752), (240, 772), (190, 777), (163, 768), (162, 744), (190, 738), (180, 700))]      # 현관 외투걸이에 걸린 모자
+def tuck(m, w=.9): return cv2.GaussianBlur(np.asarray(m, np.float32), (0, 0), w)
+def pet_shape(room0, base): m = matte(room0, base, (122, 596, 296, 704), 26, 7, 900); return tuck(cv2.morphologyEx((m > .5).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))))      # 식당 고양이만 꼭 맞게

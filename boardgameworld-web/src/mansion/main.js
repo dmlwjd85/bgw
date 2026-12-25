@@ -3,7 +3,7 @@ import { pageHref } from '../../../shared/app-shell.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
 import { rooms } from './rooms/index.js';
-import { LOOP, STAGES, ANSWER_TIME, LIVES, NIGHTS, DARK, TOP_SCORE, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, timeLeft, sceneTime, points, pages, seen, isLocked, winners } from './rules.js';
+import { LOOP, STAGES, ANSWER_TIME, LIVES, NIGHTS, DEEP_OPENS, darkness, topScore, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, timeLeft, sceneTime, points, pages, seen, caught, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
 const colors = ['#e5484d', '#4f9cf0', '#f2b134', '#46b47a', '#b07be8', '#ef7fb0'];
@@ -31,7 +31,7 @@ const store = {
   },
 };
 
-let screen = 'title'; // title → calm(평소 모습) → play → end
+let screen = 'title'; // title → calm(평소 모습) → play → end. album(수첩) → peek(다시 보기)
 let game = null;
 let room = rooms.find((r) => r.id === store.get('room', '')) ?? rooms[0];
 let players = store.get('players', 1);
@@ -42,6 +42,8 @@ let depth = 0.45; // 지금 화면이 어두운 정도
 let view = [640, 360, 1];
 let scene = null;
 let fresh = []; // 이번 판에 새로 풀린 이야기
+let news = []; // 이번 판에 처음 찾은 이상한 점
+let peeked = null; // 수첩에서 다시 보는 이상한 점
 
 const audio = createSound(base + 'sfx/');
 audio.toggle(sound);
@@ -53,18 +55,33 @@ document.addEventListener('visibilitychange', () => audio.hide(document.hidden))
 /** 방마다 지금까지 풀린 이야기 */
 const readPages = (r) => store.get('pages-' + r.id, r.story.map(() => false));
 const solved = () => rooms.every((r) => readPages(r).every(Boolean));
+/** 장소마다 지금까지 찾은 이상한 점 */
+const readFound = (r) => store.get('found-' + r.id, []).filter((id) => r.oddities.some((o) => o.id === id));
+const canDeep = (r) => readFound(r).length >= DEEP_OPENS;
+const isDeep = (r) => canDeep(r) && store.get('deep-' + r.id, false);
+const ranks = [[50, '저택의 주인'], [35, '저택 전문가'], [20, '밤눈 탐정'], [10, '눈 밝은 탐정'], [0, '초보 탐정']];
+const rank = (n) => ranks.find(([least]) => n >= least)[1];
+const ahead = (r) => {
+  const n = readFound(r).length,
+    all = r.oddities.length;
+  if (n >= all) return '이곳의 이상한 일을 모두 찾았어요.';
+  if (n < DEEP_OPENS) return `${DEEP_OPENS - n}가지를 더 찾으면 깊은 밤이 열려요.`;
+  const next = ranks.map(([least]) => least).filter((v) => v > n).at(-1);
+  return `${next - n}가지를 더 찾으면 ‘${rank(next)}’가 돼요.`;
+};
+const meter = (r) => `<span class="meter" style="--n:${readFound(r).length / r.oddities.length}"></span>`;
 
 // ---- 크기: 세로로 든 휴대폰에서도 그림이 크게 보이도록 놀이 중에는 화면을 눕힌다
 function layout() {
   const W = innerWidth,
     H = innerHeight;
-  const playing = screen === 'calm' || screen === 'play';
+  const playing = screen === 'calm' || screen === 'play' || screen === 'peek';
   const turn = playing && H > W;
   const [w, h] = turn ? [H, W] : [W, H];
-  stage.className = `stage ${screen}${turn ? ' turn' : ''}${players > 1 ? ' many' : ''}`;
+  stage.className = `stage ${screen}${turn ? ' turn' : ''}${players > 1 && screen !== 'peek' ? ' many' : ''}`;
   stage.style.width = w + 'px';
   stage.style.height = h + 'px';
-  const side = playing && players > 1 ? Math.max(84, Math.min(170, w * 0.115)) : 0;
+  const side = playing && screen !== 'peek' && players > 1 ? Math.max(84, Math.min(170, w * 0.115)) : 0;
   stage.style.setProperty('--side', side + 'px');
   const fw = playing ? Math.min(w - side * 2, (h * 16) / 9) : Math.max(w, (h * 16) / 9);
   frame.style.width = fw + 'px';
@@ -82,10 +99,15 @@ const onFull = () => {
 for (const name of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(name, onFull);
 
 // ---- 화면
+let page = 0; // 수첩에서 보던 자리
 function go(to) {
+  if (screen === 'album') page = to === 'peek' ? panel.scrollTop : 0;
   screen = to;
+  pasting++;
+  delete stage.dataset.pasting;
   layout();
   paint();
+  panel.scrollTop = to === 'album' ? page : 0;
 }
 const diary = (r, news = []) => {
   const open = readPages(r);
@@ -103,18 +125,38 @@ function paint() {
   if (screen === 'title') {
     hud.innerHTML = `<a class="quiet" href="${pageHref('../lens/')}">한눈탐정</a>${soundButton}`;
     panel.innerHTML = `<div class="fit"><h1>수상한 그림 찾기</h1><p class="lead">${solved() ? '비어 있던 두 자리가 채워졌어요. 저택의 이야기를 모두 읽었어요.' : '살아 움직이는 그림에서 이상한 일을 찾아요'}</p>
-      <div class="rooms" role="group" aria-label="어느 방으로 갈까요?">${rooms
-        .map((r) => `<button data-room="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>이야기 ${readPages(r).filter(Boolean).length}/${r.story.length}</small></button>`)
+      <div class="rooms" role="group" aria-label="버려진 저택의 어디로 갈까요?"><p>버려진 저택</p>${rooms
+        .map((r) => `<button data-room="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>찾은 것 ${readFound(r).length}/${r.oddities.length}</small>${meter(r)}</button>`)
         .join('')}</div>
       <div class="count" role="group" aria-label="몇 명이서 할까요?">${[1, 2, 3, 4, 5, 6]
         .map((n) => `<button data-players="${n}" aria-pressed="${n === players}">${n === 1 ? '혼자' : n + '명'}</button>`)
         .join('')}</div>
+      ${canDeep(room) ? `<div class="depth" role="group" aria-label="어느 밤에 갈까요?">${[['보통 밤', false], ['깊은 밤', true]].map(([n, v]) => `<button data-deep="${v}" aria-pressed="${isDeep(room) === v}">${n}</button>`).join('')}</div>` : ''}
       <button class="main" data-do="calm">${room.name}에 들어가기</button>
+      <button class="plain" data-do="album">탐정 수첩 보기</button>
       <p class="how">${
         players === 1
           ? `이상한 곳을 바로 누르세요. 틀리면 촛불이 하나 꺼져요. 촛불은 ${LIVES}개예요.`
           : `화면 하나를 둘러싸고 해요. 먼저 '찾았다!'를 누르고 ${ANSWER_TIME}초 안에 그곳을 짚으세요. 틀리면 한 바퀴를 쉬어요.`
       } 빨리 찾을수록 점수가 커요. 아주 천천히 변하니 다른 곳을 보다가 다시 돌아와 보세요.</p></div>`;
+  }
+  if (screen === 'album') {
+    const got = new Set(readFound(room));
+    hud.innerHTML = `<button class="quiet" data-do="title">처음으로</button>${soundButton}`;
+    panel.innerHTML = `<div class="album"><h2>탐정 수첩</h2>
+      <div class="rooms" role="group" aria-label="어느 장소를 볼까요?">${rooms.map((r) => `<button data-page="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>찾은 것 ${readFound(r).length}/${r.oddities.length}</small>${meter(r)}</button>`).join('')}</div>
+      <p class="rank"><b>${rank(got.size)}</b> ${ahead(room)}</p>
+      <ul class="cards">${[1, 2, 3]
+        .flatMap((level) => room.oddities.filter((o) => o.level === level))
+        .map((o) => (got.has(o.id) ? `<li><button data-peek="${o.id}"><canvas width="184" height="138" data-thumb="${o.id}"></canvas><b>${o.name}</b>${stars(o)}</button></li>` : `<li class="unknown"><span>?</span><b>아직 못 찾았어요</b>${stars(o)}</li>`))
+        .join('')}</ul></div>`;
+    void thumbs();
+  }
+  if (screen === 'peek') {
+    const o = peeked;
+    hud.innerHTML = `<button class="quiet" data-do="album">수첩으로</button><span class="gap"></span>${soundButton}`;
+    panel.classList.toggle('high', place(o).high);
+    panel.innerHTML = `<div class="card"><div><small>이상한 ${o.kind}</small><h2>${o.name}</h2><p>${o.text}</p></div><div class="after">${stars(o)}<button class="main" data-do="album">다 봤어요</button></div></div>`;
   }
   if (screen === 'calm') {
     hud.innerHTML = `<button class="quiet" data-do="quit">나가기</button><span class="track"><i></i></span>${soundButton}`;
@@ -135,7 +177,8 @@ function paint() {
       const line = pages(g)[g.night] ? room.story[g.night] : '';
       panel.classList.toggle('high', place(o).high);
       const who = g.by < 0 ? '아무도 못 찾았어요' : g.solo ? `${Math.max(1, Math.round(g.clock - g.since))}초 만에 찾았어요 +${g.gain}점` : `${names[g.by]} +${g.gain}점`;
-      panel.innerHTML = `<div class="card" ${g.by >= 0 && !g.solo ? `style="--c:${colors[g.by]}"` : ''}><div><small>이상한 ${o.kind}</small><h2>${o.name}</h2><p>${o.text}</p>${line ? `<q>${line}</q>` : ''}</div><div class="after"><b>${who}</b><button class="main" data-do="next">${label}</button></div></div>`;
+      const first = g.by >= 0 && !readFound(room).includes(o.id);
+      panel.innerHTML = `<div class="card" ${g.by >= 0 && !g.solo ? `style="--c:${colors[g.by]}"` : ''}><div><small>이상한 ${o.kind}${first ? '<i class="new">처음 찾았어요</i>' : ''}</small><h2>${o.name}</h2><p>${o.text}</p>${line ? `<q>${line}</q>` : ''}</div><div class="after"><b>${who}</b><button class="main" data-do="next">${label}</button></div></div>`;
     } else if (g.phase === 'answer') {
       panel.innerHTML = `<div class="note ask" style="--c:${colors[g.by]}"><b>${names[g.by]}, 이상한 곳을 짚으세요</b><span class="left"></span></div>`;
     } else panel.innerHTML = '';
@@ -146,22 +189,56 @@ function paint() {
     const total = g.scores[0];
     const win = winners(g);
     const other = rooms.find((r) => r !== room);
+    const mine = caught(g).map((id) => room.oddities.find((o) => o.id === id));
     const all = pages(g).every(Boolean);
     panel.innerHTML = `<div class="fit final"><h2>${
       g.solo
-        ? all ? `${room.name}의 이상한 일을 모두 찾았어요` : g.lives <= 0 ? '촛불이 모두 꺼졌어요' : `이상한 일 ${g.found}가지를 찾았어요`
+        ? all ? '다섯 밤의 이상한 일을 모두 찾았어요' : g.lives <= 0 ? '촛불이 모두 꺼졌어요' : `이상한 일 ${g.found}가지를 찾았어요`
         : win.length === 0 ? '저택이 이겼어요' : win.length === 1 ? `${names[win[0]]} 승리` : `${win.map((i) => names[i]).join(', ')} 공동 승리`
     }</h2>${
       g.solo
-        ? `<p class="total">${total}<small>점 / ${TOP_SCORE}점</small></p><p>가장 높은 점수 ${store.get('best-' + room.id, 0)}점</p>`
+        ? `<p class="total">${total}<small>점 / ${topScore(g)}점</small></p><p>가장 높은 점수 ${store.get(best(g), 0)}점</p>`
         : `<ol class="scores">${g.scores
             .map((v, i) => ({ v, i }))
             .sort((a, b) => b.v - a.v)
             .map(({ v, i }) => `<li style="--c:${colors[i]}"><span>${names[i]}</span><b>${v}점</b></li>`)
             .join('')}</ol>`
-    }${diary(room, fresh)}${solved() ? '<p class="secret">그날 밤, 식탁의 두 자리가 채워졌다. 저택의 이야기를 모두 읽었어요.</p>' : ''}
-    <div class="ways"><button class="main" data-do="again">다시 하기</button><button class="plain" data-room="${other.id}">${other.name} 가기</button></div></div>`;
+    }<section class="haul"><h3>${news.length ? `처음 찾은 것 ${news.length}가지` : '이번에 찾은 것'}</h3>${
+      mine.length ? `<ul class="cards">${mine.map((o) => `<li><button data-peek="${o.id}"><canvas width="184" height="138" data-thumb="${o.id}"></canvas>${news.includes(o.id) ? '<i class="new">새로</i>' : ''}<b>${o.name}</b></button></li>`).join('')}</ul>` : '<p>하나도 못 찾았어요. 다른 곳을 보다가 다시 돌아와 보세요.</p>'
+    }<p class="rank"><b>${readFound(room).length}/${room.oddities.length}</b> ${ahead(room)}</p></section>${diary(room, fresh)}${solved() ? '<p class="secret">그날 밤, 식탁의 두 자리가 채워졌다. 저택의 이야기를 모두 읽었어요.</p>' : ''}
+    <div class="ways"><button class="main" data-do="again">다시 하기</button><button class="plain" data-do="album">탐정 수첩</button><button class="plain" data-room="${other.id}">${other.name} 가기</button></div></div>`;
+    void thumbs();
   }
+}
+const stars = (o) => `<span class="stars" aria-label="어려움 ${o.level}">${'★'.repeat(o.level)}</span>`;
+const best = (g) => `best-${room.id}${g.deep ? '-deep' : ''}`;
+/** 수첩에 붙일 작은 그림. 무대에 한 장씩 그려서 오려 붙인다 */
+let pasting = 0;
+async function thumbs() {
+  const turn = ++pasting,
+    where = room;
+  const slots = [...panel.querySelectorAll('[data-thumb]')].map((c) => ({ c, o: where.oddities.find((o) => o.id === c.dataset.thumb) }));
+  if (!slots.length) return;
+  stage.dataset.pasting = 'true';
+  try {
+    if (scene.room !== where) await enter(where.id);
+    await scene.ready(where, slots.map(({ o }) => o.id));
+  } catch {
+    return;
+  }
+  for (const { c, o } of slots) {
+    await new Promise(requestAnimationFrame);
+    if (turn !== pasting || scene.room !== where) return;
+    const z = Math.min(5, 720 / (o.ry * 2.5), 960 / (o.rx * 2.5)),
+      x = Math.max(480 / z, Math.min(1280 - 480 / z, o.x)),
+      y = Math.max(360 / z, Math.min(720 - 360 / z, o.y));
+    scene.draw(o.at ? (o.at[0] + o.at[1]) / 2 : 2.3, [{ id: o.id, k: 1 }], 0.15, [x, y, z]);
+    const h = canvas.height,
+      w = (h * 4) / 3;
+    c.getContext('2d').drawImage(canvas, (canvas.width - w) / 2, 0, w, h, 0, 0, c.width, c.height);
+  }
+  scene.draw(2.3, [], 0.45);
+  delete stage.dataset.pasting;
 }
 function paintSides() {
   const g = game;
@@ -228,19 +305,28 @@ function set(to) {
   if (turned || to.night !== from.night || to.lives !== from.lives) paint();
 }
 function begin() {
-  const g = newGame(room, players, crypto.getRandomValues(new Uint32Array(1))[0], store.get('recent-' + room.id, []));
+  const g = newGame(room, players, crypto.getRandomValues(new Uint32Array(1))[0], { recent: store.get('recent-' + room.id, []), found: readFound(room), deep: isDeep(room) });
+  news = [];
   void scene.ready(room, g.nights.flat().map((i) => room.oddities[i].id)).catch(() => {}); // 첫 변화가 시작되기 전에 받아 둔다
   game = null;
   screen = 'play';
   layout();
   set(g);
 }
+/** 찾은 것을 바로 수첩에 적는다. 판을 끝내지 않고 나가도 남는다 */
+function keep(g) {
+  const old = readFound(room),
+    add = caught(g).filter((id) => !old.includes(id));
+  if (!add.length) return;
+  news.push(...add);
+  store.set('found-' + room.id, [...old, ...add]);
+}
 function finish(g) {
   game = g;
   globalThis.dispatchEvent?.(new Event('bichum:finish'));
   view = [640, 360, 1];
   store.set('recent-' + room.id, seen(g));
-  if (g.solo) store.set('best-' + room.id, Math.max(store.get('best-' + room.id, 0), g.scores[0]));
+  if (g.solo) store.set(best(g), Math.max(store.get(best(g), 0), g.scores[0]));
   const old = readPages(room),
     now = pages(g);
   fresh = now.flatMap((v, i) => (v && !old[i] ? [i] : []));
@@ -282,14 +368,26 @@ const actions = {
   },
   begin,
   quit() {
+    if (game) keep(game);
     game = null;
+    peeked = null;
     view = [640, 360, 1];
     ring.hidden = true;
     hush();
     go('title');
   },
   again: begin,
+  title: () => actions.quit(),
+  album() {
+    peeked = null;
+    ring.hidden = true;
+    view = [640, 360, 1];
+    game = null;
+    go('album');
+  },
   next() {
+    // 정답을 다 본 다음에 수첩에 적는다. 그래야 '처음 찾았어요'가 보인다
+    keep(game);
     const g = next(game);
     ring.hidden = true;
     if (g.phase === 'end') finish(g);
@@ -308,6 +406,20 @@ app.addEventListener('click', (e) => {
     if (b.dataset.room !== room.id) void enter(b.dataset.room);
     if (screen === 'end') actions.quit();
     else paint();
+  } else if (b.dataset.deep) {
+    store.set('deep-' + room.id, b.dataset.deep === 'true');
+    paint();
+  } else if (b.dataset.page) {
+    room = rooms.find((r) => r.id === b.dataset.page);
+    pasting++;
+    paint();
+  } else if (b.dataset.peek) {
+    game = null;
+    peeked = room.oddities.find((o) => o.id === b.dataset.peek);
+    shown = 0;
+    view = [640, 360, 1];
+    fx('door', 0.4);
+    go('peek');
   } else if (b.dataset.do) actions[b.dataset.do]();
 });
 // '찾았다!'는 손을 대는 순간 멈춰야 공평하다.
@@ -324,6 +436,34 @@ canvas.addEventListener('pointerdown', (e) => {
   set(point(game, (e.offsetX / canvas.clientWidth) * 1280, (e.offsetY / canvas.clientHeight) * 720));
 });
 
+// ---- 다시 보여 주기
+const mark = (o, k) => ({ id: o.id, k });
+/** 일어나는 때가 있으면 그때만 되풀이하고, 천천히 변하는 것은 빨리감기로 보여 준다. */
+function replay(o, dt) {
+  shown += dt;
+  const [from, to] = o.at || [0, LOOP];
+  const a = o.at ? from - 0.8 : 0,
+    span = o.at ? to - from + 1.6 : LOOP;
+  const s = shown % 6.6,
+    x = Math.max(0, Math.min(1, (s - 0.6) / 2.8, (6.6 - s) / 0.7));
+  return { time: (a + (shown % span) + LOOP) % LOOP, list: [mark(o, o.always ? 1 : x * x * (3 - 2 * x))], goal: place(o).goal };
+}
+function glide(goal, dt) {
+  const speed = 1 - Math.exp(-dt * 6);
+  view = view.map((v, i) => v + (goal[i] - v) * speed);
+}
+/** 이상한 곳을 둘러싼 고리 */
+function circle(o) {
+  const [cx, cy, z] = view;
+  ring.hidden = false;
+  Object.assign(ring.style, {
+    left: (((o.x - cx) * z) / 1280 + 0.5) * 100 + '%',
+    top: (((o.y - cy) * z) / 720 + 0.5) * 100 + '%',
+    width: ((o.rx * 2 * z) / 1280) * 100 + '%',
+    height: ((o.ry * 2 * z) / 720) * 100 + '%',
+  });
+}
+
 // ---- 매 장면
 let before = 0;
 let lockKey = '';
@@ -332,8 +472,16 @@ function step(now) {
   const dt = Math.min(0.1, (now - before) / 1000);
   before = now;
   if (document.hidden || !scene) return;
-  const dim = screen === 'play' ? DARK[game.night] : screen === 'calm' ? 0 : 0.45;
+  const dim = screen === 'play' ? darkness(game) : screen === 'calm' ? 0 : 0.45;
+  if (screen === 'album' || screen === 'end') return audio.follow(0, [], 0.25); // 수첩의 작은 그림을 그리는 동안에는 무대를 쓰지 않는다
   depth += (dim - depth) * (1 - Math.exp(-dt * 1.8));
+  if (screen === 'peek') {
+    const s = replay(peeked, dt);
+    glide(s.goal, dt);
+    scene.draw(s.time, s.list, depth, view);
+    audio.follow(s.time, s.list, 1);
+    return circle(peeked);
+  }
   if (screen !== 'play') {
     clock += dt;
     if (screen === 'calm') {
@@ -348,38 +496,16 @@ function step(now) {
   set(tick(game, dt));
   const g = game,
     reveal = g.phase === 'reveal';
-  const mark = (o, k) => ({ id: o.id, k });
   let list = hiding(g).map((i) => mark(oddity(g, i), progress(oddity(g, i), g.clock)));
   let time = sceneTime(g);
   let goal = [640, 360, 1];
-  if (reveal) {
-    // 일어나는 때가 있으면 그때만 되풀이하고, 천천히 변하는 것은 빨리감기로 보여 준다.
-    const o = oddity(g, g.target);
-    shown += dt;
-    const [from, to] = o.at || [0, LOOP];
-    const a = o.at ? from - 0.8 : 0,
-      span = o.at ? to - from + 1.6 : LOOP;
-    time = (a + (shown % span) + LOOP) % LOOP;
-    const s = shown % 6.6,
-      x = Math.max(0, Math.min(1, (s - 0.6) / 2.8, (6.6 - s) / 0.7));
-    list = [mark(o, o.always ? 1 : x * x * (3 - 2 * x))];
-    goal = place(o).goal;
-  }
-  const speed = 1 - Math.exp(-dt * 6);
-  view = reveal ? view.map((v, i) => v + (goal[i] - v) * speed) : goal;
+  if (reveal) ({ time, list, goal } = replay(oddity(g, g.target), dt));
+  if (reveal) glide(goal, dt);
+  else view = goal;
   scene.draw(time, list, depth, view);
   audio.follow(time, list, g.phase === 'answer' ? 0.12 : 1);
   ring.hidden = !reveal;
-  if (reveal) {
-    const o = oddity(g, g.target);
-    const [cx, cy, z] = view;
-    Object.assign(ring.style, {
-      left: (((o.x - cx) * z) / 1280 + 0.5) * 100 + '%',
-      top: (((o.y - cy) * z) / 720 + 0.5) * 100 + '%',
-      width: ((o.rx * 2 * z) / 1280) * 100 + '%',
-      height: ((o.ry * 2 * z) / 720) * 100 + '%',
-    });
-  }
+  if (reveal) circle(oddity(g, g.target));
   const rest = timeLeft(g); // 오른쪽부터 줄어들고, 맨 왼쪽 붉은 토막이 마지막이다
   hud.querySelectorAll('.time b').forEach((b, i) => (b.style.transform = `scaleX(${Math.max(0, Math.min(1, rest - i))})`));
   const worth = $('.worth');
