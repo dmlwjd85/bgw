@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, timeLeft, seen, LIMIT, STAGES, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, DEEP_PLAN, topScore, caught } from './rules.js';
 import { dining } from './rooms/dining.js';
 import { hall } from './rooms/hall.js';
-import { rooms } from './rooms/index.js';
+import { rooms, themes } from './rooms/index.js';
 
 
 const solve = (g) => {
@@ -37,6 +37,12 @@ test('아직 못 찾은 것부터 나와서, 여덟아홉 판이면 거의 다 �
     }
     assert.ok(found.size >= 44, String(found.size));
   }
+});
+
+test('테마마다 장소가 있고, 장소의 이름과 번호가 겹치지 않는다', () => {
+  assert.deepEqual(themes.map((t) => t.name), ['버려진 저택', '멈춘 놀이공원']);
+  assert.ok(themes.every((t) => t.rooms.length && t.secret.length === 2));
+  assert.equal(new Set(rooms.map((r) => r.id)).size, rooms.length);
 });
 
 test('깊은 밤은 더 어려운 것으로 짜인다', () => {

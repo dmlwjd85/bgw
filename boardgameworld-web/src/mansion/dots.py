@@ -37,6 +37,17 @@ class Place:
         """움직이는 것 앞을 가리는 바탕 조각"""
         d = snap(area); m = cv2.resize(mask.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]] > .5; y, x = np.where(m); q = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1)); c = picture(s.I[d[1]:d[3], d[0]:d[2]][q], s.pal); c[~m[q]] = 0
         s.life[name] = ((d[0] + int(x.min()), d[1] + int(y.min()), c.shape[1], c.shape[0]), [np.dstack([c, m[q] * 255]).astype(np.uint8)])
+    def morph(s, name, old, a, new, b, area, glow=None):
+        """떼어 낸 물건이 다른 모습으로 바뀐다. 차례로 앞 모습에만 있는 칸, 뒷모습에만 있는 칸, 둘 다 있는 칸의 앞과 뒤"""
+        up = lambda m: cv2.resize((cv2.resize(m.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA) > .5).astype(np.float32), (W, H), interpolation=cv2.INTER_NEAREST); a, b = up(a), up(b); none = np.zeros((H, W), np.float32); s.part(name, [old, new, old, new], [a * (1 - b), b * (1 - a), a * b, a * b], area, None if glow is None else [none, glow, none, glow])
+    def part(s, name, imgs, masks, area, glow=None):
+        """둘레까지 떼어 낸 물건. 바탕과 견주지 않고 모양(mask)대로 담아서, 게임이 통째로 옮기거나 옅게 할 수 있다"""
+        d = snap(area); half = lambda m: cv2.resize(m.astype(np.float32), (DW, DH), interpolation=cv2.INTER_AREA)[d[1]:d[3], d[0]:d[2]] > .5; I = [s.dots(i, d) for i in imgs]; M = [half(m) for m in masks]; y, x = np.where(np.any(M, 0)); q = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1)); out = []
+        for n, (i, m) in enumerate(zip(I, M)):
+            c = picture(i[q], s.pal); a = m[q] * 255
+            if glow is not None: a = np.where(half(glow[n])[q] & (a > 0), 160, a)
+            c[a == 0] = 0; out.append(np.dstack([c, a]).astype(np.uint8))
+        s.life[name] = ((d[0] + int(x.min()), d[1] + int(y.min()), int(x.max() - x.min() + 1), int(y.max() - y.min() + 1)), out)
     def strange(s, name, frames, area, **k):
         """이상한 점: 평소에서 frames를 차례로 지나 마지막 모습까지 천천히 바뀐다"""
         b, f = s.odd[name] = s.pack(frames if isinstance(frames, list) else [frames], area, whole=True, **k); s.put(np.concatenate(f, 1), f'{name}.webp'); return b

@@ -18,6 +18,11 @@ def unmark(img, dx, dy, x=1222, y=663):
     a = cv2.GaussianBlur(star, (0, 0), 2)[..., None] / 255.
     return (img * (1 - a) + np.roll(img, (int(-dy * K), int(-dx * K)), (0, 1)) * a).astype(np.uint8)
 
+def unstar(img, x=2446.5, y=1326.5, r=25.4, a=.262):
+    """오른쪽 아래에 겹쳐진 반투명한 흰 표시를 거꾸로 셈해 걷어 낸다. 밑에 있던 그림이 그대로 살아난다"""
+    b = (slice(1280, 1374), slice(2400, 2494)); v, u = np.mgrid[1280:1374, 2400:2494].astype(np.float32); m = (a * np.clip((1 - (np.abs(u - x) / r) ** .656 - (np.abs(v - y) / r) ** .656) / .06 + .5, 0, 1))[..., None]
+    out = img.copy(); out[b] = np.clip((img[b] - 255 * m) / (1 - m), 0, 255).astype(np.uint8); rim = ((m[..., 0] > .02) & (m[..., 0] < a * .98)).astype(np.uint8); out[b] = cv2.inpaint(out[b], cv2.dilate(rim, np.ones((2, 2), np.uint8)), 2, cv2.INPAINT_TELEA); return out
+
 def matte(one, two, area, low=10, close=9, least=400, fill=True):
     """두 그림에서 달라진 곳이 곧 그 물건의 모양이다."""
     b = box(*area); d = np.zeros((H, W), np.float32)
