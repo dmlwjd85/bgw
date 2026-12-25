@@ -13,3 +13,5 @@ __pycache__/
 # 서명 키는 저장소에 넣지 않는다
 *.jks
 *.keystore
+# Stockfish 런타임은 chess 빌드가 node_modules에서 복사한다
+/chess/public/engine/

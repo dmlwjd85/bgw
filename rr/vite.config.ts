@@ -48,6 +48,7 @@ const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
   base: appBuild ? '/rr/' : '/bgw/rr/',
   plugins: [trialGate(), classroomAssets()],
+  build: { sourcemap: false },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
