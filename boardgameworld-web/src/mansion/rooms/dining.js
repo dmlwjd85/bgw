@@ -1,5 +1,8 @@
 import art from './dining.art.js';
 
+/** 샹들리에 촛불이 꺼지는 차례 */
+const OUT = [0, 4, 6, 1, 8, 3, 5, 7, 2];
+
 /**
  * 첫째 방 · 식당. 좌표는 원화 1280×720 기준.
  * 이상한 점: level은 1 쉬움~3 어려움(어려울수록 천천히 변한다).
@@ -39,6 +42,35 @@ export const dining = {
     { id: 'sway', level: 3, kind: '방향', name: '바람을 거스르는 촛불', text: '촛불이 한쪽으로 쏠릴 때 하나만 반대로 누워요.', x: 668, y: 466, rx: 34, ry: 42 },
     { id: 'gaze', level: 3, kind: '변화', name: '고개 돌린 신사', text: '초상화 속 신사가 아주 천천히 옆을 봐요. 무슨 소리를 들었을까요?', x: 460, y: 330, rx: 72, ry: 90 },
     { id: 'face', level: 3, kind: '변화', name: '창밖의 얼굴', text: '창밖 어둠 속에서 하얀 얼굴이 조금씩 떠올라요.', x: 1234, y: 385, rx: 44, ry: 88 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '자던 고양이가 조금씩 옅어져 사라져요.', x: 212, y: 655, rx: 84, ry: 52 },
+    { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 둥실 떠올라요.', x: 208, y: 634, rx: 90, ry: 72 },
+    { id: 'catWhite', level: 1, kind: '변화', name: '하얗게 변하는 고양이', text: '까만 고양이의 털이 조금씩 하얘져요.', x: 212, y: 655, rx: 84, ry: 52 },
+    { id: 'catBig', level: 2, kind: '변화', name: '커지는 고양이', text: '고양이가 조금씩 부풀어 아주 커다래져요.', x: 172, y: 626, rx: 140, ry: 84 },
+    { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 206, y: 655, rx: 90, ry: 52 },
+    { id: 'hearthLit', level: 1, kind: '이치', name: '저절로 켜진 벽난로', text: '꺼져 있던 가운데 벽난로에서 불이 타올라요.', x: 640, y: 462, rx: 62, ry: 44 },
+    { id: 'darkRing', level: 1, kind: '변화', name: '꺼지는 샹들리에', text: '샹들리에의 촛불이 하나씩 모두 꺼져요.', x: 640, y: 118, rx: 118, ry: 82 },
+    { id: 'corridor', level: 1, kind: '변화', name: '불이 켜지는 복도', text: '어둡던 문 너머 복도가 조금씩 밝아져요.', x: 818, y: 395, rx: 62, ry: 126 },
+    { id: 'fireGreen', level: 1, kind: '변화', name: '초록 불', text: '왼쪽 벽난로 불이 조금씩 초록빛으로 바뀌어요.', x: 236, y: 520, rx: 62, ry: 76 },
+    { id: 'tilt', level: 2, kind: '이치', name: '기울어지는 액자', text: '신사의 액자가 조금씩 한쪽으로 기울어요.', x: 459, y: 330, rx: 90, ry: 104 },
+    { id: 'wine', level: 2, kind: '이치', name: '차오르는 잔', text: '빈 유리잔에 붉은 포도주가 저절로 차올라요.', x: 687, y: 594, rx: 40, ry: 46 },
+    { id: 'crack', level: 2, kind: '변화', name: '갈라지는 벽', text: '거울 옆 돌벽에 금이 조금씩 뻗어 나가요.', x: 530, y: 236, rx: 72, ry: 62 },
+    { id: 'message', level: 2, kind: '변화', name: '거울의 글씨', text: '거울에 ‘찾아 줘’라는 글씨가 서서히 나타나요.', x: 640, y: 312, rx: 58, ry: 62 },
+    { id: 'paws', level: 2, kind: '변화', name: '식탁 위의 발자국', text: '하얀 식탁보에 젖은 발자국이 하나씩 찍혀요.', x: 594, y: 572, rx: 46, ry: 58 },
+    { id: 'near', level: 2, kind: '변화', name: '다가오는 신사', text: '그림 속 신사가 조금씩 이쪽으로 다가와요.', x: 460, y: 330, rx: 72, ry: 90 },
+    { id: 'hat', level: 2, kind: '변화', name: '모자를 쓴 신사', text: '신사의 머리에 어느새 검은 모자가 얹혔어요.', x: 460, y: 296, rx: 50, ry: 50 },
+    { id: 'ball', level: 2, kind: '변화', name: '굴러온 빨간 공', text: '갑옷 앞 바닥에 아이들의 빨간 공이 나타나요.', x: 1022, y: 642, rx: 44, ry: 44 },
+    { id: 'upside', level: 2, kind: '이치', name: '거꾸로 선 유리잔', text: '왼쪽 앞 유리잔이 뒤집힌 채 서 있어요.', x: 548, y: 608, rx: 44, ry: 52 },
+    { id: 'lurkers', level: 2, kind: '변화', name: '어둠 속의 눈', text: '문 너머 어둠에서 붉은 눈이 하나씩 떠요.', x: 818, y: 398, rx: 60, ry: 108 },
+    { id: 'spiderBig', level: 2, kind: '변화', name: '커지는 거미', text: '줄을 타던 거미가 조금씩 커져요.', x: 468, y: 212, rx: 46, ry: 60 },
+    { id: 'mice', level: 2, kind: '짝', name: '줄지어 가는 생쥐', text: '한 마리이던 생쥐가 세 마리나 달려가요.', x: 1140, y: 686, rx: 150, ry: 36, at: [4.1, 6.1], always: true },
+    { id: 'blueCandle', level: 2, kind: '변화', name: '파란 촛불', text: '식탁 위 촛불 세 개가 조금씩 파랗게 변해요.', x: 640, y: 462, rx: 58, ry: 44 },
+    { id: 'blueChair', level: 2, kind: '변화', name: '파랗게 물드는 의자', text: '맨 앞 오른쪽 의자의 붉은 천이 파랗게 물들어요.', x: 948, y: 600, rx: 58, ry: 104 },
+    { id: 'twin', level: 3, kind: '짝', name: '하나 늘어난 유리잔', text: '촛대 왼쪽에 없던 유리잔이 하나 생겼어요.', x: 610, y: 582, rx: 40, ry: 48 },
+    { id: 'beam', level: 3, kind: '변화', name: '들보 위의 눈', text: '왼쪽 위 어두운 들보에서 노란 눈이 가만히 떠요.', x: 332, y: 74, rx: 56, ry: 44 },
+    { id: 'noHands', level: 3, kind: '변화', name: '바늘 없는 시계', text: '큰 시계의 바늘이 조금씩 옅어져 사라져요.', x: 110, y: 320, rx: 50, ry: 56 },
+    { id: 'spoon', level: 3, kind: '변화', name: '사라지는 숟가락', text: '맨 앞 접시 오른쪽의 숟가락이 사라져요.', x: 722, y: 650, rx: 36, ry: 40 },
+    { id: 'dress', level: 3, kind: '변화', name: '물드는 드레스', text: '부인의 검은 드레스가 조금씩 붉어져요.', x: 238, y: 284, rx: 48, ry: 72 },
+    { id: 'stain', level: 3, kind: '변화', name: '번지는 얼룩', text: '늘어진 식탁보에 갈색 얼룩이 천천히 번져요.', x: 700, y: 696, rx: 62, ry: 36 },
   ],
   loops: [
     { clip: 'fire', pan: -0.6, volume: 0.34, not: 'fire' },
@@ -62,9 +94,11 @@ export const dining = {
     ], 1 - 0.75 * k('face'));
     s.put('pendulum', 4 + 4 * wave(5) * (1 - k('pendulum')));
     const alive = 1 - k('fire');
-    s.put('fire', s.run('fire', alive) * 11);
+    const green = k('fireGreen');
+    s.put('fire', s.run('fire', alive) * 11, [1 - 0.62 * green, 1 + 0.12 * green, 1 - 0.1 * green]);
+    if (k('hearthLit') > 0.5) s.put('hearth', t * 11);
     // 고양이: 숨 쉬고, 꼬리와 귀를 까딱인다
-    if (!k('cat')) {
+    if (!['cat', 'catGone', 'catFloat', 'catWhite', 'catBig', 'catFlip'].some(k)) {
       s.put('breath', 1 + wave(3));
       const flick = Math.max(0, wave(4));
       if (flick > 0.35) s.put('tail', flick > 0.75 ? 1 : 0);
@@ -73,22 +107,27 @@ export const dining = {
     if (!k('feet')) s.put('curtain', t * 2);
     // 바닥을 가로질러 의자 뒤를 지나 식탁보 밑으로 들어가는 생쥐
     const run = (t - 4.1) / 1.7;
-    if (run > 0 && run < 1) {
-      s.bug(Math.floor(t * 13) % 4, 1318 - 464 * (k('mouse') ? 1 - run : run), 668 + 1.4 * Math.sin(t * 38));
-      s.put('chair', 0);
+    for (let i = 0; i < (k('mice') ? 3 : 1); i++) {
+      const at = run - i * 0.14;
+      if (at > 0 && at < 1) s.bug(Math.floor(t * 13 + i) % 4, 1318 - 464 * (k('mouse') ? 1 - at : at), 668 + 1.4 * Math.sin(t * 38 + i));
     }
+    if (run > 0 && run < 1.3) s.put('chair', 0);
     s.odds();
     // 들보에서 줄을 타고 오르내리는 거미
     const drop = 208 + 20 * wave(1);
     s.speck(467, 172, [0.3, 0.29, 0.26], 0.5, 1, Math.round((drop - 172) * 0.75));
-    s.bug(4, 468, drop, 0.12 * wave(3));
+    const fat = k('spiderBig');
+    if (fat) s.bug(7, 468, drop + 14 * fat, 0.12 * wave(3), 0.36 + 0.64 * fat);
+    else s.bug(4, 468, drop, 0.12 * wave(3));
     // 촛불: 모두 같은 바람에 눕는다
+    const blue = k('blueCandle');
     const wind = wave(3) * 0.7 + wave(7, 5.7) * 0.3;
     art.flames.forEach((_, i) => {
       if (i < 9 && k('chandelier')) return;
+      if (k('darkRing') && k('darkRing') * 9 > OUT.indexOf(i) && OUT.includes(i)) return;
       if ((i === 4 || i === 6) && k('candle') && hash(Math.floor(t * 9) + i) < k('candle') * 1.3) return;
       const lean = i === 17 ? wind * (1 - 2.25 * k('sway')) : wind;
-      s.put(`flame${i}`, 3 + 3 * Math.max(-1, Math.min(1, lean + 0.25 * wave(13, i * 1.7))));
+      s.put(`flame${i}`, 3 + 3 * Math.max(-1, Math.min(1, lean + 0.25 * wave(13, i * 1.7))), i > 14 && blue ? [1 - 0.55 * blue, 1 - 0.2 * blue, 1 + 1.6 * blue] : undefined);
     });
     // 난로에서 튀는 불티
     for (let i = 0; i < 7; i++) {
@@ -103,9 +142,10 @@ export const dining = {
     s.dust([[180, 180, 360, 380, [0.12, 0.1, 0.07]], [480, 140, 330, 380, [0.13, 0.11, 0.07]], [860, 200, 320, 360, [0.08, 0.1, 0.13]]], 30);
     if (k('flash')) s.mute = { box: [1150, 0, 130, 520], k: 1 };
     return [
-      [236, 560, 380, alive * (0.5 * wave(13) + 0.3 * wave(21, 1) + 0.2 * wave(34, 2)), [0.26, 0.16, 0.06]],
+      [236, 560, 380, alive * (0.5 * wave(13) + 0.3 * wave(21, 1) + 0.2 * wave(34, 2)), [0.26 - 0.16 * green, 0.16 + 0.06 * green, 0.06]],
       [640, 470, 240, 0.6 * wave(7) + 0.4 * wave(17, 2), [0.13, 0.09, 0.04]],
-      [640, 120, 270, 0.6 * wave(9, 1) + 0.4 * wave(19), [0.12, 0.08, 0.03]],
+      [640, 120, 270, (0.6 * wave(9, 1) + 0.4 * wave(19)) * (1 - k('darkRing')) - 1.6 * k('darkRing'), [0.12, 0.08, 0.03]],
+      green ? [236, 560, 420, green, [-0.3, 0.22, -0.12]] : [640, 480, 170, k('hearthLit') * (0.7 + 0.3 * wave(13)), [0.3, 0.16, 0.05]],
     ];
   },
 };

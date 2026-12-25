@@ -8,12 +8,16 @@ export const SLOW = { 1: 30, 2: 38, 3: 46 };
 export const QUIET = 3; // 밤이 시작되고 아무 일도 없는 시간(초)
 export const ANSWER_TIME = 6; // 멈춘 뒤 짚을 수 있는 시간(초)
 export const LIVES = 3;
-/** 밤마다 나오는 이상한 점의 어려움(1 쉬움~3 어려움). 넷째 밤부터는 두 가지가 한꺼번에 일어난다. */
+/** 밤마다 나오는 이상한 점의 어려움(1 쉬움~3 어려움). 둘이면 한꺼번에 일어난다. */
 export const PLAN = [[1], [2], [2], [1, 3], [2, 3]];
+/** 깊은 밤: 한 장소에서 DEEP_OPENS가지를 찾으면 열린다. 더 어둡고 어려운 것이 많다. */
+export const DEEP_PLAN = [[2], [3], [2, 3], [1, 3], [2, 3]];
+export const DEEP_OPENS = 20;
+export const planOf = (g) => (g.deep ? DEEP_PLAN : PLAN);
+export const topScore = (g) => planOf(g).flat().length * STAGES;
 export const NIGHTS = PLAN.length;
-export const TOP_SCORE = PLAN.flat().length * 5;
 /** 밤이 깊어지는 정도 0~1 */
-export const DARK = [0, 0.3, 0.55, 0.8, 1];
+export const darkness = (g) => (g.deep ? [0.45, 0.6, 0.75, 0.9, 1] : [0, 0.3, 0.55, 0.8, 1])[g.night];
 
 /** 0~1 난수. 씨앗이 같으면 같은 순서가 나온다. */
 export function random(seed) {
@@ -39,14 +43,15 @@ export function progress(o, sec) {
 /** 두 이상한 점이 떨어져 있어 짚을 때 헷갈리지 않는가 */
 export const apart = (a, b) => Math.hypot((a.x - b.x) / (a.rx + b.rx), (a.y - b.y) / (a.ry + b.ry)) > 1;
 
-/** 다섯 밤의 문제. 겹치지 않게 고르고, 지난 판에 나온 것은 되도록 뒤로 미룬다. */
-export function deal(oddities, seed, recent = []) {
+/** 다섯 밤의 문제. 겹치지 않게 고르고, 아직 못 찾은 것부터 내며, 지난 판에 나온 것은 되도록 뒤로 미룬다. */
+export function deal(oddities, seed, { recent = [], found = [], plan = PLAN } = {}) {
   const next = random(seed);
-  const old = new Set(recent);
+  const old = new Set(recent),
+    known = new Set(found);
   const pool = oddities
-    .map((o, i) => ({ o, i, key: next() + (old.has(o.id) ? 1 : 0) }))
+    .map((o, i) => ({ o, i, key: next() + (old.has(o.id) ? 1 : 0) + (known.has(o.id) ? 1.5 : 0) }))
     .sort((a, b) => a.key - b.key);
-  return PLAN.map((levels) => {
+  return plan.map((levels) => {
     const night = [];
     for (const level of levels) {
       const at = pool.findIndex(({ o }) => o.level === level && night.every((i) => apart(o, oddities[i])));
@@ -56,14 +61,15 @@ export function deal(oddities, seed, recent = []) {
   });
 }
 
-/** room: { id, oddities } */
-export function newGame(room, players, seed, recent) {
+/** room: { id, oddities }, past: { recent, found, deep } */
+export function newGame(room, players, seed, { recent, found, deep = false } = {}) {
   return dusk({
     room: room.id,
     oddities: room.oddities,
     players,
     solo: players === 1,
-    nights: deal(room.oddities, seed, recent),
+    deep,
+    nights: deal(room.oddities, seed, { recent, found, plan: deep ? DEEP_PLAN : PLAN }),
     seed,
     night: 0,
     results: [],
@@ -165,6 +171,8 @@ export function next(g) {
 /** 그 밤의 이상한 일을 모두 찾아야 이야기 한 줄이 풀린다. */
 export const pages = (g) => Array.from({ length: NIGHTS }, (_, n) => !!g.results[n]?.every((v) => v !== null && v >= 0));
 export const lastOfNight = (g) => hiding(g).length === 0;
+/** 이번 판에 찾아낸 이상한 점의 이름표 */
+export const caught = (g) => g.results.flatMap((r, n) => r.flatMap((v, i) => (v !== null && v >= 0 ? [g.oddities[g.nights[n][i]].id] : [])));
 /** 지난 판에 나온 이상한 점의 이름표 */
 export const seen = (g) => g.nights.slice(0, g.night + 1).flat().map((i) => g.oddities[i].id);
 
