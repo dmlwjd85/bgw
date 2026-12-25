@@ -17,7 +17,7 @@ import { start, play, count, hintCost, score, winner, duration, expire, gameOver
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
-import { songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoice } from './songs.js';
+import { lensStorage, songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoice } from './songs.js';
 import './style.css';
 
 // 배경음악 파일: 틀린 그림 찾기 bgm-1~3.mp3, 숨은 인물 찾기 seek-bgm-1~3.mp3
@@ -46,9 +46,10 @@ const teamMode = {
   team: '힘을 합쳐 찾아요. 하트 3개를 같이 써요.',
   duel: '먼저 찾으면 1점! 하트를 다 쓰면 져요.',
 };
+const storeForLens = lensStorage(window);
 const read = (key = 'lens-stamps') => {
   try {
-    return JSON.parse(localStorage.getItem(key)) || {};
+    return JSON.parse(storeForLens.getItem(key)) || {};
   } catch {
     return {};
   }
@@ -123,11 +124,11 @@ function App() {
     request = useRef(0);
   // 조선판과 나머지 시리즈는 음악 켬/끔과 고른 곡을 따로 기억한다.
   const [allPrefs, setAllPrefs] = useState(() => ({
-      spot: loadPrefs(localStorage, false),
-      seek: loadPrefs(localStorage, true),
+      spot: loadPrefs(storeForLens, false),
+      seek: loadPrefs(storeForLens, true),
     })),
     [musicFail, setMusicFail] = useState(false),
-    [voiceOn, setVoiceOn] = useState(() => loadVoice(localStorage));
+    [voiceOn, setVoiceOn] = useState(() => loadVoice(storeForLens));
   const g = network ? network.game : game;
   const musicKind = kindOf(g?.stage ?? stage) === 'seek' ? 'seek' : 'spot';
   const prefs = allPrefs[musicKind];
@@ -149,7 +150,7 @@ function App() {
   }, [g]);
   function changeVoice(on) {
     setVoiceOn(on);
-    saveVoice(localStorage, on);
+    saveVoice(storeForLens, on);
     if (!on) stopVoice();
   }
   function startMusic() {
@@ -183,7 +184,7 @@ function App() {
     const merged = { ...allPrefs[k], ...next };
     const all = { ...allPrefs, [k]: merged };
     setAllPrefs(all);
-    savePrefs(localStorage, merged, k === 'seek');
+    savePrefs(storeForLens, merged, k === 'seek');
     musicNow.current = { kind: k, prefs: all };
     if (!merged.music) {
       stopMusic();
@@ -250,7 +251,7 @@ function App() {
     if (!g.done) {
       lastBoards[g.stage] = g.indices;
       try {
-        localStorage.setItem(historyKey, JSON.stringify(lastBoards));
+        storeForLens.setItem(historyKey, JSON.stringify(lastBoards));
       } catch {}
     }
     if (g.done && sound) tone(cleared ? 880 : 164);
@@ -260,7 +261,7 @@ function App() {
     const progress = { ...stamps, [key]: Math.max(stamps[key] || 0, stars) };
     setStamps(progress);
     try {
-      localStorage.setItem('lens-stamps', JSON.stringify(progress));
+      storeForLens.setItem('lens-stamps', JSON.stringify(progress));
     } catch {}
   }, [g?.seed, g?.done]);
   useEffect(() => {

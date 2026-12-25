@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs';
-import { songs, seekSongs, loadPrefs, savePrefs, MUSIC_KEY, SONG_KEY } from './songs.js';
+import { lensStorage, songs, seekSongs, loadPrefs, savePrefs, MUSIC_KEY, SONG_KEY } from './songs.js';
 
 const store = (init = {}) => {
   const data = { ...init };
@@ -68,4 +68,15 @@ test('숨은 인물 찾기 배경음악도 곡 3개이고, 틀린 그림 찾기�
     const size = statSync(new URL(f, dir)).size;
     assert.ok(size > 500000 && size < 3 * 1024 * 1024, f + ' 크기 ' + size);
   }
+});
+
+test('교차 사이트 저장소가 차단된 창에서도 한눈탐정이 열리고 현재 판의 설정을 쓴다', () => {
+  const scope = { get localStorage() { throw new DOMException('blocked', 'SecurityError'); } };
+  const temp = lensStorage(scope);
+  assert.equal(loadPrefs(temp).music, true);
+  savePrefs(temp, { music: false, song: songs[0][0] });
+  assert.equal(loadPrefs(temp).music, false);
+  assert.equal(loadPrefs(lensStorage(scope)).music, true);
+  const allowed = store();
+  assert.equal(lensStorage({ localStorage: allowed }), allowed);
 });
