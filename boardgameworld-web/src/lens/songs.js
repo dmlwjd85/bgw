@@ -48,3 +48,16 @@ export function saveVoice(storage, on) {
     storage.setItem(VOICE_KEY, on ? 'on' : 'off');
   } catch {}
 }
+
+// In a privacy-restricted iframe even reading window.localStorage can throw.
+// Use only this document's memory when the browser denies persistence.
+export function lensStorage(scope) {
+  try {
+    if (scope.localStorage) return scope.localStorage;
+  } catch {}
+  const values = new Map();
+  return {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+  };
+}
