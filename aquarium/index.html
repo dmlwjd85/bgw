@@ -1,12 +1,65 @@
 <!doctype html>
 <html lang="ko">
-  <head>
+  <head><script>// The web edition runs inside Bichum's first-party session. No account data is exchanged.
+(() => {
+  if (location.hostname !== 'dmlwjd85.github.io') return;
+  const site = 'https://bichum.net';
+  const link = new URL('/playground/', site);
+  const game = 'boardgame';
+  const play = (() => {
+    const parts = location.pathname.split('/').filter(p => p && p !== 'index.html');
+    if (parts[1] === 'chess' && location.hash === '#janggi') return 'janggi';
+    return parts[2] || parts[1] || '';
+  })();
+  link.searchParams.set('game', game);
+  if (play) link.searchParams.set('play', play);
+  const params = new URLSearchParams(location.search);
+  for (const key of ['join', 'room']) {
+    const code = params.get(key);
+    if (code && /^[A-Za-z0-9-]{1,32}$/.test(code)) link.searchParams.set(key, code);
+  }
+  if (params.get('role') === 'host') link.searchParams.set('role', 'host');
+  if (/^#(learn|watch|practice|host|rooms|play|solo|classic)$/.test(location.hash)) {
+    link.searchParams.set('view', location.hash.slice(1));
+  }
+  const root = document.documentElement;
+  root.inert = true;
+  root.style.visibility = 'hidden';
+  if (window === top) {
+    location.replace(link.href);
+    return;
+  }
+
+  let active = false;
+  function ready() {
+    if (parent === top) parent.postMessage({ type: 'bichum:ready', game, play }, site);
+  }
+  addEventListener('message', event => {
+    const data = event.data;
+    if (event.source !== parent || parent !== top || event.origin !== site) return;
+    if (data?.type !== 'bichum:enter' || data.game !== game || data.play !== play) return;
+    root.inert = false;
+    root.style.removeProperty('visibility');
+    active = true;
+  });
+  addEventListener('pagehide', () => {
+    active = false;
+    root.inert = true;
+    root.style.visibility = 'hidden';
+  });
+  addEventListener('pageshow', ready);
+  addEventListener('bichum:finish', () => {
+    if (active) parent.postMessage({ type: 'bichum:finish', game, play }, site);
+  });
+  ready();
+})();
+</script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#002a2d" />
     <link rel="icon" href="../favicon.svg" />
     <title>물빛정원 · 보드게임 월드</title>
-    <script type="module" crossorigin src="/bgw/assets/index-EeqTN-7m.js"></script>
+    <script type="module" crossorigin src="/bgw/assets/index-_MBQlQI-.js"></script>
     <link rel="modulepreload" crossorigin href="/bgw/assets/modulepreload-polyfill-B5Qt9EMX.js">
     <link rel="modulepreload" crossorigin href="/bgw/assets/preload-helper-CSLLoB_f.js">
     <link rel="modulepreload" crossorigin href="/bgw/assets/index-Dk3VJt3c.js">
