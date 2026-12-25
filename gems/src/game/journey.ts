@@ -1,5 +1,6 @@
 import { card } from './cards';
 import type { BotLevel, Color, GameState, StageId } from './types';
+import type { PathRule } from './paths';
 import type { WorldId } from './worlds/types';
 
 /**
@@ -31,6 +32,19 @@ export interface Stage {
   /** 별 과제 */
   task: string;
   fast: number;
+  /** 이 고장의 승리 길 */
+  path: {
+    rule: PathRule;
+    /** 길 이름 · 도장 글자 */
+    name: string;
+    seal: string;
+    /** 어떻게 이기나 */
+    text: string;
+    /** 짧은 이름표 (진행 막대) */
+    unit: string;
+    /** 익힌 비법 한 줄 (달인의 장부) */
+    lesson: string;
+  };
   /** 실제 역사 한 줄 (고장 안내 창) */
   history?: string;
 }
@@ -58,8 +72,9 @@ export const STAGES: Stage[] = [
     },
     arrive: '매화가 지는 바닷가 마을. 언덕 위 가마에서 청자 굽는 연기가 오른다.',
     leave: '봇짐에 비췻빛 한 점이 늘었다. 산 너머 원주로 가는 길이 열린다.',
+    path: { rule: { id: 'five', need: 10 }, name: '구색의 길', seal: '具', text: '다섯 색 가게를 두 곳씩, 모두 10곳을 갖추면 이겨요. 같은 색 셋째 가게부터는 세지 않아요.', unit: '다섯 색 가게', lesson: '고루 갖추면 무엇이든 싸게 들일 수 있다.' },
     task: '청자 가게 3곳 들이기',
-    fast: 26,
+    fast: 24,
   },
   {
     id: 'gangwon',
@@ -82,8 +97,9 @@ export const STAGES: Stage[] = [
     },
     arrive: '장대비가 며칠째다. 안개 낀 고개마다 한지 말리는 집들이 숨어 있다.',
     leave: '비가 그치자 고개 너머로 바다가 열렸다. 해주 포구가 멀지 않다.',
-    task: '납품 의뢰 3번 하기',
-    fast: 28,
+    path: { rule: { id: 'orders', need: 9, foe: 9 }, name: '약속의 길', seal: '信', text: '산돌보다 먼저 납품 의뢰를 9번 채우면 이겨요.', unit: '납품', lesson: '작은 약속을 지키면 손님이 먼저 찾아온다.' },
+    task: '가게도 4곳 들이기',
+    fast: 19,
   },
   {
     id: 'hwanghae',
@@ -109,8 +125,9 @@ export const STAGES: Stage[] = [
     },
     arrive: '보름달 아래 포구가 먹빛으로 잠겼다. 물결 소리에 먹 가는 소리가 섞인다.',
     leave: '첫서리가 내렸다. 북쪽 국경에서 큰 장이 선다는 소문이 들린다.',
-    task: '측근 3명에게 줄대기',
-    fast: 28,
+    path: { rule: { id: 'lines', need: 4 }, name: '사람의 길', seal: '人', text: '측근 4명에게 줄을 대면 이겨요.', unit: '줄대기', lesson: '때를 맞춰 찾아가면 굳은 문도 열린다.' },
+    task: '밀물 때 같은 물산 2개 받기 3번',
+    fast: 19,
   },
   {
     id: 'pyeongan',
@@ -136,8 +153,9 @@ export const STAGES: Stage[] = [
     },
     arrive: '온 세상이 하얗다. 대장간 불빛과 망치 소리만이 국경의 밤을 데운다.',
     leave: '압록강 얼음이 풀린다. 이제 남은 곳은 하나, 송상의 고장 개성.',
-    task: '물산 팔기 3번 하기',
-    fast: 32,
+    path: { rule: { id: 'coins', need: 19 }, name: '흐름의 길', seal: '流', text: '물산을 팔아 엽전을 모두 19개 벌면 이겨요. 쓴 엽전도 세어 줘요.', unit: '번 엽전', lesson: '쌓아 두면 짐, 흘려보내면 돈이다.' },
+    task: '육의전 가게 1곳 들이기',
+    fast: 25,
   },
   {
     id: 'gyeonggi',
@@ -160,6 +178,7 @@ export const STAGES: Stage[] = [
     },
     arrive: '새해 첫 장날, 청사초롱이 걸린 개성 거리. 송상의 큰 대문이 천천히 열린다.',
     leave: '다섯 도의 인장이 봇짐에서 달그락거린다. 숭례문이 눈앞이다.',
+    path: { rule: { id: 'crown', need: 15 }, name: '대행수의 길', seal: '大', text: '육의전 가게 1곳과 측근 2명을 갖추고, 맞수보다 앞서 명성 15점으로 추천을 받으면 이겨요.', unit: '명성', lesson: '네 가지 길을 함께 걷는 사람이 대행수다.' },
     task: '육의전 가게 2곳 들이기',
     fast: 32,
   },
@@ -179,7 +198,7 @@ export const CHINA_STAGES: Stage[] = [
     rule: '팔포 채우기',
     ruleText: '차례를 마칠 때 물산이 꼭 8개면 은자 1개를 받아요. 8개를 넘으면 평소처럼 세금을 내요.',
     goal: 12,
-    rivals: [{ name: '진금수', level: 1 }],
+    rivals: [{ name: '진금수', level: 2 }],
     rival: {
       title: '말보다 손이 빠른 비단 장수',
       hello: '어서 오세요, 조선 손님! 눈으로 보지 말고 손끝으로 보세요. 비단은 손끝을 못 속이거든요.',
@@ -188,6 +207,7 @@ export const CHINA_STAGES: Stage[] = [
     },
     arrive: '압록강을 건너 사흘. 나무 울타리가 벌판 끝까지 이어지고, 커다란 문 하나가 열려 있다.',
     leave: '울타리 문이 등 뒤로 멀어진다. 앞은 하늘과 땅이 맞붙은 요동 벌판이다.',
+    path: { rule: { id: 'mono', need: 6 }, name: '한 우물의 길', seal: '專', text: '같은 물산 가게를 6곳 들이면 이겨요. 어떤 물산이든 좋아요.', unit: '같은 물산 가게', lesson: '하나를 끝까지 파면 남이 따라오지 못한다.' },
     task: '팔포 채우기 3번',
     fast: 28,
     history: '책문은 조선 사신과 상인이 청나라로 들어가던 문이에요. 사람들은 인삼을 여덟 꾸러미, 곧 팔포로 싸 와서 장사 밑천으로 삼았어요.',
@@ -213,8 +233,9 @@ export const CHINA_STAGES: Stage[] = [
     },
     arrive: '흙바람 끝에 첫눈이 섞인다. 차를 가득 실은 수레가 지평선까지 줄지어 섰다.',
     leave: '수레 소리가 멀어지고 바다 냄새가 난다. 산과 바다가 만나는 곳에 큰 문이 있다고 한다.',
+    path: { rule: { id: 'swift', need: 14, limit: 22 }, name: '바람의 길', seal: '速', text: '22바퀴 안에 명성 14점을 쌓으면 이겨요. 눈이 길을 막으면 끝이에요.', unit: '명성', lesson: '빠르다는 것은 서두르는 게 아니라 버리는 것이다.' },
     task: '같은 물산 3개 받기 3번',
-    fast: 28,
+    fast: 20,
     history: '박지원은 《열하일기》에서 청나라 사람들이 수레를 널리 쓰는 것을 눈여겨보고, 조선도 그래야 한다고 적었어요.',
   },
   {
@@ -227,7 +248,7 @@ export const CHINA_STAGES: Stage[] = [
     seal: '關',
     title: '산과 바다 사이의 문',
     rule: '관문 통행세',
-    ruleText: '회관과 노포 가게를 들일 때는 통행세로 은자 1개를 더 내요. 대신 물산은 2개 덜 내요.',
+    ruleText: '점주부터 노포 가게를 들일 수 있어요. 회관과 노포를 들일 때는 통행세로 은자 1개를 더 내고, 물산은 2개 덜 내요.',
     goal: 14,
     rivals: [{ name: '오장문', level: 3 }],
     rival: {
@@ -238,8 +259,9 @@ export const CHINA_STAGES: Stage[] = [
     },
     arrive: '성벽이 바다로 걸어 들어간다. 파도가 얼어붙은 돌을 때릴 때마다 창고 문이 울린다.',
     leave: '관문을 지나자 길이 넓어졌다. 봄기운이 도는 쪽, 그쪽이 북경이다.',
-    task: '회관·노포 가게 4곳 들이기',
-    fast: 30,
+    path: { rule: { id: 'tops', need: 6 }, name: '큰 문의 길', seal: '關', text: '회관이나 노포 가게를 모두 6곳 들이면 이겨요. 장터 가게는 세지 않아요.', unit: '회관·노포', lesson: '높은 문은 준비한 사람에게만 무겁지 않다.' },
+    task: '귀인 2명에게 줄대기',
+    fast: 24,
     history: '산해관은 만리장성 동쪽 끝의 관문이에요. 산과 바다 사이가 좁아서, 오가는 사람과 짐이 모두 이 문을 지났어요.',
   },
   {
@@ -266,8 +288,9 @@ export const CHINA_STAGES: Stage[] = [
     },
     arrive: '버들솜이 눈처럼 날린다. 책방과 골동 가게가 거리 끝까지 문을 열었다.',
     leave: '북쪽에서 말 탄 심부름꾼이 왔다. 열하 별궁에서 여름 잔치가 열린다고 한다.',
-    task: '더미 맨 위 가게 3곳 들이기',
-    fast: 32,
+    path: { rule: { id: 'deeds', need: 10 }, name: '문서의 길', seal: '券', text: '계약해 둔 가게를 들여 명성 10점을 쌓으면 이겨요. 바로 들인 가게는 세지 않아요.', unit: '계약 명성', lesson: '먼저 읽고, 먼저 적어 두는 사람이 이긴다.' },
+    task: '더미 맨 위 가게 2곳 계약하기',
+    fast: 25,
     history: '유리창은 책방과 골동품 가게가 모인 북경의 거리예요. 조선에서 온 사신 일행도 이곳에서 책을 사고 글벗을 사귀었어요.',
   },
   {
@@ -291,8 +314,9 @@ export const CHINA_STAGES: Stage[] = [
     },
     arrive: '호수에 등불 천 개가 떴다. 온 천하의 상인이 별궁 앞마당에 모였다.',
     leave: '등불이 하나둘 꺼지고 새벽이 온다. 봇짐 속에서 다섯 고장의 인장이 달그락거린다.',
+    path: { rule: { id: 'slim', need: 15, cap: 9 }, name: '알짜의 길', seal: '精', text: '가게는 9곳까지만 들일 수 있어요. 그 안에서 명성 15점을 쌓으면 이겨요.', unit: '명성', lesson: '많이 가진 사람보다, 고른 사람이 이긴다.' },
     task: '잔칫날에 줄대기 2번',
-    fast: 32,
+    fast: 29,
     history: '열하에는 청나라 황실이 여름을 나던 별궁이 있었어요. 1780년 박지원이 사신 일행을 따라 이곳까지 다녀와 《열하일기》를 썼어요.',
   },
 ];
@@ -322,16 +346,17 @@ export const feastDay = (round: number) => round % 4 === 0;
 /** 별 과제를 채웠나 (0번 자리가 나) */
 export function taskDone(state: GameState, seat = 0): { have: number; need: number } {
   const p = state.players[seat];
-  const count = (kind: 'order' | 'sell') => state.log.filter((e) => e.kind === kind && e.seat === seat).length;
   switch (state.stage) {
     case 'jeolla':
       return { have: p.cards.filter((id) => card(id).color === 0).length, need: 3 };
     case 'gangwon':
-      return { have: count('order'), need: 3 };
-    case 'hwanghae':
-      return { have: p.lines?.length ?? 0, need: 3 };
+      return { have: p.cards.length, need: 4 };
+    case 'hwanghae': {
+      // 밀물(홀수 바퀴)에 같은 물산 2개를 받은 횟수
+      return { have: state.log.filter((e) => e.kind === 'take' && e.seat === seat && e.gems.length === 2 && e.gems[0] === e.gems[1] && highTide(e.round ?? 0)).length, need: 3 };
+    }
     case 'pyeongan':
-      return { have: count('sell'), need: 3 };
+      return { have: p.cards.filter((id) => card(id).tier === 3).length, need: 1 };
     case 'gyeonggi':
       return { have: p.cards.filter((id) => card(id).tier === 3).length, need: 2 };
     case 'chaekmun':
@@ -339,9 +364,9 @@ export function taskDone(state: GameState, seat = 0): { have: number; need: numb
     case 'simyang':
       return { have: state.log.filter((e) => e.kind === 'take' && e.seat === seat && e.gems.length === 3 && new Set(e.gems).size === 1).length, need: 3 };
     case 'sanhae':
-      return { have: p.cards.filter((id) => card(id).tier >= 2).length, need: 4 };
+      return { have: p.lines?.length ?? 0, need: 2 };
     case 'yurichang':
-      return { have: state.log.filter((e) => e.kind === 'buy' && e.seat === seat && e.top).length, need: 3 };
+      return { have: state.log.filter((e) => e.kind === 'reserve' && e.seat === seat && e.top).length, need: 2 };
     case 'yeolha':
       return { have: state.log.filter((e) => e.kind === 'line' && e.seat === seat && feastDay(e.round ?? 0)).length, need: 2 };
     default:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { botAction, braceAction } from './bots';
 import { act, createGame, tokenCount } from './engine';
-import { SPECIALS, taxLimit, type SpecialKind, canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, rankOf, recommended, rumor, startRound } from './daehaengsu';
+import { SPECIALS, taxLimit, type SpecialKind, canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, rankOf, recommended, rumor, startRound, wayName, whenText } from './daehaengsu';
 import { CARDS } from './cards';
 import type { BotLevel, GameState } from './types';
 
@@ -136,11 +136,15 @@ describe('대행수 손보기', () => {
     expect(courtProgress(p, 'u')).toEqual({ have: 3, need: 4 }); // 1단계 4곳
     expect(courtProgress(p, 'yeong')).toEqual({ have: 1, need: 1 }); // 3단계 1곳
     expect(courtProgress(p, 'seja')).toEqual({ have: 4, need: 3 }); // 서로 다른 색 3
-    expect(courtProgress(p, 'jungjeon')).toEqual({ have: 4, need: 5 }); // 다섯 색
+    expect(courtProgress(p, 'yejo')).toEqual({ have: 1, need: 1 }); // 청자나 유기 가게
+    expect(courtProgress(p, 'jungjeon')).toEqual({ have: 0, need: 1 }); // 먼저 줄댄 측근
+    expect(courtProgress(p, 'doseung')).toEqual({ have: 0, need: 1 }); // 쥐고 있는 계약증
     expect(courtMet(p, 'byeong')).toBe(false);
-    expect(courtMet(p, 'jungjeon')).toBe(false);
     p.cards.push(pick(1, 2));
+    p.lines = ['hojo'];
+    p.reserved = [pick(2, 0)];
     expect(courtMet(p, 'jungjeon')).toBe(true);
+    expect(courtMet(p, 'doseung')).toBe(true);
     expect(courtMet(p, 'u')).toBe(true);
   });
 
@@ -371,11 +375,29 @@ describe('현판 네 가지', () => {
 });
 
 describe('측근 값', () => {
-  it('보여 주기만 하는 좌의정·우의정은 명성이 낮고, 호조판서는 엽전 1개', () => {
+  it('사람마다 줄 대는 방식과 때가 다르고, 보여 주기만 하는 우의정은 명성이 낮다', () => {
     const c = (id: string) => COURTS.find((x) => x.id === id)!;
-    expect(c('jwa').fame).toEqual([2, 2, 1]);
-    expect(c('u').fame).toEqual([2, 1, 1]);
+    expect(new Set(COURTS.map((x) => wayName(x.id))).size).toBe(9);
+    expect(new Set(COURTS.map((x) => whenText(x.id).tag)).size).toBe(8);
+    expect(c('u').fame).toEqual([2, 2, 1]);
     expect(c('hojo').pay).toEqual({ coin: 1 });
-    expect(c('jejo').pay?.coin).toBeUndefined();
+  });
+
+  it('도승지는 계약증을 쥔 사람만 만나고, 호조판서는 짝수 바퀴에만 곳간을 연다', () => {
+    const g = createGame([0, 1].map((k) => ({ id: `p${k}`, name: `p${k}`, bot: false })), 3, undefined, 0, 'daehaengsu');
+    g.phase = 'play';
+    g.event = null;
+    g.round = 4;
+    g.courts = [{ id: 'doseung', slots: [] }, { id: 'hojo', slots: [] }];
+    const p = g.players[0];
+    p.cards = CARDS.filter((x) => x.tier === 1).slice(0, 3).map((x) => x.id);
+    p.tokens = [0, 0, 0, 1, 1, 1];
+    expect(canLine(g, 0, 'doseung')).toContain('계약증');
+    p.reserved = [CARDS.find((x) => x.tier === 2)!.id];
+    expect(canLine(g, 0, 'doseung')).toBeNull();
+    expect(canLine(g, 0, 'hojo')).toBeNull();
+    g.round = 5;
+    expect(canLine(g, 0, 'doseung')).toBeNull();
+    expect(canLine(g, 0, 'hojo')).toContain('짝수');
   });
 });

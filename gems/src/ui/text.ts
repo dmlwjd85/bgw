@@ -62,6 +62,7 @@ export function logText(state: GameState, entry: LogEntry): string {
     case 'pass':
       return `${who}: 할 수 있는 게 없어 넘김`;
     case 'last':
+      if (state.path && state.path.id !== 'crown') return `${iGa(who)} 먼저 닿았어요! 내게 남은 건 한 차례예요`;
       return state.variant === 'daehaengsu'
         ? `${iGa(who)} ${W().w.guild} 추천을 받았어요! 이번 바퀴가 마지막이에요`
         : `${who}가 ${state.goal}점! 이번 바퀴가 마지막이에요`;
@@ -72,7 +73,7 @@ export function logText(state: GameState, entry: LogEntry): string {
     case 'closing':
       return state.goal === 0 ? `${closedWhy(state)}! 이번 바퀴가 마지막이에요` : `${entry.round}바퀴째, ${W().w.closing}`;
     case 'rank':
-      return `${iGa(who)} ${W().ranks[entry.rank]}${entry.rank === 3 ? '가' : '이'} 되었어요!`;
+      return `${iGa(who)} ${iGa(W().ranks[entry.rank])} 되었어요!`;
     case 'start':
       return W().w.start;
     case 'hold':

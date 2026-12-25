@@ -197,10 +197,11 @@ describe('다섯 고장의 규칙', () => {
     expect(b.ok).toBe(true);
     expect(b.state.decks[0][0]).toBe(next);
     expect(b.state.market[0]).toEqual(g.market[0]);
-    expect(taskDone(b.state).have).toBe(1);
+    expect(taskDone(b.state).have).toBe(0); // 과제는 계약만 센다
     const r = act(stage('yurichang'), 0, { type: 'reserve', card: top });
     expect(r.ok).toBe(true);
     expect(r.state.players[0].reserved).toEqual([top]);
+    expect(taskDone(r.state).have).toBe(1);
     // 다른 고장에서는 더미 속 가게를 못 산다
     const other = stage('chaekmun');
     expect(act(other, 0, { type: 'reserve', card: other.decks[0][0] }).ok).toBe(false);

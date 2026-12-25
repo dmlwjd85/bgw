@@ -4,7 +4,7 @@ import { APP_BUILD, shareRoot } from '../../../shared/app-shell.js';
 import { showRewarded } from '../../../shared/ads/rewarded.js';
 import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
 import { cartLoad, provinceOf, rankOf, rumor, RUMOR_VOICE } from '../game/daehaengsu';
-import { eunNeun, euro, setWorld, W, WORLDS, type WorldId } from '../game/world';
+import { eunNeun, setWorld, W, WORLDS, type WorldId } from '../game/world';
 import { editions, pickedEdition, pickEdition } from '../dlc';
 import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
@@ -19,6 +19,8 @@ import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp, rankArt, recordsHtml } from './dhsView';
 import { markNewsSeen, newsButton, newsSheet, newsUnread } from './news';
 import { heroArt, journeyHtml, rivalArt, stageArt } from './journeyView';
+import { climax, closeScene, endFilm, ledgerHtml, masteryCount, masteryTitle, nextBeat, openScenes, rematchScene } from './filmView';
+import { showBeat, hideBeat } from './beat';
 import { easedLevel, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, worldOpen, type StageResult } from '../journeyStore';
 import { snowRound, stageOf, stagesOf } from '../game/journey';
 import { clearSolo, readSolo, saveSolo, type SoloSave } from '../soloSave';
@@ -128,6 +130,7 @@ export function boot(root: HTMLElement) {
   let lastCoachKey = '';
   /** 여정 두루마리에서 펼쳐 본 도 */
   let openStage: StageId | null = null;
+  let openLedger = false;
   /** 방금 끝난 여정 판의 별 (같은 판을 다시 그려도 그대로) */
   let stageResult: { seed: number; r: StageResult } | null = null;
   const params = new URLSearchParams(location.search);
@@ -254,10 +257,10 @@ export function boot(root: HTMLElement) {
   function journeyDoor(): string {
     const j = readJourney();
     const road = stagesOf(W().id);
-    if (!worldOpen(j, W().id)) return `<button class="jdoor shut" data-act="journey" style="--art:url('${stageArt(road[0].id)}')"><b>${W().w.road}</b><small>본편 평안 납청을 이기면 의주에서 편지가 와요</small></button>`;
+    if (!worldOpen(j, W().id)) return `<button class="jdoor shut" data-act="journey" style="--art:url('${stageArt(road[0].id)}')"><b>${W().w.road}</b><small>첫째 편 《빈 장부》를 끝내면 길이 열려요</small></button>`;
     const now = road.find((s) => unlocked(j, s.id) && !j.marks[s.id]?.win) ?? road[road.length - 1];
     const stars = totalStars(j, W().id);
-    return `<button class="jdoor" data-act="journey" style="--art:url('${stageArt(now.id)}')"><b>${W().w.road}</b><small>${stars ? `별 ${stars}/${road.length * 3} · 다음은 ${now.name} ${now.town}` : W().w.roadDoor}</small></button>`;
+    return `<button class="jdoor" data-act="journey" style="--art:url('${stageArt(now.id)}')"><b>${W().w.road}</b><small>${stars ? `별 ${stars}/${road.length * 3} · 다음은 ${now.name} ${now.town}` : W().w.roadDoor}</small></button><button class="lg-open" data-act="ledger"><b>달인의 장부</b> ${masteryTitle(masteryCount(j))} · 도장 ${masteryCount(j)}/15</button>`;
   }
 
   function joinHtml(): string {
@@ -377,7 +380,7 @@ export function boot(root: HTMLElement) {
       }
       return;
     }
-    paint((screen === 'join' ? joinHtml() : screen === 'journey' ? journeyHtml(openStage) : homeHtml()) + volSheetHtml() + tipHtml() + toastHtml());
+    paint((screen === 'join' ? joinHtml() : screen === 'journey' ? journeyHtml(openStage) : homeHtml()) + (openLedger ? ledgerHtml(editions()) : '') + volSheetHtml() + tipHtml() + toastHtml());
   }
 
   let toastText = '';
@@ -536,7 +539,8 @@ export function boot(root: HTMLElement) {
       if (d && me !== null && !state.players[me].bot) {
         const p = state.players[me];
         if (state.stage) endStage(state);
-        addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) }, state.world);
+        // 고장의 길로 겨룬 판은 여정 장부에만 남긴다 (내 기록은 명성으로 겨룬 판)
+        if (!state.path || state.path.id === 'crown') addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) }, state.world);
       }
       void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : state.winners.includes(me ?? -1) ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
     } else if (me !== null && state.turn === me && state.phase === 'discard' && heard.phase !== 'discard') {
@@ -567,21 +571,13 @@ export function boot(root: HTMLElement) {
     const s = stageOf(state.stage!);
     stageResult = { seed: state.seed, r };
     const bg = stageArt(s.id);
-    storyScene({ img: rivalArt(s.id), bg, herald: r.now.win ? '승부가 났소' : '다음을 기약하오', name: s.rivals[0].name, seal: s.seal, title: s.rival.title, line: r.now.win ? s.rival.lose : s.rival.win, story: r.now.win ? `${s.name} ${s.town}의 인장을 얻었다` : '다시 도전할 수 있어요' });
+    storyScene({ img: rivalArt(s.id), bg, herald: r.now.win ? '승부가 났소' : '다음을 기약하오', name: s.rivals[0].name, seal: s.seal, title: s.rival.title, line: r.now.win ? s.rival.lose : s.rival.win, story: r.now.win ? `${s.name} ${s.town}의 도장을 얻었다` : `${s.path.name} · 다시 도전할 수 있어요` });
     if (r.firstClear) {
+      closeScene(s.id);
       const nx = nextStage(s.id);
-      storyScene({ img: rankArt(0), herald: '길을 나서며', name: '여정', seal: '路', title: nx ? `다음은 ${nx.season}의 ${nx.name} ${nx.town}` : `${euro(W().w.capital)} 가는 길`, line: s.leave, story: nx ? '노잣돈이 하나 늘었어요' : `다섯 ${W().w.home === '도' ? '도' : '고장'}의 인장을 모두 모았다` });
-      // 납청을 이기면 확장편으로 가는 편지가 온다
-      if (s.id === 'pyeongan' && editions().includes('china')) {
-        const [letter] = WORLDS.china.prologue;
-        storyScene({ ...letter, img: '', bg: stageArt('chaekmun'), story: '첫 화면에서 중국편이 열렸어요' });
-      }
+      if (nx) storyScene({ img: rankArt(0), bg, herald: '길을 나서며', name: '여정', seal: '路', title: `다음은 ${nx.season}의 ${nx.name} ${nx.town}`, line: s.leave, story: '노잣돈이 하나 늘었어요' });
     }
-    if (r.finished) {
-      const [gate, crown] = W().ending;
-      storyScene({ ...gate, img: '', bg: W().id === 'joseon' ? heroArt() : stageArt(s.id) });
-      storyScene({ ...crown, img: rankArt(3), ...(W().id === 'joseon' ? { voice: 'dh-rank-3' as Voice } : {}) });
-    }
+    if (r.finished) endFilm(s.world, s.id);
   }
 
   /** again: 바로 다시 겨룰 때는 도착 장면을 건너뛴다 */
@@ -595,10 +591,8 @@ export function boot(root: HTMLElement) {
     // 편을 처음 시작할 때 여는 이야기
     const first = !again && !j.tries[id] && stagesOf(s.world)[0].id === id;
     beginSolo(new SoloTable(seats, undefined, undefined, s.goal, true, { journey: { stage: id, color: s.color, rival: 1, gift: startGift(j, id) } }));
-    const bg = stageArt(id);
-    if (first) for (const sc of W().prologue) storyScene({ ...sc, img: '', bg });
-    if (!again) storyScene({ img: '', bg, herald: `${s.season} · ${s.name}`, name: s.town, seal: s.seal, title: s.title, line: s.arrive, story: `이곳의 규칙 · ${s.rule}` });
-    storyScene({ img: rivalArt(id), bg, herald: '맞수', name: s.rivals[0].name, seal: '商', title: s.rival.title, line: s.rival.hello, story: `명성 ${s.goal}점 · 먼저 추천받으면 이겨요` });
+    if (again) rematchScene(id);
+    else openScenes(id, first);
   }
 
   function onState(state: GameState) {
@@ -612,6 +606,9 @@ export function boot(root: HTMLElement) {
       state.round !== preview.round || state.log.length !== preview.log.length)) ui = emptyUi();
     playSounds(state);
     coach?.seen(state);
+    const say = nextBeat(state);
+    if (say) showBeat(say);
+    document.body.classList.toggle('climax', climax(state));
     const now = state.market.flat().filter((id): id is string => !!id);
     ui.flash = prevMarket.length ? now.filter((id) => !prevMarket.includes(id)) : [];
     prevMarket = now;
@@ -764,6 +761,8 @@ export function boot(root: HTMLElement) {
     table = null;
     room = null;
     clearScenes();
+    hideBeat();
+    document.body.classList.remove('climax');
     if (coach) endTutorial();
     ui = emptyUi();
     screen = fromStage ? 'journey' : 'home';
@@ -829,7 +828,7 @@ export function boot(root: HTMLElement) {
     // ---- 판 밖 ----
     if (!table || (room && room.status() === 'lobby')) {
       if (d.stage) {
-        if (!unlocked(readJourney(), d.stage as StageId)) return toast(stagesOf(stageOf(d.stage as StageId).world)[0].id === d.stage ? '본편 평안 납청을 먼저 이기면 길이 열려요.' : '앞 고장을 먼저 이기면 길이 열려요.');
+        if (!unlocked(readJourney(), d.stage as StageId)) return toast(stagesOf(stageOf(d.stage as StageId).world)[0].id === d.stage ? '첫째 편을 먼저 끝내면 길이 열려요.' : '앞 고장을 먼저 이기면 길이 열려요.');
         openStage = d.stage as StageId;
         void sfx('pick', 0.8);
         return render();
@@ -853,6 +852,12 @@ export function boot(root: HTMLElement) {
           screen = 'journey';
           openStage = null;
           scrollTo(0, 0);
+          return render();
+        case 'ledger':
+          openLedger = true;
+          return render();
+        case 'ledger-close':
+          openLedger = false;
           return render();
         case 'journey-back':
           screen = 'home';

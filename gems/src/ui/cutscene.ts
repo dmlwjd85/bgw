@@ -30,6 +30,27 @@ interface Shot {
   story?: string;
   /** 뒤에 까는 풍경 (팔도 여정) */
   bg?: string;
+  /** 영화 장면의 카메라: 세로 화면에서 그림의 어디서 어디로 훑을지 (0 왼쪽 끝 ~ 1 오른쪽 끝) */
+  pan?: [number, number];
+  /** 영화 화면(제목·막·자막 올리기)은 틀이 달라 따로 그린다 */
+  film?: FilmCard;
+}
+
+/** 영화 화면: 포스터 제목 · 막 제목 · 끝난 뒤 올라가는 자막 */
+export interface FilmCard {
+  kind: 'poster' | 'act' | 'credits';
+  no: string;
+  title: string;
+  tag?: string;
+  bg: string;
+  /** 세로 화면에서 보일 곳 (0~1) */
+  pan?: number;
+  /** credits: 나온 사람들 */
+  cast?: { img: string; name: string; role: string }[];
+  /** credits: 내가 이긴 길 */
+  roads?: { seal: string; name: string; note: string }[];
+  /** credits: 맨 끝 한 줄 */
+  end?: string;
 }
 
 const queue: Shot[] = [];
@@ -81,10 +102,17 @@ export function courtScene(id: string, owner: string, mine: boolean, fame: numbe
 }
 
 /** 여정 장면: 판을 여는 첫 장면, 신분이 오르는 장면 */
-export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice?: Voice; bg?: string }) {
+export function storyScene(o: { img: string; herald: string; name: string; seal: string; title: string; line: string; story: string; voice?: Voice; bg?: string; pan?: [number, number] }) {
   queue.push({ ...o, verb: '여정', fame: 0, owner: '', mine: true });
   if (o.img) void warm(o.img);
   if (o.bg) void warm(o.bg);
+  if (!playing) next();
+}
+
+/** 영화의 제목·막·끝 자막 */
+export function filmScene(film: FilmCard) {
+  queue.push({ img: '', bg: film.bg, name: film.title, seal: '', title: '', line: '', herald: '', verb: '영화', fame: 0, owner: '', mine: true, film });
+  void warm(film.bg);
   if (!playing) next();
 }
 
@@ -127,7 +155,7 @@ function next() {
   playing = true;
   void Promise.race([warm(scene.img || scene.bg || ''), new Promise((r) => setTimeout(r, 1800))]).then(() => {
     // 기다리는 사이 판을 나갔으면(clearScenes) 열지 않는다
-    if (playing) show(scene);
+    if (playing) (scene.film ? showFilm(scene.film) : show(scene));
   });
 }
 
@@ -157,6 +185,42 @@ export function lineBreaks(line: string, max = 18): string {
     .join('\n');
 }
 
+function showFilm(f: FilmCard) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = document.createElement('div');
+  el.className = `ns film fm-${f.kind}`;
+  el.style.setProperty('--land', `url('${f.bg}')`);
+  if (f.pan !== undefined) el.style.setProperty('--px', `${f.pan * 100}%`);
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', f.title);
+  const roll = f.kind === 'credits'
+    ? `<div class="fm-roll"><p class="fm-no">${esc(f.no)}</p><h2>${esc(f.title)}</h2>
+        ${f.cast?.length ? `<h3>나온 사람들</h3><ul class="fm-cast">${f.cast.map((c) => `<li><img src="${c.img}" alt="" /><b>${esc(c.name)}</b><span>${esc(c.role)}</span></li>`).join('')}</ul>` : ''}
+        ${f.roads?.length ? `<h3>내가 걸어온 길</h3><ul class="fm-roads">${f.roads.map((r) => `<li><i>${r.seal}</i><b>${esc(r.name)}</b><span>${esc(r.note)}</span></li>`).join('')}</ul>` : ''}
+        ${f.end ? `<p class="fm-end">${esc(f.end)}</p>` : ''}</div>`
+    : `<div class="fm-card"><p class="fm-no">${esc(f.no)}</p><h2>${esc(f.title)}</h2>${f.tag ? `<p class="fm-tag">${esc(f.tag)}</p>` : ''}</div>`;
+  el.innerHTML = `<div class="fm-land"></div><div class="ns-dust" aria-hidden="true">${dust()}</div>${roll}<div class="ns-bar top"></div><div class="ns-bar bottom"></div><p class="ns-skip">눌러서 넘기기</p>`;
+  document.body.appendChild(el);
+  let done = false;
+  const secs = f.kind === 'credits' ? 9 + (f.cast?.length ?? 0) * 1.6 + (f.roads?.length ?? 0) * 1.4 : f.kind === 'poster' ? 5.2 : 3.4;
+  el.style.setProperty('--secs', `${secs}s`);
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    stopSting(1.2);
+    el.classList.add('out');
+    setTimeout(() => {
+      el.remove();
+      next();
+    }, reduce ? 0 : 450);
+  };
+  const timer = setTimeout(finish, (reduce && f.kind === 'credits' ? 60 : secs) * 1000);
+  el.addEventListener('click', finish);
+  if (f.kind !== 'act') void sting('noble');
+  void sfx('noble', f.kind === 'act' ? 0.35 : 0.6);
+}
+
 function show(scene: Shot) {
   const lore = scene;
   const text = lineBreaks(lore.line);
@@ -167,6 +231,11 @@ function show(scene: Shot) {
   el.className = `ns${scene.mine ? ' mine' : ''}${scene.story ? ' story' : ''}${scene.bg ? ' land' : ''}${scene.img ? '' : ' nofig'}`;
   el.style.setProperty('--ln', String(text.split('\n').length));
   if (scene.bg) el.style.setProperty('--land', `url('${scene.bg}')`);
+  if (scene.pan) {
+    el.classList.add('panned');
+    el.style.setProperty('--pa', String(scene.pan[0]));
+    el.style.setProperty('--pb', String(scene.pan[1]));
+  }
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', `${name} 등장`);
   el.innerHTML = `

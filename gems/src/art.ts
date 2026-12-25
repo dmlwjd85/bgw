@@ -4,6 +4,8 @@ import { NOBLE_LINES } from './game/worlds/joseon';
 
 /** 그림: public/art/ (제미나이로 그리고 배경을 오려 낸 것) */
 const BASE = import.meta.env.BASE_URL ?? '/';
+/** 편과 상관없는 그림 자리 */
+export const BASE_ART = `${BASE}art/`;
 
 /** 지금 편의 그림 묶음에서 찾는다 (본편은 art/, 중국편은 art/cn/) */
 export const artUrl = (file: string): string => `${BASE}art/${W().art}${file}`;

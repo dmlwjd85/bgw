@@ -1,5 +1,6 @@
 import { CARDS, NOBLES, card, noble } from './cards';
 import { stageOf } from './journey';
+import { onPath, pathDone, shopsFull } from './paths';
 import { ORDER_COIN, ORDER_SHOW, orderFame, orderIds, orderReady, orderGoods } from './orders';
 import { eulReul, eunNeun, euro, iGa, josa, W, type WorldId } from './world';
 import {
@@ -20,6 +21,7 @@ import {
   sellCoins,
   rankOf,
   shopLocked,
+  topRank,
   RANK_SHOPS,
   recommended,
   fairClosed,
@@ -211,6 +213,7 @@ export function createGame(seats: Seat[], seed: number, goal = DEFAULT_GOAL, fir
 /** 팔도 여정: 맞수의 도를 정하고, 도마다 다른 준비를 한다 */
 function setUpJourney(state: GameState, j: JourneySetup) {
   state.stage = j.stage;
+  state.path = { ...stageOf(j.stage).path.rule };
   state.players.forEach((p, i) => {
     if (i === j.rival) p.prov = j.color;
   });
@@ -303,6 +306,8 @@ export function payment(player: Player, cardId: string, state?: GameState, partn
   const bonus = bonuses(player);
   // 대행수: 육의전 가게는 거상부터 들일 수 있다
   if (state && isDhs(state) && shopLocked(state, player, cardId)) return null;
+  // 알짜의 길: 가게를 다 채웠으면 더 못 들인다
+  if (state?.path && shopsFull(state, state.players.indexOf(player))) return null;
   const dhsNeedV = state && isDhs(state) ? dhsNeed(state, player, cardId, partner) : null;
   const pay: Six = [0, 0, 0, 0, 0, 0];
   let goldNeed = 0;
@@ -487,7 +492,18 @@ function welcomeNoble(state: GameState, seat: number, nobleId: string) {
 function advance(state: GameState) {
   const seat = state.turn;
   state.nobleChoices = [];
-  const reached = isDhs(state)
+  const mine = onPath(state, 0);
+  if (mine) {
+    // 고장의 길: 내가 먼저 닿으면 그 자리에서 이긴다. 맞수가 먼저 추천을 받으면 내게 마지막 한 차례가 남는다
+    const late = mine.limit !== undefined && state.round >= mine.limit && (seat + 1) % state.players.length === (state.first ?? 0);
+    if (pathDone(state, 0) || (state.lastRound && seat === 0) || late) {
+      state.phase = 'over';
+      state.winners = pathDone(state, 0) ? [0] : winnersOf(state).filter((w) => w !== 0);
+      if (!state.winners.length) state.winners = [bestRival(state)];
+      return;
+    }
+  }
+  const reached = mine && seat === 0 ? false : onPath(state, seat) ? pathDone(state, seat) : isDhs(state)
     ? recommended(state, state.players[seat], points(state.players[seat]))
     : points(state.players[seat]) >= state.goal;
   if (!state.lastRound && reached) {
@@ -502,7 +518,7 @@ function advance(state: GameState) {
   }
   const next = (seat + 1) % state.players.length;
   const first = state.first ?? 0;
-  if (next === first && state.lastRound) {
+  if (next === first && state.lastRound && !mine) {
     // 먼저 닿은 사람이 찜을 들고 있으면, 그걸 다 처리할 때까지 한 바퀴씩 더
     const left = holding(state);
     if (!left) {
@@ -529,6 +545,13 @@ function advance(state: GameState) {
     state.phase = 'rumor';
     state.turn = rumorSeat(state, points);
   }
+}
+
+/** 길을 못 이뤘을 때: 명성이 가장 높은 맞수 */
+function bestRival(state: GameState): number {
+  let best = 1;
+  for (let i = 2; i < state.players.length; i += 1) if (points(state.players[i]) > points(state.players[best])) best = i;
+  return best;
 }
 
 /** 조선 대행수: 이 바퀴가 되면 마지막 바퀴 (판이 끝없이 늘어지지 않게) */
@@ -686,7 +709,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
         state.bank[g] -= 1;
         p.tokens[g] += 1;
       }
-      state.log.push({ seat, kind: 'take', gems: action.gems.slice() });
+      state.log.push({ seat, kind: 'take', gems: action.gems.slice(), round: state.round });
       break;
     }
     case 'reserve': {
@@ -696,11 +719,13 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       if (isDhs(state) && !action.card) return fail(input, '계약은 펼쳐진 가게로만 맺어요.');
       let id: string | null = null;
       let tier: Tier;
+      let fromTop = false;
       if (action.card) {
         const at = marketTier(state, action.card);
         if (!at) return fail(input, '그 카드는 지금 진열대에 없어요.');
         id = action.card;
         tier = (at.tier + 1) as Tier;
+        fromTop = at.slot === TOP;
         refill(state, at.tier, at.slot);
       } else if (action.tier && [1, 2, 3].includes(action.tier)) {
         tier = action.tier;
@@ -717,7 +742,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
         state.bank[GOLD] -= 1;
         p.tokens[GOLD] += 1;
       }
-      state.log.push({ seat, kind: 'reserve', card: action.card ? id : null, tier, gold });
+      state.log.push({ seat, kind: 'reserve', card: action.card ? id : null, tier, gold, ...(fromTop ? { top: true } : {}) });
       break;
     }
     case 'buy': {
@@ -726,7 +751,8 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       if (!fromMarket && fromHand < 0) return fail(input, '살 수 있는 카드가 아니에요.');
       const partner: Color | null = null;
       if (action.partner) return fail(input, '동업패는 이제 쓰지 않아요.');
-      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, `${W().w.top} 가게는 ${W().ranks[2]}부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳과 ${W().w.court} 1명을 먼저 갖추세요.`);
+      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, topRank(state) === 1 ? `${W().w.top} 가게는 ${W().ranks[1]}부터 들일 수 있어요. 가게 ${RANK_SHOPS[1]}곳을 먼저 들이세요.` : `${W().w.top} 가게는 ${W().ranks[2]}부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳과 ${W().w.court} 1명을 먼저 갖추세요.`);
+      if (shopsFull(state, seat)) return fail(input, `이 고장에서는 가게를 ${state.path!.cap}곳까지만 들일 수 있어요.`);
       const pay = payment(p, action.card, state, partner);
       if (!pay) return fail(input, '토큰이 모자라요.');
       for (let g = 0; g < 6; g += 1) {
@@ -739,7 +765,7 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
         p.hidden = p.hidden.filter((id) => id !== action.card);
       }
       p.cards.push(action.card);
-      state.log.push({ seat, kind: 'buy', card: action.card, round: state.round, ...(fromMarket?.slot === TOP ? { top: true } : {}) });
+      state.log.push({ seat, kind: 'buy', card: action.card, round: state.round, ...(fromMarket?.slot === TOP ? { top: true } : {}), ...(fromMarket ? {} : { deed: true }) });
       // 육의전 가게를 들이면 금난전권: 한 바퀴 동안 남이 못 받을 물산을 고른다
       if (isDhs(state) && card(action.card).tier === 3) {
         state.phase = 'ban';

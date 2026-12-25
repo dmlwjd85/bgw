@@ -1,6 +1,7 @@
+import { shopsFull } from '../game/paths';
 import { card } from '../game/cards';
 import { act, bannedFor, bonuses, isDhs, overflow, payment, reserveLimit, shelf, tokenCount } from '../game/engine';
-import { dhsNeed, eventFor, gateToll, goodsCount, RANK_LINES, rankNext, RANK_SHOPS, rankOf, shopLocked, takeMax, taxLimit } from '../game/daehaengsu';
+import { dhsNeed, eventFor, gateToll, goodsCount, RANK_LINES, rankNext, RANK_SHOPS, rankOf, shopLocked, takeMax, taxLimit, topRank } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -47,11 +48,15 @@ export function whyNotBuy(state: GameState, me: number, id: string): Why | null 
   if (!inMarket && !p.reserved.includes(id)) return { title: '들일 수 없는 가게예요', lines: ['진열된 가게나 내가 찜한 가게만 들일 수 있어요.'] };
   const dhs = isDhs(state);
   if (dhs && shopLocked(state, p, id)) {
+    const need = W().ranks[topRank(state)];
     return {
-      title: `${W().w.top} 가게는 ${W().ranks[2]}부터`,
-      lines: [`지금은 ${W().ranks[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[2]}곳 + ${W().w.court} ${RANK_LINES}명을 갖춰 ${iGa(W().ranks[2])} 되면 ${W().w.top} 가게를 들일 수 있어요.`, `지금 가게 ${p.cards.length}곳 · 줄 ${p.lines?.length ?? 0}명 → ${rankNext(state, p)}`],
-      tip: `미리 계약해 두면 남이 못 가져가고, ${iGa(W().ranks[2])} 된 뒤 1개 깎아서 들여요.`,
+      title: `${W().w.top} 가게는 ${need}부터`,
+      lines: topRank(state) === 1 ? [`지금은 ${W().ranks[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[1]}곳을 들여 ${iGa(need)} 되면 ${W().w.top} 가게를 들일 수 있어요.`] : [`지금은 ${W().ranks[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[2]}곳 + ${W().w.court} ${RANK_LINES}명을 갖춰 ${iGa(W().ranks[2])} 되면 ${W().w.top} 가게를 들일 수 있어요.`, `지금 가게 ${p.cards.length}곳 · 줄 ${p.lines?.length ?? 0}명 → ${rankNext(state, p)}`],
+      tip: `미리 계약해 두면 남이 못 가져가고, ${iGa(need)} 된 뒤 1개 깎아서 들여요.`,
     };
+  }
+  if (state.path && shopsFull(state, me)) {
+    return { title: `가게는 ${state.path.cap}곳까지`, lines: ['이 고장에서는 가게를 더 들일 수 없어요. 남은 명성은 줄대기와 납품으로 쌓아야 해요.'], tip: '가게 하나하나를 명성이 높은 것으로 고르는 고장이에요.' };
   }
   if (dhs && payment(p, id, state)) return null;
   const b = bonuses(p);

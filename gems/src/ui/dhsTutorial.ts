@@ -1,5 +1,5 @@
 import { card } from '../game/cards';
-import { canLine, court, dhsNeed, eventFor, IMMUNE_TO, needText, payText, provinceOf, takeMax, taxLimit } from '../game/daehaengsu';
+import { canLine, court, dhsNeed, eventFor, IMMUNE_TO, needText, payText, provinceOf, takeMax, taxLimit, whenText } from '../game/daehaengsu';
 import { payment } from '../game/engine';
 import { GOLD, type Color, type GameState } from '../game/types';
 import { gemName } from '../theme';
@@ -201,7 +201,7 @@ export class DhsCoach {
         return {
           ...base,
           title: '측근에게 줄대기',
-          text: `초상은 왕의 측근이에요. 윗줄은 필요한 가게, 아랫줄은 바칠 물산이에요.${c ? ` 예: ${courtTitle(c.id)} — ${needText(c.need, gemName)}이 있어야 하고, 바칠 것은 ${pay || '없음(보여 주기만)'}.` : ''} 아래 +3·+2·+1은 먼저 온 순서대로 받는 명성이에요. 줄대기는 객주(가게 3곳)부터 할 수 있고, 줄댈 수 있으면 금빛으로 빛나요.`,
+          text: `초상은 왕의 측근이에요. 윗줄은 조건, 아랫줄은 바칠 물산이에요. 사람마다 줄 대는 방식과 만나 주는 때가 달라요.${c ? ` 예: ${courtTitle(c.id)} — 조건은 ${needText(c.need, gemName)}, 바칠 것은 ${pay || '없음(보여 주기만)'}${c.when ? `, ${whenText(c.id).long}` : ''}.` : ''} 아래 +3·+2·+1은 먼저 온 순서대로 받는 명성이에요. 줄대기는 객주(가게 3곳)부터 할 수 있고, 줄댈 수 있으면 금빛으로 빛나요. 초상 아래 꼬리표가 초록이면 지금 만날 수 있어요.`,
           next: '다음',
           focus: { courts: (state.courts ?? []).map((r) => r.id) },
         };

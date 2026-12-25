@@ -15,6 +15,7 @@ import {
   goodsCount,
   hasSpecial,
   needText,
+  shieldCourt,
   nextFame,
   payText,
   provinceOf,
@@ -133,7 +134,7 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
     const prov = immuneProv(r.kind);
     const p = me !== null ? state.players[me] : null;
     const safe = p ? isImmune(state, p) : false;
-    const shield = p && !(prov !== null && p.prov === prov) && safe ? ` (${courtTitle('sangseon')} 덕)` : '';
+    const shield = p && !(prov !== null && p.prov === prov) && safe ? ` (${courtTitle(shieldCourt(W().id))} 덕)` : '';
     const boon = isBoon(r.kind);
     const who = boon ? '좋은 일 · 모두가 받아요' : prov !== null ? `${provinceOf(prov).name} 상인은 면역 · ${W().immuneWhy[r.kind]}` : '';
     body = `<div class="jd now ${boon ? 'boon' : 'hit'}"><span class="jd-art"${art ? ` style="--art:url('${art}')"` : ''}></span><span class="jd-txt"><small>이번 바퀴 장날</small><b>${esc(rumorName(ev))}</b><em>${esc(rumorText(ev))}</em><em class="immune">${esc(who)}</em></span></div>
@@ -161,7 +162,7 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
     ? (() => {
         const r = rumor(ev);
         const prov = immuneProv(r.kind);
-        const who = isBoon(r.kind) ? '좋은 일이라 모두가 받아요.' : prov !== null ? `${provinceOf(prov).name} 상인과 ${courtTitle('sangseon')}에게 줄을 댄 사람은 면역이라 안 걸려요.` : '';
+        const who = isBoon(r.kind) ? '좋은 일이라 모두가 받아요.' : prov !== null ? `${provinceOf(prov).name} 상인과 ${courtTitle(shieldCourt(W().id))}에게 줄을 댄 사람은 면역이라 안 걸려요.` : '';
         return `${rumorName(ev)}\n${rumorText(ev)}.\n${who}\n이 바퀴가 끝나면 사라지고, 같은 카드는 다시 안 나와요.`;
       })()
     : `장날은 판 내내 고르게, 몇 바퀴마다 한 번씩 서요(셋째 바퀴부터 스물넷째 바퀴까지, 막판 결판 무렵엔 다 끝나요).\n한 바퀴 전에 소문이 돌아서, 다음 바퀴에 무엇이 터질지 미리 알 수 있어요. 팔아 두거나 세금에 대비하세요.\n한 장은 한 판에 한 번만, 그 바퀴 동안만 적용돼요.\n내 ${josa(W().w.home, '과', '와')} 짝인 나쁜 카드에는 면역이에요.`;
@@ -375,10 +376,10 @@ export function courtSheet(state: GameState, me: number | null, id: string, seat
   const fame = nextFame(state, id);
   return `<div class="court-hero"><img src="${courtFull(id)}" alt="" /></div>
     <p class="sheet-title">${esc(courtTitle(c.id))}</p>
-    ${W().id === 'joseon' ? '' : `<p class="sheet-sub ct-way"><b>${wayName(id)}</b> ${esc(whenText(id).long)}${c.when ? (courtOpen(state, me ?? 0, id) ? ' <i class="on">지금 열림</i>' : ' <i>지금 닫힘</i>') : ''}</p>`}
+    <p class="sheet-sub ct-way"><b>${wayName(id)}</b> ${esc(whenText(id).long)}${c.when ? (courtOpen(state, me ?? 0, id) ? ' <i class="on">지금 열림</i>' : ' <i>지금 닫힘</i>') : ''}</p>
     ${p && !(row?.slots ?? []).includes(me!) ? `<p class="sheet-sub door r${rankOf(state, p)}">${esc(W().doors[rankOf(state, p)])}${rankOf(state, p) >= (c.from ?? 1) ? '' : ` <b>가게 ${RANK_SHOPS[1]}곳을 들여 ${iGa(W().ranks[1])} 되면 줄을 댈 수 있어요.</b>`}</p>` : ''}
     <p class="sheet-sub"${tip('조건: 이만큼 가게(점포)를 갖고 있어야 줄을 댈 수 있어요.\n가게는 내지 않아요. 보여 주기만 하면 돼요.')}>조건 · ${esc(needText(c.need, gemName))}${p && courtMet(p, id) ? ' ✓' : ''}</p>
-    <p class="sheet-sub"${tip(`바칠 것: 줄을 대면 이 물산을 내요.\n모자라면 ${euro(W().coin)} 대신할 수 있어요(${W().rumors.qing.name} 장날만 빼고).${c.shield ? `\n${courtTitle('sangseon')}에게 줄을 대면 그 뒤로 나쁜 장날 카드에 모두 면역이에요.` : ''}`)}>바칠 것 · ${esc(payText(c.pay, gemName, taken))}${c.shield ? ' · 줄을 대면 그 뒤로 장날 카드에 면역' : ''}</p>
+    <p class="sheet-sub"${tip(`바칠 것: 줄을 대면 이 물산을 내요.\n모자라면 ${euro(W().coin)} 대신할 수 있어요(${W().rumors.qing.name} 장날만 빼고).${c.shield ? `\n${courtTitle(shieldCourt(W().id))}에게 줄을 대면 그 뒤로 나쁜 장날 카드에 모두 면역이에요.` : ''}`)}>바칠 것 · ${esc(payText(c.pay, gemName, taken))}${c.shield ? ' · 줄을 대면 그 뒤로 장날 카드에 면역' : ''}</p>
     <p class="sheet-sub"${tip(`명성: 먼저 줄 댄 사람이 ${c.fame[0]}, 다음이 ${c.fame[1]}, 마지막이 ${c.fame[2]}.\n세 자리가 다 차면 더는 못 대요.\n${iGa(W().ranks[3])} 되려면 ${W().w.court} ${BALANCE_LINES}명에게 줄을 대야 해요.`)}>명성 ${c.fame.join(' / ')} (먼저 줄 댄 순서) · ${who}</p>
     ${pay && myTurn && !why ? `<p class="sheet-sub">낼 것: ${payNow}</p>` : ''}
     <div class="sheet-btns">
@@ -435,11 +436,11 @@ export function dhsHelp(goal: number): string {
       <li><b>${W().w.ban}</b>: ${W().w.top} 가게를 들일 때마다 물산 하나를 골라, 내 차례가 돌아올 때까지 남들이 못 받게 해요.</li>
       <li>가게 그림의 검은 패는 현판이에요. ${(['inn', 'port', 'pawn', 'fair'] as SpecialKind[]).map((k) => `<b>${W().specials[k].name}</b> ${W().specials[k].text}`).join(' · ')}.</li>
       <li>내 ${W().w.home} 특산물은 늘 1개 할인.</li>
-      <li>장날 카드: 앉은 ${W().w.home}마다 1장 + 좋은 일 2장. 판 내내 고르게 서고(셋째~스물넷째 바퀴), 한 바퀴 전에 소문으로 미리 알려 줘요. <b>어떤 소문이 돌지는 명성이 가장 낮은 사람이 두 장 중에서 골라요.</b> 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. ${W().w.home}마다 면역 카드가 하나 있어요 — ${W().provinces.map((pv) => `${pv.name} ${W().rumors[IMMUNE_TO[pv.color]].name}`).join(' · ')}. ${courtTitle('sangseon')}에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
+      <li>장날 카드: 앉은 ${W().w.home}마다 1장 + 좋은 일 2장. 판 내내 고르게 서고(셋째~스물넷째 바퀴), 한 바퀴 전에 소문으로 미리 알려 줘요. <b>어떤 소문이 돌지는 명성이 가장 낮은 사람이 두 장 중에서 골라요.</b> 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. ${W().w.home}마다 면역 카드가 하나 있어요 — ${W().provinces.map((pv) => `${pv.name} ${W().rumors[IMMUNE_TO[pv.color]].name}`).join(' · ')}. ${courtTitle(shieldCourt(W().id))}에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
       <li>좋은 일 카드 2장도 섞여 있어요: ${W().rumors.fest.name}(그 물산 가게 1개씩 싸짐) · ${W().rumors.trade.name}(그 물산 1개만 팔아도 ${W().coin}). 모두가 받아요.</li>
       <li>계약은 시장 가게만, 2장까지. 계약한 가게는 들일 때 1개 깎아 줘요. ${eunNeun(W().coin)} ${W().specials.fair.name} 현판이 있을 때만 줘요.</li>
       <li>물산 2개를 팔면 ${W().coin} 1개. ${eunNeun(W().coin)} 아무 물산 대신.</li>
-      ${W().id === 'joseon' ? `<li>${W().w.court} 조건(가게)을 채우고 물산을 바치면 줄대기: 먼저 온 순서로 명성을 더 많이(보통 3·2·1, 쉬운 ${eunNeun(W().w.court)} 조금 적게).</li>` : `<li><b>${W().w.court} 줄대기는 사람마다 방식과 때가 달라요.</b> 선물 · 골라 바치기 · 값 올리기(앞사람보다 1개 더) · 가게 자랑 · 납품 실적 · 소개받기 · 몽땅 싣기. 초상 아래 꼬리표가 문 여는 때예요. 초록이면 지금 만날 수 있어요. 명성은 먼저 온 순서로 더 많이.</li>`}
+      <li><b>${W().w.court} 줄대기는 사람마다 방식과 때가 달라요.</b> 선물 · 골라 바치기 · 값 올리기(앞사람보다 1개 더) · 고루 갖추기 · 가게 자랑 · 납품 실적 · 소개받기 · 몽땅 싣기${W().id === 'joseon' ? ' · 문서 보이기' : ''}. 초상 아래 꼬리표가 문 여는 때예요. 초록이면 지금 만날 수 있어요. 명성은 먼저 온 순서로 더 많이.</li>
       <li>차례가 끝날 때 물산이 8개(${W().rumors.insp.name} 땐 6개, ${W().specials.port.name} 현판이 있으면 2개 더)를 넘으면 넘친 만큼 + 1개를 세금으로.</li>
       <li>시작할 때 선 차례부터 한 명씩 출신 ${eulReul(W().w.home)} 골라요.</li>
 ${end}
@@ -484,6 +485,8 @@ export function goalSheet(state: GameState, me: number | null): string {
   const last = endless
     ? `<li class="${state.phase === 'over' && me !== null && state.winners.includes(me) ? 'done' : 'next'}"><span class="gs-name">${W().hero}</span><span class="gs-need">장이 파할 때 명성이 가장 높은 사람</span>${prog(`내 명성 ${fame}점`)}</li>`
     : `<li class="${r >= 3 ? 'next' : ''}"><span class="gs-name">${W().hero}</span><span class="gs-need">${iGa(W().ranks[3])} 명성 ${state.goal}점을 채우면 ${W().w.guild} 추천 → 그 바퀴까지 하고, 명성이 가장 높은 후보가 ${W().hero}</span>${prog(`내 명성 ${Math.min(fame, state.goal)}/${state.goal}점`)}</li>`;
+  const path = state.stage && state.path && state.path.id !== 'crown';
+  if (path) return `<p class="sheet-title">이 판의 목표 · ${esc(stageOf(state.stage!).path.name)}</p>${stageGoals(state)}<p class="sheet-sub gs-end">맞수가 먼저 추천을 받으면 내게 한 차례만 남아요. 지금 ${state.round}바퀴째.</p><div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
   const ends = endless
     ? `${W().w.court} 자리가 모두 차거나, 가게 한 단계가 바닥나거나, ${cap}바퀴째가 되면 그 바퀴까지 하고 끝나요.`
     : `누가 ${W().w.guild} 추천을 받거나, 아무도 못 받고 ${cap}바퀴째가 되면 그 바퀴까지 하고 끝나요.`;
@@ -525,7 +528,8 @@ export function chronicle(state: GameState, me: number): string[] {
     } else if (e.kind === 'last' && e.seat === me) out.push(`${at(e.round)} · ${W().w.guild} 추천을 받음`);
   }
   if (taxN) out.push(`${W().w.office} 세금 ${taxN}번, 물산 ${taxG}개를 바침`);
-  out.push(state.winners.includes(me) ? `${state.round}바퀴 · 마침내 ${W().w.heroFull}에 오름` : `${state.round}바퀴 · ${W().ranks[rankOf(state, p)]}에서 여정을 마침`);
+  if (state.stage && state.path && state.path.id !== 'crown') out.push(`${state.round}바퀴 · ${state.winners.includes(me) ? `${josa(stageOf(state.stage).path.name, '을', '를')} 끝냄` : `${stageOf(state.stage).path.name}에서 한 걸음 모자람`}`);
+  else out.push(state.winners.includes(me) ? `${state.round}바퀴 · 마침내 ${W().w.heroFull}에 오름` : `${state.round}바퀴 · ${W().ranks[rankOf(state, p)]}에서 여정을 마침`);
   return out;
 }
 

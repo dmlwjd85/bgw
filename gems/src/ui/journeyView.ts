@@ -23,10 +23,15 @@ function starRow(m?: StageMark): string {
   return `<span class="jstars" aria-label="별 ${starCount(m)}개">${on.map((x) => `<i class="${x ? 'on' : ''}">★</i>`).join('')}</span>`;
 }
 
+/** 이 고장의 이기는 길 */
+function pathBox(s: Stage): string {
+  return `<div class="jpath"><i>${s.path.seal}</i><span><b>${esc(s.path.name)}</b><em>${esc(s.path.text)}</em>${s.path.rule.id === 'crown' ? '' : s.path.rule.foe ? `<small>${esc(s.rivals[0].name)}도 같은 길로 겨뤄요. 맞수는 ${esc(s.path.unit)} ${s.path.rule.foe}번이면 이겨요.</small>` : `<small>맞수는 명성 ${s.goal}점과 자격을 갖춰 추천을 노려요.</small>`}</span></div>`;
+}
+
 /** 별 세 개를 따는 법 */
 function starList(s: Stage, m?: StageMark, live?: { have: number; need: number; round: number }): string {
   const rows: [boolean, string][] = [
-    [!!m?.win, `${s.rivals[0].name}${s.rivals.length > 1 ? ' 일행' : ''}보다 앞서 ${W().w.guild} 추천 받기 (명성 ${s.goal})`],
+    [!!m?.win, `${s.rivals[0].name}${s.rivals.length > 1 ? ' 일행' : ''}보다 앞서 ${s.path.name} 끝내기`],
     [!!m?.task, `${s.task}${live ? ` · 지금 ${Math.min(live.have, live.need)}/${live.need}` : ''}`],
     [!!m?.fast, `${s.fast}바퀴 안에 이기기${live ? ` · 지금 ${live.round}바퀴째` : ''}`],
   ];
@@ -48,7 +53,7 @@ export function journeyHtml(open: StageId | null): string {
     return `<li class="jstop${can ? '' : ' shut'}${done ? ' done' : ''}${s.id === now ? ' now' : ''}">
       <button data-stage="${s.id}"${can ? '' : ' aria-disabled="true"'} style="--art:url('${stageArt(s.id)}')">
         <span class="js-no">${i + 1}</span>
-        <span class="js-txt"><small>${esc(s.season)}</small><b>${esc(s.name)} ${esc(s.town)}</b><em>${esc(can ? s.title : i ? `${STAGES[i - 1].town}부터 이겨야 길이 열려요` : '본편 평안 납청을 이기면 편지가 와요')}</em></span>
+        <span class="js-txt"><small>${esc(s.season)}</small><b>${esc(s.name)} ${esc(s.town)}</b><em>${esc(can ? s.title : i ? `${STAGES[i - 1].town}부터 이겨야 길이 열려요` : '첫째 편을 끝내면 길이 열려요')}</em></span>
         ${can ? starRow(j.marks[s.id]) : '<span class="js-lock" aria-hidden="true">鎖</span>'}
         ${done ? `<i class="js-seal" aria-hidden="true">${s.seal}</i>` : ''}
       </button>
@@ -60,6 +65,7 @@ export function journeyHtml(open: StageId | null): string {
       <button class="hub-link" data-act="journey-back">‹ 처음 화면</button>
       <h1>${W().w.road}</h1>
       <p class="tag">${W().w.roadTag}</p>
+      <button class="lg-open" data-act="ledger">장부 펼치기</button>
       <p class="jsum">별 ${totalStars(j, W().id)} / ${STAGES.length * 3}${end ? ` · <b>${W().w.roadDone}</b>` : ''}</p>
       <ol class="jroad">${stops}
         <li class="jstop goal${end ? ' done' : ' shut'}"><div style="--art:url('${heroArt()}')"><span class="js-txt"><small>여정의 끝</small><b>${W().w.roadEnd}</b><em>${end ? W().w.roadEndOpen : W().w.roadEndShut}</em></span></div></li>
@@ -79,6 +85,7 @@ function stageSheet(id: StageId, j: JourneySave): string {
   return `<div class="veil" data-act="stage-close"></div><div class="sheet jsheet jn-${id}" role="dialog" aria-label="${esc(s.name)} ${esc(s.town)}">
     <div class="jhero" style="--art:url('${stageArt(id)}')"><img src="${rivalArt(id)}" alt="" /><div class="jh-txt"><small>${esc(s.season)} · ${esc(s.name)} ${esc(s.town)}</small><b>${esc(s.title)}</b></div></div>
     <p class="jrival"><b>${esc(s.rivals[0].name)}</b> ${esc(s.rival.title)} <small>${LEVELS()[level]} 실력${level < s.rivals[0].level ? ' (여러 번 겨룬 사이라 한 수 봐줘요)' : ''}${s.rivals.length > 1 ? ` · 길동무 ${s.rivals.slice(1).map((r) => esc(r.name)).join(', ')}` : ''} · ${esc(gemName(s.color))} 특산</small></p>
+    ${pathBox(s)}
     <div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>
     ${starList(s, j.marks[id])}
     ${gift.length ? `<p class="jgifts"><b>노잣돈</b> 시작할 때 쥐고 가요 ${giftHtml(gift)}</p>` : `<p class="jgifts dim">이기면 ${esc(gemName(s.color))} 1개가 노잣돈이 되어, 다음 ${W().w.home}부터 쥐고 시작해요.</p>`}
@@ -92,7 +99,7 @@ function stageSheet(id: StageId, j: JourneySave): string {
 export function stageGoals(state: GameState): string {
   if (!state.stage) return '';
   const s = stageOf(state.stage);
-  return `<div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>${starList(s, undefined, { ...taskDone(state), round: state.round })}`;
+  return `${pathBox(s)}<div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>${starList(s, undefined, { ...taskDone(state), round: state.round })}`;
 }
 
 /** 끝난 판: 이번에 딴 별과 다음 길 */
@@ -101,7 +108,7 @@ export function stageOver(state: GameState, r: StageResult): string {
   const n = Number(r.now.win) + Number(r.now.task) + Number(r.now.fast);
   const task = taskDone(state);
   const rows: [boolean, boolean, string][] = [
-    [r.now.win, r.fresh.win, `${s.name} ${s.town}에서 이기기`],
+    [r.now.win, r.fresh.win, `${s.path.name} 끝내기`],
     [r.now.task, r.fresh.task, `${s.task} (${Math.min(task.have, task.need)}/${task.need})`],
     [r.now.fast, r.fresh.fast, `${s.fast}바퀴 안에 이기기 (${state.round}바퀴)`],
   ];

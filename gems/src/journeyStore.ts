@@ -40,8 +40,8 @@ function road(id: StageId): { list: Stage[]; i: number } {
   return { list, i: list.findIndex((s) => s.id === id) };
 }
 
-/** 확장편의 문: 본편 평안 납청을 이기면 편지가 온다 */
-export const worldOpen = (j: JourneySave, world: WorldId): boolean => world === 'joseon' || cleared(j, 'pyeongan');
+/** 둘째 편의 문: 첫째 편을 끝까지 본 사람에게 열린다 (개성에서 하대인의 이름을 듣는다) */
+export const worldOpen = (j: JourneySave, world: WorldId): boolean => world === 'joseon' || cleared(j, 'gyeonggi');
 
 /** 앞 고장을 이겨야 다음 고장이 열린다 */
 export function unlocked(j: JourneySave, id: StageId): boolean {

@@ -271,7 +271,9 @@ export type CourtNeed =
   /** 납품 의뢰를 해 본 횟수 */
   | { kind: 'orders'; n: number }
   /** 먼저 줄을 댄 다른 사람 수 (소개) */
-  | { kind: 'lines'; n: number };
+  | { kind: 'lines'; n: number }
+  /** 지금 쥐고 있는 계약증 */
+  | { kind: 'deeds'; n: number };
 
 export type CourtPay = {
   goods?: Partial<Record<Color, number>>;
@@ -317,27 +319,34 @@ export interface Court {
 }
 
 /**
- * 드는 품에 맞춘 값 (2026-12-25 시뮬레이션): 보여 주기만 하는 좌의정·우의정은 한 차례면 되니 명성을 낮추고,
- * 엽전을 두 번 팔아야 했던 호조판서와 엽전까지 달라던 제조상궁은 바칠 것을 줄였다.
+ * 본편의 측근 12명. 사람마다 줄 대는 방식과 문 여는 때가 다르다 (2026-12-26, 예전에는 모두 '가게 조건 + 바칠 것' 한 가지).
+ * 이름·대사·목소리는 그대로 두고, 그 사람의 일과 대사에 맞는 방식을 골랐다.
  */
 export const COURTS: Court[] = [
-  { id: 'seja', portrait: 9, need: { kind: 'distinct', n: 3 }, pay: { distinct5: true }, fame: [3, 2, 1] },
-  { id: 'jejo', portrait: 6, need: { kind: 'tier', tier: 2, n: 1 }, pay: { goods: { 0: 1, 1: 1, 3: 1 } }, fame: [3, 2, 1] },
-  { id: 'byeong', portrait: 8, need: { kind: 'color', color: 2, n: 1 }, pay: { goods: { 2: 3 } }, fame: [3, 2, 1] },
-  { id: 'daebi', portrait: 3, need: { kind: 'color', color: 1, n: 1 }, pay: { goods: { 1: 3 } }, fame: [3, 2, 1] },
-  { id: 'doseung', portrait: 0, need: { kind: 'color', color: 3, n: 1 }, pay: { goods: { 3: 2, 4: 2 } }, fame: [3, 2, 1] },
-  { id: 'yejo', portrait: 4, need: { kind: 'color', color: 0, n: 1 }, pay: { goods: { 0: 2, 2: 2 } }, fame: [3, 2, 1] },
-  { id: 'hojo', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 1 }, fame: [3, 2, 1] },
+  // 가까이 오라, 내 그대를 기억하겠다: 장날이면 몰래 궁을 나온다
+  { id: 'seja', portrait: 9, need: { kind: 'distinct', n: 3 }, pay: { kinds: 4 }, fame: [4, 3, 2], when: { kind: 'event' } },
+  // 수라간 안주인: 잔칫상 차리는 바퀴마다 물산을 몽땅 들인다
+  { id: 'jejo', portrait: 6, need: { kind: 'any', n: 4 }, pay: { allGoods: 5 }, fame: [3, 2, 1], when: { kind: 'every', n: 3 } },
+  // 군사에게 나눠 줄 놋그릇: 늦게 올수록 더 달라고 한다
+  { id: 'byeong', portrait: 8, need: { kind: 'color', color: 2, n: 1 }, pay: { rising: { color: 2, base: 3 } }, fame: [3, 3, 3] },
+  { id: 'daebi', portrait: 3, need: { kind: 'color', color: 1, n: 1 }, pay: { goods: { 1: 3 } }, fame: [3, 2, 1], when: { kind: 'humble' } },
+  // 전하의 붓: 문서(계약증)를 쥔 사람만 만난다
+  { id: 'doseung', portrait: 0, need: { kind: 'deeds', n: 1 }, pay: { goods: { 3: 1, 4: 1 } }, fame: [3, 2, 1] },
+  { id: 'yejo', portrait: 4, need: { kind: 'oneof', colors: [0, 2], n: 1 }, pay: { either: [[0, 3], [2, 3]] }, fame: [3, 2, 1], when: { kind: 'odd' } },
+  // 나라 곳간의 열쇠: 곳간은 짝수 바퀴에만 연다
+  { id: 'hojo', portrait: 2, need: { kind: 'any', n: 3 }, pay: { coin: 1 }, fame: [3, 2, 1], when: { kind: 'even' } },
   { id: 'sangseon', portrait: 7, need: { kind: 'any', n: 2 }, pay: { coin: 1, anyGoods: 2 }, fame: [2, 1, 1], shield: true },
   { id: 'yeong', portrait: 5, need: { kind: 'tier', tier: 3, n: 1 }, pay: null, fame: [3, 2, 1] },
-  { id: 'jwa', portrait: 1, need: { kind: 'any', n: 6 }, pay: null, fame: [2, 2, 1] },
-  { id: 'u', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [2, 1, 1] },
-  { id: 'jungjeon', portrait: 11, need: { kind: 'all5' }, pay: null, fame: [3, 2, 1] },
+  // 팔도를 두루 살펴 왔소: 약속(납품)을 지킨 수를 센다
+  { id: 'jwa', portrait: 1, need: { kind: 'orders', n: 2 }, pay: null, fame: [3, 2, 1], when: { kind: 'from', round: 8 } },
+  { id: 'u', portrait: 10, need: { kind: 'tier', tier: 1, n: 4 }, pay: null, fame: [2, 2, 1], when: { kind: 'until', round: 14 } },
+  // 그대의 이름이 궁궐 담장을 넘어왔습니다: 다른 측근의 소개로 만난다
+  { id: 'jungjeon', portrait: 11, need: { kind: 'lines', n: 1 }, pay: { anyGoods: 2 }, fame: [3, 2, 1] },
 ];
 
 /**
  * 중국편의 귀인 12명: 청나라 대신들과 지어낸 중요 인물.
- * 본편은 '가게 조건 + 바칠 것' 한 가지지만, 여기서는 사람마다 줄 대는 방식과 문 여는 때가 다르다.
+ * 본편처럼 사람마다 줄 대는 방식과 문 여는 때가 다르다.
  */
 export const CHINA_COURTS: Court[] = [
   { id: 'hobu', portrait: 0, need: { kind: 'any', n: 3 }, pay: { coin: 1 }, fame: [3, 2, 1] },
@@ -357,6 +366,9 @@ export const CHINA_COURTS: Court[] = [
 /** 그 편에서 줄을 댈 수 있는 사람들 */
 export const courtsOf = (world: WorldId | undefined): Court[] => (world === 'china' ? CHINA_COURTS : COURTS);
 
+/** 줄을 대면 장날 면역을 주는 사람 (상선·표국 총수) */
+export const shieldCourt = (world: WorldId | undefined): string => courtsOf(world).find((c) => c.shield)!.id;
+
 const COURT_BY_ID = new Map([...COURTS, ...CHINA_COURTS].map((c) => [c.id, c]));
 export function court(id: string): Court {
   const c = COURT_BY_ID.get(id);
@@ -364,7 +376,7 @@ export function court(id: string): Court {
   return c;
 }
 
-const fameOf = (p: Player) => p.cards.reduce((n, id) => n + card(id).points, p.extra ?? 0);
+export const fameOf = (p: Player) => p.cards.reduce((n, id) => n + card(id).points, p.extra ?? 0);
 
 /** 지금 문이 열려 있나 (round를 주면 그 바퀴에 열리나) */
 export function courtOpen(state: GameState, seat: number, id: string, round = state.round): boolean {
@@ -418,6 +430,7 @@ export function wayName(id: string): string {
   const c = court(id);
   if (c.need.kind === 'orders') return '납품 실적';
   if (c.need.kind === 'lines') return '소개받기';
+  if (c.need.kind === 'deeds') return '문서 보이기';
   if (!c.pay) return '가게 자랑';
   if (c.pay.rising) return '값 올리기';
   if (c.pay.either) return '골라 바치기';
@@ -445,6 +458,8 @@ export function needText(need: CourtNeed, colorName: (c: number) => string): str
       return `납품 의뢰 ${need.n}번`;
     case 'lines':
       return `먼저 줄댄 ${W().w.court} ${need.n}명`;
+    case 'deeds':
+      return `쥐고 있는 계약증 ${need.n}장`;
   }
 }
 
@@ -486,6 +501,8 @@ export function courtProgress(p: Player, id: string): { have: number; need: numb
       return { have: p.orders ?? 0, need: need.n };
     case 'lines':
       return { have: p.lines?.length ?? 0, need: need.n };
+    case 'deeds':
+      return { have: p.reserved.length, need: need.n };
   }
 }
 
@@ -657,8 +674,10 @@ export function rankOf(_state: GameState, p: Player): Rank {
 export function canCourt(state: GameState, p: Player): boolean {
   return rankOf(state, p) >= 1;
 }
+/** 맨 윗줄 가게를 들일 수 있는 신분 (산해관에서는 점주부터) */
+export const topRank = (state: GameState): Rank => (state.stage === 'sanhae' ? 1 : 2);
 export function shopLocked(state: GameState, p: Player, cardId: string): boolean {
-  return card(cardId).tier === 3 && rankOf(state, p) < 2;
+  return card(cardId).tier === 3 && rankOf(state, p) < topRank(state);
 }
 /** 다음 신분까지 남은 것 (화면 안내) */
 export function rankNext(state: GameState, p: Player): string {

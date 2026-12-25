@@ -1,10 +1,11 @@
 import { card, noble } from '../game/cards';
 import { act, bannedFor, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, roundCap, points, RESERVE_PENALTY, reserveLimit, shelf, tokenCount } from '../game/engine';
-import { courtSeatsLeft, gateToll, rankOf, dhsNeed, ENDLESS_CAP, goodsCount, specialOf, taxLimit } from '../game/daehaengsu';
+import { courtSeatsLeft, gateToll, rankOf, dhsNeed, ENDLESS_CAP, goodsCount, specialOf, taxLimit, topRank } from '../game/daehaengsu';
 import { courtTitle, eulReul, eunNeun, euro, W } from '../game/world';
 import { tip } from './tips';
 import type { StageResult } from '../journeyStore';
 import { stageOf } from '../game/journey';
+import { raceHtml } from './filmView';
 import { rivalArt, stageFx, stageOver } from './journeyView';
 import { banPickHtml, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
@@ -304,13 +305,13 @@ function marketHtml(state: GameState, me: number | null, ui: Ui): string {
       const cards = state.market[tier - 1]
         .map((id) => (id ? cardHtml(id, { mine, flash: ui.flash.includes(id), lit: focus.cards?.includes(id) }) : '<span class="card blank"></span>'))
         .join('');
-      const shut = dhs() && tier === 3 && !!mine && rankOf(state, mine) < 2;
+      const shut = dhs() && tier === 3 && !!mine && rankOf(state, mine) < topRank(state);
       // 유리창: 더미 맨 위 가게가 펼쳐져 있다
       const top = state.stage === 'yurichang' ? state.decks[tier - 1][0] : undefined;
       if (top)
         return `<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}"><span class="deck-top">${cardHtml(top, { mine, lit: focus.cards?.includes(top) })}<em aria-label="${THEME.tierNames[tier - 1]} 더미 맨 위 가게, 남은 가게 ${deckLeft}">맨 위</em></span>${cards}</div>`;
       return `<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}">
-        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${shut ? `<em class="deck-shut">${W().ranks[2]}부터</em>` : ''}</button>
+        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${shut ? `<em class="deck-shut">${W().ranks[topRank(state)]}부터</em>` : ''}</button>
         ${cards}
       </div>`;
     })
@@ -339,6 +340,7 @@ function roundTip(state: GameState): string {
   const head = `${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.`;
   if (isEndless(state))
     return `${head}\n끝까지 가기 판: ${ENDLESS_CAP}바퀴째가 되거나, ${W().w.court} 자리가 모두 차거나(남은 자리 ${courtSeatsLeft(state)}개), 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝나요.`;
+  if (state.stage && state.path && state.path.id !== 'crown') return `${head}\n이 고장에서는 ${stageOf(state.stage).path.text}\n맞수가 명성 ${state.goal}점과 자격을 갖춰 먼저 추천을 받으면, 내게 한 차례만 남아요.`;
   return `${head}\n자격(${W().w.top} 가게 1곳 + ${W().w.court} 2명)을 갖추고 명성 ${state.goal}점에 누군가 닿으면 그 바퀴까지 하고 끝나요. 아무도 못 닿으면 ${roundCap(state)}바퀴째에 ${W().w.closingWho}.`;
 }
 
@@ -348,11 +350,12 @@ function turnBanner(state: GameState, me: number | null): string {
   const mine = state.turn === me;
   const held = holding(state);
   const closer = state.closer !== undefined ? state.players[state.closer] : null;
-  const last = state.lastRound ? `<em${held && closer ? ` title="${esc(closer.name)}의 찜 ${held}장을 처리해야 끝나요"` : ''}>마지막 바퀴${held && closer ? ` · ${esc(closer.name)} 찜 ${held}장 남음` : ''}</em>` : '';
+  const path = !!state.stage && !!state.path && state.path.id !== 'crown';
+  const last = path ? (state.lastRound ? '<em>내게 남은 건 한 차례</em>' : '') : state.lastRound ? `<em${held && closer ? ` title="${esc(closer.name)}의 찜 ${held}장을 처리해야 끝나요"` : ''}>마지막 바퀴${held && closer ? ` · ${esc(closer.name)} 찜 ${held}장 남음` : ''}</em>` : '';
   const thinking = p.bot && state.phase === 'play';
   const act = state.phase === 'rumor' ? '소문 고르기' : state.phase === 'ban' ? `${W().w.ban}` : state.phase === 'prov' ? `출신 ${W().w.home} 고르기` : '';
   const text = act ? (mine ? act : `${esc(p.name)} · ${act}`) : mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
-  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round"${isDhs(state) ? tip(roundTip(state)) : ''}>${isEndless(state) ? `${state.round}/${ENDLESS_CAP}바퀴` : `${state.round}바퀴 · 목표 ${state.goal}`}</span></div>`;
+  return `<div class="banner${mine ? ' my-turn' : ''}"><span class="who">${text}</span>${last}<span class="round"${isDhs(state) ? tip(roundTip(state)) : ''}>${isEndless(state) ? `${state.round}/${ENDLESS_CAP}바퀴` : path ? `${state.round}바퀴${state.path!.limit ? ` / ${state.path!.limit}` : ''}` : `${state.round}바퀴 · 목표 ${state.goal}`}</span></div>`;
 }
 
 function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
@@ -527,10 +530,10 @@ function coachHtml(c: CoachView): string {
 function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
   const rows = state.players
     .map((p, seat) => ({ p, seat, pts: finalPoints(state, p) }))
-    .sort((a, b) => b.pts - a.pts || (dhs() ? tokenCount(b.p) - tokenCount(a.p) : a.p.cards.length - b.p.cards.length))
+    .sort((a, b) => (state.path ? Number(state.winners.includes(b.seat)) - Number(state.winners.includes(a.seat)) : 0) || b.pts - a.pts || (dhs() ? tokenCount(b.p) - tokenCount(a.p) : a.p.cards.length - b.p.cards.length))
     .map(
       (r, i) => `<li class="${state.winners.includes(r.seat) ? 'win' : ''}${r.seat === me ? ' me' : ''}">
-        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${levelName(r.p.level ?? 2)}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `${state.winners.includes(r.seat) ? `${W().hero}` : W().ranks[rankOf(state, r.p)]} · 가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}${r.p.reserved.length ? ` · 못 들인 찜 −${r.p.reserved.length * RESERVE_PENALTY}` : ''}`}</small></li>`,
+        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${levelName(r.p.level ?? 2)}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `${state.winners.includes(r.seat) && !(state.path && state.path.id !== 'crown') ? `${W().hero}` : W().ranks[rankOf(state, r.p)]} · 가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}${r.p.reserved.length ? ` · 못 들인 찜 −${r.p.reserved.length * RESERVE_PENALTY}` : ''}`}</small></li>`,
     )
     .join('');
   const iWon = me !== null && state.winners.includes(me);
@@ -606,11 +609,11 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
     </header>
     <div class="players${lit(focus.players)}">${chips}</div>
     <main class="board">
-      ${dhs() ? `<div class="dhs-top"><div class="dhs-fair-top">${stageBand(state, me)}${fairHtml(state, me, focus.fair)}</div>${ordersHtml(state, me, focus.orders)}<div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
+      ${dhs() ? `<div class="dhs-top"><div class="dhs-fair-top">${stageBand(state, me)}${raceHtml(state)}${fairHtml(state, me, focus.fair)}</div>${ordersHtml(state, me, focus.orders)}<div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
       <div class="market">${marketHtml(state, me, ui)}</div>
     </main>
     <aside class="side">
-      ${dhs() ? `<div class="dhs-side">${stageBand(state, me)}${fairHtml(state, me, focus.fair)}</div>` : ''}
+      ${dhs() ? `<div class="dhs-side">${stageBand(state, me)}${raceHtml(state)}${fairHtml(state, me, focus.fair)}</div>` : ''}
       ${dhs() && me !== null ? dockHtml(state, me, ui, myTurn) : bankHtml(state, ui, myTurn)}
       ${me !== null ? myPanel(state, me, ui) : ''}
       <ul class="log">${log}</ul>

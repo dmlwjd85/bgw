@@ -1,3 +1,4 @@
+import type { PathRule } from './paths';
 import type { WorldId } from './worlds/types';
 
 /** 색 5종 + 황금(와일드). 세계관 이름은 theme.ts가 붙인다. */
@@ -71,9 +72,9 @@ export type StageId = 'jeolla' | 'gangwon' | 'hwanghae' | 'pyeongan' | 'gyeonggi
 
 /** 세계관과 무관하게 남기고, 글은 화면이 테마 이름으로 만든다 */
 export type LogEntry =
-  | { seat: number; kind: 'take'; gems: Color[] }
-  | { seat: number; kind: 'reserve'; card: string | null; tier: Tier; gold: boolean }
-  | { seat: number; kind: 'buy'; card: string; partner?: number; round?: number; /** 유리창: 더미 맨 위 가게를 들임 */ top?: boolean }
+  | { seat: number; kind: 'take'; gems: Color[]; round?: number }
+  | { seat: number; kind: 'reserve'; card: string | null; tier: Tier; gold: boolean; /** 유리창: 더미 맨 위 가게를 계약 */ top?: boolean }
+  | { seat: number; kind: 'buy'; card: string; partner?: number; round?: number; /** 유리창: 더미 맨 위 가게를 들임 */ top?: boolean; /** 계약해 둔 가게를 들임 */ deed?: boolean }
   | { seat: number; kind: 'sell'; gems: Color[]; coins?: number }
   | { seat: number; kind: 'line'; court: string; fame: number; round?: number }
   | { seat: number; kind: 'event'; card: string; round?: number; hit?: number[] }
@@ -153,6 +154,8 @@ export interface GameState {
   world?: WorldId;
   /** 여정 판이면 어느 고장인지 */
   stage?: StageId;
+  /** 이 고장의 승리 길 (예전에 저장한 판에는 없다: 그때는 보통 판처럼 명성으로 겨룬다) */
+  path?: PathRule;
   /** 펼친 측근과 자리(먼저 온 순서대로 자리 번호) */
   courts?: { id: string; slots: number[] }[];
 }

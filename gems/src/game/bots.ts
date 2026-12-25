@@ -1,8 +1,9 @@
 import { card, noble } from './cards';
-import { orderFame, orderReady } from './orders';
+import { orderFame, orderGoods, orderReady } from './orders';
 import { act, bannedFor, PALPO, shelf, bonuses, canDrop, goalTarget, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
 import { BALANCE_LINES, cartLoad, gateToll, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtGoods, courtMet, courtOpen, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, isBoon, pairFloor, sellCoins, takeMax, rumor, taxLimit } from './daehaengsu';
 import { W } from './world';
+import { onPath, pathHave, shopsFull } from './paths';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
 
 /** 이 카드를 사려면 아직 모자란 토큰 수 (색별) */
@@ -100,15 +101,64 @@ function nobleProgress(state: GameState, p: Player): number {
   return best * NOBLE_W.progress;
 }
 
+/** 여정의 승리 길: 0번 자리가 컴퓨터일 때(시험), 그리고 맞수가 내 앞길을 내다볼 때 쓴다 */
+function pathWorth(state: GameState, p: Player, cardId: string): number {
+  const rule = onPath(state, state.players.indexOf(p));
+  if (!rule) return 0;
+  const c = card(cardId);
+  const own = [0, 0, 0, 0, 0];
+  for (const id of p.cards) own[card(id).color] += 1;
+  switch (rule.id) {
+    case 'five':
+      return own[c.color] < 2 ? 5 - own[c.color] : -2;
+    case 'mono': {
+      const best = Math.max(...own);
+      return own[c.color] === best ? 1.5 + best * 1.6 : own[c.color] === best - 1 ? 1.2 : 0;
+    }
+    case 'tops':
+      return c.tier === 1 ? (p.cards.length < 4 ? 0 : -3) : 4;
+    case 'deeds':
+      return c.points * 2 + (p.reserved.includes(cardId) ? 4 : 0);
+    case 'swift':
+      return c.points * 1.5;
+    case 'slim': {
+      const left = (rule.cap ?? 9) - p.cards.length;
+      const need = Math.max(0, rule.need - points(p));
+      return c.points * 3 - (left <= 5 && c.points < need / Math.max(1, left) - 1 ? 6 : 0);
+    }
+    case 'lines': {
+      let help = 0;
+      for (const row of state.courts ?? []) {
+        if (row.slots.length >= 3 || row.slots.includes(state.players.indexOf(p))) continue;
+        const n = court(row.id).need;
+        if ((n.kind === 'color' && n.color === c.color) || (n.kind === 'oneof' && n.colors.includes(c.color)) || (n.kind === 'tier' && n.tier === c.tier)) if (!courtMet(p, row.id)) help += 2.5;
+        if (n.kind === 'distinct' && !own[c.color]) help += 1;
+      }
+      return help;
+    }
+    default:
+      return 0;
+  }
+}
+
+/** 길을 온 만큼 형세 점수 (다 오면 이기니, 가까울수록 크게) */
+function pathForm(state: GameState, seat: number): number {
+  const rule = onPath(state, seat);
+  if (!rule) return 0;
+  const done = Math.min(1, pathHave(state, rule, seat) / rule.need);
+  return done * 8 + done * done * 8;
+}
+
 function value(state: GameState, p: Player, cardId: string): number {
   const c = card(cardId);
   let early = points(p) < 6 ? 1.2 : 0.4; // 초반엔 보너스(할인)가 귀하다
   // 대행수: 거상(가게 6곳 + 측근 1명)이 되기 전엔 가게 수 자체가 값지다 (줄대기·육의전이 열린다)
   if (isDhs(state) && rankOf(state, p) < 2 && p.cards.length < RANK_SHOPS[2]) early += c.tier === 1 ? 1.6 : 1.0;
-  return c.points * 2.2 + early + nobleHelp(state, p, c.color);
+  return c.points * 2.2 + early + nobleHelp(state, p, c.color) + (state.path ? pathWorth(state, p, cardId) : 0);
 }
 
 function candidates(state: GameState, p: Player): string[] {
+  if (state.path && shopsFull(state, state.players.indexOf(p))) return [];
   const all = [...shelf(state), ...p.reserved];
   // 대행수: 아직 못 들이는 육의전 가게(거상부터)는 노리지 않는다
   return isDhs(state) ? all.filter((id) => !shopLocked(state, p, id)) : all;
@@ -154,6 +204,8 @@ function dhsReady(state: GameState, p: Player): number {
 
 /** 대행수: 육의전 가게가 없고 판이 무르익었으면 육의전 가게만 노린다 */
 function needsTop(state: GameState, p: Player): boolean {
+  const rule = state.path ? onPath(state, state.players.indexOf(p)) : null;
+  if (rule) return false;
   return isDhs(state) && !!state.goal && topShops(p) === 0 && (p.cards.length >= 4 || points(p) >= state.goal - 8);
 }
 
@@ -228,6 +280,20 @@ function lineAction(state: GameState, minFame: number): Action | null {
     }
   }
   return best && bestFame >= minFame ? { type: 'line', court: best } : null;
+}
+
+/** 문서만 있으면 줄을 댈 수 있는 사람(도승지)이 있으면, 노리던 가게를 계약해 문서를 만든다 */
+function deedAction(state: GameState, target: string | null): Action | null {
+  const seat = state.turn;
+  const p = state.players[seat];
+  if (p.reserved.length || rankOf(state, p) < 1 || !target || !shelf(state).includes(target)) return null;
+  for (const row of state.courts ?? []) {
+    if (court(row.id).need.kind !== 'deeds' || row.slots.includes(seat) || nextFame(state, row.id) < 2) continue;
+    const lack = courtGoods(p, row.id, row.slots.length).reduce((a, n, c) => a + Math.max(0, n - p.tokens[c]), 0);
+    if (!courtOpen(state, seat, row.id, state.round + 1) || lack > p.tokens[GOLD] + 1) continue;
+    return { type: 'reserve', card: target };
+  }
+  return null;
 }
 
 /** 가게 조건은 됐는데 바칠 물산이 모자란 측근: 모자란 물산 */
@@ -342,12 +408,65 @@ function banAction(state: GameState): Action {
   return { type: 'ban', color: open.sort((a, b) => want[b] - want[a] || state.bank[a] - state.bank[b])[0] };
 }
 
+/** 길에 바로 보탬이 되는 수 */
+function pathStep(state: GameState, id: string): Action | null {
+  const p = state.players[state.turn];
+  if (id === 'orders') return orderAction(state) ?? lineAction(state, 2) ?? orderTake(state);
+  if (id === 'lines') return lineAction(state, 0) ?? deedAction(state, pickTarget(state, p));
+  if (id === 'coins') {
+    const glut = eventFor(state, p, 'har');
+    const goods = ([0, 1, 2, 3, 4] as Color[]).filter((c) => c !== glut).flatMap((c) => Array.from({ length: p.tokens[c] }, () => c)).sort((a, b) => p.tokens[b] - p.tokens[a]);
+    if (goods.length >= 2 && goodsCount(p) >= 4 && state.bank[GOLD] >= sellCoins(p, 2)) return { type: 'sell', gems: [goods[0], goods[1]] };
+    return null;
+  }
+  if (id === 'deeds') {
+    if (p.reserved.length) {
+      const ready = p.reserved.find((x) => !shopLocked(state, p, x) && payment(p, x, state));
+      if (ready) return { type: 'buy', card: ready };
+    }
+    if (p.reserved.length < reserveLimit(state, p)) {
+      const worth = (x: string) => card(x).points / (shortBy(p, x) + 2);
+      const open = shelf(state).filter((x) => !shopLocked(state, p, x) && card(x).points > 0).sort((a, b) => worth(b) - worth(a));
+      if (open.length && p.cards.length >= 3) return { type: 'reserve', card: open[0] };
+    }
+  }
+  return null;
+}
+
+/** 납품의 길: 가장 가까운 의뢰서에 모자란 물산을 받는다 */
+function orderTake(state: GameState): Action | null {
+  const p = state.players[state.turn];
+  const open = openColorsDhs(state);
+  let best: Five | null = null;
+  let gap = 99;
+  for (const id of state.orders ?? []) {
+    const need = orderGoods(id);
+    const miss = need.map((n, c) => Math.max(0, n - p.tokens[c])) as Five;
+    const total = miss.reduce((a, b) => a + b, 0) + (miss.some((n, c) => n > 0 && !open.includes(c as Color)) ? 2 : 0);
+    if (total < gap) {
+      gap = total;
+      best = miss;
+    }
+  }
+  if (!best || gap > 4 || goodsCount(p) + 1 > taxLimit(state, p)) return null;
+  const most = takeMax(state, p);
+  const two = open.find((c) => best![c] >= 2 && state.bank[c] >= pairFloor(p, state));
+  if (two !== undefined) return { type: 'take', gems: [two, two] };
+  const want = open.filter((c) => best![c] > 0).slice(0, most);
+  const rest = open.filter((c) => !want.includes(c)).sort((a, b) => state.bank[b] - state.bank[a]);
+  const gems = [...want, ...rest].slice(0, Math.min(most, Math.max(want.length, taxLimit(state, p) - goodsCount(p))));
+  return gems.length ? { type: 'take', gems } : null;
+}
+
 function merchantAction(state: GameState): Action {
   CUR = state;
   const seat = state.turn;
   const p = state.players[seat];
   const dhs = isDhs(state);
   if (dhs && state.phase === 'play') {
+    const rule = onPath(state, seat);
+    const step = rule ? pathStep(state, rule.id) : null;
+    if (step) return step;
     const ln = lineAction(state, 2);
     if (ln) return ln;
   }
@@ -378,6 +497,8 @@ function merchantAction(state: GameState): Action {
     if (sell) return sell;
     const ln = lineAction(state, 1);
     if (ln && !buy) return ln;
+    const dd = buy ? null : deedAction(state, target);
+    if (dd) return dd;
   }
 
   // 2) 토큰이 꽉 차 가면 목표 카드를 찜하고 황금을 받는다 (대행수: 계약으로 1개 깎기)
@@ -535,8 +656,12 @@ function shuffleUnknown(state: GameState, rand: () => number): GameState {
 function evalFor(state: GameState, seat: number): number {
   const me = state.players[seat];
   if (state.phase === 'over') return state.winners.includes(seat) ? 100 : -100;
-  const form = (p: Player) =>
-    points(p) + bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05 + nobleProgress(state, p) - reservePenalty(state, p) + dhsReady(state, p);
+  const form = (p: Player) => {
+    const base = bonuses(p).reduce((a, b) => a + b, 0) * TYCOON.bonusW + tokenCount(p) * 0.05;
+    // 고장의 길로 겨루는 사람은 명성이 아니라 길을 얼마나 왔는지로 본다
+    if (state.path && onPath(state, state.players.indexOf(p))) return base + pathForm(state, state.players.indexOf(p)) * 1.5;
+    return points(p) + base + nobleProgress(state, p) - reservePenalty(state, p) + dhsReady(state, p);
+  };
   const mine = form(me);
   let best = -Infinity;
   state.players.forEach((p, i) => {
