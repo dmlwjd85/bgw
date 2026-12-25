@@ -3,6 +3,7 @@ import { games, comingSoon, hubRows } from './games.js';
 import './hub.css';
 import UpdateButton from './UpdateButton.jsx';
 import InstallButton from './InstallButton.jsx';
+import FullButton from './FullButton.jsx';
 import ResumeBanner from './ResumeBanner.jsx';
 import OfflinePack from './OfflinePack.jsx';
 import GuardianMenu from './GuardianMenu.jsx';
@@ -70,7 +71,12 @@ export default function Hub() {
   return (
     <main className="hub">
       <header className="hub-head">
-        <InstallButton />
+        <div className="hub-tools">
+          <InstallButton />
+          <FullButton className="hub-full" list>
+            <span>전체 화면</span>
+          </FullButton>
+        </div>
         {!APP_BUILD && <UpdateButton />}
         <h1>보드게임 월드</h1>
       </header>

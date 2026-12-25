@@ -76,6 +76,7 @@ const hash = (n) => {
 };
 const wave = (time, n, shift = 0) => Math.sin((time / LOOP) * Math.PI * 2 * n + shift);
 const bump = (time, c, w) => Math.max(0, 1 - Math.abs(time - c) / w);
+const REST = 0.08;
 export const FLASH = 6.55;
 export const flashAt = (time) => Math.min(1, bump(time, FLASH, 0.24) + 0.75 * bump(time, FLASH + 0.45, 0.4));
 
@@ -165,7 +166,8 @@ export function createScene(canvas, base, { calm = false } = {}) {
   }
   // ---- 모아서 한꺼번에 그리기
   let heap = [],
-    now = null;
+    now = null,
+    fade = 1; // 1보다 작으면 밑그림이 비친다
   function flush() {
     if (!heap.length) return;
     const speck = now === 'speck',
@@ -188,19 +190,24 @@ export function createScene(canvas, base, { calm = false } = {}) {
       if (speck) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE);
+      } else if (fade < 1) {
+        gl.enable(gl.BLEND);
+        gl.blendColor(0, 0, 0, fade);
+        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
       }
       gl.drawArrays(gl.TRIANGLES, 0, heap.length / size);
       gl.disable(gl.BLEND);
     }
     heap = [];
   }
-  const kind = (k) => {
-    if (now !== k) flush();
+  const kind = (k, alpha = 1) => {
+    if (now !== k || fade !== alpha) flush();
     now = k;
+    fade = alpha;
   };
   /** 네모 하나. box: 화면의 칸, one·two: 섞을 두 장의 자리 */
-  function quad(path, corners, one, two, w, h, k, tint) {
-    kind(path);
+  function quad(path, corners, one, two, w, h, k, tint, alpha) {
+    kind(path, alpha);
     const uv = [[0, 0], [w, 0], [w, h], [0, h]];
     for (const i of [0, 1, 2, 0, 2, 3]) heap.push(corners[i][0], corners[i][1], one[0] + uv[i][0], one[1] + uv[i][1], two[0] + uv[i][0], two[1] + uv[i][1], k, 0, tint[0], tint[1], tint[2], 0);
   }
@@ -226,6 +233,22 @@ export function createScene(canvas, base, { calm = false } = {}) {
       const at = [X + (n % per) * (w + 1), Y + Math.floor(n / per) * (h + 1)];
       quad(`${room.id}/life.webp`, rect(x, y, w, h), at, at, w, h, 0, tint);
     },
+    /** 둘레까지 떼어 낸 물건. 칸 단위로 통째로 옮기고(dx, dy) 옅게(alpha) 할 수 있다. 둘레 그림은 바뀌지 않는다 */
+    part(name, { n = 0, dx = 0, dy = 0, alpha = 1 } = {}) {
+      if (alpha < 0.01) return;
+      const [x, y, w, h, , X, Y, per] = room.art.life[name],
+        at = [X + (n % per) * (w + 1), Y + Math.floor(n / per) * (h + 1)];
+      quad(`${room.id}/life.webp`, rect(x + Math.round(dx), y + Math.round(dy), w, h), at, at, w, h, 0, white, Math.min(1, alpha));
+    },
+    /** 떼어 낸 물건이 k만큼 다른 모습으로 바뀐다. 움직이면서도 바뀔 수 있다 */
+    morph(name, k, at) {
+      brush.part(name, { ...at, n: 2 });
+      brush.part(name, { ...at, n: 0, alpha: 1 - k });
+      brush.part(name, { ...at, n: 1, alpha: k });
+      brush.part(name, { ...at, n: 3, alpha: k });
+    },
+    /** 흔들리던 것이 이상해질 때는 먼저 천천히 멈춘 다음 바뀐다. 멈춘 정도만큼 1에서 0으로 */
+    calm: (...ids) => Math.max(0, 1 - Math.max(0, ...ids.map(brush.k)) / REST),
     /** 이상한 점의 그림. frame을 주지 않으면 진행된 만큼 앞뒤 두 장을 섞는다 */
     odd(id, frame) {
       const [x, y, w, h, count] = room.art.odd[id],
@@ -238,7 +261,8 @@ export function createScene(canvas, base, { calm = false } = {}) {
       for (const { id, k } of list) {
         if (!room.art.odd[id]) continue;
         const o = room.oddities.find((v) => v.id === id);
-        brush.odd(id, o.frame?.(brush, k, room.art.odd[id][4]));
+        if (o.rest && k < REST) continue;
+        brush.odd(id, o.rest ? ((k - REST) / (1 - REST)) * (room.art.odd[id][4] - 1) : o.frame?.(brush, k, room.art.odd[id][4]));
       }
     },
     /** 벌레와 낙엽. 가운데가 (x, y) */
@@ -289,7 +313,7 @@ export function createScene(canvas, base, { calm = false } = {}) {
   return {
     /** 방의 그림을 내려받아 무대를 바꾼다. */
     async load(next) {
-      await Promise.all(files.map((f) => f.startsWith('../') ? get(f.slice(3)) : get(`${next.id}/${f}`, next.art.v)));
+      await Promise.all(files.filter((f) => next.storm !== false || f !== 'flash.webp').map((f) => f.startsWith('../') ? get(f.slice(3)) : get(`${next.id}/${f}`, next.art.v)));
       room = next;
     },
     /** 이번에 나올 이상한 점의 그림을 미리 받아 둔다. */

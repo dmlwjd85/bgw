@@ -4,6 +4,9 @@ import Hub from './Hub.jsx';
 // 설치 창 이벤트는 첫 화면이 그려지기 전에 올 수 있어 먼저 불러 둔다.
 import './appInstall.js';
 import './index.css';
+import { setupFullscreen } from '../../shared/fullscreen.js';
+
+setupFullscreen();
 
 // 새 배포 뒤 옛 화면이 찾던 조각 파일이 사라졌으면 한 번만 새로 불러온다.
 window.addEventListener('vite:preloadError', (event) => {

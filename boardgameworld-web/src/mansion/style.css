@@ -49,7 +49,6 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .icon { gap: 8px; }
 .play .icon, .calm .icon, .peek .icon { width: 40px; flex: none; padding: 0; justify-content: center; }
 .play .icon span, .calm .icon span, .peek .icon span { display: none; }
-.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
 .worth { white-space: nowrap; text-shadow: 0 1px 4px var(--soot); }
 .worth:empty { display: none; }
 .lives { display: flex; gap: 6px; pointer-events: none; }
@@ -65,7 +64,11 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 h1 { font-size: clamp(34px, min(10.4vw, 14vh), 84px); line-height: 1.1; white-space: nowrap; color: #fff0d9; text-shadow: 0 0 40px rgb(255 170 70 / 0.45), 0 3px 10px var(--soot); }
 .lead { font-size: clamp(17px, 4.6vw, 22px); text-shadow: 0 1px 6px var(--soot); }
 .rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; width: min(100%, 460px); }
-.rooms p { grid-column: 1 / -1; font-family: 'Gowun Batang', serif; font-size: 17px; text-shadow: 0 1px 6px var(--soot); }
+.themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: min(100%, 460px); }
+.themes button { min-height: 60px; padding: 8px 10px; border-radius: 10px; background: rgb(12 8 9 / 0.86); box-shadow: inset 0 0 0 1px rgb(239 229 214 / 0.28); display: grid; gap: 2px; align-content: center; }
+.themes b { font-family: 'Gowun Batang', serif; font-size: 19px; }
+.themes small { font-size: 14px; opacity: 0.85; }
+.themes [aria-pressed='true'] { background: var(--linen); color: #2a1512; }
 .meter { height: 5px; margin-top: 4px; border-radius: 3px; background: rgb(239 229 214 / 0.2); overflow: hidden; }
 .meter::before { content: ''; display: block; height: 100%; width: calc(var(--n) * 100%); border-radius: 3px; background: var(--flame); }
 .depth { display: flex; gap: 6px; }

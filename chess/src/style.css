@@ -121,6 +121,7 @@ body {
 .chip.w { background: radial-gradient(circle at 35% 30%, #fff, #d9c8a0); }
 .chip.b { background: radial-gradient(circle at 35% 30%, #6a6a76, #101015); border: .4cqmin solid #b9ab88; }
 .who { display: grid; gap: .4cqmin; min-width: 0; }
+.f-head .full { margin-left: auto; align-self: flex-start; flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgb(255 255 255 / .07); color: inherit; }
 .nm { font-size: 7.4cqmin; font-weight: 700; letter-spacing: .2cqmin; }
 .status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2cqmin; line-height: 1.15; }
 .st { font-size: 7.2cqmin; }

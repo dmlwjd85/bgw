@@ -1,8 +1,9 @@
 import './style.css';
 import { pageHref } from '../../../shared/app-shell.js';
+import { fullButton, setupFullscreen } from '../../../shared/fullscreen.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
-import { rooms } from './rooms/index.js';
+import { rooms, themes } from './rooms/index.js';
 import { LOOP, STAGES, ANSWER_TIME, LIVES, NIGHTS, DEEP_OPENS, darkness, topScore, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, timeLeft, sceneTime, points, pages, seen, caught, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
@@ -11,7 +12,7 @@ const names = ['빨강', '파랑', '노랑', '초록', '보라', '분홍'];
 const nights = ['첫째 밤', '둘째 밤', '셋째 밤', '넷째 밤', '마지막 밤'];
 const app = document.getElementById('app');
 app.innerHTML = `<div class="stage"><div class="side left"></div>
-<div class="frame"><canvas aria-label="움직이는 저택 그림"></canvas><i class="ring" hidden></i><i class="miss" hidden></i></div>
+<div class="frame"><canvas aria-label="움직이는 그림"></canvas><i class="ring" hidden></i><i class="miss" hidden></i></div>
 <div class="side right"></div><div class="hud"></div><div class="dusk" aria-live="polite"></div><div class="panel"></div></div>`;
 const $ = (s) => app.querySelector(s);
 const [stage, frame, canvas, ring, missMark, hud, dusk, panel] = ['.stage', '.frame', 'canvas', '.ring', '.miss', '.hud', '.dusk', '.panel'].map($);
@@ -34,6 +35,7 @@ const store = {
 let screen = 'title'; // title → calm(평소 모습) → play → end. album(수첩) → peek(다시 보기)
 let game = null;
 let room = rooms.find((r) => r.id === store.get('room', '')) ?? rooms[0];
+const themeOf = (r) => themes.find((t) => t.rooms.includes(r));
 let players = store.get('players', 1);
 let sound = store.get('sound', true);
 let clock = 0; // 제목·평소 모습에서 흐르는 시간
@@ -54,13 +56,13 @@ document.addEventListener('visibilitychange', () => audio.hide(document.hidden))
 
 /** 방마다 지금까지 풀린 이야기 */
 const readPages = (r) => store.get('pages-' + r.id, r.story.map(() => false));
-const solved = () => rooms.every((r) => readPages(r).every(Boolean));
+const solved = () => themeOf(room).rooms.every((r) => readPages(r).every(Boolean));
 /** 장소마다 지금까지 찾은 이상한 점 */
 const readFound = (r) => store.get('found-' + r.id, []).filter((id) => r.oddities.some((o) => o.id === id));
 const canDeep = (r) => readFound(r).length >= DEEP_OPENS;
 const isDeep = (r) => canDeep(r) && store.get('deep-' + r.id, false);
-const ranks = [[50, '저택의 주인'], [35, '저택 전문가'], [20, '밤눈 탐정'], [10, '눈 밝은 탐정'], [0, '초보 탐정']];
-const rank = (n) => ranks.find(([least]) => n >= least)[1];
+const ranks = [[50, '의 주인'], [35, ' 전문가'], [20, '밤눈 탐정'], [10, '눈 밝은 탐정'], [0, '초보 탐정']];
+const rank = (n) => ranks.find(([least]) => n >= least).map((v, i) => (i && n >= 35 ? themeOf(room).place + v : v))[1];
 const ahead = (r) => {
   const n = readFound(r).length,
     all = r.oddities.length;
@@ -89,9 +91,8 @@ function layout() {
 }
 addEventListener('resize', layout);
 
-// ---- 전체 화면. 아이폰처럼 못 하는 기기에서는 단추를 보여 주지 않는다
-const root = document.documentElement;
-const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+// ---- 전체 화면. 누름은 shared/fullscreen.js가 받고, 여기서는 단추의 글자만 바꾼다
+setupFullscreen();
 const onFull = () => {
   layout();
   paint();
@@ -118,21 +119,23 @@ const diary = (r, news = []) => {
 function paint() {
   panel.classList.remove('high');
   const full = document.fullscreenElement || document.webkitFullscreenElement;
-  const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>${
-    canFull ? `<button class="quiet icon" data-do="full" aria-label="${full ? '전체 화면 끄기' : '전체 화면'}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${full ? 'M8 2v6H2M12 2v6h6M8 18v-6H2M12 18v-6h6' : 'M2 7V2h5M18 7V2h-5M2 13v5h5M18 13v5h-5'}"/></svg><span>${full ? '전체 화면 끄기' : '전체 화면'}</span></button>` : ''
-  }`;
-  const g = game;
+  const soundButton = `<button class="quiet" data-do="sound">소리 ${sound ? '켬' : '끔'}</button>${fullButton(
+    'quiet icon', `<span>${full ? '전체 화면 끄기' : '전체 화면'}</span>`
+  )}`;
+  const g = game,
+    theme = themeOf(room);
   if (screen === 'title') {
     hud.innerHTML = `<a class="quiet" href="${pageHref('../lens/')}">한눈탐정</a>${soundButton}`;
-    panel.innerHTML = `<div class="fit"><h1>수상한 그림 찾기</h1><p class="lead">${solved() ? '비어 있던 두 자리가 채워졌어요. 저택의 이야기를 모두 읽었어요.' : '살아 움직이는 그림에서 이상한 일을 찾아요'}</p>
-      <div class="rooms" role="group" aria-label="버려진 저택의 어디로 갈까요?"><p>버려진 저택</p>${rooms
+    panel.innerHTML = `<div class="fit"><h1>수상한 그림 찾기</h1><p class="lead">${solved() ? theme.secret[0] : '살아 움직이는 그림에서 이상한 일을 찾아요'}</p>
+      ${themeTabs()}
+      <div class="rooms" role="group" aria-label="${theme.name}의 어디로 갈까요?">${theme.rooms
         .map((r) => `<button data-room="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>찾은 것 ${readFound(r).length}/${r.oddities.length}</small>${meter(r)}</button>`)
         .join('')}</div>
       <div class="count" role="group" aria-label="몇 명이서 할까요?">${[1, 2, 3, 4, 5, 6]
         .map((n) => `<button data-players="${n}" aria-pressed="${n === players}">${n === 1 ? '혼자' : n + '명'}</button>`)
         .join('')}</div>
       ${canDeep(room) ? `<div class="depth" role="group" aria-label="어느 밤에 갈까요?">${[['보통 밤', false], ['깊은 밤', true]].map(([n, v]) => `<button data-deep="${v}" aria-pressed="${isDeep(room) === v}">${n}</button>`).join('')}</div>` : ''}
-      <button class="main" data-do="calm">${room.name}에 들어가기</button>
+      <button class="main" data-do="calm">${room.go ?? `${room.name}에 들어가기`}</button>
       <button class="plain" data-do="album">탐정 수첩 보기</button>
       <p class="how">${
         players === 1
@@ -144,7 +147,8 @@ function paint() {
     const got = new Set(readFound(room));
     hud.innerHTML = `<button class="quiet" data-do="title">처음으로</button>${soundButton}`;
     panel.innerHTML = `<div class="album"><h2>탐정 수첩</h2>
-      <div class="rooms" role="group" aria-label="어느 장소를 볼까요?">${rooms.map((r) => `<button data-page="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>찾은 것 ${readFound(r).length}/${r.oddities.length}</small>${meter(r)}</button>`).join('')}</div>
+      ${themeTabs()}
+      <div class="rooms" role="group" aria-label="어느 장소를 볼까요?">${theme.rooms.map((r) => `<button data-page="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>찾은 것 ${readFound(r).length}/${r.oddities.length}</small>${meter(r)}</button>`).join('')}</div>
       <p class="rank"><b>${rank(got.size)}</b> ${ahead(room)}</p>
       <ul class="cards">${[1, 2, 3]
         .flatMap((level) => room.oddities.filter((o) => o.level === level))
@@ -188,13 +192,13 @@ function paint() {
     hud.innerHTML = `<button class="quiet" data-do="quit">처음으로</button>${soundButton}`;
     const total = g.scores[0];
     const win = winners(g);
-    const other = rooms.filter((r) => r !== room).sort((a, b) => readFound(a).length - readFound(b).length)[0];
+    const other = [...theme.rooms, ...(theme.rooms.length > 1 ? [] : rooms)].filter((r) => r !== room).sort((a, b) => readFound(a).length - readFound(b).length)[0];
     const mine = caught(g).map((id) => room.oddities.find((o) => o.id === id));
     const all = pages(g).every(Boolean);
     panel.innerHTML = `<div class="fit final"><h2>${
       g.solo
         ? all ? '다섯 밤의 이상한 일을 모두 찾았어요' : g.lives <= 0 ? '촛불이 모두 꺼졌어요' : `이상한 일 ${g.found}가지를 찾았어요`
-        : win.length === 0 ? '저택이 이겼어요' : win.length === 1 ? `${names[win[0]]} 승리` : `${win.map((i) => names[i]).join(', ')} 공동 승리`
+        : win.length === 0 ? `${theme.place}이 이겼어요` : win.length === 1 ? `${names[win[0]]} 승리` : `${win.map((i) => names[i]).join(', ')} 공동 승리`
     }</h2>${
       g.solo
         ? `<p class="total">${total}<small>점 / ${topScore(g)}점</small></p><p>가장 높은 점수 ${store.get(best(g), 0)}점</p>`
@@ -205,11 +209,20 @@ function paint() {
             .join('')}</ol>`
     }<section class="haul"><h3>${news.length ? `처음 찾은 것 ${news.length}가지` : '이번에 찾은 것'}</h3>${
       mine.length ? `<ul class="cards">${mine.map((o) => `<li><button data-peek="${o.id}"><canvas width="184" height="138" data-thumb="${o.id}"></canvas>${news.includes(o.id) ? '<i class="new">새로</i>' : ''}<b>${o.name}</b></button></li>`).join('')}</ul>` : '<p>하나도 못 찾았어요. 다른 곳을 보다가 다시 돌아와 보세요.</p>'
-    }<p class="rank"><b>${readFound(room).length}/${room.oddities.length}</b> ${ahead(room)}</p></section>${diary(room, fresh)}${solved() ? '<p class="secret">그날 밤, 식탁의 두 자리가 채워졌다. 저택의 이야기를 모두 읽었어요.</p>' : ''}
+    }<p class="rank"><b>${readFound(room).length}/${room.oddities.length}</b> ${ahead(room)}</p></section>${diary(room, fresh)}${solved() ? `<p class="secret">${theme.secret[1]}</p>` : ''}
     <div class="ways"><button class="main" data-do="again">다시 하기</button><button class="plain" data-do="album">탐정 수첩</button><button class="plain" data-room="${other.id}">${other.name} 가기</button></div></div>`;
     void thumbs();
   }
 }
+/** 테마 고르기. 누르면 그 테마에서 마지막으로 보던 장소로 간다 */
+const themeTabs = () =>
+  `<div class="themes" role="group" aria-label="어느 테마에서 찾을까요?">${themes
+    .map((t) => {
+      const all = t.rooms.reduce((n, r) => n + r.oddities.length, 0),
+        got = t.rooms.reduce((n, r) => n + readFound(r).length, 0);
+      return `<button data-theme="${t.id}" aria-pressed="${t === themeOf(room)}"><b>${t.name}</b><small>찾은 것 ${got}/${all}</small></button>`;
+    })
+    .join('')}</div>`;
 const stars = (o) => `<span class="stars" aria-label="어려움 ${o.level}">${'★'.repeat(o.level)}</span>`;
 const best = (g) => `best-${room.id}${g.deep ? '-deep' : ''}`;
 /** 수첩에 붙일 작은 그림. 무대에 한 장씩 그려서 오려 붙인다 */
@@ -229,7 +242,7 @@ async function thumbs() {
   for (const { c, o } of slots) {
     await new Promise(requestAnimationFrame);
     if (turn !== pasting || scene.room !== where) return;
-    const z = Math.min(5, 720 / (o.ry * 2.5), 960 / (o.rx * 2.5)),
+    const z = Math.max(o.rx > 400 ? 2.6 : 1, Math.min(5, 720 / (o.ry * 2.5), 960 / (o.rx * 2.5))), // 끝에서 끝까지 달리는 것은 가운데를 지날 때를 가까이 찍는다
       x = Math.max(480 / z, Math.min(1280 - 480 / z, o.x)),
       y = Math.max(360 / z, Math.min(720 - 360 / z, o.y));
     scene.draw(o.at ? (o.at[0] + o.at[1]) / 2 : 2.3, [{ id: o.id, k: 1 }], 0.15, [x, y, z]);
@@ -337,6 +350,7 @@ function finish(g) {
 async function enter(id) {
   room = rooms.find((r) => r.id === id);
   store.set('room', id);
+  store.set('room-' + themeOf(room).id, id);
   audio.enter(room);
   const want = room;
   stage.dataset.busy = 'true';
@@ -354,10 +368,6 @@ const actions = {
     store.set('sound', sound);
     audio.toggle(sound);
     paint();
-  },
-  full() {
-    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
-    else (root.requestFullscreen ?? root.webkitRequestFullscreen).call(root)?.catch?.(() => {});
   },
   calm() {
     if (scene?.room !== room) return;
@@ -401,6 +411,14 @@ app.addEventListener('click', (e) => {
     players = +b.dataset.players;
     store.set('players', players);
     layout();
+    paint();
+  } else if (b.dataset.theme) {
+    const t = themes.find((v) => v.id === b.dataset.theme);
+    if (t === themeOf(room)) return;
+    const to = t.rooms.find((r) => r.id === store.get('room-' + t.id, '')) ?? t.rooms[0];
+    pasting++;
+    if (screen === 'album') room = to;
+    else void enter(to.id);
     paint();
   } else if (b.dataset.room) {
     if (b.dataset.room !== room.id) void enter(b.dataset.room);
@@ -523,7 +541,7 @@ function step(now) {
 }
 function fail(e) {
   screen = 'title';
-  panel.innerHTML = `<div class="fit final"><h2>저택 문이 열리지 않아요</h2><p>${e.message}</p></div>`;
+  panel.innerHTML = `<div class="fit final"><h2>문이 열리지 않아요</h2><p>${e.message}</p></div>`;
 }
 
 go('title');

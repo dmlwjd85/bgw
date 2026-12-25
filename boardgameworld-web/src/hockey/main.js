@@ -1,5 +1,6 @@
 import './hockey.css';
 import { Rink, W, H, mid, step } from './rink.js';
+import { setupFullscreen } from '../../../shared/fullscreen.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 
 const $ = (id) => document.getElementById(id);
@@ -141,7 +142,7 @@ function effect(kind, i, force) {
   hud();
   if (kind === 'won') {
     draw();
-    globalThis.dispatchEvent?.(new Event('bichum:finish'));
+    globalThis.dispatchEvent?.(new CustomEvent('bichum:finish', { detail: match.score.join('–') }));
   }
 }
 function hud() {
@@ -313,15 +314,7 @@ $('sound').onclick = () => {
   $('sound').setAttribute('aria-pressed', String(enabled));
   sound(660, 0.14, 0.2);
 };
-$('full').hidden = !document.fullscreenEnabled;
-$('full').onclick = async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  } catch {
-    $('full').hidden = true;
-  }
-};
+setupFullscreen();
 table.addEventListener('pointerdown', (e) => {
   if (paused || e.button !== 0 || e.target.closest('button,a') || match.state === 'won') return;
   const [x, y] = point(e),

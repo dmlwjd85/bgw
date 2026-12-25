@@ -46,7 +46,7 @@ export const library = {
     { id: 'lampBlue', level: 2, kind: '변화', name: '보랏빛 등불', text: '따뜻하던 등불 빛이 조금씩 보랏빛으로 변해요.', x: 536, y: 410, rx: 60, ry: 76 },
     { id: 'shipNear', level: 2, kind: '변화', name: '다가오는 배', text: '그림 속 배가 조금씩 이쪽으로 다가와요.', x: 885, y: 292, rx: 58, ry: 74 },
     { id: 'tilt', level: 2, kind: '이치', name: '기울어지는 그림', text: '바다 그림이 조금씩 한쪽으로 기울어요.', x: 885, y: 292, rx: 80, ry: 92 },
-    { id: 'mouse', level: 2, kind: '변화', name: '서재의 생쥐', text: '생쥐가 깔개 앞을 지나 책 뒤로 숨어요.', x: 610, y: 690, rx: 240, ry: 36, at: [3, 5.2], always: true },
+    { id: 'mouse', level: 2, kind: '변화', name: '서재의 생쥐', text: '생쥐가 깔개 앞을 끝에서 끝까지 달려가요.', x: 640, y: 696, rx: 620, ry: 36, at: [2.4, 7.4], always: true },
     { id: 'spider', level: 2, kind: '변화', name: '지구본의 거미', text: '지구본 위에서 까만 거미가 자라나요.', x: 906, y: 444, rx: 46, ry: 46 },
     { id: 'wallWord', level: 2, kind: '변화', name: '벽의 글씨', text: '흉상 위 돌벽에 ‘쉿’이라는 글씨가 새겨져요.', x: 402, y: 214, rx: 48, ry: 46 },
     { id: 'soles', level: 2, kind: '변화', name: '젖은 발자국', text: '사다리 아래 마룻바닥에 작은 맨발 자국이 하나씩 찍혀요.', x: 404, y: 690, rx: 110, ry: 36 },
@@ -71,7 +71,7 @@ export const library = {
   ],
   cues: [
     { clip: 'creak', pan: -0.7, volume: 0.3, only: 'ladderMove', at: [1.2, 6.2] },
-    { clip: 'mouse', pan: -0.1, volume: 0.24, only: 'mouse', at: [3.1] },
+    { clip: 'mouse', pan: -0.1, volume: 0.24, only: 'mouse', at: [2.7] },
     { clip: 'thunder', pan: 0, volume: 0.44, at: [7.05] },
   ],
   /** 한 장면을 그린다. 돌려주는 것은 일렁이는 불빛들 [x, y, 반지름, 세기, 빛깔] */
@@ -100,9 +100,9 @@ export const library = {
       }
       if (up < 0) for (let i = 0; i < 3; i++) s.speck(107, 362 - (((t * 1.6 + i / 3) % 1) * 14), [0.75, 0.6, 0.34], 0.8, 1, 2);
     }
-    // 바닥을 달려 책더미 뒤로 숨는 생쥐
-    const run = (t - 3) / 2.2;
-    if (k('mouse') && run > 0 && run < 1) s.bug(Math.floor(t * 13) % 4, 330 + 560 * run, 698 + 1.4 * Math.sin(t * 38), 0, 1, -1);
+    // 화면 왼쪽에서 들어와 오른쪽으로 나가는 생쥐
+    const run = (t - 2.4) / 5;
+    if (k('mouse') && run > 0 && run < 1) s.bug(Math.floor(t * 13) % 4, -26 + 1332 * run, 683 + 1.4 * Math.sin(t * 38), 0, 1, -1);
     const web = k('spider');
     if (web > 0.04) s.bug(7, 906, 444, 0.1 * wave(2), 0.12 + 0.72 * web);
     // 등불을 맴도는 나방

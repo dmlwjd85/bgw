@@ -1,6 +1,7 @@
 import React, { useRef, useState, useMemo, useLayoutEffect } from 'react';
 import { Crowd } from './Crowd.jsx';
 import { Alterations } from './Alterations.jsx';
+import FullButton from '../FullButton.jsx';
 import { scenes, number } from './scenes.js';
 import { layout, hit, score, count, duration, hintCost } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
@@ -14,41 +15,18 @@ function differenceMask(spots) {
     )
     .join(', ');
 }
-function Scene({ g, spots, masks, hidden, side, view, setView, onTry, flip, active }) {
-  const touches = useRef(new Map());
+function Scene({ g, spots, masks, hidden, side, onTry, flip, active }) {
   const scene = scenes[g.stage];
   const [miss, setMiss] = useState(null);
-  const direction = flip ? -1 : 1;
-  function coords(e) {
-    const box = e.currentTarget.getBoundingClientRect();
-    const x = (100 * (e.clientX - box.x)) / box.width,
-      y = (100 * (e.clientY - box.y)) / box.height;
-    return flip ? [100 - x, 100 - y] : [x, y];
-  }
-  function down(e) {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY, view });
-  }
-  function move(e) {
-    const t = touches.current.get(e.pointerId);
-    if (!t || !view) return;
-    const box = e.currentTarget.getBoundingClientRect();
-    const dx = e.clientX - t.x,
-      dy = e.clientY - t.y;
-    if (Math.hypot(dx, dy) < 6 && !t.moved) return;
-    t.moved = true;
-    const limit = (x) => Math.max(-25, Math.min(x, 25));
-    setView([
-      limit(t.view[0] + (direction * 100 * dx) / box.width),
-      limit(t.view[1] + (direction * 100 * dy) / box.height),
-    ]);
-  }
   function up(e) {
-    const t = touches.current.get(e.pointerId);
-    touches.current.delete(e.pointerId);
-    if (!active || !t || t.moved || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 16) return;
-    const [x, y] = coords(e);
+    if (e.button !== 0 || !active) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    let x = (100 * (e.clientX - box.left)) / box.width;
+    let y = (100 * (e.clientY - box.top)) / box.height;
+    if (flip) {
+      x = 100 - x;
+      y = 100 - y;
+    }
     const id = hit(g, x, y);
     if (id < 0) setMiss({ x, y, key: e.timeStamp });
     onTry(id);
@@ -56,14 +34,7 @@ function Scene({ g, spots, masks, hidden, side, view, setView, onTry, flip, acti
   return (
     <div className="frame">
       <div className="crop" style={{ '--ratio': scene.ratio }}>
-        <div
-          className="picture"
-          style={{ transform: view ? 'scale(2) translate(' + view[0] + '%,' + view[1] + '%)' : 'none' }}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={(e) => touches.current.delete(e.pointerId)}
-        >
+        <div className="picture" onPointerUp={up}>
           <img src={scene.image} alt={scene.title} draggable="false" />
           {side === 1 && scene.procedural && <Alterations image={scene.image} spots={spots} seed={g.seed} />}
           {side === 1 &&
@@ -115,7 +86,6 @@ function Scene({ g, spots, masks, hidden, side, view, setView, onTry, flip, acti
   );
 }
 export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, results, quip }) {
-  const [view, setView] = useState(null);
   const seek = scenes[g.stage].seek;
   const boards = useRef(null);
   const [across, setAcross] = useState(false);
@@ -129,7 +99,6 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
     observer.observe(boards.current);
     return () => observer.disconnect();
   }, [ratio, seek]);
-  const [zoom, setZoom] = useState(1);
   const [hidden, setHidden] = useState(false);
   // Guests receive a new copy of the same indices after every score update.
   const spots = useMemo(() => layout(g), [g.stage, g.seed]);
@@ -163,15 +132,7 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
         <span>
           {found} / {g.found.length}
         </span>
-        {seek ? (
-          <button className="zoom" onClick={() => setZoom(zoom > 1 ? 1 : 2)}>
-            {zoom > 1 ? '줄이기' : '확대'}
-          </button>
-        ) : (
-          <button className="zoom" onClick={() => setView(view ? null : [0, 0])}>
-            {view ? '줄이기' : '확대'}
-          </button>
-        )}
+        <FullButton className="full" />
       </header>
       <div className="track">
         <div style={{ width: (100 * seconds) / duration(g.stage) + '%' }} />
@@ -183,12 +144,12 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
         </div>
       )}
       {seek ? (
-        <Crowd {...{ g, spots, flip, active, onTry, hidden, zoom, setZoom }} />
+        <Crowd {...{ g, spots, flip, active, onTry, hidden }} />
       ) : (
         <div className="boards" ref={boards}>
           <div className={across ? 'pair across' : 'pair'}>
             {[0, 1].map((side) => (
-              <Scene key={side} {...{ g, spots, masks, hidden, side, view, setView, onTry, flip, active }} />
+              <Scene key={side} {...{ g, spots, masks, hidden, side, onTry, flip, active }} />
             ))}
           </div>
         </div>
@@ -210,20 +171,13 @@ export function Panel({ g, player, flip, seconds, active, onTry, leave, pause, r
         ) : (
           <>
             <strong>
-              {seek
-                ? '얼굴을 눌러 크게 봐요'
-                : view
-                  ? '밀어서 두 그림 함께 이동'
-                  : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}
+              {seek ? '초상화와 같은 사람을 찾으세요' : '다른 곳 ' + count(g.stage) + '군데를 찾으세요'}
             </strong>
             {solo && (
               <button
                 className="hintButton"
                 disabled={!active || g.hint !== -1 || seconds <= hintCost(g.stage)}
-                onClick={() => {
-                  setView(null);
-                  onTry('hint');
-                }}
+                onClick={() => onTry('hint')}
               >
                 {g.hint >= 0 ? '힌트 사용' : `힌트 −${hintCost(g.stage)}초`}
               </button>

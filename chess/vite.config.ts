@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { offlineBuild, trialGate } from '../shared/offline-build.mjs';
+import { woff2Only } from '../shared/woff2-only.mjs';
 
 // AI 대전 엔진(Stockfish.js, GPLv3)을 public/engine/ 에 복사해 둔다. AI와 둘 때만 불러온다.
 const SF = 'node_modules/stockfish/src/stockfish-17.1-lite-single-03e3232';
@@ -21,7 +22,8 @@ function engineFiles() {
 const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
   base: appBuild ? '/chess/' : '/bgw/chess/',
-  plugins: [trialGate(), engineFiles(), offlineBuild('chess')],
+  plugins: [trialGate(), woff2Only(), engineFiles(), offlineBuild('chess')],
+  build: { sourcemap: false },
   server: { port: 5176 },
   preview: { port: 4176 },
   test: {

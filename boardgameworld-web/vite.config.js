@@ -9,6 +9,7 @@ const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig(({ command }) => ({
   plugins: [trialGate(), react(), offlineBuild('hub')],
   build: {
+    sourcemap: false,
     rollupOptions: { input: ['index.html', 'aquarium/index.html', 'hockey/index.html', 'lens/index.html', 'mansion/index.html'] },
   },
   base: command === 'build' && !appBuild ? '/bgw/' : '/',

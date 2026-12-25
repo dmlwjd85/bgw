@@ -48,6 +48,7 @@ const appBuild = process.env.VITE_BGW_APP === '1';
 export default defineConfig({
   base: appBuild ? '/mafia/' : '/bgw/mafia/',
   plugins: [trialGate(), classroomAssets(), offlineBuild('mafia')],
+  build: { sourcemap: false },
   server: { port: 5174 },
   preview: { port: 4174 },
   test: {

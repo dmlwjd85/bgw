@@ -5136,9 +5136,13 @@ button.hub-link {
     display: none;
   }
 }
-@media (max-width: 374px) and (orientation: portrait) {
-  .game.dhs .topbar:not(:has(.room-code)) .leave-btn b {
+/* 단추가 다섯 개라 좁은 휴대폰에서는 나가기를 ✕만 보이고, 방 번호가 있어도 한 줄에 놓는다 */
+@media (max-width: 440px) and (orientation: portrait) {
+  .game.dhs .topbar .leave-btn b {
     display: none;
+  }
+  .game.dhs .topbar:has(.room-code) {
+    column-gap: 5px;
   }
 }
 

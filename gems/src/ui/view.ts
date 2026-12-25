@@ -10,6 +10,7 @@ import { banPickHtml, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicl
 import { GOLD, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { canOfferReward, rewardButtonLabel } from '../../../shared/ads/rewarded.js';
+import { fullButton } from '../../../shared/fullscreen.js';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
 import { levelName } from '../game/bots';
 import { cardLabel, logText } from './text';
@@ -601,6 +602,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
       <button class="icon-btn${opts.voice ? '' : ' off'}" data-act="voice" aria-label="말소리 ${opts.voice ? '끄기' : '켜기'}">말</button>
       ${dhs() ? '<button class="icon-btn goal-btn" data-act="goal" aria-label="이 판의 목표" title="이 판의 목표">🎯</button>' : ''}
       <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
+      ${fullButton('icon-btn full-btn')}
     </header>
     <div class="players${lit(focus.players)}">${chips}</div>
     <main class="board">

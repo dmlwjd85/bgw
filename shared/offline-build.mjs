@@ -60,7 +60,9 @@ export function trialGate() {
   return {
     name: 'bichum-playground',
     transformIndexHtml(html) {
-      return html.replace('<head>', () => '<head><script>' + source + '</script>');
+      const gated = html.replace(/<script\b(?=[^>]*\btype="module")[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g,
+        (_, url) => '<script type="module">if (window.bichumReady) await window.bichumReady; await import(' + JSON.stringify(url) + ')</script>');
+      return gated.replace('<head>', () => '<head><script>' + source + '</script>');
     },
   };
 }
