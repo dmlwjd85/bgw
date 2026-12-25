@@ -56,8 +56,8 @@ export const ART = {
     lover: art('roles/lover.webp'),
     back: art('roles/back.webp'),
   },
-  /** 시민 카드 두 장: 초상화가 남자면 첫째, 여자면 둘째 그림을 쓴다. */
-  citizens: [art('roles/citizen.webp'), art('roles/citizen-2.webp')],
+  /** 시민 카드 네 장: 청년, 여자, 할아버지, 할머니. 그 사람 초상화에 맞춰 고른다. */
+  citizens: [art('roles/citizen.webp'), art('roles/citizen-2.webp'), art('roles/citizen-3.webp'), art('roles/citizen-4.webp')],
   /** 혼자 하기 정전 때 숨는 곳 네 칸(SOLO_HIDES 순서). */
   hides: [0, 1, 2, 3].map((i) => art(`hide-${i}.webp`)),
   /** 개표할 때 탁자에서 날아오는 봉인된 투표 봉투(투명 바탕). */
@@ -72,16 +72,19 @@ export const ART = {
   iconsWorry: Array.from({ length: 30 }, (_, i) => art(`portraits/p${String(i + 1).padStart(2, '0')}-worry.webp`)),
 } as const;
 
+/** 나이 든 초상화 번호(교장 선생님, 노병, 할아버지, 할머니, 어부). */
+const ELDERS = new Set([14, 15, 25, 28, 29]);
+
 /** 직업 카드 그림. 시민은 그 사람 초상화 번호(홀수 남자·짝수 여자)에 맞춘다. */
 export function roleArt(role: keyof typeof ART.roles, icon = 1): string {
-  return role === 'citizen' ? ART.citizens[(icon + 1) % 2]! : ART.roles[role];
+  return role === 'citizen' ? ART.citizens[(icon + 1) % 2 + (ELDERS.has(icon) ? 2 : 0)]! : ART.roles[role];
 }
 /** 사건 표지(이야기 순서). 왼쪽 삼분의 일은 글자를 얹도록 어둡게 그렸다. */
-const covers: Record<number, string> = { 0: '82%', 3: '35%', 6: '70%' };
+export const coverY = ['82%', '100%', '78%', '35%', '92%', '100%', '70%', '100%', '62%', '78%'];
+export const coverArt = (chapter: number): string => art(`cases/${chapter + 1}.webp`);
 /** 표지 그림과, 낮은 칸에서도 주인공 물건이 잘리지 않을 세로 위치. */
 export function caseCover(chapter: number): string {
-  const y = covers[chapter];
-  return y ? `background-image:url(${art(`cases/${chapter + 1}.webp`)});background-position:right ${y}` : `background-image:url(${art('detective-desk.webp')})`;
+  return `background-image:linear-gradient(90deg,#07111fd0 12%,#07111f00 58%),url(${coverArt(chapter)});background-position:right ${coverY[chapter] ?? '70%'}`;
 }
 
 export type SceneKey = 'lobby' | 'day' | 'reveal' | 'night' | 'morning' | 'roulette' | 'town' | 'mafia';
@@ -98,8 +101,8 @@ const held: HTMLImageElement[] = [];
 export function preloadArt() {
   // 밤 연출·유령 그림도 미리 받아 둔다. 처음 뜰 때 빈 화면이 보이지 않게.
   const cuts = [ART.cut.door, ART.cut.steps, ART.cut.reload, ...ART.cut.nightDeath, ...ART.cut.exile, ART.ghostSprite, ART.chandelier, ART.roles.back, ART.ballot];
-  // 직업 카드는 뒤집는 순간 바로 보여야 한다. 누가 무엇을 받아 가는지 티가 나지 않게 늘 여덟 장을 모두 받는다.
-  const cards = Object.values(ART.roles).filter((src) => src !== ART.roles.back && src !== ART.roles.lover);
+  // 직업 카드는 뒤집는 순간 바로 보여야 한다. 누가 무엇을 받아 가는지 티가 나지 않게 늘 시민 네 장까지 모두 받는다.
+  const cards = [...new Set([...Object.values(ART.roles), ...ART.citizens])].filter((src) => src !== ART.roles.back && src !== ART.roles.lover);
   for (const src of [...Object.values(ART.scenes), ART.omenNight, ART.omenGhost, ART.revolver, ...cuts, ...cards]) {
     const img = new Image();
     img.decoding = 'async';
@@ -111,5 +114,15 @@ export function preloadArt() {
       held.push(img);
       void img.decode?.().catch(() => undefined);
     }
+  }
+}
+
+/** 혼자 하기에서만 쓰는 그림: 정전 때 숨는 곳과 열 사건 표지. 갑자기 떠도 빈칸이 보이지 않게 미리 받는다. */
+export function preloadSolo() {
+  for (const src of [...ART.hides, ...coverY.map((_, i) => coverArt(i))]) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.fetchPriority = 'low';
+    img.src = src;
   }
 }

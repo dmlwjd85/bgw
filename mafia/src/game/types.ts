@@ -368,6 +368,8 @@ export interface SecretState {
   sayHintsAt?: number;
   /** 말없이 지난 시간을 어디까지 셌는지(자리별 시각). 침묵하면 신뢰도가 서서히 깎인다. */
   quiet?: number[];
+  /** 혼자 하기에서 지난 판들까지 들은 AI 대사(짧은 값, 오래된 것부터). 없으면 쓰지 않는다. */
+  heard?: string[];
   /** 판마다 바뀌는 값(AI 말버릇 고르기용). */
   flavor?: number;
   /** 연인 두 자리. */

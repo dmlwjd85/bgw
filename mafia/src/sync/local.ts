@@ -1,5 +1,6 @@
 import { isLevel,levels,preset,type SoloLevel } from '../game/solo-level';
 import { makePlan, stories, type Plan, type Choice } from '../game/casebook';
+import { HEARD_KEEP } from '../game/line-memory';
 import { clearedStory } from '../game/hearing';
 import { dealEpisode } from '../game/reconstruction';
 import { startCase, investigate, pauseCase, fastEnding } from '../game/investigate';
@@ -46,6 +47,15 @@ import { LOCAL_CHANNEL, type HostHandle, type LocalMessage, type PlayerHandle, t
 
 const HOST_SESSION = 'mafia-host-v1';
 const SOLO_SESSION = 'mafia-solo-v1';
+/** 지난 판들에서 들은 AI 대사. 다음 판에서 같은 말을 뒤로 미루는 데 쓴다. */
+const HEARD = 'mafia-heard-v1';
+function loadHeard():string[] {
+  try {
+    const stored:unknown=JSON.parse(localStorage.getItem(HEARD)??'[]');
+    if(Array.isArray(stored) && stored.every((mark)=>typeof mark==='string')) return stored.slice(-HEARD_KEEP);
+  } catch { /* storage may be blocked */ }
+  return [];
+}
 const SOLO_NAME = 'mafia-solo-name-v1';
 
 // Solo traffic stays inside this document, even if another local game is open.
@@ -225,6 +235,7 @@ export class LocalHost implements HostHandle {
     const res=startCase(lobby,plan,Date.now(),crypto.randomUUID(),previous);
     if(res.error) return this.tell(res.error);
     if(deck) try { localStorage.setItem(key,JSON.stringify(deck)); } catch { /* session only */ }
+    res.state.secret.heard=loadHeard();
     this.state=res.state;
     // Hold the clock until the role is read and the opening notebook closes.
     pauseCase(this.state,true,Date.now());
@@ -434,6 +445,8 @@ export class LocalHost implements HostHandle {
     }
   }
 
+  private lastHeard:string|undefined;
+
   private persist() {
     const store = sessionStore();
     if (!this.state || !store) return;
@@ -456,6 +469,10 @@ export class LocalHost implements HostHandle {
     recordEnd(state);
     if(this.sessionKey===SOLO_SESSION&&state.public.phase==='ended'&&state.secret.file){
       try{localStorage.setItem('mafia-diamond-previous',JSON.stringify(state.secret.file.recent));}catch{ /* Session-only play */ }
+    }
+    if(this.sessionKey===SOLO_SESSION&&state.secret.heard&&state.secret.heard.at(-1)!==this.lastHeard){
+      this.lastHeard=state.secret.heard.at(-1);
+      try{localStorage.setItem(HEARD,JSON.stringify(state.secret.heard));}catch{ /* Session-only play */ }
     }
     this.persist();
     for (const cb of this.listeners) cb(state);

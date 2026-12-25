@@ -1,4 +1,4 @@
-import { caseCover } from '../assets';
+import { caseCover, coverArt, coverY } from '../assets';
 import { canRead,clearedStory,currentHearing,proven } from '../game/hearing';
 import { hearingButton,hearingReport,hearingView } from './hearing-view';
 import { NAME_MAX } from '../game/engine';
@@ -138,7 +138,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
     if(page==='chapters') return `<p>${host.getState()?.public.config.soloLevel==='humanoid'?'휴머노이드에서는 장부 복원, 반박 한 번 이상 성공, 우리 팀 승리까지 모두 해내야 다음 장이 열려요.':'거짓말을 찾아내고 게임을 끝내면 다음 장이 열려요. 팀이 져도 괜찮아요.'} 같은 장을 다시 하면 내 직업과 마피아가 바뀌어요.</p>
       <div class="case-chapters">${stories.map(([title,story],i)=>{
         const locked=i>0&&!a.chapters.includes(i-1);
-        return '<button data-file="chapter-'+i+'" '+(locked?'disabled':'')+'><b>'+(i+1)+'장　'+title+'</b><small>'+(locked?'앞 장을 먼저 해결해요':a.chapters.includes(i)?'✓ 해결 · 직업 바꿔 다시 하기':host.getState()?.public.config.soloLevel==='easy'?juniorStories[i]:story)+'</small></button>';
+        return '<button data-file="chapter-'+i+'" style="--cover:url('+coverArt(i)+') right '+coverY[i]+'" '+(locked?'disabled':'')+'><b>'+(i+1)+'장　'+title+'</b><small>'+(locked?'앞 장을 먼저 해결해요':a.chapters.includes(i)?'✓ 해결 · 직업 바꿔 다시 하기':host.getState()?.public.config.soloLevel==='easy'?juniorStories[i]:story)+'</small></button>';
       }).join('')}</div>`;
     const tier=['첫 방문자','사건 기록원','저택 탐정','명탐정'][a.solved>=20?3:a.solved>=7?2:a.solved>=1?1:0];
     return `<h3>${tier}</h3><p>완주 ${a.games}판　승리 ${a.wins}판　모순 발견 ${a.solved}회　개인 목표 ${a.missions}회</p>
@@ -299,7 +299,7 @@ export function mountDesk(el:HTMLElement,host:LocalHost) {
       const story=stories[m.plan.chapter];
       title=page==='end'?'사건의 결말':page==='ghost'?'마지막 추리':page==='solve'&&currentAlibi(s)&&!oldCase?s.public.day+'일차 아침 쪽지':page==='solve'&&!m.notes.length&&!m.solved?'사건 수첩':story[0];
       const easy=m.plan.level==='easy';
-      const intro='<div class="case-intro has-cover">'+cover(m.plan.chapter)+'<b>'+ (m.plan.mode==='story'?(m.plan.chapter+1)+'장　':m.plan.mode==='daily'?'오늘의 사건　':'')+story[0]+'</b></div><p>'+(easy?juniorStories[m.plan.chapter]:story[1])+'</p>'+firstLook(m)+
+      const intro='<div class="case-intro has-cover">'+cover(m.plan.chapter)+'<b>'+ (m.plan.mode==='story'?'<small>'+(m.plan.chapter+1)+'장</small>':m.plan.mode==='daily'?'<small>오늘의 사건</small>':'')+story[0]+'</b></div><p>'+(easy?juniorStories[m.plan.chapter]:story[1])+'</p>'+firstLook(m)+
         '<small>내 목표　·　'+mission[s.secret.roles[0]!]+'</small></div>'+goalHint(s);
       if(!tabs.includes(page)) body=report(s)+(page==='end'?'':intro);
       else if(easy && currentAlibi(s) && !oldCase) body=letterBoard(s);
