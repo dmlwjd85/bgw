@@ -65,7 +65,7 @@ export const LEAVE_CONFIRM = '이 방에서 나갈까요? 내 자리는 비워�
 /** 방장 기기가 응답하지 않아도 이 시간이 지나면 그냥 나간다. */
 export const LEAVE_WAIT_MS = 1500;
 
-export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void, startSolo?: () => void, soloBrief?: () => { line: string; goal: string; done: boolean; fresh: boolean; clear: number[] } | null, startDiamond?: () => void): () => void {
+export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: string | null, returning: boolean, home?: () => void, startSolo?: () => void, soloBrief?: () => { line: string; goal: string; done: boolean; fresh: boolean; clear: number[]; found: number[]; report: number | null } | null, startDiamond?: () => void): () => void {
   const ident = startSolo ? { token: '', key: '' } : tabIdentity();
   // 방장 참가 모드의 내 화면이면 나가기 대신 방장 메뉴의 '방 나가기'를 쓴다.
   const inHostSlot = el.hasAttribute('data-player-slot');
@@ -184,6 +184,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 단계가 바뀌거나 결과 문장이 바뀌면 해설 줄을 남긴다. */
   /** 혼자 하기: 아침 쪽지로 결백이 밝혀진 자리. */
   let provenClear = new Set<number>();
+  /** 경찰인 내가 밤에 찾아낸 마피아. 내 화면에만 표시한다. */
+  let provenMafia = new Set<number>();
   // 첫 판 손가락 안내가 짚는 자리와 시작 시각.
   let guideKey = '';
   let guideSince = 0;
@@ -287,11 +289,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const mine = today.filter((line) => line.seat === me).length;
     const hitAt = [...today].reverse().find((line) => line.to === me && line.seat !== me)?.at ?? 0;
     const hintKey = self.sayHint ? `${self.sayHint.code}:${self.sayHint.to}:${self.sayHint.x}` : '';
-    const key = `${pub.roomCode}:${pub.day}:${mine}:${hitAt}:${Math.floor(today.length / 4)}:${mySuspect() ?? ''}:${hintKey}:${soloBrief?.()?.clear.length ?? 0}`;
+    const key = `${pub.roomCode}:${pub.day}:${mine}:${hitAt}:${Math.floor(today.length / 4)}:${mySuspect() ?? ''}:${hintKey}:${soloBrief?.()?.clear.length ?? 0}:${soloBrief?.()?.report ?? ''}`;
     if (key !== sayKey || !sayOpts.length) {
       sayKey = key;
-      const inv = self.role === 'police' && self.investigation ? { target: self.investigation.seat, mafia: self.investigation.mafia } : null;
+      const report = soloBrief?.()?.report ?? null;
+      const inv = report != null ? { target: report, mafia: true } : self.role === 'police' && self.investigation ? { target: self.investigation.seat, mafia: self.investigation.mafia } : null;
       sayOpts = sayOptions(pub, me, { mark: mySuspect(), inv, hint: self.sayHint ?? null, clear: soloBrief?.()?.clear });
+      // 내가 찾아낸 마피아는 맨 위에서 빛난다. 다른 말에 섞여 놓치지 않게.
+      if (startSolo) sayOpts.sort((a, b) => Number(b.kind === 'police-mafia') - Number(a.kind === 'police-mafia'));
     }
     if (!sayOpts.length) return '';
     const wait = sayWait();
@@ -299,7 +304,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `<section class="say-bar ${wait > 0 ? 'is-wait' : ''}" data-say-bar aria-label="말하기">
       ${easy?'':trustHtml()}
       <h3>${startSolo?'':'💬 '}${startSolo&&pub.hearing==='open'&&pub.phase==='day'&&!pub.blackout&&!pub.revenge?'<button type="button" class="trial-link" data-file="hearing">내 반박</button>':'말하기'} <button ${easy?'hidden':''} type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">${startSolo?'':'🎭 '}직업 밝히기·거짓말 잡기</button> <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에` : ''}</small></h3>
-      ${sayOpts.map((opt, i) => `<button type="button" class="say-opt" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
+      ${sayOpts.map((opt, i) => `<button type="button" class="say-opt ${startSolo && opt.kind === 'police-mafia' ? 'is-key' : ''}" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
     </section>`;
   }
 
@@ -1871,6 +1876,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (pub.runoff) return { big: '결선! 후보를 눌러요', small: '가장 많이 받은 사람이 떠나요', tone: 'vote' };
       return { big: '떠나보낼 사람을 눌러요', small: soloOrder() || `${majorityNeed(pub.alive)}표가 모이면 떠나요`, tone: 'vote' };
     }
+    const report = startSolo ? soloBrief?.()?.report ?? null : null;
+    if (report != null) return { big: `${nameOf(report)} 님은 마피아예요!`, small: '아래 ‘조사 결과’를 눌러 모두에게 알려요', tone: 'soon' };
     const mark = mySuspect();
     const ratio = clockOf(pub, hostNow())?.ratio ?? 1;
     if (ratio <= 0.25) return { big: '곧 투표예요!', small: mark != null && mark >= 0 ? `내 의심 → ${nameOf(mark)}` : '누구를 보낼지 정해요', tone: 'soon' };
@@ -2029,7 +2036,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const discussion = pub.phase === 'day';
     const active = currentSpeech(pub,hostNow());
     speechUntil = active?.until ?? 0;
-    if (startSolo) provenClear = new Set(soloBrief?.()?.clear ?? (pub.phase === 'lobby' ? [] : [...provenClear]));
+    if (startSolo) {
+      const brief = soloBrief?.();
+      provenClear = new Set(brief?.clear ?? (pub.phase === 'lobby' ? [] : [...provenClear]));
+      provenMafia = new Set(brief?.found ?? (pub.phase === 'lobby' ? [] : [...provenMafia]));
+    }
     guideShown = guideSeat();
     goShown = guideGo();
     const cards = seats
@@ -2146,7 +2157,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${bubble}
       ${ballotPile(index)}
       ${guided ? GUIDE_HAND : ''}
-      ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : !gone && provenClear.has(index) ? '<i class="me-tag is-clear">결백</i>' : ''}
+      ${index === self.seat ? '<i class="me-tag">나</i>' : fellow ? '<i class="me-tag is-fellow">같은 편</i>' : !gone && provenMafia.has(index) && !known ? '<i class="me-tag is-found">마피아</i>' : !gone && provenClear.has(index) ? '<i class="me-tag is-clear">결백</i>' : ''}
       ${gone ? `<img src="${seatIcon(seat, index)}" alt="">` : faceHtml(pub, seat, index, hostNow())}
       <span>${esc(seat.name)}</span>
       ${known ? `<small class="dead-role is-known role-${known}">${esc(roleDef(known).name)}</small>` : gone ? (seat.deadRole ? `<small class="dead-role role-${seat.deadRole}">${esc(roleDef(seat.deadRole).name)}</small>` : '<small>떠남</small>') : ''}
@@ -2303,7 +2314,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         </section>`
       : '';
     const bottom = done
-      ? `${verdict || (self.nightCard ? phaseCard(self.nightCard, 'night') : '')}
+      ? `${verdict || (self.nightCard ? (startSolo ? nightResult(self.nightCard.detail, pick) : phaseCard(self.nightCard, 'night')) : '')}
          <p class="nv-wait">다른 사람을 기다리는 중… <b>${pub.nightCast ?? 0}/${pub.alive}</b><br>${startSolo?'모두 고르면 아침이 돼요.':'고개를 들지 마세요. 누군가와 눈이 마주치면 의심 받을 수 있습니다….'}</p>`
       : detective
         ? `<button type="button" class="primary big night-confirm" data-act="night-confirm" ${pick == null || pick2 == null || busy ? 'disabled' : ''}>${busy ? '보내는 중…' : pick == null ? '두 사람을 고르세요' : pick2 == null ? '한 사람 더 고르세요' : `🔎 ${esc(pub.seats[pick]?.name ?? '')} · ${esc(pub.seats[pick2]?.name ?? '')} 조사하기`}</button>`
@@ -2591,6 +2602,24 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <p class="morning-kicker">${esc(card.kicker)}</p>
       <p class="morning-detail">${esc(card.detail)}</p>
     </section>`;
+  }
+
+  /** 혼자 하기의 밤 결과. 옆에서 볼 사람이 없으니 번호 대신 얼굴과 이름으로 또렷하게 알려 준다. */
+  function nightResult(detail: string, pick: number | null): string {
+    if (!pub || !self || pick == null || pick < 0 || !pub.seats[pick]) return phaseCard(self!.nightCard!, 'night');
+    const who = `<b>${esc(pub.seats[pick].name)}</b> 님`;
+    const mafia = self.role === 'police' && detail.endsWith('마피아');
+    const [tone, title, sub] =
+      self.role === 'police'
+        ? mafia
+          ? ['is-mafia', `${who}은 마피아예요!`, '날이 밝으면 모두에게 알려요']
+          : ['is-town', `${who}은 마피아가 아니에요`, '이제 다른 사람을 살펴봐요']
+        : self.role === 'doctor'
+          ? ['is-town', `${who}을 지키고 있어요`, '마피아가 노려도 살아남아요']
+          : self.role === 'mafia'
+            ? ['is-mafia', `${who}을 노려요`, '의사가 지키면 실패해요']
+            : ['is-plain', `${who}을 마피아로 점찍었어요`, '맞았는지는 결말에서 알려 줘요'];
+    return `<section class="night-result ${tone}" data-night-card><img src="${seatIcon(pub.seats[pick], pick)}" alt=""><p>${title}</p><small>${sub}</small></section>`;
   }
 
   function morningCard(): string {
