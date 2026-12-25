@@ -396,11 +396,11 @@ function App() {
   const over = g && gameOver(g);
   const playingSeed = useRef(null);
   useEffect(() => {
-    if (over && g && playingSeed.current === g.seed) {
+    if (g?.done && playingSeed.current === g.seed) {
       globalThis.dispatchEvent?.(new Event('bichum:finish'));
     }
-    playingSeed.current = g && !over ? g.seed : null;
-  }, [over, g?.seed]);
+    playingSeed.current = g && !g.done ? g.seed : null;
+  }, [g?.done, g?.seed]);
   const result =
     win !== null
       ? win === -1
