@@ -279,14 +279,14 @@ export function stageBand(state: GameState, me: number | null = null): string {
   else if (s.id === 'sanhae') now = '회관·노포: 은자 1 더, 물산 2 덜';
   else if (s.id === 'yurichang') now = '더미 맨 위 가게도 들이거나 계약';
   else if (s.id === 'tsushima') now = windNow(state) ? (state.again ? '순풍! 한 번 더 둘 차례예요' : '순풍! 이번 바퀴엔 두 번씩') : `순풍은 ${state.round + (3 - (state.round % 3))}바퀴째`;
-  else if (s.id === 'tomo') now = '서로 다른 물산 3개 → 명성 1 · 첫 물산은 옆 사람에게';
+  else if (s.id === 'tomo') now = '물산 3가지 나누면 명성 1';
   else if (s.id === 'osaka') {
     const a = boardAt(state, state.round)!;
     const b = boardAt(state, state.round + 1)!;
     const n = (c: Color) => W().goods[c].name;
     now = `▲${n(a.up)} ▼${n(a.down)} · 다음 ▲${n(b.up)} ▼${n(b.down)}`;
   } else if (s.id === 'kyoto') now = '색마다 첫 가게 +1개 · 둘째부터 −1개';
-  else if (s.id === 'edo') now = '팔릴 때마다 맨 왼쪽 가게도 바뀜 · 나누기 가능';
+  else if (s.id === 'edo') now = '팔리면 맨 왼쪽 가게도 바뀜';
   else now = feastNow(state) ? '잔칫날! 모든 귀인이 문을 열고 명성 +1' : `잔칫날은 ${state.round + (4 - (state.round % 4))}바퀴째`;
   return `<div class="stage-band"${tip(`${s.name} ${s.town} · ${s.rule}\n${s.ruleText}`)}><i class="sb-seal">${s.seal}</i><b>${esc(s.rule)}</b><em>${esc(now)}</em></div>`;
 }
