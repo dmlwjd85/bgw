@@ -1,3 +1,4 @@
+import { leastHeard } from './line-memory';
 import { episode } from './reconstruction';
 import { privateFindings } from './case-memory';
 import { juniorStatement,explainOrder } from './case-language';
@@ -207,10 +208,12 @@ export function caseLine(s: GameState, seat: number, rng: ()=>number) {
   if(m.plan.level==='easy') {
     if(last?.tag==='interview' && row?.kind==='compare' && row.seat!==seat)
       return m.solved?'다르게 말해도 우리 편일 수 있어요.':'다른 친구에게도 물어봐요.';
-    if(s.public.day===1 && !today.length) return '두 친구의 말을 들어 봐요.';
+    const soft=(...lines:string[])=>{const rest=leastHeard(lines,s.secret.heard,s.public.seats.map(x=>x.name??''));return rest[Math.floor(rng()*rest.length)];};
+    if(s.public.day===1 && !today.length) return soft('두 친구의 말을 들어 봐요.','먼저 두 친구에게 물어볼까요?','수첩에 있는 두 친구부터 봐요!','한 명이 틀리게 말했대요. 누굴까요?','두 친구 말을 비교해 봐요!','누가 헷갈리게 말했는지 찾아요!','기록부터 받으면 쉬워요.','저도 궁금해요. 같이 풀어요!','수첩을 열면 답이 보여요.','둘 다 솔직할까요?','먼저 물어보고, 기록을 봐요.');
     if(lines>=3 || rng()>.3) return;
-    if(m.solved) return seat===m.changed?'제가 잘못 말했어요.':named(m.changed)+'의 말이 달랐어요.';
-    return m.suspects.includes(seat)?statement(m,seat,0):'기록이랑 같은지 볼까요?';
+    if(m.solved) return seat===m.changed?soft('제가 잘못 말했어요.','미안해요. 제 말이 틀렸어요.','솔직하게 말할걸 그랬어요.','들켰네요. 부끄러워요.','다음엔 꼭 솔직할게요.','비밀이라서 그랬어요.','제가 헷갈리게 했죠? 미안해요.'):
+      soft(named(m.changed)+'의 말이 달랐어요.','와, 수첩을 풀었네요!',named(m.changed)+'은 왜 다르게 말했을까요?','이제 누가 마피아인지 찾아봐요.',named(m.changed)+'에게 더 물어볼까요?','틀리게 말해도 마피아는 아닐 수 있어요.','탐정 같아요! 멋져요.',named(m.changed)+'이 숨기는 게 뭘까요?','이제 다른 친구 말도 들어 봐요.','하나 풀었어요! 다음은 마피아예요.','조금씩 알 것 같아요.','다음엔 누구를 살펴볼까요?');
+    return m.suspects.includes(seat)?statement(m,seat,0):soft('기록이랑 같은지 볼까요?','두 장을 나란히 놓아 봐요!','기록은 거짓말을 안 해요.','그림이 같은지 봐요.','어느 쪽이 다를까요?','천천히 비교해 봐요.','같은 그림이면 솔직한 거예요.','다른 그림이면 이상한 거죠?','한 장만 보면 몰라요.','저도 눈 크게 뜨고 볼게요.','힌트는 기록에 있어요.','거의 다 왔어요!');
   }
   if (last?.tag==='interview' && row && row.seat===last.seat && row.text===last.text && row.seat!==seat) {
     if(row.kind==='link' && row.edge!=null && row.target!=null) {
@@ -269,11 +272,45 @@ export function caseLine(s: GameState, seat: number, rng: ()=>number) {
     const announced=m.history?.slice().reverse().find(h=>h.seat===seat && h.to===m.changed && ['police-clear','police-mafia'].includes(h.tag??''));
     if(announced) return announced.tag==='police-clear'?target+'의 기록이 달랐어도 제 조사 결과는 그대로예요. 우리 편이에요.':
       target+'을 지목한 건 제가 직접 조사한 결과 때문이에요.';
-    return target+'의 말을 한 번 더 짚어 보죠. 거짓말만으로는 직업을 알 수 없어요.';
+    const fresh=leastHeard([
+      target+'의 말을 한 번 더 짚어 보죠. 거짓말만으로는 직업을 알 수 없어요.',
+      '거짓말한 이유가 따로 있을 수도 있어요. '+target+'에게 물어보면 어때요?',
+      target+'이 왜 숨겼는지가 더 궁금해요.',
+      '기록이 달랐던 건 '+target+'뿐이에요. 그래도 마피아라고 정해진 건 아니에요.',
+      target+'만 보다가 진짜 마피아를 놓칠 수도 있어요.',
+      '수첩 덕분에 하나는 풀렸네요. 이제 '+target+'의 반응을 봐요.',
+      target+', 이제 솔직하게 말해 줄 수 있어요?',
+      '거짓말은 들켰고, 직업은 아직 몰라요. '+target+'의 표를 지켜봐요.',
+      target+'을 감싸는 사람이 있는지도 같이 봐야 해요.',
+      '저라면 '+target+'한테 어젯밤 이야기부터 물어볼래요.',
+      target+'의 거짓말이 들킨 순간, 누가 제일 놀랐는지 봤어요?',
+      '한 번 거짓말했다고 전부 거짓은 아니에요. '+target+'의 다른 말도 들어 봐요.',
+      '들킨 뒤에 '+target+'의 말투가 달라졌는지 잘 들어 봐요.',
+      target+'에게 변명할 기회는 줘야죠.',
+      '사건 기록은 정리됐어요. 남은 건 '+target+'이 누구 편인지예요.',
+      target+'의 비밀이 마피아와 상관있을까요?',
+    ].filter(t=>s.public.day>1||!t.includes('어젯밤')),s.secret.heard,s.public.seats.map(x=>x.name??''));
+    return fresh[Math.floor(rng()*fresh.length)];
   }
   if(rng()<.5) return trace(m,rng()<.5?0:1);
   if(m.suspects.includes(seat)) return statement(m,seat,0)+' 저도 명단에 있었어요.';
-  return named(m.witness.indexOf(seat))+'의 기록은 제가 보관 중이에요.';
+  const kept=named(m.witness.indexOf(seat));
+  const kindly=[
+    kept+'의 기록은 제가 보관 중이에요.',
+    kept+'의 기록이 궁금하면 저한테 물어보세요.',
+    '제 주머니에 '+kept+'의 기록이 있어요.',
+    kept+'의 말이 맞는지는 제가 가진 종이를 보면 알아요.',
+    '저는 '+kept+'의 기록을 맡았어요. 언제든 보여 드릴게요.',
+    kept+'의 말을 먼저 듣고, 제 기록과 비교해 봐요.',
+    '제가 맡은 건 '+kept+'의 기록 한 장이에요. 고친 적 없어요.',
+    '누가 '+kept+'의 기록 필요하세요? 여기 있어요.',
+    kept+'의 기록은 접힌 데 없이 그대로예요.',
+    '빈칸이 남았으면 '+kept+'의 기록부터 받아 가세요.',
+    '잃어버릴까 봐 '+kept+'의 기록을 꼭 쥐고 있어요.',
+    kept+'의 기록, 저는 벌써 읽어 봤어요. 직접 보실래요?',
+  ];
+  const fresh=leastHeard(kindly,s.secret.heard,s.public.seats.map(x=>x.name??''));
+  return fresh[Math.floor(rng()*fresh.length)];
 }
 
 // Revisit the actual statement, even if the table's rolling log no longer contains it.

@@ -1,3 +1,4 @@
+import { leastHeard } from './line-memory';
 import type { AuditReason } from './case-language';
 import type { Mystery } from './casebook';
 import type { BotLine,PublicState } from './types';
@@ -58,18 +59,29 @@ export function plausibleVote(e:Evidence,day:number,seat:number,real:number) {
     .sort((a,b)=>Number(b.i===own?.target)-Number(a.i===own?.target)||b.n-a.n)[0]?.i??real;
 }
 
-export function juniorLine(line:BotLine,pub:PublicState) {
+export function juniorLine(line:BotLine,pub:PublicState,heard?:readonly string[],turn=0) {
+  // 짧고 쉬운 말은 그대로 두되, 같은 말만 되풀이하지 않게 몇 가지씩 둔다.
+  const one=(...lines:string[])=>{const rest=leastHeard(lines,heard,pub.seats.map(x=>x.name??''));return rest[turn%rest.length];};
   const t=line.to!=null?pub.seats[line.to]?.name:'';
   const j=line.about!=null?pub.seats[line.about]?.name:'';
   if(t) switch(line.tag) {
-    case 'accuse':case 'agree':case 'band':return t+' 님이 조금 수상해요.';
-    case 'ask':return t+' 님은 누가 수상해요?';
-    case 'intent':return t+' 님을 고를래요.';
-    case 'vote':return t+' 님에게 한 표 줬어요.';
+    case 'accuse':case 'agree':case 'band':return one(
+      t+' 님이 조금 수상해요.','저는 '+t+' 님이 걱정돼요.',t+' 님 말이 이상했어요.','혹시 '+t+' 님일까요?',
+      t+' 님을 더 지켜봐요.',t+' 님이 자꾸 눈에 띄어요.','제 생각엔 '+t+' 님이에요.',t+' 님, 진짜 아니에요?',
+      '왠지 '+t+' 님 같아요.',t+' 님이 뭔가 숨기는 것 같아요.',t+' 님 얘기를 더 듣고 싶어요.','저는 '+t+' 님을 의심해요.',
+      t+' 님 표정이 달라졌어요!',t+' 님은 왜 조용해요?','저만 '+t+' 님이 이상해요?',t+' 님, 저는 못 믿겠어요.',
+      t+' 님 쪽에 물음표를 붙일래요.','오늘은 '+t+' 님을 볼래요.',t+' 님이 제일 헷갈려요.','아까부터 '+t+' 님이 신경 쓰여요.',
+      t+' 님, 다시 설명해 줘요!',t+' 님 말은 잘 모르겠어요.');
+    case 'ask':return one(t+' 님은 누가 수상해요?',t+' 님 생각은 어때요?',t+' 님, 누구 같아요?',t+' 님도 한마디 해 줘요!',t+' 님은 누구를 믿어요?');
+    case 'intent':return one(t+' 님을 고를래요.','저는 '+t+' 님으로 정했어요.','투표는 '+t+' 님에게 할래요.',t+' 님을 찍을 거예요.');
+    case 'vote':return one(
+      t+' 님에게 한 표 줬어요.','저는 '+t+' 님을 골랐어요.',t+' 님을 찍었어요!','제 표는 '+t+' 님이에요.',
+      t+' 님, 미안해요. 찍었어요.','고민하다가 '+t+' 님이요.','저는 '+t+' 님이요!',t+' 님한테 투표했어요.',
+      '제 생각은 '+t+' 님이에요.',t+' 님으로 정했어요.','이번엔 '+t+' 님이에요.',t+' 님 이름을 눌렀어요.',...(line.text.length<=24?[line.text]:[]));
     case 'police-mafia':return '제가 경찰이에요. '+t+' 님이 마피아예요!';
     case 'police-clear':return '제가 경찰이에요. '+t+' 님은 우리 편이에요.';
-    case 'vouch':return '저는 '+t+' 님을 믿어요.';
-    case 'ask-vote':return t+' 님은 누구를 골랐어요?';
+    case 'vouch':return one('저는 '+t+' 님을 믿어요.',t+' 님은 우리 편 같아요.',t+' 님은 아닌 것 같아요.',t+' 님은 착해 보여요.');
+    case 'ask-vote':return one(t+' 님은 누구를 골랐어요?',t+' 님, 어제 누구 찍었어요?',t+' 님 표는 누구였어요?');
   }
   if(line.tag==='ans-vote'&&j) return '저는 '+j+' 님을 골랐어요.';
   return line.text;

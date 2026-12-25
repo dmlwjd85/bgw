@@ -1,5 +1,5 @@
 import { setupHome } from './home';
-import { preloadArt } from '../assets';
+import { preloadArt, preloadSolo } from '../assets';
 import { MansionAudio } from '../audio/mansion';
 import { connectHost, connectPlayer } from '../sync';
 import { mountHost } from './host-view';
@@ -218,6 +218,7 @@ export function boot(root: HTMLElement) {
     const token = ++opening;
     try {
       if (solo) {
+        preloadSolo();
         const { createSoloGame } = await freshImport(() => import('../sync/local'));
         if (token !== opening) return;
         const game = await createSoloGame();

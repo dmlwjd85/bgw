@@ -36,7 +36,8 @@ import { juniorLine,noteDeclaration,plausibleVote,voteEvidence } from './case-re
 import { lean } from './case-links';
 import { caseLine } from './case-talk';
 import { personalities } from './casebook';
-import { drawPool, LINES, PERSONAS, type Persona, type Pool } from './bot-lines';
+import { hear, leastHeard, lineMark } from './line-memory';
+import { drawPool, LINES, PERSONAS, TIC_HEAD, TIC_TAIL, type Persona, type Pool } from './bot-lines';
 import { catchLie, caughtReply, CLAIM_NAME, CLAIM_ROLES, claimRole, type ClaimRole } from './bot-lines-claim';
 import { catchFor, claimConflicts, conflictOf, latestClaim, roleCount, rolesInGame } from './claims';
 import { roleName } from './roles';
@@ -285,42 +286,24 @@ function isAlive(c: Ctx, seat: number): boolean {
   return c.state.public.seats[seat]?.alive === true;
 }
 
-/** 대사 묶음에서 한 줄. 최근에 나온 말은 피한다. */
+const namesOf = (state: GameState): string[] => state.public.seats.map((row) => row.name ?? '');
+
+/** 대사 묶음에서 한 줄. 이번 판에 나온 말은 피하고, 지난 판들에서 들은 말도 뒤로 미룬다. */
 function say(c: Ctx, pool: Pool): string {
   const poolLines = drawPool(pool, c.persona);
   const all = c.state.secret.mystery && c.day === 1
     ? poolLines.filter(text => !/어젯밤|지난밤|어제|어젯|간밤|어제의|첫날은 감|첫날이라 단서/.test(text)) : poolLines;
   // 말버릇이 붙어 기록된 줄도 같은 대사로 친다.
   if(c.state.public.config.soloLevel==='easy') {
-    const simple=all.filter(t=>t.length<=28 && !c.recent.has(t));
+    const simple=leastHeard(all.filter(t=>t.length<=28 && !c.recent.has(t)),c.state.secret.heard,namesOf(c.state));
     return pickFrom(simple,c.rng)??[...all].sort((a,b)=>a.length-b.length)[0]??'';
   }
   const said = [...c.recent].join('\n');
   const fresh = all.filter((text) => !c.recent.has(text) && !said.includes(text));
-  const text = pickFrom(fresh.length ? fresh : all, c.rng) ?? all[0] ?? '';
+  const text = pickFrom(leastHeard(fresh.length ? fresh : all, c.state.secret.heard, namesOf(c.state)), c.rng) ?? all[0] ?? '';
   return text ? withTic(c, text) : "";
 }
 
-/**
- * 말버릇. 판마다 AI마다 말머리 둘·말꼬리 하나를 새로 골라 가끔 붙인다.
- * 같은 대사도 판과 사람에 따라 다르게 들려서, 똑같은 판이 되풀이되지 않는다.
- */
-const TIC_HEAD: Record<Persona, string[]> = {
-  timid: ['저기…', '음…', '그, 그게…', '아…', '어…', '저, 저기요…', '그러니까…', '아, 네…'],
-  sleuth: ['흠.', '자.', '음.', '좋아요.', '잠깐요.', '흐음.', '그렇다면,', '자, 그럼.'],
-  chatty: ['아 근데요!', '잠깐잠깐!', '있잖아요!', '아니 진짜,', '와,', '헐,', '대박,', '아 맞다!'],
-  cool: ['…', '음.', '자.', '뭐,', '흠.', '글쎄요.', '그래요.', '좋아요.'],
-  hothead: ['아 진짜!', '잠깐!', '아니,', '들어 봐요!', '참나,', '하!', '이봐요!', '아 답답해!'],
-  sunny: ['음~', '헤헤,', '있잖아요~', '좋아요,', '저기요!', '아하,', '오!', '우와,'],
-};
-const TIC_TAIL: Record<Persona, string[]> = {
-  timid: ['…아마도요.', '…아닐 수도 있지만요.', '…죄송해요.', '…무서워요.'],
-  sleuth: ['제 추리는 그래요.', '기록이 말해 줘요.', '논리상 그래요.', '두고 봐요.'],
-  chatty: ['진짜로요!', '완전요!', '대박이죠?', '저만 그래요?'],
-  cool: ['이상.', '그게 다예요.', '끝.', '판단은 알아서.'],
-  hothead: ['확실해요!', '두고 봐요!', '진짜예요!', '틀림없어요!'],
-  sunny: ['헤헤.', '파이팅!', '그렇죠?', '좋아요!'],
-};
 function withTic(c: Ctx, text: string): string {
   if (!text || /^[(…\[]/.test(text)) return text;
   const flavor = c.state.secret.flavor ?? 0;
@@ -1393,7 +1376,7 @@ export function appendLine(state: GameState, seat: number, now: number, out: Out
   if (out.why) line.why = out.why;
   if (out.about != null) line.about = out.about;
   if (out.obj) line.obj = out.obj;
-  if(state.secret.mystery?.plan.level==='easy' && seat!==0) line.text=juniorLine(line,state.public);
+  if(state.secret.mystery?.plan.level==='easy' && seat!==0) line.text=juniorLine(line,state.public,state.secret.heard,hashOf(`${now}:${seat}`));
   const m=remember(state,line);
   const declarations=m?.ledger && noteDeclaration(m,state.public,line);
   let next: GameState = {
@@ -1401,6 +1384,7 @@ export function appendLine(state: GameState, seat: number, now: number, out: Out
     ...(m && (declarations || m!==state.secret.mystery) ? {secret:{...state.secret,mystery:declarations?{...m,declarations}:m}}:{}),
     public: { ...state.public, botTalk: [...(state.public.botTalk ?? []), line].slice(-TALK_KEEP) },
   };
+  if (next.secret.heard) next = { ...next, secret: { ...next.secret, heard: hear(next.secret.heard, lineMark(line.text, namesOf(state))) } };
   // 말로 지목했으면 물음표도 같이 붙인다(낮·투표).
   if (out.suspect != null && state.public.seats[seat]?.alive && next.secret.suspects?.[seat] !== out.suspect) {
     const res = applySuspectPick(next, seat, out.suspect);

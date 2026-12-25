@@ -7,7 +7,7 @@ import { juniorRoles } from '../game/case-language';
 import { soloLobby } from './case-desk';
 import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
-import { ART } from '../assets';
+import { roleArt, ART } from '../assets';
 import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
 import { MansionAudio, type FolioSound } from '../audio/mansion';
@@ -37,11 +37,10 @@ import { cycleRain, mountRain, rainLabel } from './rain';
 import { cycleGfx, gfxLabel } from '../gfx';
 import { backdropHtml, runMosaic, sceneKey } from './scene';
 import { dayLabel, esc, nightNumber, phaseLabel } from './text';
-import { canAgreeNext, clockOf, defaultSeatName, HIDE_OPTIONS, SOLO_HIDES, RETIRED_ICONS, TALK_SPEEDS, talkSpeedOf, nextAgreeTally, MIN_PLAYERS, SAVED_MORNING_TEXT,
+import { effectiveIcon, canAgreeNext, clockOf, defaultSeatName, HIDE_OPTIONS, SOLO_HIDES, RETIRED_ICONS, TALK_SPEEDS, talkSpeedOf, nextAgreeTally, MIN_PLAYERS, SAVED_MORNING_TEXT,
   nightHadShot, majorityNeed, NAME_MAX } from '../game/engine';
 
 const HIDE_ICON = ['🧍', '🍽️', '🙇', '🪑'];
-const SOLO_HIDE_ICON = ['🪟', '🍽️', '🪑', '🔥'];
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
@@ -439,7 +438,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
               return `<button type="button" class="bo-tile ${mine.pick === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><img src="${seatIcon(seat, i)}" alt=""><span>${esc(seat.name)}</span></button>`;
             })
             .join('')
-        : (mine.noise ? SOLO_HIDES : HIDE_OPTIONS).map((label, i) => `<button type="button" class="bo-tile ${mine.hide === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}"><b aria-hidden="true">${(mine.noise ? SOLO_HIDE_ICON : HIDE_ICON)[i]}</b><span>${label}</span></button>`).join('');
+        : (mine.noise ? SOLO_HIDES : HIDE_OPTIONS).map((label, i) => `<button type="button" class="bo-tile ${mine.hide === i ? 'is-on' : ''}" data-act="blackout" data-v="${i}">${mine.noise ? `<img src="${ART.hides[i]}" alt="">` : `<b aria-hidden="true">${HIDE_ICON[i]}</b>`}<span>${label}</span></button>`).join('');
     // 마피아와 시민이 같은 창으로 보이게: 큰 경고 문구는 모두 같고, 마피아 요령은 작은 글씨로만.
     const steps = mine.noise?.map((i) => SOLO_HIDES[i]!.split(' ')[0]).join('·');
     const alarm = light ? '불이 다시 들어왔어요.' : steps ? `${steps} 쪽에서 구두 소리가 들려요!` : '마피아가 암살을 시도합니다. 빨리 몸을 피하세요!';
@@ -454,7 +453,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     return `${veil}<div class="blackout-card ${light ? 'is-light' : ''}" role="alertdialog" aria-label="정전">
       <p class="bo-title">💡 정전!</p>
       <p class="bo-alarm">${alarm}</p>
-      <div class="bo-grid">${tiles}</div>
+      <div class="bo-grid ${steps ? 'is-place' : ''}">${tiles}</div>
       ${hint ? `<p class="bo-line">${hint}</p>` : ''}
     </div>`;
   }
@@ -1894,7 +1893,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return `<section class="cast-side is-${team} ${won ? 'is-won' : ''}"><h3>${team === 'mafia' ? '마피아 편' : '시민 편'}${won ? '<em>승리</em>' : ''}</h3>
         <ul>${mine.map((row) => {
           const seat = pub!.seats[row.seat];
-          return `<li class="${row.seat === self?.seat ? 'is-me' : ''}" style="--i:${order++}"><span class="cast-card"><img src="${ART.roles[row.role]}" alt=""><img class="cast-face" src="${seatIcon(seat, row.seat)}" alt=""></span><b>${esc(seat?.name ?? '')}</b><small>${esc(roleName(row.role))}</small></li>`;
+          return `<li class="${row.seat === self?.seat ? 'is-me' : ''}" style="--i:${order++}"><span class="cast-card"><img src="${roleArt(row.role, effectiveIcon(seat ?? {}, row.seat))}" alt=""><img class="cast-face" src="${seatIcon(seat, row.seat)}" alt=""></span><b>${esc(seat?.name ?? '')}</b><small>${esc(roleName(row.role))}</small></li>`;
         }).join('')}</ul></section>`;
     };
     return `<div class="cast-reveal">${pub.winner === 'mafia' ? side('mafia') + side('town') : side('town') + side('mafia')}</div>`;
@@ -1905,14 +1904,14 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (!cardOpen || !pub || !self || !self.role || covered) return '';
     return `<div class="claim-veil" data-act="toggle-card"><div class="claim-sheet role-sheet" role="dialog" aria-label="내 직업">
       <button type="button" class="pop-x" data-act="toggle-card" aria-label="닫기">✕</button>
-      ${roleArt()}
+      ${myRoleArt()}
       ${roleMini()}
     </div></div>`;
   }
 
-  function roleArt(): string {
+  function myRoleArt(): string {
     if (!self?.role) return '';
-    return `<img class="role-art" src="${ART.roles[self.godfather ? 'godfather' : self.role]}" alt="">`;
+    return `<img class="role-art" src="${roleArt(self.godfather ? 'godfather' : self.role, effectiveIcon(pub?.seats[self.seat] ?? {}, self.seat))}" alt="">`;
   }
 
   /** 메뉴 창: 자주 쓰지 않는 것만 모았다. */
@@ -2171,7 +2170,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <span class="flip-inner">
           <span class="flip-back"><em>눌러서 뒤집기</em><small>${startSolo?'직업을 확인하면 사건 수첩이 열려요':'옆 사람에게 안 보이게<br>손으로 가려요'}</small></span>
           <span class="flip-front role-${self.role}">
-            ${flipped ? roleArt() : ''}
+            ${flipped ? myRoleArt() : ''}
             <span class="role-name">${self.godfather ? '대부' : esc(role.name)}</span>
             <span class="role-blurb">${esc(role.blurb)}</span>
             ${skillsHtml(role)}

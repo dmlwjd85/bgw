@@ -14,6 +14,29 @@ export function drawPool(pool: Pool, persona: Persona): string[] {
   return [...pool.all, ...own, ...own];
 }
 
+/**
+ * 말버릇. 판마다 AI마다 말머리 둘·말꼬리 하나를 새로 골라 가끔 붙인다.
+ * 같은 대사도 판과 사람에 따라 다르게 들려서, 똑같은 판이 되풀이되지 않는다.
+ */
+export const TIC_HEAD: Record<Persona, string[]> = {
+  timid: ['저기…', '음…', '그, 그게…', '아…', '어…', '저, 저기요…', '그러니까…', '아, 네…'],
+  sleuth: ['흠.', '자.', '음.', '좋아요.', '잠깐요.', '흐음.', '그렇다면,', '자, 그럼.'],
+  chatty: ['아 근데요!', '잠깐잠깐!', '있잖아요!', '아니 진짜,', '와,', '헐,', '대박,', '아 맞다!'],
+  cool: ['…', '음.', '자.', '뭐,', '흠.', '글쎄요.', '그래요.', '좋아요.'],
+  hothead: ['아 진짜!', '잠깐!', '아니,', '들어 봐요!', '참나,', '하!', '이봐요!', '아 답답해!'],
+  sunny: ['음~', '헤헤,', '있잖아요~', '좋아요,', '저기요!', '아하,', '오!', '우와,'],
+};
+export const TIC_TAIL: Record<Persona, string[]> = {
+  timid: ['…아마도요.', '…아닐 수도 있지만요.', '…죄송해요.', '…무서워요.'],
+  sleuth: ['제 추리는 그래요.', '기록이 말해 줘요.', '논리상 그래요.', '두고 봐요.'],
+  chatty: ['진짜로요!', '완전요!', '대박이죠?', '저만 그래요?'],
+  cool: ['이상.', '그게 다예요.', '끝.', '판단은 알아서.'],
+  hothead: ['확실해요!', '두고 봐요!', '진짜예요!', '틀림없어요!'],
+  sunny: ['헤헤.', '파이팅!', '그렇죠?', '좋아요!'],
+};
+export const TIC_HEADS = [...new Set(Object.values(TIC_HEAD).flat())].sort((a, b) => b.length - a.length);
+export const TIC_TAILS = [...new Set(Object.values(TIC_TAIL).flat())].sort((a, b) => b.length - a.length);
+
 const BASE_LINES = {
   // ── 게임 시작(직업을 막 받은 첫 낮) ──
   hello: (): Pool => ({
@@ -541,6 +564,7 @@ import { MORE } from './bot-lines-more';
 import { EXTRA } from './bot-lines-extra';
 import { X2A } from './bot-lines-x2a';
 import { X2B } from './bot-lines-x2b';
+import { VOTE_X3 } from './bot-lines-vote';
 
 export function mergePool(a: Pool, b: Pool): Pool {
   const out: Pool = { all: [...a.all, ...b.all] };
@@ -553,7 +577,7 @@ export function mergePool(a: Pool, b: Pool): Pool {
 
 type Lines = typeof BASE_LINES;
 type Maker = (...args: unknown[]) => Pool;
-const LAYERS = [MORE, EXTRA, X2A, X2B] as unknown as Array<Record<string, Maker>>;
+const LAYERS = [MORE, EXTRA, X2A, X2B, VOTE_X3] as unknown as Array<Record<string, Maker>>;
 /** 1차 대사에 2차·4차분을 합친 전체 대사. */
 export const LINES = Object.fromEntries(
   Object.entries(BASE_LINES).map(([key, make]) => {

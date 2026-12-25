@@ -6,6 +6,7 @@
  */
 import { layerPools, type Pool } from './bot-lines';
 import { CASE_X2 } from './bot-lines-x2c';
+import { ANS_X3 } from './bot-lines-vote';
 
 const BASE_CASE = {
   // ── 단서: 시민을 몰아 보낸 사람 ──
@@ -360,7 +361,7 @@ const BASE_CASE = {
 };
 
 /** 1차분에 6차분(두 배 대사)을 겹친 전체 추리 대사. */
-export const CASE = layerPools(BASE_CASE, CASE_X2);
+export const CASE = layerPools(BASE_CASE, CASE_X2, ANS_X3);
 
 /** 투표 이유를 한 문장으로. 단서 종류와 관련된 사람 이름을 받는다. */
 export function reasonShort(code: string, x: string, y: string): string {
