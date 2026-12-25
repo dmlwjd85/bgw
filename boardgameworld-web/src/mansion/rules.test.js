@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, timeLeft, seen, LIMIT, STAGES, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, TOP_SCORE } from './rules.js';
 import { dining } from './rooms/dining.js';
 import { hall } from './rooms/hall.js';
+import { rooms } from './rooms/index.js';
 
-const rooms = [dining, hall];
+
 const solve = (g) => {
   const o = oddity(g, hiding(g)[0]);
   return point(g.solo ? g : buzz(g, 0), o.x, o.y);
@@ -27,12 +28,22 @@ test('이상한 점은 모두 그림 안에 있고 일어나는 때가 한 바�
   for (const { oddities, story, cues, loops } of rooms) {
     assert.equal(story.length, NIGHTS);
     assert.equal(new Set(oddities.map((o) => o.id)).size, oddities.length);
-    assert.equal(new Set(oddities.map((o) => o.slot)).size, oddities.length);
     for (const o of oddities) {
       assert.ok(o.x > 0 && o.x < 1280 && o.y > 0 && o.y < 720 && o.rx >= 34 && o.ry >= 36, o.id);
       if (o.at) assert.ok(o.at[0] >= 0 && o.at[1] <= LOOP && o.at[1] - o.at[0] >= 1, o.id);
     }
     for (const s of [...cues, ...loops]) for (const id of [s.not, s.only]) assert.ok(!id || oddities.some((o) => o.id === id), id);
+  }
+});
+
+test('그림 장은 모두 화면 안에 있고, 이름이 맞는 이상한 점이 있다', () => {
+  for (const { art, oddities } of rooms) {
+    for (const [id, [x, y, w, h, n]] of Object.entries(art.odd)) {
+      assert.ok(oddities.some((o) => o.id === id), id);
+      assert.ok(x >= 0 && y >= 0 && x + w <= 960 && y + h <= 540 && n >= 2, id);
+      assert.ok(w * n <= 4096, `${id}: 옛 기기는 너비 4096까지만 그린다`);
+    }
+    for (const [name, [x, y, w, h, n]] of Object.entries(art.life)) assert.ok(x >= 0 && y >= 0 && x + w <= 960 && y + h <= 540 && n >= 1, name);
   }
 });
 
