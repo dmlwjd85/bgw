@@ -1,4 +1,4 @@
-/** 수상한 저택 규칙. 화면과 떼어 두어 테스트할 수 있게 한다. */
+/** 수상한 그림 찾기 규칙. 화면과 떼어 두어 테스트할 수 있게 한다. */
 export const LOOP = 10; // 장면이 되풀이되는 길이(초)
 export const LAST_LOOP = 7; // 이만큼 돌아도 못 찾으면 정답을 보여 준다
 export const LIMIT = LOOP * LAST_LOOP; // 하나를 찾는 데 주어진 전체 시간(초)

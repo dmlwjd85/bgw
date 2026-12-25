@@ -15,6 +15,7 @@ import {
 } from './scenes.js';
 import { start, play, count, hintCost, score, winner, duration, expire, gameOver, grantExtraHint, revive } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
+import { pageHref } from '../../../shared/app-shell.js';
 import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
 import { lensStorage, songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoice } from './songs.js';
@@ -36,7 +37,7 @@ const voiceFiles = Object.fromEntries(
   Object.entries(voiceUrls).map(([path, url]) => [path.slice(8).replace('.mp3', ''), url])
 );
 const fromHash = () => collections[location.hash.slice(1)]?.start ?? 0;
-const games = { spot: '틀린 그림 찾기', seek: '숨은 그림 찾기' };
+const games = { spot: '틀린 그림 찾기', seek: '숨은 그림 찾기', odd: '수상한 그림 찾기' };
 const art = import.meta.env.BASE_URL + 'lens/';
 const modes = { solo: '혼자 하기', team: '같이 찾기', duel: '둘이 대결' };
 const pad = (i) => String(i + 1).padStart(2, '0');
@@ -627,7 +628,9 @@ function App() {
             options={games}
             value={kind}
             choose={(key) => {
-              if (key !== kind) switchTo(key);
+              // 움직이는 그림에서 이상한 일을 찾는 놀이는 따로 만든 화면으로 간다
+              if (key === 'odd') location.href = pageHref('../mansion/');
+              else if (key !== kind) switchTo(key);
             }}
           />
           <div className="series-tabs" role="group" aria-label="시리즈">

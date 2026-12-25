@@ -1,4 +1,5 @@
 import './style.css';
+import { pageHref } from '../../../shared/app-shell.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
 import { dining } from './rooms/dining.js';
@@ -102,8 +103,8 @@ function paint() {
   }`;
   const g = game;
   if (screen === 'title') {
-    hud.innerHTML = `<a class="quiet" href="../">게임 목록</a>${soundButton}`;
-    panel.innerHTML = `<div class="fit"><h1>수상한 저택</h1><p class="lead">${solved() ? '비어 있던 두 자리가 채워졌어요. 저택의 이야기를 모두 읽었어요.' : '살아 움직이는 그림에서 이상한 일을 찾아요'}</p>
+    hud.innerHTML = `<a class="quiet" href="${pageHref('../lens/')}">한눈탐정</a>${soundButton}`;
+    panel.innerHTML = `<div class="fit"><h1>수상한 그림 찾기</h1><p class="lead">${solved() ? '비어 있던 두 자리가 채워졌어요. 저택의 이야기를 모두 읽었어요.' : '살아 움직이는 그림에서 이상한 일을 찾아요'}</p>
       <div class="rooms" role="group" aria-label="어느 방으로 갈까요?">${rooms
         .map((r) => `<button data-room="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>이야기 ${readPages(r).filter(Boolean).length}/${r.story.length}</small></button>`)
         .join('')}</div>
