@@ -1,6 +1,6 @@
 """그림을 도트로 옮겨 게임이 읽는 파일로 묶는다. 한 장면은 960×540칸이다.
 모든 움직임과 이상한 점은 '그 순간의 온 그림'을 만들어 넘기면, 바탕과 달라진 칸만 골라 담는다."""
-import json, os, shutil
+import hashlib, json, os, shutil
 from art_kit import *
 from dotify import *
 DW, DH = 960, 540
@@ -56,7 +56,7 @@ class Place:
         for k, (b, f) in s.life.items():
             X, Y, per = at[k]; art['life'][k] = [*b, len(f), X, Y, per]
             for i, c in enumerate(f): A[Y + i // per * (b[3] + 1):, X + i % per * (b[2] + 1):][:b[3], :b[2]] = c
-        s.put(A, 'life.webp'); open(f'src/mansion/rooms/{s.name}.art.js', 'w').write('// build_%s.py가 만든 파일. 직접 고치지 않는다.\nexport default ' % s.name + json.dumps(art, separators=(',', ':')) + ';\n'); n = {f: os.path.getsize(f'{s.out}/{f}') // 1000 for f in sorted(os.listdir(s.out))}; print(s.name, sum(n.values()), 'KB', A.shape, n)
+        s.put(A, 'life.webp'); art['v'] = hashlib.md5(b''.join(open(f'{s.out}/{f}', 'rb').read() for f in sorted(os.listdir(s.out)))).hexdigest()[:8]; open(f'src/mansion/rooms/{s.name}.art.js', 'w').write('// build_%s.py가 만든 파일. 직접 고치지 않는다.\nexport default ' % s.name + json.dumps(art, separators=(',', ':')) + ';\n'); n = {f: os.path.getsize(f'{s.out}/{f}') // 1000 for f in sorted(os.listdir(s.out))}; print(s.name, sum(n.values()), 'KB', A.shape, n)
 
 # ---- 움직임 만들기
 def lay(under, over, a): a = a[..., None]; return (under * (1 - a) + over * a + .5).astype(np.uint8)
@@ -114,3 +114,13 @@ def hand(x, y, s, turn=0, right=1):
 HAT = [(x / 3, (y - 570) / 3 + 280) for x, y in ((166, 660), (215, 636), (272, 630), (284, 672), (291, 714), (331, 714), (327, 732), (290, 752), (240, 772), (190, 777), (163, 768), (162, 744), (190, 738), (180, 700))]      # 현관 외투걸이에 걸린 모자
 def tuck(m, w=.9): return cv2.GaussianBlur(np.asarray(m, np.float32), (0, 0), w)
 def pet_shape(room0, base): m = matte(room0, base, (122, 596, 296, 704), 26, 7, 900); return tuck(cv2.morphologyEx((m > .5).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))))      # 식당 고양이만 꼭 맞게
+
+def nightfall(img, lamps, path, moon=()):
+    """깊은 밤의 빛을 셈한다. lamps: 켜진 불 (x, y, 반지름), moon: 달빛이 드는 곳 (x, y, 반지름)"""
+    y, x = np.mgrid[0:720, 0:1280].astype(np.float32); near = lambda L: np.clip(sum(np.clip(1 - np.hypot(x - a, y - b) / r, 0, 1) ** 1.6 for a, b, r in L) if len(L) else x * 0, 0, 1)[..., None]
+    lum = cv2.GaussianBlur(cv2.resize(img, (1280, 720), interpolation=cv2.INTER_AREA).astype(np.float32), (0, 0), 1.5).max(-1, keepdims=True) / 255
+    r = np.array([.30, .33, .44]) + near(moon) * np.array([.34, .42, .56]) + near(lamps) * np.array([.72, .58, .36]) + np.clip(lum - .82, 0, .18) * 3
+    Image.fromarray(to8(np.sqrt(np.clip(r, 0, 4) / 4))).save(path, quality=86, method=6)
+def cut_in(N, src, a, soft=1.2, all_=False):
+    """고친 그림에서 그 네모 안의 달라진 곳만 오려 온다"""
+    m = within(a) if all_ else cv2.dilate((unlike(src, N) > .35).astype(np.uint8), np.ones((13, 13))) * within(a); return lay(N, src, tuck(m, soft))
