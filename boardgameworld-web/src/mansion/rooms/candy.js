@@ -26,9 +26,9 @@ export const candy = {
     { id: 'coneSkulls', level: 1, kind: '변화', name: '해골 아이스크림', text: '아이스크림 세 덩이가 위에서부터 해골로 변해요.', x: 125, y: 338, rx: 78, ry: 110 },
     { id: 'hedgeCactus', level: 1, kind: '변화', name: '선인장이 된 고슴도치', text: '틀 안의 고슴도치가 꽃 핀 둥근 선인장으로 변해요.', x: 388, y: 624, rx: 62, ry: 48 },
     { id: 'doorBaker', level: 1, kind: '변화', name: '창밖의 빵집 할아버지', text: '초록 문의 둥근 창으로 흰 수염 할아버지가 들여다봐요.', x: 1011, y: 270, rx: 50, ry: 50 },
-    { id: 'fountGreen', level: 1, kind: '변화', name: '초록 초콜릿', text: '흘러내리던 초콜릿이 조금씩 초록 물로 변해요.', x: 767, y: 322, rx: 44, ry: 58 },
-    { id: 'hedgeGone', level: 1, kind: '변화', name: '사라진 고슴도치', text: '틀 안에서 자던 고슴도치가 작아지다 사라져요.', x: 388, y: 628, rx: 60, ry: 42 },
-    { id: 'coneGone', level: 1, kind: '변화', name: '사라진 아이스크림', text: '왼쪽의 커다란 아이스크림이 작아지다 사라져요.', x: 126, y: 424, rx: 80, ry: 190 },
+    { id: 'portRise', level: 1, kind: '변화', name: '둥근 창의 노인', text: '초록 문 둥근 창 아래에서 창백한 노인이 올라와요.', x: 1010, y: 272, rx: 36, ry: 38 },
+    { id: 'hedgeGone', level: 1, kind: '변화', name: '사라진 고슴도치', text: '틀 안에서 자던 고슴도치가 옅어지다 사라져요.', x: 388, y: 628, rx: 60, ry: 42 },
+    { id: 'ceilArm', level: 1, kind: '변화', name: '천장에서 내려오는 팔', text: '천장에서 창백한 팔이 소 그림 위로 조금씩 내려와요.', x: 611, y: 198, rx: 36, ry: 94 },
     { id: 'lampSwing', level: 1, kind: '이치', name: '흔들리는 등', text: '바람도 없는데 왼쪽 컵케이크 등이 점점 크게 흔들려요.', x: 523, y: 146, rx: 66, ry: 70 },
     { id: 'cakeFloat', level: 1, kind: '이치', name: '떠오르는 케이크', text: '계산대 위의 케이크가 천천히 공중으로 떠올라요.', x: 567, y: 336, rx: 66, ry: 96 },
     { id: 'cowBone', level: 2, kind: '변화', name: '뼈만 남은 소', text: '액자 속 소가 꽃을 문 채 뼈로 변해요.', x: 640, y: 234, rx: 56, ry: 62 },
@@ -50,8 +50,8 @@ export const candy = {
     { id: 'jarHand', level: 2, kind: '변화', name: '유리병 속의 손', text: '맨 오른쪽 유리병 안에서 손이 유리를 짚어요.', x: 459, y: 290, rx: 40, ry: 46 },
     { id: 'cowTurn', level: 2, kind: '방향', name: '돌아선 소', text: '액자 속 소가 뒤돌아 엉덩이와 꼬리를 보여요.', x: 640, y: 234, rx: 56, ry: 62 },
     { id: 'pinRoll', level: 2, kind: '이치', name: '굴러가는 밀대', text: '바닥의 밀대가 혼자 앞쪽으로 굴러와요.', x: 226, y: 660, rx: 104, ry: 56 },
-    { id: 'kettleGone', level: 2, kind: '변화', name: '사라진 주전자', text: '난로 위의 구리 주전자가 작아지다 사라져요.', x: 1140, y: 386, rx: 52, ry: 48 },
-    { id: 'giftGone', level: 2, kind: '변화', name: '사라진 선물 상자', text: '쌓아 둔 선물 상자가 작아지다 사라져요.', x: 516, y: 592, rx: 64, ry: 78 },
+    { id: 'apronSwell', level: 2, kind: '변화', name: '누가 입은 앞치마', text: '걸려 있던 앞치마가 안에 누가 든 것처럼 부풀어요.', x: 845, y: 366, rx: 40, ry: 72 },
+    { id: 'floorWave', level: 2, kind: '이치', name: '굽이치는 바닥', text: '분홍 타일 바닥이 물결처럼 굽이쳐요.', x: 624, y: 670, rx: 548, ry: 42 },
     { id: 'caneBones', level: 3, kind: '변화', name: '뼈 사탕', text: '유리컵에 꽂힌 지팡이 사탕이 모두 뼈로 변해요.', x: 1196, y: 544, rx: 50, ry: 66 },
     { id: 'menBite', level: 3, kind: '변화', name: '머리 없는 과자 사람', text: '가운데 생강 과자 사람의 머리를 누가 베어 먹었어요.', x: 366, y: 194, rx: 38, ry: 42 },
     { id: 'jarMan', level: 3, kind: '변화', name: '유리병 속의 사람', text: '두 번째 유리병 안에 조그만 할아버지가 갇혀 있어요.', x: 336, y: 290, rx: 40, ry: 46 },
@@ -63,8 +63,8 @@ export const candy = {
     { id: 'milkFall', level: 3, kind: '변화', name: '쓰러진 우유병', text: '앞쪽 우유병이 넘어져 우유가 바닥에 쏟아져요.', x: 768, y: 626, rx: 68, ry: 62 },
     { id: 'antsLine', level: 3, kind: '변화', name: '설탕 나르는 개미', text: '쏟아진 설탕에서 개미들이 줄지어 왼쪽으로 가요.', x: 556, y: 690, rx: 90, ry: 36 },
     { id: 'wallGreen', level: 3, kind: '변화', name: '초록 줄무늬', text: '벽의 분홍 줄무늬가 조금씩 연둣빛으로 변해요.', x: 640, y: 250, rx: 420, ry: 150 },
-    { id: 'manGone', level: 3, kind: '변화', name: '넷이 된 과자 사람', text: '다섯이던 생강 과자 사람이 하나 작아지다 사라져요.', x: 416, y: 194, rx: 38, ry: 42 },
-    { id: 'macGone', level: 3, kind: '변화', name: '없어진 마카롱', text: '맨 꼭대기의 분홍 마카롱이 작아지다 사라져요.', x: 669, y: 344, rx: 38, ry: 36 },
+    { id: 'menUp', level: 3, kind: '이치', name: '떠다니는 과자 사람', text: '생강 과자 사람들이 선반을 떠나 허공을 빙글빙글 떠다녀요.', x: 423, y: 211, rx: 244, ry: 101 },
+    { id: 'doorGrip', level: 3, kind: '변화', name: '열리는 문의 손가락', text: '초록 문이 조금 열리고 창백한 손가락이 하나씩 문을 잡아요.', x: 1003, y: 357, rx: 57, ry: 158 },
     { id: 'scaleTip', level: 3, kind: '이치', name: '기우는 저울', text: '아무것도 얹지 않은 저울이 혼자 왼쪽으로 기울어요.', x: 1014, y: 600, rx: 92, ry: 78 },
   ],
   loops: [
@@ -97,7 +97,7 @@ export const candy = {
     }
     s.odds();
     // 문에 난 창 너머의 별
-    if (!['doorEye', 'doorBaker'].some(k)) for (let i = 0; i < 7; i++) s.speck(990 + 44 * s.hash(i + 3), 250 + 26 * s.hash(i + 17), [0.3, 0.34, 0.42], 0.3 + 0.5 * Math.max(0, wave(3 + (i % 4), i * 2.3)));
+    if (!['doorEye', 'doorBaker', 'portRise', 'doorGrip'].some(k)) for (let i = 0; i < 7; i++) s.speck(990 + 44 * s.hash(i + 3), 250 + 26 * s.hash(i + 17), [0.3, 0.34, 0.42], 0.3 + 0.5 * Math.max(0, wave(3 + (i % 4), i * 2.3)));
     // 오른쪽 등을 맴도는 나방
     const o = (t / 10) * Math.PI * 4 + 0.7 * wave(1);
     s.bug(5, 757 + 50 * Math.cos(o), 170 + 30 * Math.sin(o) + 4 * wave(7), -0.5 * Math.cos(o), 1, 0.35 + 0.65 * Math.abs(wave(37)));

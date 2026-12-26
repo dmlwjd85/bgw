@@ -3,6 +3,7 @@
 base 평소 / plate 움직일 물건을 모두 치운 가게 / e1~e3 이상한 점을 그려 넣은 세 장
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3 = [unstar(load('art-src/park/shooting/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts]); paint = lambda c: np.full_like(N, 1) * np.array(c, np.uint8)
 wide = lambda m, n=9, w=.8: tuck(cv2.dilate((m > .3).astype(np.uint8), e(n)), w); f = N.astype(np.float32); most = lambda *m: np.maximum.reduce(m)
@@ -46,5 +47,5 @@ place.empties['noGun'] = lay(N, P, wide(gun, 9)); place.strange('gunTurn', lay(l
 top = cactus * np.maximum((yy < 602).astype(np.float32), within((1114, 590, 1146, 608))); no_top = lay(N, P, wide(top, 7) * (yy < 602)); place.strange('cactusGrow', [lay(no_top, grow(N, (1130, 606), 1 + .62 * k), grow(top, (1130, 606), 1 + .62 * k) * (yy < 608)) for k in steps(14)], (1080, 484, 1186, 616))
 cloud = tuck(cv2.dilate(((f.min(-1) > 112) & (within((450, 172, 524, 208)) > 0)).astype(np.uint8), e(21))); place.strange('cloudGone', lay(fill(N, cloud, 9), N, wide(most(*duck), 5)), (448, 170, 528, 210))
 glow_ = oval(640, 139, 13, 17, .3); place.strange('bulbGone', lay(N, fill(N, glow_ > .2, 9), glow_), (622, 118, 658, 160))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(203, 252, 260)] + [(x * .8, y * .8, 60) for x, y in ((339, 158), (408, 168), (481, 168), (551, 156), (674, 152), (733, 168), (800, 174), (866, 168), (928, 152), (1050, 156), (1120, 170), (1190, 168), (1262, 156))], place.out + '/dark.webp', [(640, 600, 460)])

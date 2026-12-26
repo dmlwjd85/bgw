@@ -17,7 +17,7 @@ export const dressing = {
   ],
   oddities: [
     { id: 'wigFace', level: 1, kind: '변화', name: '가발 밑의 얼굴', text: '밋밋하던 나무 머리에 눈을 크게 뜬 얼굴이 생겨요.', x: 518, y: 374, rx: 42, ry: 50 },
-    { id: 'mirrorClown', level: 1, kind: '변화', name: '거울 속의 광대', text: '아무도 없는데 가운데 거울에 슬픈 광대가 비쳐요.', x: 640, y: 332, rx: 62, ry: 66 },
+    { id: 'mirrorRise', level: 1, kind: '변화', name: '거울 속에서 올라오는 광대', text: '아무도 없는데 가운데 거울에 슬픈 광대가 조금씩 올라와요.', x: 642, y: 313, rx: 56, ry: 73 },
     { id: 'mirrorEye', level: 1, kind: '변화', name: '거울의 눈', text: '가운데 거울이 커다란 초록 눈으로 변해요.', x: 640, y: 306, rx: 70, ry: 92 },
     { id: 'yellowHead', level: 1, kind: '변화', name: '옷 위의 얼굴', text: '걸려 있던 노란 광대 옷 위로 웃는 얼굴이 솟아요.', x: 280, y: 294, rx: 48, ry: 48, rest: true },
     { id: 'dogSit', level: 1, kind: '변화', name: '깨어난 강아지', text: '바구니에서 자던 강아지가 고개를 들고 우리를 봐요.', x: 266, y: 608, rx: 84, ry: 66 },
@@ -37,16 +37,16 @@ export const dressing = {
     { id: 'drumHand', level: 2, kind: '변화', name: '북에서 나온 손', text: '큰북의 가죽이 찢어지고 하얀 손이 뻗어 나와요.', x: 1124, y: 562, rx: 66, ry: 84 },
     { id: 'duckTeeth', level: 2, kind: '변화', name: '화난 오리', text: '노란 고무 오리의 눈이 붉어지고 부리에 이가 나요.', x: 696, y: 636, rx: 38, ry: 38 },
     { id: 'wigSnake', level: 2, kind: '변화', name: '뱀이 된 가발', text: '주황색 곱슬머리가 모두 꿈틀거리는 뱀으로 변해요.', x: 512, y: 356, rx: 58, ry: 54 },
-    { id: 'wigGreen', level: 2, kind: '변화', name: '초록 가발', text: '주황색 가발이 조금씩 초록색으로 물들어요.', x: 512, y: 350, rx: 50, ry: 48 },
+    { id: 'ceilArm', level: 2, kind: '변화', name: '천장의 헝겊 팔', text: '천장에서 헝겊으로 기운 팔이 조금씩 내려와요.', x: 742, y: 224, rx: 36, ry: 78 },
     { id: 'stripeHands', level: 2, kind: '변화', name: '소매 속의 손', text: '파란 줄무늬 옷의 소매에서 털북숭이 손이 나와요.', x: 348, y: 440, rx: 46, ry: 40 },
     { id: 'dogThree', level: 2, kind: '변화', name: '셋이 된 강아지', text: '바구니에 자던 강아지가 어느새 세 마리예요.', x: 266, y: 622, rx: 84, ry: 54 },
     { id: 'balloonTeeth', level: 2, kind: '변화', name: '화난 풍선 강아지', text: '분홍 풍선 강아지에 까만 눈과 뾰족한 이가 생겨요.', x: 448, y: 622, rx: 42, ry: 42 },
     { id: 'lampHand', level: 2, kind: '변화', name: '등을 쥔 손', text: '빨간 등의 놋쇠 받침이 뼈만 남은 손으로 변해요.', x: 768, y: 388, rx: 40, ry: 44 },
-    { id: 'shadeBlue', level: 2, kind: '변화', name: '파란 등갓', text: '탁자 위 빨간 등갓이 조금씩 파란색으로 변해요.', x: 767, y: 336, rx: 48, ry: 42 },
+    { id: 'suitSwell', level: 2, kind: '변화', name: '누가 입은 광대 옷', text: '걸려 있던 노란 광대 옷이 누가 입은 것처럼 부풀어요.', x: 276, y: 418, rx: 64, ry: 104 },
     { id: 'wardrobeEyes', level: 2, kind: '변화', name: '옷장 속의 눈', text: '옷장 문이 열리고 하얀 손과 두 눈이 나타나요.', x: 992, y: 404, rx: 56, ry: 156 },
     { id: 'lampBats', level: 2, kind: '변화', name: '등에 매달린 박쥐', text: '천장 등 둘레에 작은 박쥐 세 마리가 매달려요.', x: 640, y: 170, rx: 62, ry: 42, rest: true },
     { id: 'costumeDance', level: 2, kind: '이치', name: '춤추는 옷', text: '아무도 입지 않은 노란 옷이 혼자 흔들려요.', x: 280, y: 410, rx: 78, ry: 128 },
-    { id: 'stoolGone', level: 2, kind: '변화', name: '사라진 의자', text: '화장대 앞의 둥근 나무 의자가 조금씩 사라져요.', x: 640, y: 550, rx: 62, ry: 70 },
+    { id: 'stoolUp', level: 2, kind: '이치', name: '거꾸로 떠 있는 의자', text: '화장대 앞 의자가 떠올라 거꾸로 뒤집혀요.', x: 630, y: 442, rx: 65, ry: 166 },
     { id: 'stoolLegs', level: 2, kind: '변화', name: '닭다리 의자', text: '둥근 의자의 다리가 발톱 달린 닭다리로 변해요.', x: 640, y: 556, rx: 72, ry: 66 },
     { id: 'cycleRoll', level: 2, kind: '이치', name: '혼자 가는 외발자전거', text: '벽에 기대 있던 외발자전거가 북 뒤로 혼자 굴러가요.', x: 1096, y: 504, rx: 92, ry: 104 },
     { id: 'mirrorWord', level: 2, kind: '변화', name: '거울의 붉은 글씨', text: '가운데 거울에 ‘웃어’라는 붉은 글씨가 나타나요.', x: 640, y: 318, rx: 66, ry: 48 },
@@ -60,11 +60,11 @@ export const dressing = {
     { id: 'jarEyes', level: 3, kind: '변화', name: '물감 병의 눈', text: '작은 물감 병마다 눈알이 하나씩 떠 있어요.', x: 592, y: 406, rx: 54, ry: 36 },
     { id: 'pomEyes', level: 3, kind: '변화', name: '눈이 된 방울', text: '하얀 옷의 까만 방울 세 개가 눈으로 변해요.', x: 394, y: 377, rx: 36, ry: 46 },
     { id: 'pinSkull', level: 3, kind: '변화', name: '해골 곤봉', text: '곤봉 세 개의 둥근 머리가 작은 해골로 변해요.', x: 798, y: 512, rx: 56, ry: 36 },
-    { id: 'pinGone', level: 3, kind: '변화', name: '사라진 곤봉', text: '나란히 선 곤봉 세 개 가운데 하나가 사라져요.', x: 800, y: 560, rx: 38, ry: 62 },
+    { id: 'pinsUp', level: 3, kind: '이치', name: '혼자 던져진 곤봉', text: '바닥의 곤봉 세 개가 저절로 허공에 떠서 돌아요.', x: 815, y: 447, rx: 111, ry: 163 },
     { id: 'boxPeek', level: 3, kind: '변화', name: '상자 틈의 눈', text: '상자 뚜껑이 살짝 들리고 노란 눈이 내다봐요.', x: 530, y: 590, rx: 54, ry: 36 },
     { id: 'crankTurn', level: 3, kind: '이치', name: '혼자 도는 손잡이', text: '아무도 만지지 않은 상자의 손잡이가 빙글빙글 돌아요.', x: 552, y: 616, rx: 40, ry: 38 },
-    { id: 'duckFlip', level: 3, kind: '방향', name: '돌아선 오리', text: '왼쪽을 보던 고무 오리가 어느새 오른쪽을 봐요.', x: 707, y: 648, rx: 40, ry: 38 },
-    { id: 'tigerBack', level: 3, kind: '방향', name: '돌아앉은 호랑이', text: '오른쪽 그림의 호랑이가 등을 돌리고 앉아요.', x: 868, y: 270, rx: 56, ry: 72 },
+    { id: 'doorGrip', level: 3, kind: '변화', name: '문틈의 장갑', text: '왼쪽 문틈에서 때 묻은 장갑 손가락이 하나씩 나와요.', x: 150, y: 372, rx: 36, ry: 38 },
+    { id: 'posterMelt', level: 3, kind: '이치', name: '녹아내리는 호랑이', text: '호랑이 그림이 종이째 녹아 벽을 타고 흘러내려요.', x: 864, y: 363, rx: 54, ry: 87 },
     { id: 'elephantHead', level: 3, kind: '방향', name: '물구나무선 코끼리', text: '왼쪽 그림의 코끼리가 공 위에 거꾸로 서 있어요.', x: 424, y: 248, rx: 58, ry: 68 },
   ],
   loops: [
@@ -86,7 +86,7 @@ export const dressing = {
       lamp = swing * wave(4);
     if (swing) s.put('swing', 6 + 6 * lamp);
     // 옷걸이의 노란 옷
-    const dance = 0.2 * s.calm('yellowHead') + 0.8 * k('costumeDance');
+    const dance = 0.2 * s.calm('yellowHead', 'suitSwell') + 0.8 * k('costumeDance');
     if (dance) s.put('dance', 6 + 6 * dance * (0.75 * wave(3, 1) + 0.25 * wave(8)));
     // 고개를 갸웃거리는 앵무새
     const tilt = s.calm('parrotBone', 'parrotGone', 'parrotFlip', 'crow');
@@ -98,7 +98,7 @@ export const dressing = {
     if (k('crankTurn')) s.put('crank', s.run('crank', 9 * k('crankTurn') ** 1.5));
     s.odds();
     // 거울을 천천히 스치는 빛
-    if (!['mirrorEye', 'mirrorClown'].some(k)) {
+    if (!['mirrorEye', 'mirrorRise'].some(k)) {
       const v = ((t / 10) * 2) % 1;
       for (let i = 0; i < 96; i++) {
         const y = 246 + (i * 4) / 3,
@@ -115,10 +115,9 @@ export const dressing = {
     const leaf = (s.run('leaf') / 14) % 1;
     s.bug(6, 1310 - 1350 * leaf, 700 - 20 * Math.abs(Math.sin(leaf * 17)), -5 * Math.sin(leaf * 11), 0.42, 0.4 + 0.6 * Math.abs(Math.cos(leaf * 23)));
     s.dust([[500, 180, 280, 260, [0.13, 0.12, 0.07]], [700, 330, 160, 120, [0.13, 0.09, 0.05]], [420, 440, 440, 180, [0.08, 0.08, 0.06]]], 34);
-    const hue = k('shadeBlue');
     return [
       [640 + 44 * lamp, 160, 420, 0.35 * wave(9) * wave(2, 1) + 0.18 * wave(17, 1), [0.09, 0.085, 0.045]],
-      [767, 340, 220, hue || 0.45 * wave(8, 2) + 0.25 * wave(19), hue ? [-0.2, 0, 0.12] : [0.12, 0.07, 0.03]],
+      [767, 340, 220, 0.45 * wave(8, 2) + 0.25 * wave(19), [0.12, 0.07, 0.03]],
     ];
   },
 };

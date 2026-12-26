@@ -15,10 +15,10 @@ export const hall = {
   ],
   oddities: [
     { id: 'deer', level: 1, kind: '변화', name: '돌아보는 사슴', text: '벽에 걸린 사슴이 아주 천천히 고개를 돌려 우리를 봐요.', x: 124, y: 150, rx: 96, ry: 122 },
-    { id: 'doll', level: 1, kind: '변화', name: '사라지는 인형', text: '흔들의자에 앉은 인형이 조금씩 작아지다 사라져요.', x: 238, y: 545, rx: 84, ry: 72 },
-    { id: 'girl', level: 1, kind: '변화', name: '소녀가 나간 그림', text: '왼쪽 그림에서 소녀가 조금씩 작아지다 사라지고 의자만 남아요.', x: 464, y: 316, rx: 64, ry: 78 },
+    { id: 'doll', level: 1, kind: '변화', name: '사라지는 인형', text: '흔들의자에 앉은 인형이 조금씩 옅어지다 사라져요.', x: 238, y: 545, rx: 84, ry: 72 },
+    { id: 'girl', level: 1, kind: '변화', name: '소녀가 나간 그림', text: '왼쪽 그림에서 소녀가 조금씩 옅어지다 사라지고 의자만 남아요.', x: 464, y: 316, rx: 64, ry: 78 },
     { id: 'landing', level: 1, kind: '변화', name: '계단 위의 아이', text: '계단 위 어두운 문에서 하얀 아이가 조금씩 다가와요.', x: 626, y: 305, rx: 52, ry: 86 },
-    { id: 'sheet', level: 1, kind: '변화', name: '천 아래 앉은 손님', text: '빈 의자를 덮은 천이 조금씩 부풀어 사람 모양이 돼요.', x: 968, y: 545, rx: 108, ry: 132 },
+    { id: 'sheet', level: 1, kind: '변화', name: '부풀어 오르는 천', text: '빈 의자를 덮은 천이 조금씩 부풀어 사람 모양이 돼요.', x: 968, y: 545, rx: 108, ry: 132 },
     { id: 'rocking', level: 1, kind: '이치', name: '혼자 흔들리는 의자', text: '아무도 밀지 않았는데 흔들의자가 점점 크게 흔들려요.', x: 238, y: 570, rx: 104, ry: 126, frame: (s, k, n) => 1 + ((k * s.wave(4) + 1) / 2) * (n - 1) },
     { id: 'lantern', level: 1, kind: '이치', name: '기울어지는 등불', text: '바람에 흔들리던 등불이 조금씩 기울더니 그대로 멈춰요.', x: 616, y: 128, rx: 64, ry: 90 },
     { id: 'neck', level: 2, kind: '변화', name: '뒤로 도는 인형', text: '인형의 머리만 아주 천천히 뒤로 돌아가요.', x: 216, y: 508, rx: 56, ry: 56 },
@@ -29,40 +29,40 @@ export const hall = {
     { id: 'steps', level: 2, kind: '변화', name: '젖은 발자국', text: '물웅덩이에서 작은 발자국이 하나씩 걸어 나와요.', x: 572, y: 646, rx: 90, ry: 72 },
     { id: 'gate', level: 2, kind: '변화', name: '대문 앞의 손님', text: '바깥 대문 앞에 등불을 든 누군가가 조금씩 나타나요.', x: 233, y: 418, rx: 44, ry: 50 },
     { id: 'shadow', level: 2, kind: '변화', name: '주인 없는 그림자', text: '벽에 아이 그림자가 발끝부터 조금씩 나타나요.', x: 844, y: 482, rx: 42, ry: 58 },
-    { id: 'fingers', level: 3, kind: '변화', name: '문 뒤의 손가락', text: '열린 문 뒤에서 하얀 손가락이 아주 천천히 나와요.', x: 389, y: 402, rx: 36, ry: 46 },
+    { id: 'fingers', level: 3, kind: '변화', name: '문 뒤의 손가락', text: '열린 문 뒤에서 창백한 손가락이 하나씩 나와 문을 잡아요.', x: 370, y: 346, rx: 36, ry: 38 },
     { id: 'puddle', level: 3, kind: '짝', name: '물에 비친 여인', text: '아무도 없는데 물웅덩이에 거꾸로 선 사람이 조금씩 비쳐요.', x: 712, y: 652, rx: 88, ry: 44 },
     { id: 'face', level: 3, kind: '변화', name: '창밖의 얼굴', text: '깨진 창 너머에서 하얀 얼굴이 조금씩 떠올라요.', x: 1140, y: 346, rx: 42, ry: 62 },
     { id: 'drop', level: 3, kind: '방향', name: '거슬러 오르는 물방울', text: '물방울이 웅덩이에서 천장으로 올라가요.', x: 716, y: 440, rx: 42, ry: 260, always: true },
     { id: 'moth', level: 3, kind: '방향', name: '거꾸로 도는 나방', text: '등불 주위를 돌던 나방이 뒤로 날아요.', x: 640, y: 148, rx: 86, ry: 72, always: true },
-    { id: 'deerGone', level: 1, kind: '변화', name: '사라지는 사슴', text: '벽에 걸린 사슴이 조금씩 작아지다 사라져요.', x: 114, y: 150, rx: 104, ry: 126 },
+    { id: 'deerGone', level: 1, kind: '변화', name: '사라지는 사슴', text: '벽에 걸린 사슴이 조금씩 옅어지다 사라져요.', x: 114, y: 150, rx: 104, ry: 126 },
     { id: 'dollStairs', level: 1, kind: '짝', name: '계단에 앉은 인형', text: '흔들의자의 인형과 똑같은 인형이 계단에 나타나요.', x: 606, y: 440, rx: 50, ry: 48 },
     { id: 'dollBig', level: 1, kind: '변화', name: '커지는 인형', text: '흔들의자의 인형이 조금씩 커져요.', x: 236, y: 520, rx: 104, ry: 104 },
     { id: 'catNap', level: 1, kind: '변화', name: '낮잠 자는 고양이', text: '천을 덮은 의자 위에 식당의 고양이가 와서 자요.', x: 940, y: 566, rx: 62, ry: 46 },
     { id: 'landingLit', level: 1, kind: '변화', name: '불이 켜지는 방', text: '계단 위 어두운 방이 조금씩 환해져요.', x: 624, y: 298, rx: 42, ry: 84 },
-    { id: 'lanternBlue', level: 1, kind: '변화', name: '파란 등불', text: '노란 등불이 조금씩 파랗게 변해요.', x: 640, y: 128, rx: 64, ry: 86 },
+    { id: 'windowRise', level: 1, kind: '변화', name: '창 아래에서 올라오는 신부', text: '깨진 창 아래에서 베일을 쓴 신부가 조금씩 올라와요.', x: 1116, y: 369, rx: 42, ry: 95 },
     { id: 'lanternOut', level: 1, kind: '변화', name: '꺼지는 등불', text: '등불이 조금씩 어두워지다 꺼져요.', x: 640, y: 128, rx: 64, ry: 86 },
-    { id: 'dollEyes', level: 2, kind: '변화', name: '인형의 붉은 눈', text: '인형의 눈이 조금씩 붉게 빛나요.', x: 222, y: 508, rx: 42, ry: 42 },
-    { id: 'boyTwin', level: 2, kind: '짝', name: '똑같아진 그림', text: '소년의 그림이 어느새 소녀의 그림으로 바뀌었어요.', x: 822, y: 316, rx: 64, ry: 78 },
+    { id: 'chairUp', level: 2, kind: '이치', name: '떠오른 흔들의자', text: '인형이 앉은 흔들의자가 떠올라 거꾸로 뒤집혀요.', x: 306, y: 456, rx: 156, ry: 232 },
+    { id: 'boyRoll', level: 2, kind: '이치', name: '거꾸로 앉은 소년', text: '액자는 그대로인데 그림 속 소년만 빙 돌아 거꾸로 앉아요.', x: 822, y: 312, rx: 42, ry: 52 },
     { id: 'boyNear', level: 2, kind: '변화', name: '다가오는 소년', text: '그림 속 소년이 조금씩 이쪽으로 다가와요.', x: 822, y: 316, rx: 64, ry: 78 },
     { id: 'boyHat', level: 2, kind: '변화', name: '모자를 쓴 소년', text: '소년의 머리에 검은 모자가 내려앉아요.', x: 822, y: 272, rx: 48, ry: 46 },
-    { id: 'girlTilt', level: 2, kind: '이치', name: '기울어지는 그림', text: '소녀의 액자가 조금씩 한쪽으로 기울어요.', x: 465, y: 318, rx: 82, ry: 92 },
-    { id: 'landingEyes', level: 2, kind: '변화', name: '어둠 속의 눈', text: '계단 위 어두운 문에서 붉은 눈이 하나씩 떠요.', x: 622, y: 306, rx: 42, ry: 76 },
+    { id: 'girlDrip', level: 2, kind: '이치', name: '녹아내리는 액자', text: '소녀의 액자가 촛농처럼 녹아 벽을 타고 흘러내려요.', x: 466, y: 360, rx: 55, ry: 114 },
+    { id: 'beamHand', level: 2, kind: '변화', name: '들보에서 내려오는 손', text: '어두운 들보에서 잿빛 손이 조금씩 내려와요.', x: 742, y: 144, rx: 36, ry: 94 },
     { id: 'sheetHands', level: 2, kind: '변화', name: '천 위의 손자국', text: '하얀 천에 검은 손자국이 하나씩 찍혀요.', x: 966, y: 540, rx: 100, ry: 116 },
-    { id: 'hornEye', level: 2, kind: '변화', name: '나팔 속의 눈', text: '축음기 나팔 안에서 커다란 눈이 떠요.', x: 1132, y: 438, rx: 44, ry: 48 },
+    { id: 'hornBig', level: 2, kind: '이치', name: '자라나는 나팔', text: '축음기의 나팔이 점점 커져 창을 가려요.', x: 1114, y: 404, rx: 86, ry: 92 },
     { id: 'leafBack', level: 2, kind: '방향', name: '거슬러 구르는 낙엽', text: '문에서 들어오던 낙엽이 거꾸로 문 쪽으로 굴러가요.', x: 530, y: 586, rx: 250, ry: 58, at: [2, 6.6], always: true },
-    { id: 'puddleBig', level: 2, kind: '변화', name: '넓어지는 물웅덩이', text: '물웅덩이가 조금씩 넓어져요.', x: 716, y: 654, rx: 136, ry: 58 },
-    { id: 'sheetSpider', level: 2, kind: '변화', name: '천 위의 거미', text: '의자를 덮은 하얀 천 위에서 거미가 자라나요.', x: 984, y: 478, rx: 50, ry: 50 },
+    { id: 'floorWave', level: 2, kind: '이치', name: '굽이치는 바닥', text: '딱딱한 타일 바닥이 물결처럼 굽이쳐요.', x: 578, y: 634, rx: 278, ry: 80 },
+    { id: 'sheetSpider', level: 2, kind: '변화', name: '천 위의 거미', text: '의자를 덮은 하얀 천 위에 거미가 서서히 나타나요.', x: 984, y: 478, rx: 50, ry: 50 },
     { id: 'wallWord', level: 2, kind: '변화', name: '벽의 글씨', text: '벽에 ‘여기 있어’라는 글씨가 서서히 새겨져요.', x: 800, y: 209, rx: 72, ry: 38 },
     { id: 'deerFlip', level: 2, kind: '방향', name: '반대쪽을 보는 사슴', text: '사슴이 어느새 벽 쪽을 보고 있어요.', x: 114, y: 150, rx: 104, ry: 126 },
     { id: 'mouse', level: 2, kind: '변화', name: '현관의 생쥐', text: '식당에 있던 생쥐가 현관을 가로질러 의자 밑으로 들어가요.', x: 640, y: 700, rx: 240, ry: 40, at: [3, 5.2], always: true },
     { id: 'girlFlip', level: 3, kind: '방향', name: '돌아앉은 소녀', text: '소녀가 어느새 반대쪽을 보고 앉아 있어요.', x: 464, y: 316, rx: 64, ry: 78 },
     { id: 'hatGone', level: 3, kind: '변화', name: '사라지는 모자', text: '외투걸이에 걸린 모자가 조금씩 사라져요.', x: 150, y: 336, rx: 44, ry: 48 },
-    { id: 'treeEyes', level: 3, kind: '변화', name: '나무의 눈', text: '문밖 검은 나무가 노란 눈을 떠요.', x: 256, y: 334, rx: 38, ry: 40 },
-    { id: 'ink', level: 3, kind: '변화', name: '검게 물드는 웅덩이', text: '맑은 물웅덩이가 조금씩 검어져요.', x: 716, y: 653, rx: 104, ry: 42 },
-    { id: 'wallCrack', level: 3, kind: '변화', name: '자라는 금', text: '소녀의 그림 위쪽 벽에 금이 조금씩 뻗어요.', x: 516, y: 196, rx: 76, ry: 54 },
-    { id: 'brickEye', level: 3, kind: '변화', name: '벽돌 사이의 눈', text: '드러난 벽돌 하나가 빠지고 그 안에서 눈이 떠요.', x: 1250, y: 293, rx: 40, ry: 40 },
-    { id: 'tile', level: 3, kind: '짝', name: '붉은 타일', text: '물웅덩이 앞 검은 타일 하나가 붉어져요.', x: 694, y: 700, rx: 58, ry: 36 },
-    { id: 'scratch', level: 3, kind: '변화', name: '문의 손톱자국', text: '열린 문에 긴 손톱자국이 조금씩 그어져요.', x: 342, y: 400, rx: 42, ry: 62 },
+    { id: 'beamPeek', level: 3, kind: '변화', name: '들보 위의 그림자', text: '들보 위에 엎드린 까만 그림자가 두 손을 늘어뜨리고 내려다봐요.', x: 560, y: 66, rx: 54, ry: 38 },
+    { id: 'puddleHands', level: 3, kind: '변화', name: '웅덩이의 두 손', text: '얕은 물웅덩이에서 젖은 두 손이 천천히 솟아올라요.', x: 690, y: 632, rx: 36, ry: 38 },
+    { id: 'coatSwell', level: 3, kind: '변화', name: '누가 입은 외투', text: '걸려 있던 외투가 안에 누가 든 것처럼 조금씩 부풀어요.', x: 77, y: 482, rx: 46, ry: 107 },
+    { id: 'brickEye', level: 3, kind: '변화', name: '벽돌 틈의 눈', text: '드러난 벽돌 사이에서 주름진 눈이 우리를 봐요.', x: 1230, y: 249, rx: 36, ry: 38 },
+    { id: 'stairWave', level: 3, kind: '이치', name: '굽이치는 계단', text: '곧은 나무 계단이 물결처럼 굽이쳐요.', x: 640, y: 454, rx: 110, ry: 76 },
+    { id: 'stairCrouch', level: 3, kind: '변화', name: '계단에 웅크린 것', text: '계단 가운데에 노란 눈의 검은 것이 웅크리고 있어요.', x: 641, y: 466, rx: 37, ry: 46 },
     { id: 'postEye', level: 3, kind: '변화', name: '기둥 위의 눈알', text: '왼쪽 계단 기둥의 둥근 장식이 눈알로 바뀌어요.', x: 505, y: 411, rx: 36, ry: 38 },
   ],
   loops: [
@@ -91,12 +91,9 @@ export const hall = {
     const roll = k('leafBack') ? 1 - (t - 2) / 4.6 : (t - 2) / 4.6;
     if (roll > 0 && roll < 1) s.bug(6, 296 + 470 * roll + 22 * Math.sin(roll * 15), 566 + 66 * roll - 24 * Math.abs(Math.sin(roll * 12)) * (1 - roll), roll * 19, 1, 0.35 + 0.65 * Math.abs(Math.cos(roll * 21)));
     if (k('record')) s.put('disc', s.run('disc', k('record')) * 11);
-    const blue = k('lanternBlue'),
-      out = k('lanternOut');
+    const out = k('lanternOut');
     if (!k('lantern')) s.put('lantern', 3 + 3 * Math.max(-1, Math.min(1, 0.75 * wave(2) + 0.25 * wave(3, 1))));
     s.odds();
-    const web = k('sheetSpider');
-    if (web > 0.04) s.bug(7, 984, 478, 0.1 * wave(2), 0.12 + 0.75 * web);
     // 바닥을 가로질러 천 덮은 의자 밑으로 들어가는 생쥐
     const run = (t - 3) / 2.2;
     if (k('mouse') && run > 0 && run < 1) {
@@ -127,7 +124,7 @@ export const hall = {
     const wick = 0.5 * wave(9) + 0.3 * wave(17, 1) + 0.2 * wave(29);
     return [
       [lamp[0], lamp[1], 430, 0.55 * wick * (1 - out), [0.24, 0.17, 0.07]],
-      blue ? [640, 142, 520, blue, [-0.5, -0.12, 0.55]] : [640, 142, 560, out, [-0.74, -0.68, -0.52]],
+      [640, 142, 560, out, [-0.74, -0.68, -0.52]],
       [lamp[0], lamp[1], 90, 0.5 + 0.5 * wick, [0.12, 0.08, 0.03]],
     ];
   },

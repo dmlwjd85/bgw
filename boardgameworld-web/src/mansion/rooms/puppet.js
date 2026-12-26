@@ -23,9 +23,9 @@ export const puppet = {
   oddities: [
     { id: 'wolfGrin', level: 1, kind: '변화', name: '웃는 늑대', text: '늑대 인형의 눈이 노래지고 이를 드러내며 씩 웃어요.', x: 512, y: 346, rx: 44, ry: 42 },
     { id: 'nutTeeth', level: 1, kind: '변화', name: '입 벌린 병정', text: '호두까기 병정의 눈이 하얘지고 턱이 크게 벌어져요.', x: 920, y: 470, rx: 40, ry: 42 },
-    { id: 'nutGone', level: 1, kind: '변화', name: '사라진 병정', text: '무대 옆 호두까기 병정이 조금씩 작아지다 사라져요.', x: 920, y: 506, rx: 46, ry: 106 },
+    { id: 'nutGone', level: 1, kind: '변화', name: '사라진 병정', text: '무대 옆 호두까기 병정이 조금씩 옅어지다 사라져요.', x: 920, y: 506, rx: 46, ry: 106 },
     { id: 'squirrelSit', level: 1, kind: '변화', name: '깨어난 다람쥐', text: '상자에서 자던 다람쥐가 일어나 앉아 우리를 봐요.', x: 184, y: 574, rx: 64, ry: 48 },
-    { id: 'squirrelGone', level: 1, kind: '변화', name: '사라진 다람쥐', text: '상자에서 자던 다람쥐가 조금씩 작아지다 사라져요.', x: 184, y: 576, rx: 62, ry: 44 },
+    { id: 'squirrelGone', level: 1, kind: '변화', name: '사라진 다람쥐', text: '상자에서 자던 다람쥐가 조금씩 옅어지다 사라져요.', x: 184, y: 576, rx: 62, ry: 44 },
     { id: 'chestTeeth', level: 1, kind: '변화', name: '이가 난 상자', text: '열린 상자에 뾰족한 이가 돋고 빨간 혀가 늘어져요.', x: 188, y: 560, rx: 112, ry: 84 },
     { id: 'puppetWave', level: 1, kind: '변화', name: '손 흔드는 나무 인형', text: '작업대에 앉은 나무 인형이 한 팔을 들어 흔들어요.', x: 1016, y: 400, rx: 50, ry: 62 },
     { id: 'wizardBone', level: 1, kind: '변화', name: '해골 마법사', text: '마법사 인형이 모자와 수염만 남고 해골로 변해요.', x: 680, y: 394, rx: 54, ry: 64 },
@@ -35,9 +35,9 @@ export const puppet = {
     { id: 'cloudSheep', level: 1, kind: '변화', name: '양이 된 구름', text: '줄에 매달린 종이 구름 두 개가 하얀 양으로 변해요.', x: 728, y: 262, rx: 84, ry: 46 },
     { id: 'puppetsDance', level: 1, kind: '이치', name: '춤추는 인형들', text: '아무도 줄을 잡지 않았는데 인형 넷이 점점 크게 흔들려요.', x: 646, y: 384, rx: 194, ry: 78 },
     { id: 'swanSwim', level: 1, kind: '이치', name: '헤엄치는 백조', text: '종이 백조가 파란 물결 위를 혼자 미끄러져 가요.', x: 634, y: 450, rx: 158, ry: 40 },
-    { id: 'curtainGreen', level: 1, kind: '변화', name: '초록 장막', text: '무대의 자줏빛 장막이 조금씩 초록빛으로 변해요.', x: 640, y: 326, rx: 240, ry: 168 },
+    { id: 'stageRise', level: 1, kind: '변화', name: '무대에서 솟는 여인', text: '인형들 뒤에서 커다란 여인이 조금씩 솟아올라요.', x: 632, y: 327, rx: 90, ry: 105 },
     { id: 'cuckooBone', level: 2, kind: '변화', name: '뼈꾸기', text: '뻐꾸기시계의 문에서 뼈만 남은 새가 튀어나와요.', x: 316, y: 210, rx: 48, ry: 40 },
-    { id: 'clockGone', level: 2, kind: '변화', name: '사라진 뻐꾸기시계', text: '벽에 걸린 뻐꾸기시계가 추까지 조금씩 사라져요.', x: 284, y: 286, rx: 58, ry: 104 },
+    { id: 'curtainSwell', level: 2, kind: '변화', name: '부푸는 장막', text: '무대 왼쪽 장막이 뒤에 누가 있는 것처럼 부풀어요.', x: 442, y: 272, rx: 36, ry: 78 },
     { id: 'sunAngry', level: 2, kind: '변화', name: '화난 해', text: '노란 종이 해에 잔뜩 찡그린 얼굴이 생겨요.', x: 558, y: 265, rx: 46, ry: 46 },
     { id: 'sunSet', level: 2, kind: '이치', name: '지는 해', text: '무대에 매달린 종이 해가 천천히 아래로 져요.', x: 558, y: 312, rx: 52, ry: 98 },
     { id: 'pigBoar', level: 2, kind: '변화', name: '멧돼지 인형', text: '선반의 분홍 돼지가 엄니 난 멧돼지로 변해요.', x: 150, y: 280, rx: 44, ry: 44 },
@@ -46,7 +46,7 @@ export const puppet = {
     { id: 'shoesMushroom', level: 2, kind: '변화', name: '버섯 돋은 신발', text: '발레 신발에서 빨간 버섯이 돋아나요.', x: 878, y: 640, rx: 82, ry: 54 },
     { id: 'girlWolf', level: 2, kind: '변화', name: '두건 속의 늑대', text: '빨간 두건 속 얼굴이 작은 늑대로 변해요.', x: 594, y: 348, rx: 38, ry: 40 },
     { id: 'girlFloat', level: 2, kind: '이치', name: '떠오르는 빨간 모자', text: '빨간 모자 인형이 줄을 타고 공중으로 올라가요.', x: 592, y: 336, rx: 48, ry: 120 },
-    { id: 'swanBlack', level: 2, kind: '변화', name: '까만 백조', text: '하얀 백조가 조금씩 까매지고 눈이 붉어져요.', x: 750, y: 452, rx: 42, ry: 38 },
+    { id: 'ceilChild', level: 2, kind: '변화', name: '들보에서 내려오는 작은 손', text: '오른쪽 들보에서 레이스 소매를 입은 작은 팔이 내려와요.', x: 1066, y: 178, rx: 36, ry: 54 },
     { id: 'crocBite', level: 2, kind: '변화', name: '눈이 붉은 악어', text: '악어 인형의 눈이 붉어지고 입이 더 크게 벌어져요.', x: 760, y: 358, rx: 46, ry: 38 },
     { id: 'crocTurn', level: 2, kind: '방향', name: '돌아선 악어', text: '왼쪽을 보던 악어 인형이 어느새 오른쪽을 봐요.', x: 782, y: 390, rx: 66, ry: 66 },
     { id: 'paintHand', level: 2, kind: '변화', name: '물감 손', text: '물감 통에서 빨간 물감으로 된 손이 올라와요.', x: 1096, y: 420, rx: 40, ry: 48 },
@@ -55,7 +55,7 @@ export const puppet = {
     { id: 'lampScream', level: 2, kind: '변화', name: '비명 지르는 등', text: '초록 벽등의 유리가 비명을 지르는 얼굴로 변해요.', x: 1192, y: 244, rx: 42, ry: 52 },
     { id: 'waveHands', level: 2, kind: '변화', name: '물결의 손', text: '파란 종이 물결 사이로 작은 손들이 올라와요.', x: 582, y: 462, rx: 140, ry: 38 },
     { id: 'crownFloat', level: 2, kind: '이치', name: '떠오르는 왕관', text: '바닥에 놓인 금빛 왕관이 혼자 공중으로 떠올라요.', x: 426, y: 574, rx: 54, ry: 84 },
-    { id: 'chairGone', level: 2, kind: '변화', name: '사라진 의자', text: '셋이던 나무 의자 가운데 가운데 것이 사라져요.', x: 640, y: 620, rx: 50, ry: 82 },
+    { id: 'chairsUp', level: 2, kind: '이치', name: '떠오른 의자들', text: '빈 의자 세 개가 하나씩 떠올라 뒤집혀요.', x: 645, y: 462, rx: 211, ry: 232 },
     { id: 'canPour', level: 2, kind: '이치', name: '물 주는 물뿌리개', text: '양철 물뿌리개가 혼자 기울어 물을 뿌려요.', x: 1112, y: 616, rx: 92, ry: 74 },
     { id: 'canEye', level: 3, kind: '변화', name: '물뿌리개의 눈', text: '물뿌리개 주둥이가 커다란 눈으로 변해 우리를 봐요.', x: 1074, y: 584, rx: 38, ry: 38 },
     { id: 'crownFingers', level: 3, kind: '변화', name: '손가락 왕관', text: '왕관의 뾰족한 끝이 모두 금빛 손가락으로 변해요.', x: 426, y: 610, rx: 48, ry: 44 },
@@ -63,14 +63,14 @@ export const puppet = {
     { id: 'sawTeeth', level: 3, kind: '변화', name: '이가 난 톱', text: '작업대의 톱날이 잇몸 달린 진짜 이로 변해요.', x: 1132, y: 466, rx: 62, ry: 38 },
     { id: 'castleDragon', level: 3, kind: '변화', name: '성 위의 용', text: '무대에 그린 성 위에 초록 용이 날아와 앉아요.', x: 640, y: 288, rx: 40, ry: 40 },
     { id: 'fanFace', level: 3, kind: '변화', name: '우는 부채', text: '펼친 부채에 우는 여인의 얼굴이 그려져요.', x: 1006, y: 646, rx: 76, ry: 44 },
-    { id: 'fanGone', level: 3, kind: '변화', name: '사라진 부채', text: '바닥에 펼쳐진 부채가 조금씩 작아지다 사라져요.', x: 1006, y: 646, rx: 76, ry: 44 },
+    { id: 'clockMelt', level: 3, kind: '이치', name: '녹아내리는 뻐꾸기시계', text: '뻐꾸기시계가 촛농처럼 녹아 벽을 타고 흘러내려요.', x: 284, y: 344, rx: 38, ry: 76 },
     { id: 'swordBone', level: 3, kind: '변화', name: '뼈로 된 칼', text: '바닥에 놓인 나무칼의 날이 기다란 뼈로 변해요.', x: 366, y: 666, rx: 68, ry: 40 },
     { id: 'curtainFingers', level: 3, kind: '변화', name: '장막을 쥔 손', text: '오른쪽 장막 뒤에서 하얀 손가락이 천을 붙잡아요.', x: 832, y: 320, rx: 36, ry: 40 },
     { id: 'puppetFace', level: 3, kind: '변화', name: '얼굴 생긴 나무 인형', text: '밋밋하던 나무 인형의 머리에 사람 얼굴이 그려져요.', x: 1034, y: 376, rx: 38, ry: 40 },
     { id: 'crossBones', level: 3, kind: '변화', name: '뼈 막대', text: '벽에 걸린 인형 조종 막대가 모두 뼈로 변해요.', x: 1044, y: 322, rx: 62, ry: 62 },
     { id: 'coneEyes', level: 3, kind: '변화', name: '눈알 추', text: '뻐꾸기시계의 솔방울 추 두 개가 눈알로 변해요.', x: 283, y: 346, rx: 42, ry: 50 },
     { id: 'archFace', level: 3, kind: '변화', name: '울부짖는 조각', text: '무대 꼭대기 나무 장식이 울부짖는 얼굴로 변해요.', x: 640, y: 94, rx: 44, ry: 52 },
-    { id: 'lampRed', level: 3, kind: '변화', name: '붉은 벽등', text: '오른쪽 벽의 초록 등이 조금씩 붉게 변해요.', x: 1190, y: 246, rx: 50, ry: 60 },
+    { id: 'shelfGrip', level: 3, kind: '변화', name: '선반의 나무 손가락', text: '인형 선반 옆에서 나무로 된 손가락이 하나씩 나와요.', x: 180, y: 434, rx: 36, ry: 38 },
   ],
   loops: [
     { clip: 'wind', pan: 0, volume: 0.12 },
@@ -79,7 +79,7 @@ export const puppet = {
   cues: [
     { clip: 'creak', pan: 0, volume: 0.24, only: 'puppetsDance', at: [1.2, 3.8, 6.2, 8.8] },
     { clip: 'creak', pan: 0, volume: 0.07, not: 'puppetsDance', at: [2.9, 7.8] },
-    { clip: 'tick', pan: -0.6, volume: 0.1, not: 'clockGone', at: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5] },
+    { clip: 'tick', pan: -0.6, volume: 0.1, at: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5] },
     { clip: 'drip', pan: 0.7, volume: 0.3, only: 'canPour', at: [1, 2.6, 4.2, 5.8, 7.4, 9] },
   ],
   /** 한 장면을 그린다. 돌려주는 것은 일렁이는 불빛들 [x, y, 반지름, 세기, 빛깔] */
@@ -87,7 +87,7 @@ export const puppet = {
     const { t, k, wave } = s;
     // 줄에 매달린 인형. 평소에는 아주 조금, 춤출 때는 저마다 크게 흔들린다
     const dance = k('puppetsDance');
-    if (!['forestDead', 'sunSet', 'sunAngry', 'curtainGreen', 'castleDragon'].some(k) || dance)
+    if (!['forestDead', 'sunSet', 'sunAngry', 'stageRise', 'castleDragon'].some(k) || dance)
       Object.entries(DOLLS).forEach(([name, own], i) => {
         if (own.some(k)) return;
         const v = 6 * (0.1 + 0.9 * dance) * wave(3 + (dance ? i % 2 : 0), i * 0.5);
@@ -112,9 +112,8 @@ export const puppet = {
     const o = (t / 10) * Math.PI * 4 + 0.7 * wave(1);
     s.bug(5, 1190 + 42 * Math.cos(o), 240 + 26 * Math.sin(o) + 4 * wave(7), -0.5 * Math.cos(o), 1, 0.35 + 0.65 * Math.abs(wave(37)));
     s.dust([[470, 190, 340, 260, [0.12, 0.11, 0.07]], [1040, 160, 220, 260, [0.08, 0.1, 0.05]], [60, 200, 380, 320, [0.07, 0.08, 0.07]]], 42);
-    const red = k('lampRed');
     return [
-      [1192, 246, 280, 0.4 * wave(8) + 0.22 * wave(17, 1), red ? [0.16, 0.03, 0.02] : [0.09, 0.11, 0.04]],
+      [1192, 246, 280, 0.4 * wave(8) + 0.22 * wave(17, 1), [0.09, 0.11, 0.04]],
       [640, 498, 420, 0.3 * wave(5) + 0.18 * wave(11, 1), [0.09, 0.07, 0.03]],
       [558, 265, 200, 0.2 * wave(3), [0.05, 0.04, 0.02]],
     ];

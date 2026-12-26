@@ -3,6 +3,7 @@
 base 평소 / plate 움직일 물건을 모두 치운 극장 / e1~e3 이상한 점을 그려 넣은 세 장
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3 = [unstar(load('art-src/park/puppet/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); most = lambda *m: np.maximum.reduce(m)
 wide = lambda m, n=9, w=.8: tuck(cv2.dilate((m > .3).astype(np.uint8), e(n)), w); f = N.astype(np.float32); poly = lambda pts, w=.6: tuck(polygon(pts), w)
@@ -51,5 +52,5 @@ ground = lay(N, P, wide(crown, 11)); place.strange('crownFloat', [carried((groun
 plot = lay(N, P, wide(can, 11)); place.strange('canPour', [lay(plot, spin(N, 1160, 664, -.42 * k), spin(can, 1160, 664, -.42 * k)) for k in steps(16)], (1024, 540, 1212, 690))
 cloth = np.clip((f[..., 0] - f[..., 1] - 26) / 22, 0, 1) * np.clip((f[..., 0] - f[..., 2] + 6) / 12, 0, 1) * np.clip((f[..., 2] - f[..., 1] + 4) / 8, 0, 1) * poly([(400, 158), (880, 158), (880, 494), (812, 494), (800, 196), (484, 196), (456, 494), (400, 494)]) * (1 - wide(most(sun, dolls), 3)); place.strange('curtainGreen', dye(N, tuck(cv2.morphologyEx((cloth > .3).astype(np.uint8), cv2.MORPH_CLOSE, e(7)), .8), -.15, .045, .12, 1.05), (398, 156, 882, 496))
 shade = np.clip((f[..., 1] - f[..., 2] + 6) / 30, 0, 1) * np.clip(1.25 - np.hypot(xx - 1192, (yy - 246) * .8) / 96, 0, 1); place.strange('lampRed', dye(N, cv2.GaussianBlur(shade.astype(np.float32), (0, 0), 1), .1, .025, .3, .98), (1090, 128, 1280, 372))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(1192, 246, 230)] + [(x, 498, 130) for x in (450, 544, 640, 736, 830)], place.out + '/dark.webp', [(640, 330, 300), (640, 640, 420)])

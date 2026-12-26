@@ -22,7 +22,7 @@ export const shooting = {
     { id: 'robotArms', level: 1, kind: '변화', name: '두 팔 든 로봇', text: '왼쪽 선반의 양철 로봇이 두 팔을 들고 눈을 붉게 빛내요.', x: 318, y: 202, rx: 44, ry: 48 },
     { id: 'raccoonSit', level: 1, kind: '변화', name: '깨어난 너구리', text: '담요에서 자던 너구리가 일어나 앉아 우리를 봐요.', x: 1036, y: 424, rx: 70, ry: 72 },
     { id: 'raccoonStand', level: 1, kind: '변화', name: '일어선 너구리', text: '자던 너구리가 두 발로 서서 우리를 가리켜요.', x: 1048, y: 418, rx: 76, ry: 74 },
-    { id: 'raccoonGone', level: 1, kind: '변화', name: '사라진 너구리', text: '자던 너구리가 담요째 조금씩 작아지다 사라져요.', x: 1024, y: 476, rx: 106, ry: 78 },
+    { id: 'counterRise', level: 1, kind: '변화', name: '선반 뒤의 광대', text: '깡통 뒤에서 슬픈 광대가 손을 들고 조금씩 올라와요.', x: 642, y: 366, rx: 74, ry: 82 },
     { id: 'giraffeLong', level: 1, kind: '변화', name: '목이 길어진 기린', text: '기린 인형의 목이 길게 늘어나 선반 밖으로 나와요.', x: 950, y: 312, rx: 66, ry: 54 },
     { id: 'doorShade', level: 1, kind: '변화', name: '문틈의 그림자', text: '오른쪽 좁은 문이 열리고 까만 그림자가 하얀 눈으로 내다봐요.', x: 1078, y: 300, rx: 46, ry: 104 },
     { id: 'popMouth', level: 1, kind: '변화', name: '이가 난 팝콘 상자', text: '쓰러진 팝콘 상자에 뾰족한 이와 혀가 생겨요.', x: 1040, y: 660, rx: 62, ry: 50 },
@@ -33,7 +33,7 @@ export const shooting = {
     { id: 'ducksMove', level: 1, kind: '이치', name: '움직이는 오리', text: '멈춰 있던 노란 오리들이 오른쪽으로 천천히 미끄러져요.', x: 640, y: 216, rx: 252, ry: 40 },
     { id: 'lampSwing', level: 1, kind: '이치', name: '흔들리는 등불', text: '바람도 없는데 왼쪽 등불이 점점 크게 흔들려요.', x: 202, y: 238, rx: 62, ry: 92 },
     { id: 'pogoHop', level: 1, kind: '이치', name: '혼자 뛰는 스카이콩콩', text: '기대 놓은 스카이콩콩이 혼자 콩콩 뛰어요.', x: 468, y: 562, rx: 58, ry: 114 },
-    { id: 'registerGone', level: 1, kind: '변화', name: '사라진 금전 등록기', text: '계산대 왼쪽 금빛 등록기가 조금씩 작아지다 사라져요.', x: 246, y: 408, rx: 88, ry: 78 },
+    { id: 'registerGone', level: 1, kind: '변화', name: '사라진 금전 등록기', text: '계산대 왼쪽 금빛 등록기가 조금씩 옅어지다 사라져요.', x: 246, y: 408, rx: 88, ry: 78 },
     { id: 'duckBone', level: 2, kind: '변화', name: '뼈만 남은 오리', text: '한가운데 노란 오리가 뼈만 남아요.', x: 641, y: 218, rx: 42, ry: 42 },
     { id: 'ducksLook', level: 2, kind: '방향', name: '우리를 보는 오리', text: '옆을 보던 오리 세 마리가 어느새 우리를 봐요.', x: 690, y: 216, rx: 182, ry: 40 },
     { id: 'duckUpside', level: 2, kind: '방향', name: '거꾸로 매달린 오리', text: '넷째 오리가 막대 밑에 거꾸로 매달려 있어요.', x: 736, y: 250, rx: 44, ry: 66 },
@@ -49,10 +49,10 @@ export const shooting = {
     { id: 'registerMouth', level: 2, kind: '변화', name: '등록기의 입', text: '금빛 등록기 서랍이 이와 혀가 있는 입으로 벌어져요.', x: 286, y: 446, rx: 58, ry: 44 },
     { id: 'boardEyes', level: 2, kind: '변화', name: '판자 뒤의 눈', text: '계산대 앞판이 부서지고 노란 눈과 발톱이 보여요.', x: 744, y: 554, rx: 60, ry: 58 },
     { id: 'cansCry', level: 2, kind: '변화', name: '우는 깡통', text: '가운데 쌓인 깡통마다 우는 얼굴이 생겨요.', x: 640, y: 370, rx: 46, ry: 48 },
-    { id: 'canFloat', level: 2, kind: '이치', name: '떠오르는 깡통', text: '왼쪽 맨 위 깡통이 혼자 공중으로 떠올라요.', x: 528, y: 310, rx: 42, ry: 62 },
+    { id: 'cansFlip', level: 2, kind: '이치', name: '거꾸로 선 깡통 탑', text: '오른쪽 깡통 탑이 뒤집혀 깡통 하나 위에 거꾸로 서 있어요.', x: 750, y: 369, rx: 42, ry: 47 },
     { id: 'stoolMouth', level: 2, kind: '변화', name: '입이 난 발판', text: '나무 발판의 두 단 사이에 하얀 이가 드러나요.', x: 330, y: 594, rx: 58, ry: 44 },
-    { id: 'targetGone', level: 2, kind: '변화', name: '사라진 과녁', text: '넷이던 과녁 가운데 셋째가 조금씩 사라져요.', x: 692, y: 294, rx: 42, ry: 44 },
-    { id: 'awningRed', level: 2, kind: '변화', name: '붉은 천막', text: '천막의 초록 줄무늬가 조금씩 붉게 변해요.', x: 640, y: 54, rx: 600, ry: 60 },
+    { id: 'registerMelt', level: 2, kind: '이치', name: '녹아내리는 등록기', text: '금빛 등록기가 촛농처럼 녹아 계산대 밑으로 흘러내려요.', x: 245, y: 519, rx: 66, ry: 93 },
+    { id: 'awningArm', level: 2, kind: '변화', name: '천막 끝의 초록 다리', text: '천막 끝에서 빨판 달린 초록 다리가 조금씩 내려와요.', x: 862, y: 226, rx: 36, ry: 112 },
     { id: 'word', level: 2, kind: '변화', name: '판자의 글씨', text: '계산대 앞판에 ‘맞혀 봐’라는 글씨가 새겨져요.', x: 626, y: 536, rx: 74, ry: 38 },
     { id: 'gunTurn', level: 2, kind: '방향', name: '돌아선 장난감 총', text: '가운데 장난감 총이 어느새 반대쪽을 겨누고 있어요.', x: 672, y: 456, rx: 72, ry: 40 },
     { id: 'globeEye', level: 3, kind: '변화', name: '유리 공 속의 눈', text: '눈 내리는 유리 공 속의 집이 커다란 눈으로 바뀌어요.', x: 322, y: 384, rx: 36, ry: 38 },
@@ -62,13 +62,13 @@ export const shooting = {
     { id: 'mouseKey', level: 3, kind: '이치', name: '혼자 도는 태엽', text: '태엽 쥐의 등에 꽂힌 태엽이 혼자 돌아가요.', x: 970, y: 374, rx: 40, ry: 38 },
     { id: 'binoEyes', level: 3, kind: '변화', name: '쌍안경의 눈', text: '바닥의 쌍안경 속에서 두 눈이 우리를 봐요.', x: 898, y: 660, rx: 48, ry: 42 },
     { id: 'cloudsAngry', level: 3, kind: '변화', name: '화난 구름', text: '벽에 그린 구름마다 화난 얼굴이 생겨요.', x: 640, y: 276, rx: 252, ry: 108 },
-    { id: 'cloudGone', level: 3, kind: '변화', name: '지워진 구름', text: '벽 왼쪽 위에 그린 구름이 조금씩 지워져요.', x: 488, y: 190, rx: 46, ry: 36 },
+    { id: 'gumUp', level: 3, kind: '이치', name: '빠져나온 알사탕', text: '뽑기 통의 알사탕이 유리를 뚫고 하나씩 떠올라요.', x: 72, y: 328, rx: 54, ry: 114 },
     { id: 'gunFlowers', level: 3, kind: '변화', name: '꽃 핀 장난감 총', text: '장난감 총 끝마다 하얀 꽃이 피어요.', x: 608, y: 432, rx: 134, ry: 40 },
     { id: 'lampDancer', level: 3, kind: '변화', name: '춤추는 불꽃', text: '왼쪽 등불의 불꽃이 춤추는 작은 사람이 돼요.', x: 201, y: 254, rx: 38, ry: 42 },
     { id: 'penguinTeeth', level: 3, kind: '변화', name: '이가 난 펭귄', text: '펭귄 인형의 눈이 붉어지고 부리에 이가 나요.', x: 966, y: 194, rx: 38, ry: 38 },
     { id: 'robotMouse', level: 3, kind: '변화', name: '로봇 속의 생쥐', text: '로봇 가슴의 작은 문이 열리고 생쥐가 내다봐요.', x: 322, y: 206, rx: 38, ry: 38 },
     { id: 'popMoths', level: 3, kind: '변화', name: '나방이 된 팝콘', text: '바닥에 흩어진 팝콘이 하얀 나방으로 변해 앉아요.', x: 1020, y: 652, rx: 82, ry: 62 },
-    { id: 'bulbGone', level: 3, kind: '변화', name: '빠진 전구', text: '천막 밑 전구 가운데 한가운데 것이 사라져요.', x: 640, y: 138, rx: 36, ry: 36 },
+    { id: 'doorGrip', level: 3, kind: '변화', name: '문틈의 발톱', text: '오른쪽 좁은 문틈에서 검은 손가락이 하나씩 나와요.', x: 1098, y: 332, rx: 36, ry: 38 },
   ],
   loops: [
     { clip: 'wind', pan: 0, volume: 0.14 },
@@ -87,7 +87,7 @@ export const shooting = {
     const sway = 0.14 * s.calm('lampDancer') + 0.86 * k('lampSwing'),
       lamp = sway * wave(5, 0.4);
     if (sway) s.put('swing', 6 + 6 * lamp);
-    if (!['raccoonSit', 'raccoonStand', 'raccoonGone'].some(k)) {
+    if (!['raccoonSit', 'raccoonStand'].some(k)) {
       const breath = wave(3);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
@@ -107,8 +107,7 @@ export const shooting = {
     s.odds();
     // 깜박이는 작은 전구
     BULBS.forEach(([x, y], i) => {
-      if (i === 6 && k('bulbGone')) return;
-      if (k('awningTeeth') && x > 336 && x < 946) return;
+      if ((k('awningTeeth') && x > 336 && x < 946) || (k('awningArm') && x > 830 && x < 896)) return;
       s.speck(x - 2, y - 2, [0.28, 0.2, 0.08], 0.3 + 0.7 * Math.max(0, wave(4 + (i % 4), i * 2.1)), 4, 5);
     });
     // 등불을 맴도는 나방

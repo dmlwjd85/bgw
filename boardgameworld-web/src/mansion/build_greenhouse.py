@@ -1,6 +1,7 @@
 """수상한 그림 찾기 · 온실. boardgameworld-web에서: python3 src/mansion/build_greenhouse.py
 새로 받은 원화는 없다. 장면은 greenhouse_scene.py가 다른 방의 원화를 오려 짜고, 이상한 모습도 다른 방의 고친 그림에서 가져온다."""
 from greenhouse_scene import *
+import wonders
 G = stage(); N = G.N; place = Place('greenhouse', N, more=[G.shot({'bigL': dict(part='trap', size=1.5), 'p1': dict(part='jack')}, (0, 300, 1280, 719)), (G.shell * .5).astype(np.uint8)])
 place.fine = True
 def put(name, frames, area, **k): place.strange(name, [G.shot(c, area) for c in (frames if isinstance(frames, list) else [frames])], area, **k)
@@ -40,5 +41,5 @@ def fogged(k):
     for i, (c, x) in enumerate((('도', 567), ('와', 613), ('줘', 667))): out = written(out, c, x, 290, 40, float(np.clip(k * 2.2 - i * .6, 0, 1)), light=(206, 222, 232))
     return lay(N, out, glass)
 place.strange('glassWord', [fogged(k) for k in steps(9)], (544, 262, 692, 318))
-place.finish(glass=glass, flames=[[round(v * .75, 1) for v in p] for p in FLAMES])
+wonders.add(place, N, G.shell); place.finish(glass=glass, flames=[[round(v * .75, 1) for v in p] for p in FLAMES])
 nightfall(N, [(640, 120, 380)], place.out + '/dark.webp', [(640, 600, 260), (690, 300, 260), (110, 330, 300), (1170, 330, 300)]); bolt(glass, (640, 260), place.out + '/flash.webp')

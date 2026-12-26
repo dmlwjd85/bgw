@@ -20,20 +20,20 @@ export const cellar = {
     { id: 'snake', level: 1, kind: '변화', name: '사과 바구니의 뱀', text: '사과 바구니에서 초록 뱀이 기어 나와요.', x: 62, y: 634, rx: 67, ry: 78 },
     { id: 'flood', level: 1, kind: '변화', name: '넘치는 개수대', text: '개수대에서 끈적한 초록 물이 넘쳐흘러요.', x: 257, y: 485, rx: 84, ry: 88 },
     { id: 'hamperEyes', level: 1, kind: '변화', name: '빨래 바구니의 눈', text: '빨래 바구니 뚜껑이 들리고 두 눈이 보여요.', x: 881, y: 474, rx: 65, ry: 36 },
-    { id: 'puddleRed', level: 1, kind: '변화', name: '붉게 물든 웅덩이', text: '바닥에 고인 물이 조금씩 붉어져요.', x: 576, y: 647, rx: 141, ry: 43 },
+    { id: 'puddleHands', level: 1, kind: '변화', name: '웅덩이의 두 손', text: '얕은 물웅덩이에서 젖은 두 손이 천천히 솟아올라요.', x: 634, y: 630, rx: 36, ry: 38 },
     { id: 'duckBig', level: 1, kind: '변화', name: '커지는 오리', text: '웅덩이의 장난감 오리가 아주 커다래져요.', x: 552, y: 623, rx: 62, ry: 54 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 계단에 앉아 우리를 봐요.', x: 570, y: 511, rx: 60, ry: 58 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '계단의 고양이가 조금씩 작아지다 사라져요.', x: 570, y: 528, rx: 60, ry: 37 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '계단의 고양이가 조금씩 옅어지다 사라져요.', x: 570, y: 528, rx: 60, ry: 37 },
     { id: 'lampSwing', level: 1, kind: '이치', name: '크게 흔들리는 등', text: '바람도 없는데 천장의 등이 크게 흔들려요.', x: 640, y: 120, rx: 74, ry: 84 },
-    { id: 'lampGreen', level: 1, kind: '변화', name: '초록 등불', text: '노란 등불 빛이 조금씩 초록빛으로 변해요.', x: 640, y: 130, rx: 56, ry: 70 },
+    { id: 'archArm', level: 1, kind: '변화', name: '아치에서 내려오는 팔', text: '둥근 돌 아치에서 잿빛 팔이 조금씩 내려와요.', x: 469, y: 159, rx: 36, ry: 92 },
     { id: 'ballStairs', level: 1, kind: '이치', name: '계단을 내려오는 공', text: '빨간 공이 문에서 나와 계단을 통통 내려와요.', x: 669, y: 481, rx: 63, ry: 148 },
     { id: 'jackShut', level: 1, kind: '변화', name: '닫힌 광대 상자', text: '튀어나와 있던 광대가 사라지고 상자가 닫혀요.', x: 1039, y: 398, rx: 72, ry: 86 },
     { id: 'doorShut', level: 2, kind: '이치', name: '저절로 닫히는 문', text: '계단 위의 문이 혼자 천천히 닫혀요.', x: 642, y: 297, rx: 54, ry: 84 },
-    { id: 'doorHand', level: 2, kind: '변화', name: '문틀을 잡은 손', text: '어둠 속에서 나온 손이 문틀을 움켜쥐어요.', x: 596, y: 312, rx: 36, ry: 36 },
-    { id: 'doorEyes', level: 2, kind: '변화', name: '문 안의 두 눈', text: '계단 위 어두운 문 안에서 두 눈이 빛나요.', x: 623, y: 289, rx: 36, ry: 36 },
+    { id: 'doorHand', level: 2, kind: '변화', name: '문틀을 잡는 손', text: '어두운 문 안에서 손가락이 하나씩 나와 문틀을 잡아요.', x: 579, y: 316, rx: 36, ry: 38 },
+    { id: 'doorThin', level: 2, kind: '변화', name: '문가의 긴 그림자', text: '어두운 문 안에 팔이 긴 검은 사람이 서 있어요.', x: 622, y: 304, rx: 36, ry: 60 },
     { id: 'wallChild', level: 2, kind: '변화', name: '벽에 진 아이 그림자', text: '아무도 없는데 계단 옆 벽에 아이 그림자가 져요.', x: 430, y: 481, rx: 36, ry: 72 },
     { id: 'catArch', level: 2, kind: '변화', name: '등을 세운 고양이', text: '고양이가 일어나 등을 세우고 꼬리를 치켜들어요.', x: 570, y: 513, rx: 60, ry: 56 },
-    { id: 'catTwin', level: 2, kind: '짝', name: '술통 위의 고양이', text: '똑같은 고양이가 술통 위에서도 자고 있어요.', x: 124, y: 477, rx: 60, ry: 36 },
+    { id: 'hamperSwell', level: 2, kind: '변화', name: '부푸는 바구니', text: '뚜껑 닫힌 빨래 바구니가 조금씩 불룩해져요.', x: 876, y: 535, rx: 52, ry: 43 },
     { id: 'catBig', level: 2, kind: '변화', name: '커지는 고양이', text: '고양이가 조금씩 부풀어 아주 커다래져요.', x: 571, y: 507, rx: 107, ry: 62 },
     { id: 'clownTeeth', level: 2, kind: '변화', name: '이가 난 광대', text: '광대의 눈이 하얗게 비고 이가 뾰족해져요.', x: 1031, y: 361, rx: 36, ry: 36 },
     { id: 'clockEye', level: 2, kind: '변화', name: '눈이 된 시계', text: '시계 판이 커다란 눈으로 바뀌어요.', x: 330, y: 278, rx: 36, ry: 36 },
@@ -50,15 +50,15 @@ export const cellar = {
     { id: 'panFace', level: 2, kind: '변화', name: '프라이팬의 얼굴', text: '가장 큰 프라이팬에 웃는 얼굴이 떠올라요.', x: 987, y: 336, rx: 36, ry: 36 },
     { id: 'duckTwin', level: 2, kind: '짝', name: '두 마리 오리', text: '웅덩이에 똑같은 오리가 한 마리 더 떠 있어요.', x: 484, y: 635, rx: 36, ry: 36 },
     { id: 'chestHand', level: 2, kind: '변화', name: '궤짝 밑의 손', text: '궤짝 밑에서 작은 손이 나와 있어요.', x: 995, y: 625, rx: 36, ry: 36 },
-    { id: 'puddleMan', level: 3, kind: '변화', name: '물에 비친 사람', text: '아무도 없는데 웅덩이에 모자 쓴 사람이 비쳐요.', x: 634, y: 643, rx: 36, ry: 36 },
+    { id: 'clockMelt', level: 3, kind: '이치', name: '녹아내리는 시계', text: '선반 위의 시계가 촛농처럼 녹아 아래로 흘러내려요.', x: 332, y: 358, rx: 36, ry: 72 },
     { id: 'duckGone', level: 3, kind: '변화', name: '사라진 오리', text: '웅덩이의 장난감 오리가 사라져요.', x: 558, y: 645, rx: 39, ry: 36 },
     { id: 'duckFlip', level: 3, kind: '방향', name: '돌아선 오리', text: '장난감 오리가 어느새 오른쪽을 보고 있어요.', x: 556, y: 644, rx: 36, ry: 36 },
-    { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 573, y: 528, rx: 62, ry: 37 },
+    { id: 'applesUp', level: 3, kind: '이치', name: '떠오르는 사과', text: '바구니의 사과가 하나씩 허공으로 떠올라요.', x: 92, y: 523, rx: 68, ry: 125 },
     { id: 'clockGone', level: 3, kind: '변화', name: '사라진 시계', text: '선반의 시계가 조금씩 사라져요.', x: 334, y: 275, rx: 43, ry: 41 },
     { id: 'glassFlip', level: 3, kind: '방향', name: '뒤집힌 모래시계', text: '선반의 모래시계가 거꾸로 뒤집혀 있어요.', x: 397, y: 282, rx: 36, ry: 36 },
     { id: 'bottleGone', level: 3, kind: '변화', name: '사라진 약병', text: '선반 오른쪽 끝의 약병이 사라져요.', x: 429, y: 290, rx: 36, ry: 36 },
     { id: 'jar', level: 3, kind: '변화', name: '눈알이 든 병', text: '선반 왼쪽 갈색 병이 눈알이 든 병으로 바뀌어요.', x: 295, y: 281, rx: 36, ry: 36 },
-    { id: 'spider', level: 3, kind: '변화', name: '거미줄의 주인', text: '왼쪽 거미줄에 까만 거미가 나타나요.', x: 265, y: 156, rx: 37, ry: 43 },
+    { id: 'stairWave', level: 3, kind: '이치', name: '굽이치는 계단', text: '나무 계단이 물결처럼 굽이쳐요.', x: 641, y: 460, rx: 113, ry: 81 },
     { id: 'waterUp', level: 3, kind: '방향', name: '올라가는 물방울', text: '개수대에 떨어지던 물방울이 수도꼭지로 올라가요.', x: 229, y: 406, rx: 36, ry: 42, always: true },
     { id: 'lampGhost', level: 3, kind: '변화', name: '등불 속의 유령', text: '탁자 위 등불 불꽃이 작은 유령으로 바뀌어요.', x: 1192, y: 431, rx: 36, ry: 36 },
     { id: 'green', level: 3, kind: '변화', name: '풋사과 바구니', text: '빨간 사과가 모두 초록 사과로 변해요.', x: 61, y: 628, rx: 67, ry: 37 },
@@ -84,13 +84,13 @@ export const cellar = {
       sway = swing ? 0.32 * swing * wave(4) : 0.03 * wave(2, 0.8);
     if (swing) s.put('swing', 7 + 7 * swing * wave(4));
     else s.put('lamp', 4 + 4 * wave(2, 0.8));
-    if (!['puddleRed', 'puddleGone', 'puddleMan', 'duckBig'].some(k)) s.put('shine', t * 3);
-    if (!['duckGone', 'duckFlip', 'duckBig', 'puddleRed', 'puddleGone'].some(k)) s.put('duck', t * 1.6);
+    if (!['puddleGone', 'duckBig'].some(k)) s.put('shine', t * 3);
+    if (!['duckGone', 'duckFlip', 'duckBig', 'puddleGone'].some(k)) s.put('duck', t * 1.6);
     if (!['jackShut', 'clownTeeth', 'chestEyes', 'lampOff'].some(k)) {
       const up = 2 * wave(4) + 0.5 * wave(9);
       if (Math.abs(up) > 0.4) s.put('clown', up > 0 ? (up > 1.2 ? 0 : 1) : up < -1.2 ? 3 : 2);
     }
-    if (!['catSit', 'catArch', 'catGone', 'catFlip', 'catBig', 'ghostDown'].some(k)) {
+    if (!['catSit', 'catArch', 'catGone', 'catBig', 'ghostDown'].some(k)) {
       const breath = wave(3);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
@@ -114,12 +114,10 @@ export const cellar = {
     const o = (t / 10) * Math.PI * 4 + 0.7 * wave(1);
     s.bug(5, 640 + 58 * Math.cos(o) - 120 * sway, 122 + 24 * Math.sin(o) + 5 * wave(7), -0.5 * Math.cos(o), 1, 0.35 + 0.65 * Math.abs(wave(37)));
     s.dust([[540, 100, 200, 420, [0.13, 0.11, 0.07]], [1040, 330, 220, 260, [0.13, 0.1, 0.06]], [180, 260, 260, 300, [0.07, 0.08, 0.08]]], 26);
-    const hue = k('lampGreen'),
-      table = 1 - k('lampOff');
+    const table = 1 - k('lampOff');
     return [
       [640 - 120 * sway, 150, 440, 0.5 * wave(9) + 0.3 * wave(17, 1), [0.11, 0.085, 0.045]],
       [1192, 430, 270, table * (0.6 * wave(8, 2) + 0.4 * wave(19)), [0.13, 0.1, 0.05]],
-      [640, 160, 480, hue, [-0.4, 0.06, -0.2]],
     ];
   },
 };

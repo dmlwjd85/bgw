@@ -1,6 +1,7 @@
 """수상한 그림 찾기 · 다락방. boardgameworld-web에서: python3 src/mansion/build_attic.py
 새로 받은 원화는 없다. 장면은 attic_scene.py가 다른 방의 원화를 오려 짜고, 이상한 모습도 다른 방의 고친 그림에서 가져온다."""
 from attic_scene import *
+import wonders
 G = stage(); N = G.N; flat = lambda v: v * np.ones_like(xx); place = Place('attic', N, more=[G.shot({'bear': dict(part='bearTeeth'), 'ball': dict(part='eyeball', size=1.6, dy=-24), 'soldiers': dict(part='fallen')}, (490, 380, 760, 712)), (shell() * .5).astype(np.uint8)])
 place.fine = True
 def put(name, frames, area, **k): place.strange(name, [G.shot(c, area) for c in (frames if isinstance(frames, list) else [frames])], area, **k)
@@ -18,7 +19,7 @@ def record(a):
 place.move('record', [record(i / 6 * tau / 3) for i in range(6)], (1118, 490, 1206, 518))
 
 # ---- 쉬움
-put('sheetMan', swap('arm', 'sheet0', 'sheet1', 'sheet2'), (796, 418, 1048, 690)); put('globeSkull', swap('globe', 'skullGlobe'), (504, 402, 632, 586)); put('trunkHand', swap('trunk', 'trunkOpen'), (568, 566, 772, 704)); put('kingGone', swap('king', 'bar'), (946, 160, 1050, 396)); put('bustless', swap('bust', 'bustless'), (872, 270, 972, 404))
+place.strange('sheetMan', wonders.billow(N, [G.shot(c, (796, 418, 1048, 690)) for c in swap('arm', 'sheet0', 'sheet1', 'sheet2')], (786, 408, 1058, 700)), (786, 408, 1058, 700)); put('globeSkull', swap('globe', 'skullGlobe'), (504, 402, 632, 586)); put('trunkHand', swap('trunk', 'trunkOpen'), (568, 566, 772, 704)); put('kingGone', swap('king', 'bar'), (946, 160, 1050, 396)); put('bustless', swap('bust', 'bustless'), (872, 270, 972, 404))
 put('catSit', swap('cat', 'catSit', dy=4), (872, 446, 1004, 598)); put('catGone', {'cat': None}, (872, 516, 1000, 596)); put('horseGone', {'horse': None}, (276, 452, 516, 690)); put('girlOut', swap('girl', 'girlOut'), (338, 386, 470, 538))
 put('hornHand', [put3('gram', ('hand', (1146, 432), dict(size=v, shade=(-3, 6, 4, .4)), None)) for v in np.linspace(.1, 1.3, 24)], (1060, 392, 1160, 476)); put('shadowMan', put3('shell', ('man', (842, 532), dict(size=1.28), None)), (776, 250, 906, 536))
 def ghost(E, B, a, to, layer='end', **k): f, m = glow_from(E, B, a, to, **k); return {layer: [f]}, m
@@ -42,5 +43,5 @@ put('moonEye', {'+shell': [eye]}, a)
 # ---- 창과 빛
 q = N.astype(np.float32); hung = cv2.GaussianBlur(shift(G.T['lantern'].m, flat(0), flat(-100)), (0, 0), 2) > .1; pane = panes(N) * (1 - hung); blue = q[..., 2] > 44; glass = tuck(cv2.morphologyEx((pane * blue).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), .8)
 place.strange('palm', lay(N, np.clip(N * 1.7 + 46, 0, 255).astype(np.uint8), hand(577.5, 336, .72, -.06) * glass * .85), (538, 290, 606, 364))
-place.finish(glass=glass, flames=[])
+wonders.add(place, N, shell()); place.finish(glass=glass, flames=[])
 nightfall(N, [(640, 240, 340), (640, 240, 160)], place.out + '/dark.webp', [(640, 610, 230), (640, 300, 240)]); bolt(glass, (640, 260), place.out + '/flash.webp')

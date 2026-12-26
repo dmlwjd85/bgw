@@ -6,6 +6,7 @@ e2 뒤돌아본 인형·거울 속 그림자·달 가면·등 세운 고양이·
 e3 거울에서 나온 팔·거울 속 아이·뿔 난 그림자·웃는 고양이 가면·웃는 파란 가면·손가락 초·이 난 의자·카드의 눈·등 속의 해골
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3 = [unstar(load('art-src/park/mirror/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = relight(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); diff = lambda a, b, t=26: (np.abs(a.astype(int) - b).max(-1) > t).astype(np.uint8); one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts])
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a)
@@ -48,5 +49,5 @@ gloom = np.clip(1 - np.hypot(xx - 940, (yy - 176) * .92) / 168, 0, 1) ** .8; hot
 BULBS = [(1156, 458), (1195, 458), (1236, 440), (1324, 440), (1365, 459), (1403, 458), (1433, 614), (1432, 657), (1440, 698), (1446, 736), (1442, 772), (1433, 813), (1429, 856), (1434, 899), (1444, 942), (1439, 988), (1402, 1000), (1360, 993), (1319, 1007), (1280, 1017), (1241, 1007), (1200, 993), (1160, 1000), (1121, 988), (1116, 942), (1126, 899), (1131, 856), (1126, 813), (1117, 772), (1114, 736), (1120, 698), (1127, 657), (1126, 614)]
 pearls = np.maximum.reduce([oval(x / 2, y / 2, 4.2, 4.4, .3) for x, y in BULBS]); glowy = np.maximum.reduce([oval(x / 2, y / 2, 11, 11, .9) for x, y in BULBS]); red = np.clip(N * np.array([1.0, .3, .24]) + np.array([24, 0, 0]), 0, 255).astype(np.uint8); place.strange('bulbsRed', lay(N, red, np.maximum(tuck(pearls, .5), glowy * .5).astype(np.float32)), (548, 208, 732, 518), glow=pearls)
 place.strange('mirrorWord', [written(N, '나가', 640, 344, 58, k, -.04, light=(206, 212, 214)) for k in steps(8)], (572, 300, 708, 388)); place.strange('palm', lay(N, np.clip(N * 1.5 + 60, 0, 255).astype(np.uint8), hand(384, 350, 1.35, .1) * .8), (354, 312, 414, 378))
-place.finish(bulbs=[v / 2 for p in BULBS for v in p])
+wonders.add(place, N, P); place.finish(bulbs=[v / 2 for p in BULBS for v in p])
 nightfall(N, [(341, 172, 260), (940, 172, 260), (309, 420, 150), (640, 360, 210)], place.out + '/dark.webp', [(640, 130, 170), (640, 560, 300)])

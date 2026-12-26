@@ -11,21 +11,25 @@ const W = 960,
 const files = ['base.webp', 'life.webp', 'flash.webp', 'dark.webp', '../critters.webp'];
 /** 벌레 그림을 바꾸면 올린다. 방 그림은 저마다 내용으로 정한 번호(art.v)를 쓴다. 기기에 남은 옛 그림과 섞이지 않는다. */
 const critterVersion = 6;
+/** 스며들며 바뀌는 자리의 너비. 클수록 부드럽다 */
+const BAND = 0.5;
 
 const plane = `attribute vec2 a; varying vec2 v; void main(){ v = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
 const shaders = {
   // 바탕
   base: [plane, `precision mediump float; varying vec2 v; uniform sampler2D art; void main(){ gl_FragColor = vec4(texture2D(art, vec2(v.x,1.-v.y)).rgb, 1.); }`],
-  // 떼어 낸 그림 장. 투명도 1은 보통, .63은 스스로 빛나는 칸, 0은 빈칸이다. 두 장을 겹쳐 흐리지 않는다.
-  // 차례 그림(uv.zw)이 있으면 차례가 cut보다 앞선 칸만, cut이 음수이면 그 나머지 칸만 보인다
+  // 떼어 낸 그림 장. 투명도 1은 보통, .63은 스스로 빛나는 칸, 0은 빈칸이다.
+  // 차례 그림(uv.zw)이 있으면 차례가 cut보다 앞선 칸부터 스며들듯 나타나고, cut이 음수이면 그만큼 옅어진다.
+  // 스며드는 것은 두 번 그린다. 0은 빛깔을 비치게, 1은 빛나는 칸인지를 적는다
   sheet: [
     `attribute vec4 a; attribute vec4 b; attribute vec4 c; varying vec4 uv; varying vec4 how; uniform vec2 full;
      void main(){ uv = vec4(a.zw, b.xy)/full.xyxy; how = vec4(b.z, c.xyz); gl_Position = vec4(a.x/${W / 2}.-1., 1.-a.y/${H / 2}., 0., 1.); }`,
-    `precision mediump float; varying vec4 uv; varying vec4 how; uniform sampler2D art;
+    `precision mediump float; varying vec4 uv; varying vec4 how; uniform sampler2D art; uniform float pass;
      void main(){
-       vec4 one = texture2D(art, uv.xy); float turn = texture2D(art, uv.zw).r;
-       if (one.a < .3 || (how.x > 0. ? turn >= how.x : turn < -how.x)) discard;
-       gl_FragColor = vec4(one.rgb*how.yzw, step(one.a, .8) > .5 ? 0. : 1.);
+       vec4 one = texture2D(art, uv.xy); float turn = texture2D(art, uv.zw).r, seen = clamp((abs(how.x)*${(1 + BAND).toFixed(3)}-turn)*${(1 / BAND).toFixed(3)}, 0., 1.);
+       if (how.x < 0.) seen = 1.-seen;
+       if (one.a < .3 || seen < (pass > .5 ? .5 : .004)) discard;
+       gl_FragColor = vec4(one.rgb*how.yzw, pass < .5 && how.x < 1.9 ? seen : step(one.a, .8) > .5 ? 0. : 1.);
      }`,
   ],
   // 비, 불티, 먼지처럼 작은 칸들. soak이 1이면 유리창 안에서만 보인다
@@ -118,7 +122,7 @@ export function createScene(canvas, base, { calm = false } = {}) {
     gl.disable(gl.DITHER);
     made = {
       base: program(shaders.base, ['art']),
-      sheet: program(shaders.sheet, ['art', 'full']),
+      sheet: program(shaders.sheet, ['art', 'full', 'pass']),
       speck: program(shaders.speck, ['art']),
       light: program(shaders.light, ['art', 'lamp', 'night', 'base', 'flash', 'dark', 'mute', 'fire', 'warm']),
       show: program(shaders.show, ['art', 'view', 'fat']),
@@ -167,7 +171,8 @@ export function createScene(canvas, base, { calm = false } = {}) {
   // ---- 모아서 한꺼번에 그리기
   let heap = [],
     now = null,
-    fade = 1; // 1보다 작으면 밑그림이 비친다
+    fade = 1, // 1보다 작으면 밑그림이 비친다
+    soak = false; // 칸마다 다르게 비친다(스며들며 바뀌는 것)
   function flush() {
     if (!heap.length) return;
     const speck = now === 'speck',
@@ -195,20 +200,33 @@ export function createScene(canvas, base, { calm = false } = {}) {
         gl.blendColor(0, 0, 0, fade);
         gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
       }
+      if (!speck) gl.uniform1f(program.at.pass, 0);
+      if (soak && !speck) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.colorMask(true, true, true, false);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, heap.length / size);
       gl.disable(gl.BLEND);
+      if (soak && !speck) {
+        gl.colorMask(false, false, false, true);
+        gl.uniform1f(program.at.pass, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, heap.length / size);
+        gl.colorMask(true, true, true, true);
+      }
     }
     heap = [];
   }
-  const kind = (k, alpha = 1) => {
-    if (now !== k || fade !== alpha) flush();
+  const kind = (k, alpha = 1, melt = false) => {
+    if (now !== k || fade !== alpha || soak !== melt) flush();
     now = k;
     fade = alpha;
+    soak = melt;
   };
   const white = [1, 1, 1];
   /** 네모 하나. corners: 화면의 칸, at: 그림 장의 자리, map: 칸마다 넘어가는 차례를 적은 장, cut: 지금까지 넘어온 차례 */
   function quad(path, corners, at, w, h, { tint = white, alpha = 1, map = at, cut = 2 } = {}) {
-    kind(path, alpha);
+    kind(path, alpha, cut < 1.9);
     const uv = [[0, 0], [w, 0], [w, h], [0, h]];
     for (const i of [0, 1, 2, 0, 2, 3]) heap.push(corners[i][0], corners[i][1], at[0] + uv[i][0], at[1] + uv[i][1], map[0] + uv[i][0], map[1] + uv[i][1], cut, 0, tint[0], tint[1], tint[2], 0);
   }
@@ -242,13 +260,13 @@ export function createScene(canvas, base, { calm = false } = {}) {
       const [x, y, w, h, count] = room.art.life[name];
       quad(`${room.id}/life.webp`, rect(x, y, w, h), cell(name, ((Math.round(n) % count) + count) % count), w, h, { tint });
     },
-    /** 둘레까지 떼어 낸 물건. 칸 단위로 통째로 옮길 수 있다(dx, dy). flat: x를 가운데로 좁힌 너비(-1이면 뒤집힌 모습). 둘레 그림은 바뀌지 않는다 */
-    part(name, { n = 0, dx = 0, dy = 0, flat = 1, x: mid = 0, map, cut } = {}) {
+    /** 둘레까지 떼어 낸 물건. 칸 단위로 통째로 옮길 수 있다(dx, dy). flat: x를 가운데로 좁힌 너비(-1이면 뒤집힌 모습). alpha: 비치는 정도. 둘레 그림은 바뀌지 않는다 */
+    part(name, { n = 0, dx = 0, dy = 0, flat = 1, x: mid = 0, map, cut, alpha } = {}) {
       const [x, y, w, h, count] = room.art.life[name],
         to = (v) => mid * DOT + (v - mid * DOT) * flat + Math.round(dx),
         top = y + Math.round(dy);
       n = Math.max(0, Math.min(count - 1, Math.round(n)));
-      quad(`${room.id}/life.webp`, [[to(x), top], [to(x + w), top], [to(x + w), top + h], [to(x), top + h]], cell(name, n), w, h, { map, cut });
+      quad(`${room.id}/life.webp`, [[to(x), top], [to(x + w), top], [to(x + w), top + h], [to(x), top + h]], cell(name, n), w, h, { map, cut, alpha });
     },
     /** 둘레까지 떼어 낸 물건을 (x, y)를 가운데로 돌린다. angle은 시계 방향 */
     turn(name, angle, x, y, { n = 0 } = {}) {
@@ -260,7 +278,7 @@ export function createScene(canvas, base, { calm = false } = {}) {
     },
     /** 떼어 낸 조각이 차례대로 k만큼 나타난다 */
     reveal: (name, k, at) => brush.part(name, { ...at, map: cell(name, room.art.life[name][4] - 1), cut: cut(k) }),
-    /** 떼어 낸 물건이 k만큼 다른 모습으로 바뀐다. 칸이 하나씩 넘어가고, 움직이면서도 바뀔 수 있다 */
+    /** 떼어 낸 물건이 k만큼 다른 모습으로 바뀐다. 한쪽부터 스며들듯 바뀌고, 움직이면서도 바뀔 수 있다 */
     morph(name, k, at) {
       const map = cell(name, 2);
       brush.part(name, { ...at, map, cut: -cut(k) });
@@ -269,8 +287,9 @@ export function createScene(canvas, base, { calm = false } = {}) {
     /** 흔들리던 것이 이상해질 때는 먼저 천천히 멈춘 다음 바뀐다. 멈춘 정도만큼 1에서 0으로 */
     calm: (...ids) => Math.max(0, 1 - Math.max(0, ...ids.map(brush.k)) / REST),
     /**
-     * 이상한 점의 그림. 두 장을 겹쳐 흐리지 않는다.
-     * 여러 장이면 진행된 만큼의 한 장(frame을 주면 그 장, 0은 평소 모습), 차례 그림이 있으면 그만큼 넘어온 칸, 색만 바뀌는 것은 그만큼 짙게
+     * 이상한 점의 그림.
+     * 0 돌아보거나 움직이는 것: 진행된 만큼의 한 장(frame을 주면 그 장, 0은 평소 모습)
+     * 1 다른 것으로 바뀌는 것: 한쪽부터 스며들듯   2 생기거나 사라지는 것, 물드는 것: 천천히 비치며
      */
     odd(id, k = brush.k(id), frame) {
       const [x, y, w, h, count, per, way] = room.art.odd[id],

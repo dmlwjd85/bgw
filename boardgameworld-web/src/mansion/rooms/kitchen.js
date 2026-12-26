@@ -17,13 +17,13 @@ export const kitchen = {
     { id: 'doorGhost', level: 1, kind: '변화', name: '열리는 뒷문', text: '뒷문이 조금씩 열리고 어둠 속에 하얀 아이가 서 있어요.', x: 374, y: 376, rx: 84, ry: 156 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 의자에 앉아 우리를 봐요.', x: 354, y: 550, rx: 62, ry: 66 },
     { id: 'catArch', level: 1, kind: '변화', name: '등을 세운 고양이', text: '고양이가 등을 세우고 꼬리를 치켜들어요.', x: 354, y: 546, rx: 62, ry: 68 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위 고양이가 조금씩 작아지다 사라져요.', x: 354, y: 576, rx: 60, ry: 40 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위 고양이가 조금씩 옅어지다 사라져요.', x: 354, y: 576, rx: 60, ry: 40 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 의자에서 둥실 떠올라요.', x: 354, y: 550, rx: 64, ry: 66 },
     { id: 'cakeGone', level: 1, kind: '변화', name: '없어지는 케이크', text: '유리 뚜껑 속 케이크가 부스러기만 남아요.', x: 792, y: 470, rx: 50, ry: 44 },
     { id: 'pumpkin', level: 1, kind: '변화', name: '웃는 호박', text: '호박에 얼굴이 생기고 안에서 빛이 나요.', x: 715, y: 480, rx: 42, ry: 40 },
     { id: 'barrelEyes', level: 1, kind: '변화', name: '통 속의 눈', text: '나무통 뚜껑이 들리고 두 눈이 우리를 봐요.', x: 1166, y: 478, rx: 76, ry: 42 },
     { id: 'broomFly', level: 1, kind: '이치', name: '날아오르는 빗자루', text: '빗자루가 벽에서 떨어져 혼자 떠올라요.', x: 294, y: 398, rx: 60, ry: 160 },
-    { id: 'fireBlue', level: 1, kind: '변화', name: '파란 불', text: '솥 밑의 불이 조금씩 파랗게 변해요.', x: 640, y: 456, rx: 84, ry: 44 },
+    { id: 'beamBeast', level: 1, kind: '변화', name: '천장의 털북숭이 팔', text: '천장 들보에서 털북숭이 팔이 조금씩 내려와요.', x: 772, y: 170, rx: 36, ry: 94 },
     { id: 'stoolGone', level: 1, kind: '변화', name: '사라진 의자', text: '식탁 앞 빈 의자가 조금씩 사라져요.', x: 752, y: 652, rx: 72, ry: 68 },
     { id: 'stoolBoy', level: 1, kind: '변화', name: '의자에 앉은 아이', text: '빈 의자에 옛날 옷을 입은 아이가 등을 돌리고 앉아 있어요.', x: 752, y: 572, rx: 68, ry: 112 },
     { id: 'windowLady', level: 2, kind: '변화', name: '창밖의 여인', text: '오른쪽 창문 너머로 하얀 여인이 들여다봐요.', x: 1140, y: 292, rx: 48, ry: 84 },
@@ -39,9 +39,9 @@ export const kitchen = {
     { id: 'knife', level: 2, kind: '이치', name: '일어선 칼', text: '누워 있던 칼이 도마에 꽂힌 채 서 있어요.', x: 578, y: 480, rx: 72, ry: 50 },
     { id: 'skulls', level: 2, kind: '변화', name: '해골 마늘', text: '벽에 걸린 마늘이 작은 해골로 바뀌어요.', x: 836, y: 334, rx: 36, ry: 62 },
     { id: 'breadMouth', level: 2, kind: '변화', name: '입 벌린 빵', text: '빵 자른 자리에 이가 난 입이 생겨요.', x: 520, y: 484, rx: 52, ry: 36 },
-    { id: 'catBig', level: 2, kind: '변화', name: '커지는 고양이', text: '고양이가 조금씩 부풀어 아주 커다래져요.', x: 354, y: 556, rx: 90, ry: 58 },
-    { id: 'catWhite', level: 2, kind: '변화', name: '하얗게 변하는 고양이', text: '까만 고양이의 털이 조금씩 하얘져요.', x: 354, y: 576, rx: 60, ry: 40 },
-    { id: 'catBarrel', level: 2, kind: '짝', name: '나무통 위의 고양이', text: '똑같은 고양이가 나무통 위에도 나타나 자고 있어요.', x: 1166, y: 460, rx: 58, ry: 42 },
+    { id: 'sackSwell', level: 2, kind: '변화', name: '숨 쉬는 자루', text: '감자 자루가 조금씩 부풀어 뚱뚱해져요.', x: 1087, y: 616, rx: 65, ry: 40 },
+    { id: 'portBoy', level: 2, kind: '변화', name: '문에 난 창의 아이', text: '뒷문 둥근 창 아래에서 눈이 까만 아이가 올라와요.', x: 376, y: 308, rx: 36, ry: 38 },
+    { id: 'panUp', level: 2, kind: '이치', name: '위로 매달린 프라이팬', text: '아래 줄에 걸린 프라이팬이 거꾸로 서서 위로 매달려요.', x: 871, y: 394, rx: 49, ry: 74 },
     { id: 'bat', level: 2, kind: '변화', name: '박쥐가 된 약초', text: '맨 왼쪽 약초 다발이 거꾸로 매달린 박쥐로 바뀌어요.', x: 362, y: 134, rx: 44, ry: 82 },
     { id: 'cupboard', level: 2, kind: '변화', name: '찬장 속의 아이', text: '찬장 아래 문이 열리고 하얀 아이가 내다봐요.', x: 162, y: 550, rx: 60, ry: 92 },
     { id: 'snake', level: 1, kind: '변화', name: '바구니의 뱀', text: '사과 바구니에 초록 뱀이 감겨 있어요.', x: 1222, y: 624, rx: 58, ry: 72 },
@@ -50,7 +50,7 @@ export const kitchen = {
     { id: 'panSwing', level: 2, kind: '이치', name: '혼자 흔들리는 프라이팬', text: '벽에 걸린 가운데 프라이팬만 혼자 흔들려요.', x: 898, y: 322, rx: 40, ry: 58 },
     { id: 'mouse', level: 2, kind: '변화', name: '부엌의 생쥐', text: '생쥐가 식탁 앞을 끝에서 끝까지 달려가요.', x: 640, y: 696, rx: 620, ry: 36, at: [2.4, 7.4], always: true },
     { id: 'clockGone', level: 2, kind: '변화', name: '사라진 시계', text: '벽난로 위 시계가 조금씩 사라져요.', x: 730, y: 204, rx: 50, ry: 46 },
-    { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 354, y: 576, rx: 60, ry: 40 },
+    { id: 'pinFly', level: 3, kind: '이치', name: '떠오르는 밀대', text: '식탁 위 밀대가 빙글 돌며 허공으로 떠올라요.', x: 756, y: 418, rx: 62, ry: 108 },
     { id: 'panFace', level: 3, kind: '변화', name: '프라이팬 속 얼굴', text: '가장 큰 프라이팬에 웃는 얼굴이 비쳐요.', x: 973, y: 346, rx: 38, ry: 40 },
     { id: 'frog', level: 3, kind: '변화', name: '냄비 속 개구리', text: '개수대 밑 냄비에 초록 개구리가 앉아 있어요.', x: 1018, y: 536, rx: 40, ry: 48 },
     { id: 'hairBowl', level: 3, kind: '변화', name: '그릇의 머리카락', text: '찬장 꼭대기 그릇에서 긴 머리카락이 흘러나와요.', x: 96, y: 152, rx: 58, ry: 62 },
@@ -62,8 +62,8 @@ export const kitchen = {
     { id: 'broomGone', level: 3, kind: '변화', name: '사라진 빗자루', text: '문 옆에 세워 둔 빗자루가 조금씩 사라져요.', x: 286, y: 424, rx: 44, ry: 126 },
     { id: 'ladleGone', level: 3, kind: '변화', name: '사라진 국자', text: '벽에 걸린 국자가 사라지고 빈자리만 남아요.', x: 935, y: 308, rx: 34, ry: 46 },
     { id: 'wallWord', level: 3, kind: '변화', name: '벽의 글씨', text: '벽난로 위 돌벽에 ‘배고파’라는 글씨가 새겨져요.', x: 540, y: 148, rx: 62, ry: 38 },
-    { id: 'crack', level: 3, kind: '변화', name: '갈라지는 벽', text: '창문 왼쪽 돌벽에 금이 조금씩 뻗어요.', x: 1022, y: 236, rx: 50, ry: 84 },
-    { id: 'palmDoor', level: 3, kind: '변화', name: '둥근 창의 손자국', text: '뒷문의 둥근 유리창에 하얀 손자국이 떠올라요.', x: 379, y: 307, rx: 38, ry: 38 },
+    { id: 'broomNoodle', level: 3, kind: '이치', name: '축 늘어진 빗자루', text: '꼿꼿하던 빗자루가 국수처럼 휘어 늘어져요.', x: 354, y: 420, rx: 94, ry: 118 },
+    { id: 'doorFingers', level: 3, kind: '변화', name: '문틈의 뼈 손가락', text: '뒷문이 조금 열리고 뼈만 남은 손가락이 하나씩 문을 잡아요.', x: 382, y: 376, rx: 54, ry: 138 },
   ],
   loops: [
     { clip: 'fire', pan: 0, volume: 0.32 },
@@ -80,11 +80,10 @@ export const kitchen = {
     const { t, k, wave } = s;
     const way = 1 - 2 * k('rain');
     s.rain([[1096, 136, 84, 228, 0.3, way], [352, 280, 54, 54, 0.25, way]], 1 - 0.7 * k('windowLady'));
-    const blue = k('fireBlue');
-    s.put('fire', t * 11, [1 - 0.72 * blue, 1 - 0.18 * blue, 1 + 3.2 * blue]);
+    s.put('fire', t * 11);
     s.put('steam', (k('steamDown') ? -1 : 1) * t * 8.4);
     if (!k('clockGone') && !k('eyeClock')) s.put('tick', (k('clockBack') ? -1 : 1) * Math.floor(t));
-    if (!['catSit', 'catArch', 'catGone', 'catFloat', 'catBig', 'catWhite', 'catFlip'].some(k)) {
+    if (!['catSit', 'catArch', 'catGone', 'catFloat'].some(k)) {
       const breath = wave(3);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
@@ -118,7 +117,6 @@ export const kitchen = {
       [640, 130, 330, 0.3 * wave(9) + 0.2 * wave(17, 1), [0.1, 0.08, 0.04]],
       [642, 440, 300, 0.6 * wave(11) + 0.4 * wave(19, 2), [0.16, 0.09, 0.03]],
       [850, 400, 190, 0.6 * wave(7) + 0.4 * wave(17, 2), [0.1, 0.08, 0.04]],
-      [642, 440, 320, blue, [-0.2, 0, 0.42]],
     ];
   },
 };

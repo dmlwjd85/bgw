@@ -6,6 +6,7 @@ e2 찡그린 찻주전자·먹힌 사과·눈알 병·서 있는 칼·해골 마
 e3 매달린 박쥐·프라이팬 속 얼굴·열린 찬장·냄비 속 개구리·바구니의 뱀·의자에 앉은 아이
 """
 from dots import *
+import wonders
 pic = lambda n: load('art-src/mansion/kitchen/' + n + '.webp')
 A, P, E1, E2, E3 = unmark(pic('base'), 36, 0), corner(pic('plate')), pic('e1'), pic('e2'), unmark(pic('e3'), 36, 0); P = relight(A, P)
 only = lambda img, a: cut_in(A, img, a); o_ = lambda *L: np.maximum.reduce([oval(*l, .06) for l in L]); one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k)
@@ -70,5 +71,5 @@ place.strange('wallWord', [written(N, '배고파', 540, 148, 34, k, -.03) for k 
 place.strange('palmDoor', lay(N, np.clip(N * 1.7 + 46, 0, 255).astype(np.uint8), hand(380, 311, .92, .12) * oval(379, 307, 25, 25, .05) * .8), (350, 278, 408, 336))
 # ---- 창과 빛
 blue = ((f[..., 2] > f[..., 0] * 1.06) & (f[..., 2] > 44)); panes = np.maximum(polygon([(1100, 356), (1098, 240), (1106, 190), (1122, 156), (1138, 140), (1156, 158), (1170, 192), (1176, 240), (1176, 362)]), oval(379, 307, 25, 25, .05)) * blue; glass = tuck(cv2.morphologyEx(panes.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), .8)
-place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAME])
+wonders.add(place, N, P); place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAME])
 nightfall(N, [(640, 130, 330), (642, 440, 280), (850, 420, 170)], place.out + '/dark.webp', [(1130, 440, 300)]); bolt(glass, (1138, 250), place.out + '/flash.webp')

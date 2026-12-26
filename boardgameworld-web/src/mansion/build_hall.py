@@ -5,6 +5,7 @@ altB 빈 흔들의자·문틈 손가락·물에 비친 여인·돌아선 소년�
 """
 import cv2, numpy as np
 from dots import *
+import wonders
 A_ = 'art-src/mansion/hall/'
 def clean(img):                                                             # 오른쪽 아래 제미나이 표시 지우기
     b = box(1200, 641, 1244, 685); g = cv2.cvtColor(img[b], cv2.COLOR_RGB2GRAY).astype(int)
@@ -81,7 +82,7 @@ place.strange('deer', [turning(k) for k in steps(11)], deer, glow=[eyes * (k > .
 place.strange('doll', lay(N, B, chair * within((136, 440, 346, 700))), (130, 440, 350, 704)); place.strange('girl', only(A, (421, 257, 508, 373)), (418, 254, 512, 376))
 def child(k): g, r = [near_by(i, (626, 374), .14 + .88 * k, -2) for i in (A, N)]; a = (unlike(g, r) * near_by(within((598, 270, 650, 378)), (626, 374), .14 + .88 * k, -2) * within((596, 222, 650, 374)) * .95).astype(np.float32); return lay(N, g, a), a
 walk = [child(k) for k in steps(9)]; place.strange('landing', [f for f, _ in walk], (590, 214, 662, 382), glow=[a for _, a in walk])
-place.strange('sheet', [only(T, (858, 406, 1082, 674)) for T in (T1, T2, A)], (856, 404, 1084, 676))
+place.strange('sheet', wonders.billow(N, [only(T, (858, 406, 1082, 674)) for T in (T1, T2, A)], (846, 394, 1094, 686)), (846, 394, 1094, 686))
 still = without(chair * within((136, 440, 346, 700)))
 def rock(a): shade = 1 - .42 * np.clip(1.3 - np.hypot((xx - 238 - a * 90) / 92, (yy - 672) / 17), 0, 1) * edge(yy, 640, 660); c = chair * within((136, 440, 346, 700)); return lay((still * shade[..., None]).astype(np.uint8), spin(N, 246 + a * 150, 690, a), spin(c, 246 + a * 150, 690, a))
 place.strange('rocking', [rock(a) for a in np.linspace(-.062, .062, 17)], (110, 420, 380, 712))
@@ -130,7 +131,7 @@ def marble(k):
     a = oval(505, 411, 9.8, 9.8, .1) * k; i = oval(503.6, 412.4, 5, 5, .2) * a; ball = np.clip(np.array([240, 230, 212]) * (1.1 - .6 * np.hypot((xx - 502) / 14, (yy - 407) / 14))[..., None], 0, 255).astype(np.uint8); return lay(lay(lay(lay(N, ball, a), np.array([70, 120, 168], np.uint8) * np.ones_like(N), i), np.zeros_like(N), oval(503.6, 412.4, 2.3, 2.3, .3) * a), np.full_like(N, 250), oval(502, 410.4, 1.1, 1.1, .5) * a)
 place.strange('postEye', marble(1), (490, 396, 520, 426))
 place.cover('sheet_', polygon([(845, 636), (858, 575), (871, 517), (921, 504), (930, 441), (971, 422), (1068, 435), (1074, 572), (1056, 640), (1040, 676), (1000, 664), (959, 657), (900, 648)]), (840, 420, 1080, 680))
-place.finish(glass=np.maximum(door, glass) * (1 - np.maximum(drapes, chair)))
+wonders.add(place, N, plate); place.finish(glass=np.maximum(door, glass) * (1 - np.maximum(drapes, chair)))
 calm = np.maximum(drapes, np.maximum(hung, chair * within((136, 440, 346, 700)))); calm = cv2.resize(calm.astype(np.float32), (1280, 720), interpolation=cv2.INTER_AREA)[..., None]
 veil = lambda cap: lambda r: r * (1 - calm) + np.minimum(r.mean(-1, keepdims=True) * np.array([.95, 1, 1.06]), cap) * calm      # 커튼과 의자에 뒤 창의 무늬가 비치지 않게
 light(flash, plate, place.out + '/flash.webp', fix=veil(np.where(np.mgrid[0:720, 0:1280][1] < 400, 1.25, 1.9)[..., None])); light(dark, plate, place.out + '/dark.webp', fix=veil(4))
