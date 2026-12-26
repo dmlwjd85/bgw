@@ -14,20 +14,20 @@ export const attic = {
     '술래가 너무 늦는다고, 둘이서 웃는 소리가 들렸다.',
   ],
   oddities: [
-    { id: 'sheetMan', level: 1, kind: '변화', name: '천 밑의 사람', text: '천을 씌운 의자에 누가 천천히 올라앉아요.', x: 921, y: 555, rx: 126, ry: 136 },
+    { id: 'sheetMan', level: 1, kind: '변화', name: '부풀어 오르는 천', text: '의자를 덮은 천이 조금씩 부풀어 사람 모양이 돼요.', x: 921, y: 555, rx: 126, ry: 136 },
     { id: 'globeSkull', level: 1, kind: '변화', name: '해골 지구본', text: '지구본의 둥근 땅이 커다란 해골로 바뀌어요.', x: 567, y: 495, rx: 62, ry: 94 },
     { id: 'trunkHand', level: 1, kind: '변화', name: '가방 속의 손', text: '닫혀 있던 여행 가방이 열리고 창백한 손이 나와요.', x: 669, y: 636, rx: 107, ry: 73 },
     { id: 'kingGone', level: 1, kind: '변화', name: '줄만 남은 임금님', text: '꼭두각시 임금님이 사라지고 줄만 늘어져요.', x: 1005, y: 297, rx: 52, ry: 105 },
     { id: 'bustless', level: 1, kind: '변화', name: '머리 없는 조각상', text: '하얀 조각상의 머리가 사라져요.', x: 923, y: 336, rx: 54, ry: 73 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 의자에 앉아 우리를 봐요.', x: 937, y: 537, rx: 67, ry: 68 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '천 위의 고양이가 조금씩 옅어져 사라져요.', x: 937, y: 558, rx: 67, ry: 43 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '천 위의 고양이가 조금씩 옅어지다 사라져요.', x: 937, y: 558, rx: 67, ry: 43 },
     { id: 'chairRock', level: 1, kind: '이치', name: '혼자 흔들리는 의자', text: '아무도 밀지 않았는데 인형이 앉은 의자가 흔들려요.', x: 172, y: 578, rx: 112, ry: 136 },
     { id: 'horseGone', level: 1, kind: '변화', name: '사라진 목마', text: '흔들 목마가 조금씩 사라져요.', x: 396, y: 573, rx: 126, ry: 126 },
     { id: 'girlOut', level: 1, kind: '변화', name: '그림을 나간 소녀', text: '그림 속 소녀가 사라지고 빈 의자만 남아요.', x: 400, y: 465, rx: 45, ry: 63 },
     { id: 'hornHand', level: 1, kind: '변화', name: '나팔에서 나오는 손', text: '축음기 나팔 속에서 손이 천천히 나와요.', x: 1115, y: 442, rx: 40, ry: 36 },
     { id: 'shadowMan', level: 1, kind: '변화', name: '모자 쓴 그림자', text: '창문 옆 벽에 모자 쓴 사람의 그림자가 져요.', x: 844, y: 405, rx: 61, ry: 137 },
     { id: 'trunkGhost', level: 1, kind: '변화', name: '가방에 앉은 아이', text: '여행 가방 위에 하얗게 비치는 아이가 앉아 있어요.', x: 707, y: 527, rx: 43, ry: 92 },
-    { id: 'lampRed', level: 1, kind: '변화', name: '붉어지는 등불', text: '노란 등불이 조금씩 붉은빛으로 변해요.', x: 640, y: 240, rx: 50, ry: 74 },
+    { id: 'beamHang', level: 1, kind: '변화', name: '들보에서 내려오는 여인', text: '가로 들보에서 머리 긴 여인이 거꾸로 내려와요.', x: 827, y: 260, rx: 36, ry: 106 },
     { id: 'dollTurn', level: 2, kind: '방향', name: '고개 돌리는 인형', text: '의자에 앉은 인형이 고개를 뒤로 천천히 돌려요.', x: 145, y: 493, rx: 45, ry: 56 },
     { id: 'kingBone', level: 2, kind: '변화', name: '해골 임금님', text: '꼭두각시 임금님의 얼굴이 해골로 변해요.', x: 999, y: 290, rx: 36, ry: 37 },
     { id: 'twinBoy', level: 2, kind: '짝', name: '두 장이 된 소년', text: '소녀의 그림이 오른쪽과 똑같은 소년 그림으로 바뀌어요.', x: 405, y: 461, rx: 73, ry: 80 },
@@ -36,8 +36,8 @@ export const attic = {
     { id: 'lanternSwing', level: 2, kind: '이치', name: '크게 흔들리는 등', text: '바람도 없는데 천장의 등이 크게 흔들려요.', x: 640, y: 232, rx: 70, ry: 80 },
     { id: 'catArch', level: 2, kind: '변화', name: '등을 세운 고양이', text: '고양이가 일어나 등을 세우고 꼬리를 치켜들어요.', x: 937, y: 539, rx: 67, ry: 66 },
     { id: 'rabbit', level: 2, kind: '변화', name: '토끼가 된 고양이', text: '까만 고양이가 하얀 토끼로 바뀌어요.', x: 937, y: 556, rx: 67, ry: 48 },
-    { id: 'owlCat', level: 2, kind: '변화', name: '들보 위의 고양이', text: '올빼미가 있던 들보에서 고양이가 자고 있어요.', x: 421, y: 94, rx: 58, ry: 59 },
-    { id: 'owlTwin', level: 2, kind: '짝', name: '두 마리 올빼미', text: '들보 오른쪽에 똑같은 올빼미가 앉아 있어요.', x: 887, y: 92, rx: 46, ry: 57 },
+    { id: 'bustMelt', level: 2, kind: '이치', name: '녹아내리는 조각상', text: '단단한 조각상이 촛농처럼 녹아 흘러내려요.', x: 924, y: 394, rx: 37, ry: 70 },
+    { id: 'windowRise', level: 2, kind: '변화', name: '창 아래에서 올라오는 여인', text: '왼쪽 창 아래에서 젖은 머리의 여인이 조금씩 올라와요.', x: 586, y: 339, rx: 40, ry: 79 },
     { id: 'bat', level: 2, kind: '변화', name: '매달린 박쥐', text: '들보 밑에 박쥐 한 마리가 거꾸로 매달려 있어요.', x: 841, y: 203, rx: 36, ry: 71 },
     { id: 'fallen', level: 2, kind: '변화', name: '쓰러진 병정', text: '창턱에 서 있던 병정들이 모두 쓰러져요.', x: 657, y: 414, rx: 60, ry: 36 },
     { id: 'bearTeeth', level: 2, kind: '변화', name: '이가 난 곰 인형', text: '곰 인형의 눈이 붉어지고 뾰족한 이가 나요.', x: 735, y: 417, rx: 36, ry: 36 },
@@ -55,15 +55,15 @@ export const attic = {
     { id: 'rungGone', level: 3, kind: '변화', name: '빠진 사다리 칸', text: '사다리의 발판 하나가 사라져요.', x: 305, y: 328, rx: 36, ry: 36 },
     { id: 'sunCry', level: 3, kind: '변화', name: '우는 해', text: '칠판에 그린 웃는 해가 눈물을 흘려요.', x: 499, y: 487, rx: 36, ry: 36 },
     { id: 'skullBooks', level: 3, kind: '변화', name: '책 위의 해골', text: '쌓아 둔 책 위에 작은 해골이 놓여 있어요.', x: 639, y: 551, rx: 36, ry: 36 },
-    { id: 'spider', level: 3, kind: '변화', name: '거미줄의 주인', text: '왼쪽 거미줄에 까만 거미가 나타나요.', x: 377, y: 295, rx: 39, ry: 44 },
+    { id: 'spider', level: 3, kind: '변화', name: '거미줄의 주인', text: '왼쪽 거미줄에 커다란 거미가 서서히 나타나요.', x: 377, y: 295, rx: 39, ry: 44 },
     { id: 'owlGone', level: 3, kind: '변화', name: '떠난 올빼미', text: '들보 위 올빼미가 조금씩 사라져요.', x: 406, y: 92, rx: 43, ry: 57 },
     { id: 'blocksGone', level: 3, kind: '변화', name: '사라진 나무토막', text: '쌓아 둔 글자 나무토막이 조금씩 사라져요.', x: 794, y: 676, rx: 59, ry: 49 },
     { id: 'gramPlay', level: 3, kind: '이치', name: '혼자 도는 축음기', text: '아무도 틀지 않은 축음기의 음반이 돌아가요.', x: 1162, y: 506, rx: 56, ry: 36 },
-    { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 937, y: 558, rx: 68, ry: 43 },
+    { id: 'globeUp', level: 3, kind: '이치', name: '받침을 떠난 지구본', text: '둥근 지구본만 받침에서 빠져나와 떠올라요.', x: 575, y: 360, rx: 48, ry: 137 },
     { id: 'bustSmile', level: 3, kind: '변화', name: '웃는 조각상', text: '조각상이 앞을 보며 빙긋 웃어요.', x: 923, y: 337, rx: 54, ry: 73 },
     { id: 'underHand', level: 3, kind: '변화', name: '의자 밑의 손', text: '천 자락 밑에서 작은 손이 나와 있어요.', x: 919, y: 689, rx: 36, ry: 36 },
-    { id: 'moonEye', level: 3, kind: '변화', name: '달이 된 눈', text: '창문 위쪽의 달이 노란 눈으로 바뀌어요.', x: 694, y: 182, rx: 36, ry: 39 },
-    { id: 'palm', level: 3, kind: '변화', name: '창문의 손자국', text: '왼쪽 유리창에 손자국이 떠올라요.', x: 573, y: 330, rx: 36, ry: 36 },
+    { id: 'moonEye', level: 3, kind: '변화', name: '달이 된 눈', text: '창문 위쪽의 달이 커다란 눈으로 바뀌어요.', x: 694, y: 182, rx: 36, ry: 39 },
+    { id: 'frameGrip', level: 3, kind: '변화', name: '액자 뒤의 발톱', text: '소년의 액자 뒤에서 검은 손가락이 하나씩 나와요.', x: 856, y: 462, rx: 36, ry: 38 },
   ],
   loops: [
     { clip: 'rain', pan: 0, volume: 0.3 },
@@ -88,11 +88,11 @@ export const attic = {
     if (swing) s.put('swing', 7 + 7 * swing * wave(4));
     else s.put('lamp', 4 + 4 * wave(2, 0.8));
     if (!['kingGone', 'kingBone'].some(k)) s.put('king', 3 + 3 * wave(2, 2.4));
-    if (!k('owlCat') && !k('owlGone')) {
+    if (!k('owlGone')) {
       if (t % 5 > 4.82 || (t > 2.2 && t < 2.34)) s.put('owl', 0);
       else if (t > 5.4 && t < 7.4) s.put('owl', 1);
     }
-    if (!['catSit', 'catArch', 'catGone', 'catFlip', 'rabbit', 'sheetMan'].some(k)) {
+    if (!['catSit', 'catArch', 'catGone', 'rabbit', 'sheetMan'].some(k)) {
       const breath = wave(3);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
@@ -112,10 +112,8 @@ export const attic = {
     const o = (t / 10) * Math.PI * 4 + 0.7 * wave(1);
     s.bug(5, 640 + 52 * Math.cos(o) - 130 * sway, 232 + 24 * Math.sin(o) + 5 * wave(7), -0.5 * Math.cos(o), 1, 0.35 + 0.65 * Math.abs(wave(37)));
     s.dust([[540, 160, 200, 460, [0.13, 0.12, 0.09]], [180, 260, 260, 300, [0.1, 0.08, 0.05]], [880, 260, 260, 300, [0.1, 0.08, 0.05]]], 30);
-    const hue = k('lampRed');
     return [
       [640 - 140 * sway, 240, 420, 0.5 * wave(9) + 0.3 * wave(17, 1), [0.11, 0.085, 0.045]],
-      [640, 240, 460, hue, [0.18, -0.34, -0.42]],
     ];
   },
 };

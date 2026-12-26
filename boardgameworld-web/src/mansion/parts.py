@@ -21,7 +21,7 @@ def solid(m, close=31, least=900):
     a = cv2.morphologyEx((m > .5).astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (close, close))); n, l, st, _ = cv2.connectedComponentsWithStats(a); a = np.isin(l, [i for i in range(1, n) if st[i, 4] > least]).astype(np.float32); return tuck(a)
 class Part:
     """오린 물건. put으로 새 방에 놓는다. at: 원래 그림에서 발치"""
-    def __init__(s, img, mask, foot): s.img, s.m, s.foot = img, mask.astype(np.float32), foot; y, x = np.where(mask > .02); s.b = (max(0, x.min() - 4), max(0, y.min() - 4), min(W, x.max() + 5), min(H, y.max() + 5))
+    def __init__(s, img, mask, foot): s.img, s.m, s.foot = img, mask.astype(np.float32, copy=False), foot; y, x = np.where(mask > .02); s.b = (max(0, x.min() - 4), max(0, y.min() - 4), min(W, x.max() + 5), min(H, y.max() + 5))
     def matrix(s, to, size=1, flip=0, turn=0): sx = -size if flip else size; c, d = np.cos(turn), np.sin(turn); M = np.array([[c * sx, -d * size], [d * sx, c * size]]); t = (np.array(to) - M @ np.array(s.foot)) * K; return np.hstack([M, t[:, None]])
     def make(s, to, size=1, flip=0, turn=0, tone=1, warm=(1, 1, 1), shade=None, alpha=1):
         """옮기고 키우고 돌린 조각. shade: (오른쪽, 아래, 번짐, 세기) 그림자"""

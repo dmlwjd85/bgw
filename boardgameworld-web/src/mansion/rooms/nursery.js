@@ -22,12 +22,12 @@ export const nursery = {
     { id: 'chestEyes', level: 1, kind: '변화', name: '상자 속의 눈', text: '장난감 상자가 열리고 손가락과 두 눈이 보여요.', x: 1024, y: 482, rx: 92, ry: 46 },
     { id: 'horseGirl', level: 1, kind: '변화', name: '목마를 탄 아이', text: '흔들 목마에 하얀 여자아이가 올라타 있어요.', x: 272, y: 526, rx: 56, ry: 96 },
     { id: 'catArch', level: 1, kind: '변화', name: '등을 세운 고양이', text: '고양이가 등을 세우고 꼬리를 치켜들어요.', x: 770, y: 440, rx: 60, ry: 62 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 옅어져 사라져요.', x: 770, y: 470, rx: 58, ry: 38 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 옅어지다 사라져요.', x: 770, y: 470, rx: 58, ry: 38 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 침대에서 둥실 떠올라요.', x: 770, y: 442, rx: 60, ry: 62 },
     { id: 'shadowWoman', level: 1, kind: '변화', name: '여인의 그림자', text: '아무도 없는데 칠판 옆 벽에 머리를 올린 여인의 그림자가 져요.', x: 508, y: 334, rx: 50, ry: 82 },
     { id: 'horseRock', level: 1, kind: '이치', name: '혼자 흔들리는 목마', text: '아무도 타지 않았는데 목마가 앞뒤로 흔들려요.', x: 276, y: 578, rx: 122, ry: 116 },
     { id: 'horseGone', level: 1, kind: '변화', name: '사라진 목마', text: '흔들 목마가 조금씩 사라져요.', x: 276, y: 578, rx: 122, ry: 112 },
-    { id: 'lampBlue', level: 1, kind: '변화', name: '초록 등불', text: '따뜻하던 등불 빛이 조금씩 초록빛으로 변해요.', x: 1183, y: 440, rx: 52, ry: 78 },
+    { id: 'ceilRag', level: 1, kind: '변화', name: '천장의 헝겊 팔', text: '천장에서 헝겊으로 기운 팔이 조금씩 내려와요.', x: 296, y: 216, rx: 36, ry: 68 },
     { id: 'soldiersAim', level: 2, kind: '변화', name: '총을 겨눈 병정', text: '장난감 병정들이 옆으로 돌아 곰 인형에게 총을 겨눠요.', x: 852, y: 270, rx: 80, ry: 44 },
     { id: 'teddyTeeth', level: 2, kind: '변화', name: '이가 난 곰 인형', text: '곰 인형의 눈이 붉어지고 뾰족한 이가 나요.', x: 941, y: 274, rx: 38, ry: 42 },
     { id: 'clownTeeth', level: 2, kind: '변화', name: '이가 난 광대', text: '상자에서 나온 광대의 눈이 하얗게 비고 이가 뾰족해져요.', x: 1029, y: 356, rx: 40, ry: 42 },
@@ -39,13 +39,13 @@ export const nursery = {
     { id: 'houseEye', level: 2, kind: '변화', name: '인형의 집 속 눈', text: '인형의 집 창문에서 커다란 눈이 내다봐요.', x: 96, y: 452, rx: 44, ry: 40 },
     { id: 'jackClosed', level: 2, kind: '변화', name: '닫힌 상자', text: '튀어나와 있던 광대가 사라지고 상자가 닫혀요.', x: 1036, y: 390, rx: 62, ry: 80 },
     { id: 'pillowHead', level: 2, kind: '변화', name: '베개 위의 머리', text: '왼쪽 베개에 도자기 인형의 머리만 놓여 있어요.', x: 527, y: 450, rx: 44, ry: 38 },
-    { id: 'catWhite', level: 2, kind: '변화', name: '하얗게 변하는 고양이', text: '까만 고양이의 털이 조금씩 하얘져요.', x: 770, y: 470, rx: 58, ry: 38 },
+    { id: 'windowRise', level: 2, kind: '변화', name: '창가의 젖은 선원', text: '창 아래에서 해초를 걸친 선원이 조금씩 올라와요.', x: 607, y: 361, rx: 36, ry: 53 },
     { id: 'catBig', level: 2, kind: '변화', name: '커지는 고양이', text: '고양이가 조금씩 부풀어 아주 커다래져요.', x: 770, y: 456, rx: 84, ry: 54 },
-    { id: 'catTwin', level: 2, kind: '짝', name: '왼쪽 침대의 고양이', text: '똑같은 고양이가 왼쪽 침대에도 나타나 자고 있어요.', x: 502, y: 468, rx: 58, ry: 38 },
+    { id: 'quiltSwell', level: 2, kind: '변화', name: '부푸는 빈 침대', text: '비어 있는 왼쪽 침대의 이불이 조금씩 부풀어 올라요.', x: 504, y: 476, rx: 102, ry: 44 },
     { id: 'ballRoll', level: 2, kind: '이치', name: '혼자 구르는 공', text: '빨간 공이 깔개 위를 혼자 굴러가요.', x: 796, y: 666, rx: 90, ry: 46 },
     { id: 'blocksFloat', level: 2, kind: '이치', name: '떠오르는 글자 나무토막', text: '쌓여 있던 나무토막이 하나씩 떠올라 흩어져요.', x: 762, y: 604, rx: 74, ry: 84 },
     { id: 'trainRun', level: 2, kind: '이치', name: '뒤로 가는 기차', text: '멈춰 있던 장난감 기차가 혼자 뒤로 움직여요.', x: 540, y: 642, rx: 96, ry: 40 },
-    { id: 'boardTilt', level: 2, kind: '이치', name: '기울어지는 칠판', text: '벽에 걸린 칠판이 조금씩 한쪽으로 기울어요.', x: 404, y: 298, rx: 100, ry: 90 },
+    { id: 'houseMelt', level: 2, kind: '이치', name: '녹아내리는 인형의 집', text: '인형의 집이 촛농처럼 녹아 탁자 밑으로 흘러내려요.', x: 164, y: 514, rx: 110, ry: 88 },
     { id: 'boardGone', level: 2, kind: '변화', name: '사라진 칠판', text: '벽에 걸린 칠판이 조금씩 사라져요.', x: 405, y: 294, rx: 92, ry: 82 },
     { id: 'rain', level: 2, kind: '방향', name: '거꾸로 내리는 비', text: '창밖의 비가 서서히 하늘로 올라가요.', x: 640, y: 300, rx: 66, ry: 126 },
     { id: 'mouse', level: 2, kind: '변화', name: '아이들 방의 생쥐', text: '생쥐가 깔개 앞을 끝에서 끝까지 달려가요.', x: 640, y: 696, rx: 620, ry: 36, at: [2.4, 7.4], always: true },
@@ -58,12 +58,12 @@ export const nursery = {
     { id: 'chalkScream', level: 3, kind: '변화', name: '비명 지르는 그림', text: '칠판의 집이 비명을 지르는 얼굴로 바뀌어요.', x: 398, y: 312, rx: 62, ry: 54 },
     { id: 'lampGhost', level: 3, kind: '변화', name: '등불 속의 유령', text: '등불 불꽃이 작은 유령으로 바뀌어요.', x: 1183, y: 426, rx: 38, ry: 44 },
     { id: 'windowBroken', level: 3, kind: '변화', name: '깨진 지붕 창', text: '인형의 집 지붕 창 하나가 깨지고 불이 꺼져요.', x: 167, y: 303, rx: 36, ry: 38 },
-    { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 770, y: 470, rx: 58, ry: 38 },
+    { id: 'ballWall', level: 3, kind: '이치', name: '떠오르는 공', text: '빨간 공이 바닥에서 떠올라 벽을 타고 올라가요.', x: 894, y: 526, rx: 60, ry: 150 },
     { id: 'ballGone', level: 3, kind: '변화', name: '사라진 공', text: '깔개 옆 빨간 공이 조금씩 사라져요.', x: 853, y: 656, rx: 38, ry: 38 },
     { id: 'teddyGone', level: 3, kind: '변화', name: '사라진 곰 인형', text: '선반 끝 곰 인형이 조금씩 사라져요.', x: 942, y: 276, rx: 40, ry: 42 },
     { id: 'soldierGone', level: 3, kind: '변화', name: '넷이 된 병정', text: '다섯이던 병정 가운데 가운데 하나가 사라져요.', x: 852, y: 270, rx: 36, ry: 44 },
     { id: 'starGone', level: 3, kind: '변화', name: '떨어진 별', text: '모빌 오른쪽 아래 별이 실과 함께 사라져요.', x: 668, y: 180, rx: 36, ry: 42 },
-    { id: 'palm', level: 3, kind: '변화', name: '창문의 손자국', text: '왼쪽 유리창에 작은 손자국이 떠올라요.', x: 608, y: 328, rx: 38, ry: 42 },
+    { id: 'boardGrip', level: 3, kind: '변화', name: '칠판 뒤의 작은 손', text: '칠판 뒤에서 작은 손가락이 하나씩 나와요.', x: 348, y: 308, rx: 36, ry: 38 },
   ],
   loops: [
     { clip: 'rain', pan: 0, volume: 0.22 },
@@ -86,7 +86,7 @@ export const nursery = {
       if (Math.abs(up - 2) > 0.25) s.put('clown', up);
     }
     if (!['kingGone', 'kingBone'].some(k)) s.put('king', 3 + 3 * wave(2, 0.6));
-    if (!['catSit', 'catArch', 'catGone', 'catFloat', 'catBig', 'catWhite', 'catFlip'].some(k)) {
+    if (!['catSit', 'catArch', 'catGone', 'catFloat', 'catBig'].some(k)) {
       const breath = wave(3);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
@@ -100,11 +100,9 @@ export const nursery = {
     const o = (t / 10) * Math.PI * 4 + 0.7 * wave(1);
     s.bug(5, 1183 + 46 * Math.cos(o), 396 + 22 * Math.sin(o) + 4 * wave(7), -0.5 * Math.cos(o), 1, 0.35 + 0.65 * Math.abs(wave(37)));
     s.dust([[560, 200, 160, 340, [0.1, 0.11, 0.13]], [1060, 260, 200, 260, [0.14, 0.11, 0.06]], [120, 220, 260, 300, [0.1, 0.08, 0.05]]], 26);
-    const hue = k('lampBlue');
     return [
       [1183, 420, 320, 0.5 * wave(9) + 0.3 * wave(17, 1), [0.13, 0.1, 0.05]],
       [172, 420, 170, 0.3 * wave(5) + 0.2 * wave(13, 2), [0.08, 0.06, 0.03]],
-      [1183, 420, 350, hue, [-0.38, 0.12, -0.12]],
     ];
   },
 };

@@ -5,6 +5,7 @@ altB 빈 흔들의자·문틈 손가락·물에 비친 여인·돌아선 소년�
 """
 import cv2, numpy as np
 from dots import *
+import wonders
 A_ = 'art-src/mansion/hall/'
 def clean(img):                                                             # 오른쪽 아래 제미나이 표시 지우기
     b = box(1200, 641, 1244, 685); g = cv2.cvtColor(img[b], cv2.COLOR_RGB2GRAY).astype(int)
@@ -74,17 +75,17 @@ way = np.zeros((H, W, 2), np.float32); way[box(*deer)] = (turn_deer.astype(np.fl
 for src in (room0, A):
     m = matte(wall, src, deer, 13, 5, 60); shapes.append(np.maximum(m, cv2.GaussianBlur(cv2.morphologyEx((m > .5).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9))).astype(np.float32), (0, 0), .9)))
 def turning(k):
-    p, q = [v.transpose(2, 0, 1) for v in (-way * k, way * (1 - k))]; one, two = shift(shapes[0], *p) * (1 - k), shift(shapes[1], *q) * k; t = np.maximum(one + two, .01)[..., None]
+    p, q = [v.transpose(2, 0, 1) for v in (-way * k, way * (1 - k))]; s = turned_over(deer, k); one, two = shift(shapes[0], *p) * (1 - s), shift(shapes[1], *q) * s; t = np.maximum(one + two, .01)[..., None]
     head = (shift(N, *p) * one[..., None] + shift(A, *q) * two[..., None]) / t; w = np.minimum(1, one + two)[..., None]; return lay(N, wall * (1 - w) + head * w, within((8, 18, 218, 280)))
 eyes = np.clip((A[..., 0].astype(np.float32) - A[..., 2] - 60) / 40, 0, 1) * (A[..., 0] > 130) * np.clip(1.5 - np.hypot((xx - 140) / 34, (yy - 152) / 16), 0, 1)
 place.strange('deer', [turning(k) for k in steps(11)], deer, glow=[eyes * (k > .8) for k in steps(11)])
 place.strange('doll', lay(N, B, chair * within((136, 440, 346, 700))), (130, 440, 350, 704)); place.strange('girl', only(A, (421, 257, 508, 373)), (418, 254, 512, 376))
-def child(k): g, r = [near_by(i, (626, 374), .76 + .26 * k, -2) for i in (A, N)]; a = (k * unlike(g, r) * within((596, 222, 650, 374)) * .95).astype(np.float32); return lay(N, g, a), a
+def child(k): g, r = [near_by(i, (626, 374), .14 + .88 * k, -2) for i in (A, N)]; a = (unlike(g, r) * near_by(within((598, 270, 650, 378)), (626, 374), .14 + .88 * k, -2) * within((596, 222, 650, 374)) * .95).astype(np.float32); return lay(N, g, a), a
 walk = [child(k) for k in steps(9)]; place.strange('landing', [f for f, _ in walk], (590, 214, 662, 382), glow=[a for _, a in walk])
-place.strange('sheet', [only(T, (858, 406, 1082, 674)) for T in (T1, T2, A)], (856, 404, 1084, 676))
+place.strange('sheet', wonders.billow(N, [only(T, (858, 406, 1082, 674)) for T in (T1, T2, A)], (846, 394, 1094, 686)), (846, 394, 1094, 686))
 still = without(chair * within((136, 440, 346, 700)))
 def rock(a): shade = 1 - .42 * np.clip(1.3 - np.hypot((xx - 238 - a * 90) / 92, (yy - 672) / 17), 0, 1) * edge(yy, 640, 660); c = chair * within((136, 440, 346, 700)); return lay((still * shade[..., None]).astype(np.uint8), spin(N, 246 + a * 150, 690, a), spin(c, 246 + a * 150, 690, a))
-place.strange('rocking', [rock(a) for a in np.linspace(-.062, .062, 11)], (110, 420, 380, 712))
+place.strange('rocking', [rock(a) for a in np.linspace(-.062, .062, 17)], (110, 420, 380, 712))
 place.strange('lantern', [swung(a) for a in steps(12) * .2], (540, 0, 760, 230))
 place.strange('neck', [only(T, (174, 454, 278, 562)) for T in (T1, T2, A)], (172, 452, 280, 564)); place.strange('coat', only(A, (8, 288, 180, 416)), (4, 284, 184, 420), glow=(np.clip((A[..., 0].astype(np.float32) - 90) / 40, 0, 1) * np.clip(1.4 - np.hypot((xx - 92) / 26, (yy - 318) / 12), 0, 1)).astype(np.float32))
 place.strange('boy', [only(T, (778, 256, 866, 373)) for T in (T1, T2, B)], (766, 248, 880, 382)); place.strange('ball', only(B, (680, 462, 738, 522)), (676, 458, 742, 526)); place.strange('shadow', only(B, (820, 436, 868, 528)), (816, 432, 872, 532))
@@ -108,7 +109,7 @@ glow_eyes('landingEyes', [(610, 262, 2.4), (634, 292, 3), (609, 322, 2.6), (632,
 red_eye = np.maximum(oval(217.2, 507, 2.7, 2.7, .3), oval(225.8, 504.6, 2.7, 2.7, .3)); place.strange('dollEyes', lay(N, np.full_like(N, 1) * np.array([255, 74, 38], np.uint8), red_eye), (200, 494, 244, 520), glow=red_eye)
 canvas_b, canvas_g = within((779.5, 257.5, 865.5, 372.5)), within((422.5, 258.5, 507.5, 372.5))
 place.strange('boyTwin', lay(N, shift(N, -357 * np.ones_like(xx), .6 * np.ones_like(xx)), canvas_b), (766, 248, 880, 382)); place.strange('boyNear', [lay(N, grow(N, (822, 292), 1 + .85 * k), canvas_b) for k in steps(12)], (766, 248, 880, 382))
-place.strange('boyHat', [paste(N, A, hat, (84, 344), (822.5, 276.5 - 22 * (1 - k)), .42) for k in steps(8)][1:], (780, 226, 866, 300)); place.strange('girlFlip', lay(N, flip(N, 465), canvas_g), (418, 254, 512, 376))
+place.strange('boyHat', [paste(N, A, hat, (84, 344), (822.5, 276.5 - 22 * (1 - edge(k, .35, 1))), .42 * min(1, .05 + k / .35)) for k in steps(8)], (780, 226, 866, 300)); place.strange('girlFlip', lay(N, flip(N, 465), canvas_g), (418, 254, 512, 376))
 framed = polygon([(405, 241), (525, 241), (525, 389), (405, 389)]).astype(np.float32); behind = fill(N, cv2.dilate(framed, np.ones((9, 9))) - cv2.erode(framed, np.ones((61, 61))), 7); place.strange('girlTilt', [lay(behind, spin(N, 465, 246, .14 * k), spin(framed, 465, 246, .14 * k)) for k in steps(12)], (380, 226, 552, 412))
 cloth = np.clip((f.min(-1) - 96) / 30, 0, 1); palms = [(958, 470, 1.25, -.2, 1), (1020, 500, 1.3, .25, -1), (905, 556, 1.1, -.5, 1), (990, 552, 1.2, .1, 1), (946, 622, 1.2, -.1, -1), (1026, 604, 1.15, .4, 1)]
 place.strange('sheetHands', [lay(N, (N * np.array([.24, .2, .2])).astype(np.uint8), (np.maximum.reduce([hand(*p) * edge(k, i * .15, i * .15 + .2) for i, p in enumerate(palms)]) * cloth * .85).astype(np.float32)) for k in steps(10)], (870, 420, 1070, 660))
@@ -130,7 +131,7 @@ def marble(k):
     a = oval(505, 411, 9.8, 9.8, .1) * k; i = oval(503.6, 412.4, 5, 5, .2) * a; ball = np.clip(np.array([240, 230, 212]) * (1.1 - .6 * np.hypot((xx - 502) / 14, (yy - 407) / 14))[..., None], 0, 255).astype(np.uint8); return lay(lay(lay(lay(N, ball, a), np.array([70, 120, 168], np.uint8) * np.ones_like(N), i), np.zeros_like(N), oval(503.6, 412.4, 2.3, 2.3, .3) * a), np.full_like(N, 250), oval(502, 410.4, 1.1, 1.1, .5) * a)
 place.strange('postEye', marble(1), (490, 396, 520, 426))
 place.cover('sheet_', polygon([(845, 636), (858, 575), (871, 517), (921, 504), (930, 441), (971, 422), (1068, 435), (1074, 572), (1056, 640), (1040, 676), (1000, 664), (959, 657), (900, 648)]), (840, 420, 1080, 680))
-place.finish(glass=np.maximum(door, glass) * (1 - np.maximum(drapes, chair)))
+wonders.add(place, N, plate); place.finish(glass=np.maximum(door, glass) * (1 - np.maximum(drapes, chair)))
 calm = np.maximum(drapes, np.maximum(hung, chair * within((136, 440, 346, 700)))); calm = cv2.resize(calm.astype(np.float32), (1280, 720), interpolation=cv2.INTER_AREA)[..., None]
 veil = lambda cap: lambda r: r * (1 - calm) + np.minimum(r.mean(-1, keepdims=True) * np.array([.95, 1, 1.06]), cap) * calm      # 커튼과 의자에 뒤 창의 무늬가 비치지 않게
 light(flash, plate, place.out + '/flash.webp', fix=veil(np.where(np.mgrid[0:720, 0:1280][1] < 400, 1.25, 1.9)[..., None])); light(dark, plate, place.out + '/dark.webp', fix=veil(4))

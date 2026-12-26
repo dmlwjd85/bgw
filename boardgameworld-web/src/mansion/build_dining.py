@@ -7,6 +7,7 @@ ajar 맨 앞 창 한 짝이 살짝 열린 모습 / turn1·turn2 신사·고양�
 import cv2, numpy as np
 from PIL import Image
 from dots import *
+import wonders
 A_ = 'art-src/mansion/dining/'
 room0, base, A, B, C, ajar, flash, dark, T1, T2 = [load(A_ + n + '.webp') for n in ['room0', 'base', 'altA', 'altB', 'altC', 'ajar', 'flash', 'dark', 'turn1', 'turn2']]
 room = unmark(room0, -30, -13)
@@ -105,22 +106,22 @@ place.cover('chair', np.maximum(chair, cloth * (xx > 820)), (820, 640, 1010, 720
 def near_by(src, foot, size, k, drop=0): return shift(src, (foot[0] + (xx - foot[0]) / size) - xx, (foot[1] + (yy - foot[1] - drop) / size) - yy)
 unlike = lambda a, b: np.clip((np.abs(a.astype(np.float32) - b).max(-1) / 255 - .02) / .07, 0, 1)
 def visitor(k):
-    size = .78 + .24 * k; g = near_by(A, (818, 510), size, k, -4); r = near_by(N, (818, 510), size, k, -4); a = k * unlike(g, r) * ((xx > 768) & (xx < 870) & (yy > 266) & (yy < 516)) * .95; return lay(N, g, a.astype(np.float32)), a
-walk = [visitor(k) for k in np.linspace(0, 1, 9)[1:]]; place.strange('arch', [f for f, _ in walk], (764, 262, 876, 520), glow=[a for _, a in walk])
+    size = .16 + .86 * k; g = near_by(A, (818, 510), size, k, -4); r = near_by(N, (818, 510), size, k, -4); a = unlike(g, r) * near_by(within((784, 264, 856, 518)), (818, 510), size, k, -4) * ((xx > 768) & (xx < 870) & (yy > 266) & (yy < 516)) * .95; return lay(N, g, a.astype(np.float32)), a
+walk = [visitor(k) for k in steps(16)]; place.strange('arch', [f for f, _ in walk], (764, 262, 876, 520), glow=[a for _, a in walk])
 def reflect(k):
     g = near_by(A, (640, 372), 1 + .22 * k, k); f = N.astype(np.float32) / 255; a = k * ((xx > 602) & (xx < 678) & (yy > 250) & (yy < 370)) * np.clip((.17 - (f[..., 0] - f[..., 2])) / .11, 0, 1); return lay(N, g, a.astype(np.float32))
-place.strange('mirror', [reflect(k) for k in np.linspace(0, 1, 8)[1:]], (598, 246, 682, 374))
-hang = soft((640, 120), (112, 100)) * (yy < 262); place.strange('chandelier', [shift(N, *(lambda a: (((xx - 640) * np.cos(a) - (yy + 60) * np.sin(a) + 640 - xx), ((xx - 640) * np.sin(a) + (yy + 60) * np.cos(a) - 60 - yy)))(hang * .055 * v)) for v in np.linspace(-1, 1, 11)], (484, 0, 796, 262))
+place.strange('mirror', [reflect(k) for k in np.linspace(0, 1, 25)[1:]], (598, 246, 682, 374))
+hang = soft((640, 120), (112, 100)) * (yy < 262); place.strange('chandelier', [shift(N, *(lambda a: (((xx - 640) * np.cos(a) - (yy + 60) * np.sin(a) + 640 - xx), ((xx - 640) * np.sin(a) + (yy + 60) * np.cos(a) - 60 - yy)))(hang * .055 * v)) for v in np.linspace(-1, 1, 17)], (484, 0, 796, 262))
 place.strange('chair', only(B, (784, 503, 1006, 720)), (780, 500, 1010, 720)); place.strange('portrait', only(A, (411, 261, 508, 398)), (408, 258, 511, 402)); place.strange('cup', only(B, (514, 568, 573, 658)), (506, 556, 606, 664))
 place.strange('candle', only(B, (705, 90, 742, 137)), (700, 84, 748, 142)); place.strange('face', only(T2, (1206, 314, 1240, 486)), (1200, 300, 1250, 500), glow=((yy < 440) & (T2[..., 0] > 120)).astype(np.float32))
-place.strange('feet', [only(T, (1103, 340, 1240, 698)) for T in (T1, T2, C)], (1100, 340, 1244, 700)); place.strange('gaze', [only(T, (411, 261, 508, 399)) for T in (T1, T2, C)], (408, 258, 511, 402))
+place.strange('feet', wonders.billow(N, [only(T, (1103, 340, 1240, 698)) for T in (T1, T2, C)], (1092, 330, 1254, 708)), (1092, 330, 1254, 708)); place.strange('gaze', [only(T, (411, 261, 508, 399)) for T in (T1, T2, C)], (408, 258, 511, 402))
 eyes = np.clip((C[..., 1].astype(np.float32) - C[..., 2] - 40) / 30, 0, 1) * (C[..., 1] > 90) * soft((252, 652), (24, 16)); place.strange('cat', [only(T, (118, 596, 296, 706)) for T in (T1, T2, C)], (112, 590, 300, 710), glow=[eyes * 0, eyes * 0, eyes])
 clear = lay(N, A, ((xx > 664) & (xx < 713) & (yy > 560) & (yy < 642)).astype(np.float32))
 place.strange('glass', [lay(clear, shift(N, 34 * k * np.ones_like(xx), 9 * k * np.ones_like(xx)), shift(cup, 34 * k * np.ones_like(xx), 9 * k * np.ones_like(xx))) for k in np.linspace(0, 1, 13)[1:]], (626, 545, 720, 650))
-def morph(way, a, to, k, fade):
-    d = np.zeros((H, W, 2), np.float32); d[box(*a)] = (way.astype(np.float32) - 128) / 3; one, two = shift(N, *(-d * k).transpose(2, 0, 1)), shift(to, *(d * (1 - k)).transpose(2, 0, 1)); return lay(N, lay(one, two, np.full((H, W), fade, np.float32)), ((xx > a[0] + 3) & (xx < a[2] - 3) & (yy > a[1] + 3) & (yy < a[3] - 3)).astype(np.float32))
-even = lambda k: float(np.clip((k - .08) / .84, 0, 1)); red = np.clip((B[..., 0].astype(np.float32) - B[..., 1] - 46) / 50, 0, 1)
-place.strange('helmet', [morph(turn_helmet, helmet, B, k, even(k)) for k in steps(10)], (1050, 284, 1116, 352), glow=[red * (k > .75) for k in steps(10)]); place.strange('lady', [morph(turn_lady, lady, A, k, k) for k in steps(10)], (196, 135, 276, 350))
+def morph(way, a, to, k):
+    d = np.zeros((H, W, 2), np.float32); d[box(*a)] = (way.astype(np.float32) - 128) / 3; one, two = shift(N, *(-d * k).transpose(2, 0, 1)), shift(to, *(d * (1 - k)).transpose(2, 0, 1)); return lay(N, lay(one, two, turned_over(a, k)), ((xx > a[0] + 3) & (xx < a[2] - 3) & (yy > a[1] + 3) & (yy < a[3] - 3)).astype(np.float32))
+red = np.clip((B[..., 0].astype(np.float32) - B[..., 1] - 46) / 50, 0, 1)
+place.strange('helmet', [morph(turn_helmet, helmet, B, k) for k in steps(10)], (1050, 284, 1116, 352), glow=[red * (k > .75) for k in steps(10)]); place.strange('lady', [morph(turn_lady, lady, A, k) for k in steps(10)], (196, 135, 276, 350))
 def back(k):                                                                   # 긴 바늘만 떼어 거꾸로 돌린다
     ux, uy = (xx - 109) / .62, yy - 324; w = 5.1 * k; gx, gy = ux * np.cos(w) - uy * np.sin(w), ux * np.sin(w) + uy * np.cos(w); r = np.hypot(gx, gy); hand = np.clip(((gx * .82 - gy * .57) / np.maximum(r, .1) - .8) / .1, 0, 1) * (r > 2.5) * (r < 26)
     at = lambda i: shift(i, 109 + gx * .62 - xx, 324 + gy - yy).astype(np.float32); shade = np.minimum(1, at(N) / np.maximum(at(dial), 12)); still = np.maximum((ux <= 0) * (np.hypot(ux, uy) < 20), np.hypot(ux, uy) < 3.5)[..., None]
@@ -165,7 +166,7 @@ def paws(k):
     return lay(N, (N * np.array([.34, .27, .22])).astype(np.uint8), m * .85 * np.clip((N.min(-1) - 120) / 30, 0, 1))
 place.strange('paws', [paws(k) for k in steps(8)], (550, 510, 640, 630))
 canvas_ = within((412.5, 262.5, 506.5, 396.5)); place.strange('near', [lay(N, grow(N, (458, 300), 1 + .75 * k), canvas_) for k in steps(12)], (408, 258, 511, 402))
-hat = tuck(polygon(HAT)); place.strange('hat', [paste(N, hallA, hat, (84, 344), (459, 285.5 - 26 * (1 - k)), .52) if k > .15 else N for k in steps(8)][1:], (424, 240, 496, 300))
+hat = tuck(polygon(HAT)); place.strange('hat', [paste(N, hallA, hat, (84, 344), (459, 285.5 - 26 * (1 - edge(k, .35, 1))), .52 * min(1, .05 + k / .35)) for k in steps(8)], (424, 240, 496, 300))
 ball_ = matte(hall, hallB, (684, 466, 736, 520), 14, 9, 900); place.strange('ball', paste(shade(N, 1022, 664, 20, 5, .5), hallB, ball_ * within((684, 466, 736, 520)), (709, 516), (1022, 665), 1.0), (990, 600, 1056, 680))
 left_cup = matte(room0, B, (522, 572, 562, 644), 9, 9, 500); no_cup = only(B, (514, 568, 573, 658)); place.strange('upside', lay(no_cup, spin(N, 548, 611, np.pi), spin(left_cup * within((522, 572, 562, 643)), 548, 611, np.pi)), (506, 556, 606, 664))
 place.strange('twin', lay(N, shift(N, 78 * np.ones_like(xx), 14 * np.ones_like(xx)), shift(cup, 78 * np.ones_like(xx), 14 * np.ones_like(xx))), (580, 540, 640, 622))
@@ -173,7 +174,7 @@ crowd = [(800, 330, 3.2), (838, 352, 2.6), (812, 392, 2.4), (842, 418, 3), (796,
 def lurk(k): v = [stare(N, [p for i, p in enumerate(crowd) if k > i * .13], min(1, k * 1.6), (255, 92, 44))]; return v[0]
 seen_ = [lurk(k) for k in steps(8)]; place.strange('lurkers', [f for f, _ in seen_], (764, 300, 876, 500), glow=[a for _, a in seen_])
 beam = [(312, 62, 3), (352, 88, 2.4)]; seen_ = [stare(N, beam, k, (240, 224, 90)) for k in steps(6)]; place.strange('beam', [f for f, _ in seen_], (290, 40, 380, 110), glow=[a for _, a in seen_])
-place.strange('noHands', lay(N, dial, within((90, 292, 129, 356))), (84, 284, 134, 360)); spoon = within((708, 628, 742, 672)) * np.clip((222 - N.min(-1).astype(np.float32)) / 14, 0, 1); spoon = cv2.dilate(spoon, np.ones((9, 9))); place.strange('spoon', lay(N, shift(N, 46 * np.ones_like(xx), 654 + (yy - 628) * .3 - yy), tuck(spoon * (xx > 712 - (yy - 630) * .02), 1.5)), (704, 624, 746, 676))
+place.strange('noHands', lay(N, dial, within((90, 292, 129, 356))), (84, 284, 134, 360)); spoon = polygon([(706, 625), (726, 625), (728, 646), (733, 670), (720, 672), (713, 648), (705, 640)]); place.strange('spoon', lay(N, fill(N, spoon, 9), tuck(spoon, 1)), (700, 620, 738, 676))
 f = N.astype(np.float32)
 lady_box = within((200, 210, 272, 346)); gown = lady_box * np.clip((54 - f.max(-1)) / 14, 0, 1) * polygon([(224, 232), (250, 236), (258, 262), (262, 300), (268, 340), (204, 330), (212, 296), (216, 262)]); gown = cv2.GaussianBlur(cv2.morphologyEx(gown.astype(np.float32), cv2.MORPH_CLOSE, np.ones((5, 5))), (0, 0), 1.2); place.strange('dress', dye(N, gown, .13, .05, 0, 1.55, .05), (196, 205, 276, 350))
 stain = np.clip(1.15 - np.hypot((xx - 700) / 46, (yy - 694) / 26) + .18 * np.sin(xx * .22 + 1) * np.sin(yy * .3 + xx * .1), 0, 1); place.strange('stain', [lay(N, (N * np.array([.5, .36, .24])).astype(np.uint8), (np.clip((stain - (1 - k)) / .08, 0, 1) * .85 * (.8 + .2 * np.clip((stain - (1 - k)) / .3, 0, 1)) * (yy > 676)).astype(np.float32)) for k in steps(9)], (640, 666, 760, 720))
@@ -181,7 +182,7 @@ velvet = within((912, 512, 988, 646)) * np.clip((f[..., 0] - f[..., 1] - 46) / 2
 blue = np.zeros((H, W), np.float32)
 for i in (15, 16, 17): blue = np.maximum(blue, around_(i, 3.2))
 blue = blue * np.clip((f[..., 0] - 96) / 60, 0, 1); place.strange('blueCandle', dye(N, blue.astype(np.float32), -.03, -.12, 0, 1.02), (590, 420, 692, 500), glow=(blue > .5).astype(np.float32))
-place.finish(glass=glass * (1 - drape), flames=[[round(v * .75, 1) for v in f] for f in FLAMES])
+wonders.add(place, N, room0); place.finish(glass=glass * (1 - drape), flames=[[round(v * .75, 1) for v in f] for f in FLAMES])
 def shutter(ratio):                                                            # 조명 그림은 창이 닫혀 있을 때 것이라, 열린 한 짝은 유리와 창틀의 밝기를 따로 넣는다
     a = (1196, 300, 1238, 500); q = (slice(a[1], a[3]), slice(a[0], a[2])); small = cv2.resize(glass, (1280, 720), interpolation=cv2.INTER_AREA)[q][..., None]
     pane, frame = ratio[340:480, 1246:1276], ratio[320:490, 1239:1243]

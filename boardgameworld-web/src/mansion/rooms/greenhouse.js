@@ -19,23 +19,23 @@ export const greenhouse = {
     { id: 'trap', level: 1, kind: '변화', name: '이빨 난 화분', text: '왼쪽 앞 고사리가 이빨을 드러낸 식충 식물로 변해요.', x: 114, y: 576, rx: 120, ry: 143 },
     { id: 'crowFly', level: 1, kind: '변화', name: '날개를 편 까마귀', text: '새장 속 까마귀가 날개를 펴고 울어요.', x: 176, y: 240, rx: 64, ry: 61 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 의자에 앉아 우리를 봐요.', x: 425, y: 561, rx: 62, ry: 60 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위의 고양이가 조금씩 옅어져 사라져요.', x: 425, y: 577, rx: 62, ry: 39 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '의자 위의 고양이가 조금씩 옅어지다 사라져요.', x: 425, y: 577, rx: 62, ry: 39 },
     { id: 'roseWilt', level: 1, kind: '변화', name: '시든 장미', text: '빨간 장미가 까맣게 시들어 고개를 숙여요.', x: 252, y: 452, rx: 52, ry: 73 },
     { id: 'jack', level: 1, kind: '변화', name: '웃는 호박', text: '가장 큰 호박에 불 켜진 얼굴이 생겨요.', x: 961, y: 622, rx: 45, ry: 36 },
     { id: 'armorGone', level: 1, kind: '변화', name: '사라진 갑옷', text: '창을 든 갑옷이 조금씩 사라져요.', x: 1082, y: 493, rx: 104, ry: 215 },
-    { id: 'tubRed', level: 1, kind: '변화', name: '붉어지는 물', text: '욕조의 물이 조금씩 붉게 물들어요.', x: 641, y: 509, rx: 138, ry: 36 },
+    { id: 'windowRise', level: 1, kind: '변화', name: '창 아래에서 올라오는 노인', text: '가운데 창 아래에서 창백한 노인이 손을 들고 올라와요.', x: 590, y: 331, rx: 40, ry: 81 },
     { id: 'fernGrow', level: 1, kind: '이치', name: '자라나는 고사리', text: '왼쪽 기둥 위 고사리가 창을 가릴 만큼 자라요.', x: 393, y: 317, rx: 162, ry: 162 },
     { id: 'tubFloat', level: 1, kind: '이치', name: '떠오르는 욕조', text: '물이 가득 찬 욕조가 바닥에서 둥실 떠올라요.', x: 638, y: 504, rx: 206, ry: 155 },
     { id: 'candlesOut', level: 1, kind: '변화', name: '꺼진 촛불', text: '샹들리에의 촛불이 모두 꺼져 어두워져요.', x: 641, y: 155, rx: 207, ry: 162 },
     { id: 'ghost', level: 1, kind: '변화', name: '두건 쓴 유령', text: '오른쪽 기둥 앞에 두건 쓴 하얀 유령이 서 있어요.', x: 807, y: 504, rx: 58, ry: 106 },
     { id: 'catArch', level: 2, kind: '변화', name: '등을 세운 고양이', text: '고양이가 일어나 등을 세우고 꼬리를 치켜들어요.', x: 425, y: 563, rx: 62, ry: 58 },
-    { id: 'catTwin', level: 2, kind: '짝', name: '바닥의 고양이', text: '똑같은 고양이가 욕조 앞바닥에도 누워 있어요.', x: 760, y: 680, rx: 73, ry: 41 },
+    { id: 'pillarSliced', level: 2, kind: '이치', name: '어긋난 기둥', text: '왼쪽 화분을 받친 기둥이 토막토막 어긋났는데 무너지지 않아요.', x: 382, y: 514, rx: 36, ry: 61 },
     { id: 'rabbit', level: 2, kind: '변화', name: '토끼가 된 고양이', text: '까만 고양이가 하얀 토끼로 바뀌어요.', x: 425, y: 574, rx: 62, ry: 43 },
     { id: 'crowGone', level: 2, kind: '변화', name: '빈 새장', text: '새장 속의 까마귀가 사라져요.', x: 172, y: 240, rx: 56, ry: 61 },
     { id: 'armorFace', level: 2, kind: '방향', name: '고개 돌린 갑옷', text: '옆을 보던 갑옷이 고개를 돌려 앞을 봐요.', x: 1103, y: 371, rx: 37, ry: 37 },
-    { id: 'armorEyes', level: 2, kind: '변화', name: '투구 속의 눈', text: '투구의 틈에서 붉은 두 눈이 빛나요.', x: 1088, y: 369, rx: 36, ry: 36 },
+    { id: 'pillarGrip', level: 2, kind: '변화', name: '기둥 뒤의 손가락', text: '오른쪽 화분 기둥 뒤에서 젖은 손가락이 하나씩 나와요.', x: 900, y: 512, rx: 36, ry: 38 },
     { id: 'windowLady', level: 2, kind: '변화', name: '창밖의 하얀 여인', text: '가운데 창밖에서 하얀 여인이 들여다봐요.', x: 693, y: 313, rx: 51, ry: 75 },
-    { id: 'spider', level: 2, kind: '변화', name: '지붕 위의 거미', text: '유리 지붕에 아주 커다란 거미가 붙어 있어요.', x: 1013, y: 103, rx: 77, ry: 74 },
+    { id: 'roofTentacle', level: 2, kind: '변화', name: '지붕에서 내려오는 다리', text: '유리 지붕에서 빨판 달린 초록 다리가 조금씩 내려와요.', x: 430, y: 224, rx: 36, ry: 102 },
     { id: 'bats', level: 2, kind: '변화', name: '매달린 박쥐 세 마리', text: '왼쪽 창 위에 박쥐가 거꾸로 매달려 있어요.', x: 491, y: 137, rx: 70, ry: 75 },
     { id: 'skullPumpkin', level: 2, kind: '변화', name: '해골이 된 호박', text: '가장 작은 호박이 해골로 바뀌어요.', x: 988, y: 670, rx: 41, ry: 39 },
     { id: 'pumpkinRoll', level: 2, kind: '이치', name: '혼자 구르는 호박', text: '왼쪽 호박이 욕조 앞으로 혼자 굴러가요.', x: 806, y: 669, rx: 149, ry: 52 },
@@ -51,8 +51,8 @@ export const greenhouse = {
     { id: 'glassWord', level: 2, kind: '변화', name: '유리창의 글씨', text: '가운데 창에 ‘도와줘’라는 글씨가 떠올라요.', x: 617, y: 290, rx: 74, ry: 36 },
     { id: 'owl', level: 2, kind: '변화', name: '투구 위의 올빼미', text: '갑옷의 투구 위에 올빼미가 앉아 있어요.', x: 1095, y: 315, rx: 36, ry: 41 },
     { id: 'frog', level: 3, kind: '변화', name: '욕조 끝의 개구리', text: '욕조 오른쪽 가장자리에 개구리가 앉아 있어요.', x: 791, y: 503, rx: 36, ry: 36 },
-    { id: 'moonEye', level: 3, kind: '변화', name: '달이 된 눈', text: '가운데 창의 달이 노란 눈으로 바뀌어요.', x: 690, y: 190, rx: 36, ry: 36 },
-    { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 428, y: 577, rx: 65, ry: 39 },
+    { id: 'floorWave', level: 3, kind: '이치', name: '굽이치는 바닥', text: '딱딱한 돌바닥이 물결처럼 굽이쳐요.', x: 658, y: 654, rx: 408, ry: 59 },
+    { id: 'pumpkinsUp', level: 3, kind: '이치', name: '떠오르는 호박', text: '바닥의 호박 세 개가 하나씩 허공으로 떠올라요.', x: 910, y: 484, rx: 116, ry: 209 },
     { id: 'armorFlip', level: 3, kind: '방향', name: '돌아선 갑옷', text: '갑옷이 어느새 반대쪽을 보고 서 있어요.', x: 1094, y: 493, rx: 116, ry: 215 },
     { id: 'herbGone', level: 3, kind: '변화', name: '사라진 풀 다발', text: '새장 옆에 매달린 풀 다발이 사라져요.', x: 234, y: 170, rx: 36, ry: 79 },
     { id: 'herbBat', level: 3, kind: '변화', name: '박쥐가 된 풀 다발', text: '오른쪽 창 위의 풀 다발이 박쥐로 바뀌어요.', x: 987, y: 205, rx: 42, ry: 93 },
@@ -60,9 +60,9 @@ export const greenhouse = {
     { id: 'crowTurn', level: 3, kind: '방향', name: '돌아앉은 까마귀', text: '왼쪽을 보던 까마귀가 어느새 오른쪽을 봐요.', x: 176, y: 240, rx: 65, ry: 61 },
     { id: 'candleOne', level: 3, kind: '변화', name: '꺼진 초 하나', text: '샹들리에의 촛불 하나만 꺼져요.', x: 693, y: 92, rx: 36, ry: 36 },
     { id: 'roseWhite', level: 3, kind: '변화', name: '하얘진 장미', text: '빨간 장미가 조금씩 하얗게 바래요.', x: 249, y: 416, rx: 46, ry: 36 },
-    { id: 'poleGone', level: 3, kind: '변화', name: '빈손의 갑옷', text: '갑옷이 들고 있던 도끼창이 사라져요.', x: 1028, y: 461, rx: 41, ry: 182 },
+    { id: 'spearNoodle', level: 3, kind: '이치', name: '휘어진 도끼창', text: '갑옷이 든 쇠 도끼창이 국수처럼 휘어 늘어져요.', x: 1000, y: 374, rx: 44, ry: 74 },
     { id: 'tapGone', level: 3, kind: '변화', name: '사라진 수도꼭지', text: '욕조의 수도꼭지와 샤워기가 사라져요.', x: 648, y: 457, rx: 57, ry: 58 },
-    { id: 'palm', level: 3, kind: '변화', name: '창문의 손자국', text: '가운데 창 왼쪽에 손자국이 떠올라요.', x: 577, y: 331, rx: 36, ry: 36 },
+    { id: 'sidePress', level: 3, kind: '변화', name: '유리에 붙은 얼굴', text: '오른쪽 유리벽에 할머니가 두 손과 얼굴을 바짝 붙이고 있어요.', x: 1096, y: 300, rx: 36, ry: 38 },
     { id: 'dripUp', level: 3, kind: '방향', name: '올라가는 물방울', text: '욕조에 떨어지던 물방울이 수도꼭지로 올라가요.', x: 640, y: 498, rx: 36, ry: 36, always: true },
   ],
   loops: [
@@ -93,11 +93,11 @@ export const greenhouse = {
     if (!k('fernDead')) leaf('fernR', 1.7);
     if (!k('trap')) leaf('bigL', 2.6);
     if (!['armorFlip', 'armorGone'].some(k)) leaf('bigR', 3.9);
-    if (!['catSit', 'catArch', 'catGone', 'catFlip', 'rabbit', 'stoolGone'].some(k)) {
+    if (!['catSit', 'catArch', 'catGone', 'rabbit', 'stoolGone'].some(k)) {
       const breath = wave(3);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
-    const still = !['tubRed', 'tubWoman', 'tubHands', 'tubFloat', 'tubArm', 'duck'].some(k);
+    const still = !['tubWoman', 'tubHands', 'tubFloat', 'tubArm', 'duck'].some(k);
     if (still && !k('tapGone')) s.put('water', t * 3.6);
     if (still) s.put('fish', t * 2);
     s.odds();

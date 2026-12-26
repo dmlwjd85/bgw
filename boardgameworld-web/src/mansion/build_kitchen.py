@@ -6,6 +6,7 @@ e2 찡그린 찻주전자·먹힌 사과·눈알 병·서 있는 칼·해골 마
 e3 매달린 박쥐·프라이팬 속 얼굴·열린 찬장·냄비 속 개구리·바구니의 뱀·의자에 앉은 아이
 """
 from dots import *
+import wonders
 pic = lambda n: load('art-src/mansion/kitchen/' + n + '.webp')
 A, P, E1, E2, E3 = unmark(pic('base'), 36, 0), corner(pic('plate')), pic('e1'), pic('e2'), unmark(pic('e3'), 36, 0); P = relight(A, P)
 only = lambda img, a: cut_in(A, img, a); o_ = lambda *L: np.maximum.reduce([oval(*l, .06) for l in L]); one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k)
@@ -22,7 +23,7 @@ rim = polygon([(599.5, 394), (601, 389.5), (611, 387), (641, 385.5), (671, 387),
 brick = np.clip(P * np.clip(side(A) / (side(P) + 1), .5, 4), 0, 255).astype(np.uint8); veil = cv2.GaussianBlur(within((606, 304, 690, 390)), (0, 0), 7) * (1 - tuck(rim)) * (yy < 394) * (yy > 303); steam = steam.astype(np.float32) * (1 - rim); N = lay(A, brick, np.clip(np.maximum(veil * 1.3, tuck(steam, 2)), 0, 1) * (yy > 301) * (1 - tuck(rim)))
 ring = [(640.5 + 41 * np.cos(a), 396 - 43 * np.sin(a)) for a in np.linspace(.12, np.pi - .12, 40)]; iron = [([(596, 337.5), (651, 337.5), (653, 333)], 3.4), ([(640.5, 338), (640.5, 350), (639, 356)], 2.6), (ring, 3.4)]
 for l, w in iron: N = lay(N, np.zeros_like(N) + np.array([22, 17, 15], np.uint8), ink([l], w) * (yy < 393)); N = lay(N, np.zeros_like(N) + np.array([84, 70, 60], np.uint8), ink([[(x - .4, y - .5) for x, y in l]], 1) * .8 * (yy < 388))
-place = Place('kitchen', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)])
+place = Place('kitchen', N, more=[E1, E2, E3, (P * .5).astype(np.uint8)]); place.empty = P
 def wisps(t):
     a = np.zeros((H, W), np.float32); up = np.clip((391 - yy) / 84, 0, 1)
     for x0, s, w, o in ((624, 1, 3.2, 0), (640, -1, 3.8, 2.1), (657, 1, 3.0, 4.0)):
@@ -50,7 +51,10 @@ dark = cv2.GaussianBlur(E1.max(-1), (0, 0), 1.4); sit = ((dark < 66) & (within((
 place.strange('catArch', cut_in(seat, E2, (298, 480, 408, 606)), (296, 478, 410, 608))
 g = E1.astype(int); palm = tuck(cv2.dilate(cv2.morphologyEx(((g[..., 1] > g[..., 0] - 4) & (g[..., 1] - g[..., 2] > 22)).astype(np.uint8) * (within((622, 356, 662, 394)) > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9))), np.ones((5, 5)))); place.strange('soupHand', lay(N, E1, palm), (612, 354, 670, 398))
 for n, i, a in [('cakeGone', E1, (756, 446, 828, 490)), ('plateFace', E1, (586, 198, 622, 233)), ('eyeClock', E1, (704, 180, 756, 231)), ('teapot', E2, (174, 372, 210, 408)), ('appleCore', E2, (654, 482, 700, 530)), ('eyeJar', E2, (104, 294, 132, 336)), ('skulls', E2, (816, 276, 857, 396)), ('breadMouth', E2, (512, 466, 555, 503)), ('windowLady', np.clip(E2 * 1.25 + 8 * (E2.max(-1) > 120)[..., None], 0, 255).astype(np.uint8), (1100, 214, 1178, 362))]: place.strange(n, cut_in(N, i, a), a)
-place.strange('knife', take((E2, (556, 430, 646, 528)), (E2, (498, 503, 557, 528))), (496, 428, 648, 530)); place.strange('slime', take((E1, (974, 383, 1114, 502)), (E1, (936, 500, 1043, 614))), (934, 380, 1116, 616))
+stuck = take((E2, (556, 430, 646, 528)), (E2, (498, 503, 557, 528))); flat_ = tuck(cv2.dilate(polygon([(536.5, 514), (539, 520.5), (570, 511.5), (592.5, 504.5), (613.5, 491), (611, 489), (587, 494.5), (570, 504.5), (540, 511)]), np.ones((7, 7)))); blade = cv2.dilate(polygon([(563, 512), (579, 487), (589, 490), (570, 512)]), np.ones((9, 9)))
+board = fill(lay(N, stuck, flat_ * (blade < .5)), np.maximum(blade * flat_, 0), 5)                    # 칼이 없는 도마
+def lifted_knife(k): c = (575.5 + .5 * k, 503.5 - 29.5 * k - 16 * np.sin(np.pi * k)); s = 1 - .07 * k; turn = lambda i: paste(np.zeros_like(i), spin(i, 575.5, 503.5, -np.radians(125) * k), np.ones((H, W), np.float32), (575.5, 503.5), c, s) if i.ndim > 2 else shift(spin(i, 575.5, 503.5, -np.radians(125) * k), 575.5 + (xx - c[0]) / s - xx, 503.5 + (yy - c[1]) / s - yy); return lay(board, turn(N), turn(flat_.astype(np.float32)))
+place.strange('knife', [lifted_knife(k) for k in steps(13)[:-1]] + [stuck], (496, 414, 648, 530)); place.strange('slime', take((E1, (974, 383, 1114, 502)), (E1, (936, 500, 1043, 614))), (934, 380, 1116, 616))
 lit = lambda img, a: cv2.dilate(eyes(img), np.ones((3, 3))) * within(a)
 for n, i, a in [('pumpkin', E1, (688, 466, 742, 504)), ('sackEyes', E1, (1052, 560, 1124, 598)), ('barrelEyes', E2, (1096, 444, 1252, 508))]: place.strange(n, cut_in(N, i, a), a, glow=lit(i, a if n != 'sackEyes' else (1066, 570, 1104, 590)) * (within((1130, 470, 1190, 496)) if n == 'barrelEyes' else 1))
 for n, a in [('bat', (330, 72, 392, 212)), ('panFace', (948, 318, 1000, 374)), ('cupboard', (116, 460, 207, 638)), ('frog', (1000, 508, 1038, 548)), ('snake', (1166, 554, 1280, 682)), ('stoolBoy', (698, 462, 804, 682)), ('hairBowl', (46, 96, 146, 210))]: place.strange(n, cut_in(N, E3, a), a)
@@ -60,12 +64,12 @@ cat_acts(place, N, seat, cat, (354, 602), (296, 540, 410, 610)); place.strange('
 place.strange('stoolGone', gone(stool, 13, N), (684, 586, 818, 720)); place.strange('clockGone', gone(clock, 21, N), (680, 162, 776, 241)); place.strange('plateGone', gone(dish, 25, N), (634, 188, 692, 241)); place.strange('garlicGone', gone(garlic, 21, N), (812, 272, 860, 382)); place.strange('ladleGone', gone(ladle, 17, N), (920, 270, 952, 350))
 no_broom = gone(broom, 25, N); place.strange('broomGone', no_broom, (246, 298, 324, 548)); place.strange('broomFly', [lay((no_broom * (1 - .35 * k * oval(292, 540, 26, 6, .8))[..., None]).astype(np.uint8), shift(spin(N, 282, 430, .34 * k), -22 * k * np.ones_like(xx), 46 * k * np.ones_like(xx)), shift(spin(broom, 282, 430, .34 * k), -22 * k * np.ones_like(xx), 46 * k * np.ones_like(xx))) for k in steps(14)], (232, 236, 380, 550))
 no_potato = gone(potato, 13, N); place.strange('potato', [lay(no_potato, spin(shift(N, 128 * k * np.ones_like(xx), xx * 0), 1116 - 128 * k, 667, -9 * k), spin(shift(potato, 128 * k * np.ones_like(xx), xx * 0), 1116 - 128 * k, 667, -9 * k)) for k in steps(18)], (964, 648, 1140, 686))
-rod = np.maximum(within((843.5, 400, 857, 464)) * stick, 0); no_wax = gone(rod, 13, N); no_wax = lay(no_wax, N, stick * (yy > 461))
+rod = np.maximum(within((843.5, 400, 857, 464)) * stick, 0); no_wax = gone(rod, 13, N); no_wax = lay(no_wax, N, stick * (yy > 461)); rod = rod * np.maximum((yy > 433).astype(np.float32), np.clip((cv2.GaussianBlur(N, (0, 0), 1)[..., 0].astype(np.float32) - 214) / 24, 0, 1))      # 불꽃 둘레의 벽은 따라 올라가지 않는다
 def tall(k): d = 46 * k; y = np.where(yy > 452, yy, np.where(yy > 452 - d, 446 + np.abs(((yy - 452) % 12) - 6), yy + d)); return lay(no_wax, shift(N, xx * 0, y - yy), shift(rod, xx * 0, y - yy) * (yy < 465))
 place.strange('candleTall', [tall(k) for k in steps(12)], (838, 356, 862, 468), glow=[tuck(tips([(850, 420.5 - 46 * k, 11)]) > .5) for k in steps(12)])
 place.strange('wallWord', [written(N, '배고파', 540, 148, 34, k, -.03) for k in steps(8)], (488, 118, 592, 178)); place.strange('crack', [carve(N, grown(crack(1052, 176, 2.1, 130, 5, .42, .3) + crack(1052, 176, 1.0, 40, 4, .4, .2), k), 1.7, .74, within((980, 160, 1062, 330)) * (xx < 1060)) for k in steps(10)], (978, 158, 1064, 332))
 place.strange('palmDoor', lay(N, np.clip(N * 1.7 + 46, 0, 255).astype(np.uint8), hand(380, 311, .92, .12) * oval(379, 307, 25, 25, .05) * .8), (350, 278, 408, 336))
 # ---- 창과 빛
 blue = ((f[..., 2] > f[..., 0] * 1.06) & (f[..., 2] > 44)); panes = np.maximum(polygon([(1100, 356), (1098, 240), (1106, 190), (1122, 156), (1138, 140), (1156, 158), (1170, 192), (1176, 240), (1176, 362)]), oval(379, 307, 25, 25, .05)) * blue; glass = tuck(cv2.morphologyEx(panes.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), .8)
-place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAME])
+wonders.add(place, N, P); place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAME])
 nightfall(N, [(640, 130, 330), (642, 440, 280), (850, 420, 170)], place.out + '/dark.webp', [(1130, 440, 300)]); bolt(glass, (1138, 250), place.out + '/flash.webp')

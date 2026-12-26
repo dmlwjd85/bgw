@@ -67,10 +67,13 @@ test('이상한 점은 모두 그림 안에 있고 일어나는 때가 한 바�
 
 test('그림 장은 모두 화면 안에 있고, 이름이 맞는 이상한 점이 있다', () => {
   for (const { art, oddities } of rooms) {
-    for (const [id, [x, y, w, h, n]] of Object.entries(art.odd)) {
+    for (const [id, [x, y, w, h, n, per, way]] of Object.entries(art.odd)) {
       assert.ok(oddities.some((o) => o.id === id), id);
-      assert.ok(x >= 0 && y >= 0 && x + w <= 960 && y + h <= 540 && n >= 2, id);
-      assert.ok(w * n <= 4096, `${id}: 옛 기기는 너비 4096까지만 그린다`);
+      assert.ok(x >= 0 && y >= 0 && x + w <= 960 && y + h <= 540, id);
+      // 돌아보거나 움직이는 것은 여러 장(0), 다른 것으로 바뀌는 것은 스며들듯(1), 생기거나 사라지는 것과 물드는 것은 천천히 비치며(2)
+      assert.ok(way === 0 ? n >= 8 : [1, 2].includes(way) && n === 1, `${id}: ${n}장`);
+      const sheets = way === 1 ? 2 : n;
+      assert.ok(per * w <= 4096 && Math.ceil(sheets / per) * h <= 4096, `${id}: 옛 기기는 한쪽이 4096까지인 그림만 쓴다`);
     }
     for (const [name, [x, y, w, h, n]] of Object.entries(art.life)) assert.ok(x >= 0 && y >= 0 && x + w <= 960 && y + h <= 540 && n >= 1, name);
   }

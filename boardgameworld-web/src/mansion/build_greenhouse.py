@@ -1,7 +1,9 @@
 """수상한 그림 찾기 · 온실. boardgameworld-web에서: python3 src/mansion/build_greenhouse.py
 새로 받은 원화는 없다. 장면은 greenhouse_scene.py가 다른 방의 원화를 오려 짜고, 이상한 모습도 다른 방의 고친 그림에서 가져온다."""
 from greenhouse_scene import *
+import wonders
 G = stage(); N = G.N; place = Place('greenhouse', N, more=[G.shot({'bigL': dict(part='trap', size=1.5), 'p1': dict(part='jack')}, (0, 300, 1280, 719)), (G.shell * .5).astype(np.uint8)])
+place.fine = True
 def put(name, frames, area, **k): place.strange(name, [G.shot(c, area) for c in (frames if isinstance(frames, list) else [frames])], area, **k)
 swap = lambda who, *parts, **k: [{who: dict(part=p, **k)} for p in parts]; more = lambda layer, *things: {'+' + layer: list(things)}; move = lambda name, frames, area: place.move(name, [G.shot(c, area) for c in frames], area)
 tub = lambda x, y: (640 + (x - 640) * .93, 640 + (y - 607) * .93)              # 욕조 원화의 자리 → 온실의 자리
@@ -27,8 +29,9 @@ f, m = glow_from(art('bathroom', 'e2'), art('bathroom', 'base'), (646, 238, 744,
 put('skullPumpkin', swap('p3', 'skull', size=.86, turn=0), (944, 632, 1030, 704)); put('pumpkinRoll', [{'p2': dict(part='pumpkinc', dx=-190 * k, dy=-23 + 10 * k, turn=.08 - 190 * k / 29, ground=(900 - 190 * k, 680 + 10 * k, 44, 10, .7))} for k in steps(17)], (664, 612, 946, 714)); put('duck', more('tub', ('duck', (716, 515), dict(size=.94), None)), (694, 482, 740, 522)); put('tubArm', more('tub', ('arm', (668, 514), dict(size=1.35), None)), (588, 466, 686, 520)); put('underHand', more('chand', ('underhand', (590, 610), dict(size=1.3, turn=.1, tone=2.1), None)), (560, 590, 640, 664))
 prints = [(660 + 34 * i - (12 if i % 2 else -12) * .33, 660 + 9 * i + (12 if i % 2 else -12) * .62, 1.45 + .05 * i, 1.92) for i in range(6)]; place.strange('steps', [wet_steps(N, prints, k) for k in steps(6)], (630, 630, 864, 719)); put('fernDead', swap('fernR', 'fernDead'), (806, 300, 984, 470)); put('stoolGone', {'stool': None}, (362, 594, 488, 716)); put('owl', more('armor', ('owl', (1104, 345), dict(size=.66, shade=(3, 3, 4, .35)), None)), (1064, 272, 1130, 352))
 # ---- 어려움
-put('frog', more('tub', ('frog', (786, 513), dict(size=1.15, shade=(2, 3, 3, .45)), None)), (756, 476, 812, 524)); put('moonEye', more('shell', ('eye', (640, SILL + 4), dict(size=.955), None)), (660, 154, 724, 226)); put('catFlip', {'cat': dict(flip=1)}, (362, 534, 486, 612)); put('armorFlip', {'armor': dict(flip=1)}, (984, 280, 1202, 700)); put('herbGone', {'herb1': None}, (194, 92, 270, 254)); put('herbBat', {'herb2': None, '+herb1': [('bat', (984, 126), dict(size=1.12, tone=1.35, shade=(6, 4, 5, .35)), None)]}, (944, 116, 1022, 296)); put('pumpkinGone', {'p3': None}, (948, 636, 1028, 704))
-put('crowTurn', {'cage': dict(flip=1)}, (106, 186, 236, 296)); one = FLAMES[4]; place.strange('candleOne', lay(N, bare_, tuck(within((one[0] - 14, one[1] - 24, one[0] + 14, one[1] + 14)), 2)), (one[0] - 14, one[1] - 24, one[0] + 14, one[1] + 14)); put('roseWhite', swap('rose', 'roseWhite'), (196, 372, 298, 470)); put('poleGone', swap('armor', 'nopole'), (988, 280, 1062, 662)); put('tapGone', swap('tub', 'tapless'), (598, 406, 700, 516))
+put('frog', more('tub', ('frog', (786, 513), dict(size=1.15, shade=(2, 3, 3, .45)), None)), (756, 476, 812, 524)); put('moonEye', more('shell', ('eye', (640, SILL + 4), dict(size=.955), None)), (660, 154, 724, 226)); put('catFlip', {'cat': dict(flip=1)}, (362, 534, 486, 612)); put('armorFlip', {'armor': dict(flip=1)}, (984, 280, 1202, 700)); put('herbGone', {'herb1': None}, (194, 92, 270, 254)); place.empties['herb2'] = G.shot({'herb2': None}, (930, 102, 1036, 310)); put('herbBat', {'herb2': None, '+herb1': [('bat', (984, 126), dict(size=1.12, tone=1.35, shade=(6, 4, 5, .35)), None)]}, (944, 116, 1022, 296)); put('pumpkinGone', {'p3': None}, (948, 636, 1028, 704))
+a_ = (106, 186, 236, 296); turned_, hollow = G.shot({'cage': dict(flip=1)}, a_), G.shot({'cage': dict(part='nocrow', flip=1)}, a_); place.strange('crowTurn', lay(G.shot({'cage': dict(part='nocrow')}, a_), turned_, tuck((np.abs(turned_.astype(np.int16) - hollow).max(-1) > 6).astype(np.uint8), .5)), a_)      # 새장은 두고 까마귀만 돌아선다
+one = FLAMES[4]; place.strange('candleOne', lay(N, bare_, tuck(within((one[0] - 14, one[1] - 24, one[0] + 14, one[1] + 14)), 2)), (one[0] - 14, one[1] - 24, one[0] + 14, one[1] + 14)); put('roseWhite', swap('rose', 'roseWhite'), (196, 372, 298, 470)); put('poleGone', swap('armor', 'nopole'), (988, 280, 1062, 662)); put('tapGone', swap('tub', 'tapless'), (598, 406, 700, 516))
 
 # ---- 창과 빛
 q = N.astype(np.float32); empty = np.clip(G.shell * G.L, 0, 255); free = cv2.dilate((np.abs(q - empty).max(-1) > 5).astype(np.uint8), np.ones((3, 3))) == 0; blue = (q[..., 2] > q[..., 0] * 1.12) & (q[..., 2] > 40) & (yy < 520); glass = tuck(cv2.morphologyEx((blue & free).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), .8)
@@ -38,5 +41,5 @@ def fogged(k):
     for i, (c, x) in enumerate((('도', 567), ('와', 613), ('줘', 667))): out = written(out, c, x, 290, 40, float(np.clip(k * 2.2 - i * .6, 0, 1)), light=(206, 222, 232))
     return lay(N, out, glass)
 place.strange('glassWord', [fogged(k) for k in steps(9)], (544, 262, 692, 318))
-place.finish(glass=glass, flames=[[round(v * .75, 1) for v in p] for p in FLAMES])
+wonders.add(place, N, G.shell); place.finish(glass=glass, flames=[[round(v * .75, 1) for v in p] for p in FLAMES])
 nightfall(N, [(640, 120, 380)], place.out + '/dark.webp', [(640, 600, 260), (690, 300, 260), (110, 330, 300), (1170, 330, 300)]); bolt(glass, (640, 260), place.out + '/flash.webp')
