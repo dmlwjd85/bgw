@@ -16,6 +16,9 @@ export interface JourneySave {
   tries: Partial<Record<StageId, number>>;
   /** 마지막으로 적은 판 (같은 판을 두 번 세지 않게) */
   last?: number;
+  /** 고른 편과 마지막으로 본 새 소식: 비춤 놀이터는 여정 칸만 기억하므로 여기에도 함께 적는다 */
+  edition?: WorldId;
+  news?: string;
 }
 
 const empty = (): JourneySave => ({ marks: {}, tries: {} });
@@ -26,6 +29,15 @@ export function readJourney(): JourneySave {
     return raw ? { ...empty(), ...(JSON.parse(raw) as Partial<JourneySave>) } : empty();
   } catch {
     return empty();
+  }
+}
+
+/** 고른 편이나 본 소식을 여정에 덧적는다 (별과 도장은 건드리지 않는다) */
+export function noteJourney(note: Pick<JourneySave, 'edition' | 'news'>) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...readJourney(), ...note }));
+  } catch {
+    /* 저장이 안 되면 이번에만 기억한다 */
   }
 }
 

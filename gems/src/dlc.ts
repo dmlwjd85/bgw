@@ -1,4 +1,5 @@
 import type { WorldId } from './game/worlds/types';
+import { noteJourney, readJourney } from './journeyStore';
 
 /**
  * 확장편(DLC) 공개 스위치.
@@ -38,10 +39,11 @@ export function editions(): WorldId[] {
 
 /** 첫 화면에서 고른 편 */
 export function pickedEdition(): WorldId {
-  const id = read(PICK) as WorldId;
+  const id = (read(PICK) || readJourney().edition) as WorldId;
   return editions().includes(id) ? id : 'joseon';
 }
 
 export function pickEdition(id: WorldId) {
   write(PICK, id);
+  noteJourney({ edition: id });
 }

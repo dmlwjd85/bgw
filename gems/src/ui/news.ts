@@ -1,6 +1,7 @@
 import { stageOf, STAGES } from '../game/journey';
 import type { StageId } from '../game/types';
 import type { WorldId } from '../game/worlds/types';
+import { noteJourney, readJourney } from '../journeyStore';
 import { rivalArt, stageArt } from './journeyView';
 
 /**
@@ -70,7 +71,7 @@ const KEY = 'dhs-news-seen';
 /** 아직 안 본 소식이 있는지 */
 export function newsUnread(): boolean {
   try {
-    return localStorage.getItem(KEY) !== NEWS[0].id;
+    return localStorage.getItem(KEY) !== NEWS[0].id && readJourney().news !== NEWS[0].id;
   } catch {
     return false; // 저장이 안 되는 곳에서는 켤 때마다 뜨지 않게
   }
@@ -82,6 +83,7 @@ export function markNewsSeen() {
   } catch {
     /* 저장이 안 되면 그냥 닫기만 */
   }
+  noteJourney({ news: NEWS[0].id });
 }
 
 /** 첫 화면 오른쪽 위 단추 */
