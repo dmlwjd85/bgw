@@ -27,6 +27,8 @@ export interface World {
   tagline: string;
   /** public/art/ 아래 그림 묶음 폴더 */
   art: string;
+  /** 이 편만의 배경 음악(public/bgm/<이름>.mp3). 없으면 본편 음악을 쓴다 */
+  bgm?: { title?: string; market?: string };
   goods: { name: string; hex: string; ink: string }[];
   coin: string;
   coinHex: string;

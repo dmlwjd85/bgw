@@ -1,4 +1,6 @@
-import { STAGES } from '../game/journey';
+import { stageOf, STAGES } from '../game/journey';
+import type { StageId } from '../game/types';
+import type { WorldId } from '../game/worlds/types';
 import { rivalArt, stageArt } from './journeyView';
 
 /**
@@ -12,9 +14,28 @@ export interface News {
   title: string;
   items: [string, string][];
   more: string[];
+  /** 위쪽 그림에 세울 고장 다섯 곳 (없으면 팔도 여정) */
+  faces?: StageId[];
+  /** 아래 단추가 데려갈 편 (없으면 지금 고른 편의 여정) */
+  go?: { world: WorldId; label: string };
 }
 
 export const NEWS: News[] = [
+  {
+    id: '2026-12-26-dlc',
+    date: '2026년 12월 26일',
+    title: '중국편과 일본편이 열렸어요',
+    faces: ['chaekmun', 'sanhae', 'yeolha', 'tsushima', 'edo'],
+    go: { world: 'china', label: '중국편 보러 가기' },
+    items: [
+      ['중국편', '《삼십 년의 빚》 책문에서 열하까지, 사라진 은자 삼천 냥을 쫓아 청나라 장터를 누벼요. 개성을 깨면 여정이 열려요.'],
+      ['일본편', '《세 나라의 장부》 쓰시마에서 에도까지, 장부의 마지막 비밀을 찾아 바다를 건너요. 열하를 깨면 여정이 열려요.'],
+      ['새 승리 길', '열 고장 모두 이기는 방법과 특별한 규칙이 달라요. 뒤로 갈수록 맞수도 강해져요.'],
+      ['새 실력자들', '대신과 명인 스물네 명이 새로 나와요. 줄 대는 방식과 만나 주는 때가 저마다 달라요.'],
+      ['대행수의 달인', '세 편의 도장 열다섯 개를 모두 모으면 마지막 장면이 기다려요.'],
+    ],
+    more: ['첫 화면에서 조선편, 중국편, 일본편을 골라요.', '기본 규칙은 조선편과 같아요. 물산과 그림, 음악은 그 나라 것으로 바뀌어요.', '중국편과 일본편은 혼자 하기 전용이고, 목소리는 나중에 넣을게요.', '이미 딴 별과 도장은 그대로예요.', '맨 위 카드 더미의 글자가 액자 밖으로 잘리던 것을 고쳤어요.'],
+  },
   {
     id: '2026-12-26',
     date: '2026년 12월 26일',
@@ -71,12 +92,12 @@ export function newsButton(): string {
 
 export function newsSheet(): string {
   const n = NEWS[0];
-  const faces = STAGES.map((s) => `<span style="--art:url('${stageArt(s.id)}')"><img src="${rivalArt(s.id)}" alt="" /><b>${s.town}</b></span>`).join('');
+  const faces = (n.faces ? n.faces.map(stageOf) : STAGES).map((s) => `<span style="--art:url('${stageArt(s.id)}')"><img src="${rivalArt(s.id)}" alt="" /><b>${s.town}</b></span>`).join('');
   return `<div class="veil" data-act="news-close"></div><div class="sheet news" role="dialog" aria-label="새 소식">
     <div class="news-art" aria-hidden="true">${faces}</div>
     <div><p class="news-date">${n.date} 업데이트</p><h2 class="sheet-title">${n.title}</h2></div>
     <dl class="news-list">${n.items.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>
     <ul class="news-more">${n.more.map((m) => `<li>${m}</li>`).join('')}</ul>
-    <div class="sheet-btns"><button class="btn go" data-act="news-journey">팔도 여정 보러 가기</button><button class="btn ghost" data-act="news-close">닫기</button></div>
+    <div class="sheet-btns"><button class="btn go" data-act="news-journey">${n.go?.label ?? '팔도 여정 보러 가기'}</button><button class="btn ghost" data-act="news-close">닫기</button></div>
   </div>`;
 }

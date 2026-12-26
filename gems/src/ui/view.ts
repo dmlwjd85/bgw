@@ -236,7 +236,7 @@ function dockHtml(state: GameState, me: number, ui: Ui, myTurn: boolean): string
 function takeBar(state: GameState, me: number, ui: Ui): string {
   if (!ui.picks.length) {
     if (dhs()) {
-      return `<div class="takebar dhs"><span class="hint"${tip(`내 차례엔 하나만 해요.\n· 물산 받기: 창고 동전을 눌러 고르기\n· 가게 들이기 · 계약: 가게 카드를 눌러서\n· 줄대기: ${eulReul(W().w.court)} 눌러서\n· 팔기: 물산 2개 → ${W().coin} 1개`)}>물산을 고르거나, 가게·${eulReul(W().w.court)} 눌러 보세요</span>${canShareHere(state) ? `<button class="btn" data-act="share-open"${off(state.players[me].tokens.slice(0, 5).filter((n) => n > 0).length < SHARE_GOODS)}>나누기</button>` : ''}<button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
+      return `<div class="takebar dhs"><span class="hint"${tip(`내 차례엔 하나만 해요.\n· 물산 받기: 창고 동전을 눌러 고르기\n· 가게 들이기 · 계약: 가게 카드를 눌러서\n· 줄대기: ${eulReul(W().w.court)} 눌러서\n· 팔기: 물산 2개 → ${W().coin} 1개`)}>물산을 고르거나, <span class="nb">가게·${eulReul(W().w.court)}</span> 눌러 보세요</span>${canShareHere(state) ? `<button class="btn" data-act="share-open"${off(state.players[me].tokens.slice(0, 5).filter((n) => n > 0).length < SHARE_GOODS)}>나누기</button>` : ''}<button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
     }
     return `<p class="hint">물산을 눌러 고르거나, 가게를 눌러 들이거나 찜하기</p>`;
   }
@@ -312,7 +312,7 @@ function marketHtml(state: GameState, me: number | null, ui: Ui): string {
       if (top)
         return `<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}"><span class="deck-top">${cardHtml(top, { mine, lit: focus.cards?.includes(top) })}<em aria-label="${THEME.tierNames[tier - 1]} 더미 맨 위 가게, 남은 가게 ${deckLeft}">맨 위</em></span>${cards}</div>`;
       return `<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}">
-        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${shut ? `<em class="deck-shut">${W().ranks[topRank(state)]}부터</em>` : ''}</button>
+        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${shut ? `<em class="deck-shut">${W().ranks[topRank(state)]}<i>부터</i></em>` : ''}</button>
         ${cards}
       </div>`;
     })

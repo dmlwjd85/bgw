@@ -17,7 +17,7 @@ import { card } from '../game/cards';
 import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setVoicePack, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp, rankArt, recordsHtml } from './dhsView';
-import { markNewsSeen, newsButton, newsSheet, newsUnread } from './news';
+import { markNewsSeen, NEWS, newsButton, newsSheet, newsUnread } from './news';
 import { heroArt, journeyHtml, rivalArt, stageArt } from './journeyView';
 import { climax, closeScene, endFilm, ledgerHtml, masteryCount, masteryTitle, nextBeat, openScenes, rematchScene } from './filmView';
 import { showBeat, hideBeat } from './beat';
@@ -121,7 +121,7 @@ export function boot(root: HTMLElement) {
   let busyText = '';
   let homeHelp = false;
   /** 업데이트 안내: 전에 해 본 사람에게만 한 번 저절로 연다 (처음 온 사람에겐 모두 새것이라) */
-  let homeNews = isDhsApp() && newsUnread() && !!(load(NAME_KEY, '') || load(tutorialKey(), ''));
+  let homeNews = isDhsApp() && newsUnread() && !!(load(NAME_KEY, '') || load(tutorialKey(), '') || load('dhs-journey', ''));
   let ui: Ui = emptyUi();
   let prevMarket: string[] = [];
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -335,7 +335,7 @@ export function boot(root: HTMLElement) {
   }
 
   function music() {
-    let name = 'title';
+    let name: 'title' | 'market' | 'finale' = 'title';
     if (table && !(room && room.status() === 'lobby')) {
       try {
         name = table.state().phase === 'over' ? 'finale' : 'market';
@@ -343,7 +343,8 @@ export function boot(root: HTMLElement) {
         name = 'title';
       }
     }
-    void playBgm(name);
+    // 확장편은 제 음악이 있으면 그 곡을, 없으면 본편 곡을 튼다 (dress가 먼저 불려 W()가 지금 편이다)
+    void playBgm(name === 'finale' ? name : (W().bgm?.[name] ?? name));
   }
 
   function render() {
@@ -901,6 +902,7 @@ export function boot(root: HTMLElement) {
           markNewsSeen();
           return render();
         case 'news-journey':
+          if (NEWS[0].go) pickEdition(NEWS[0].go.world);
           homeNews = false;
           markNewsSeen();
           screen = 'journey';

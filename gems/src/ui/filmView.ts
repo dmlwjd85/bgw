@@ -17,7 +17,7 @@ import { rankArt } from './dhsView';
 const esc = (s: string) => s.replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
 const filmArt = (a: ShotArt) => `${BASE_ART}film/${a}.webp`;
 /** 세로 화면 카메라: 어디서 어디로 */
-const PAN: Partial<Record<ShotArt, [number, number]>> = { elder: [0.06, 0.86], ledger: [0.95, 0.55], three: [0, 0.8], rice: [0.85, 0.32], ship: [0.75, 0.36], reunion: [0.1, 0.55], child: [0.9, 0.3] };
+const PAN: Partial<Record<ShotArt, [number, number]>> = { elder: [0.06, 0.86], ledger: [0.95, 0.55], three: [0, 0.8], rice: [0.85, 0.32], ship: [0.75, 0.36], reunion: [0.22, 0.72], child: [0.9, 0.3] };
 const NO = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
 
 function shoot(s: Shot, id: StageId, rank = 0) {

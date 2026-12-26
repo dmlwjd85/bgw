@@ -12,6 +12,7 @@ export const CHINA: World = {
   title: '조선 대행수 · 중국편',
   tagline: '책문에서 열하까지, 청나라 장터를 누벼요',
   art: 'cn/',
+  bgm: { title: 'market-cn', market: 'market-cn' },
   goods: [
     { name: '도자기', hex: '#2f63a8', ink: '#fff' },
     { name: '비단', hex: '#b92f3a', ink: '#fff' },
