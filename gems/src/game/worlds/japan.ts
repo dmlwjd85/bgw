@@ -12,6 +12,7 @@ export const JAPAN: World = {
   title: '조선 대행수 · 일본편',
   tagline: '부산에서 에도까지, 바다 건너 장터를 누벼요',
   art: 'jp/',
+  bgm: { title: 'market-jp', market: 'market-jp' },
   goods: [
     { name: '쪽무명', hex: '#2a4f8f', ink: '#fff' },
     { name: '칠기', hex: '#b5342a', ink: '#fff' },
