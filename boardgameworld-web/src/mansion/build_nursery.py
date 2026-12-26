@@ -6,6 +6,7 @@ e2 상자 속의 눈·목마 탄 아이·해골 임금·돌아앉은 곰·창밖
 e3 인형의 집 눈·화난 기차·닫힌 상자·여인의 그림자·거미가 된 별·비명 지르는 집·등불 속 유령·베개 위 인형 머리·깨진 창
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3 = [unmark(load('art-src/mansion/nursery/' + n + '.webp'), -30, 0) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = relight(A, P); N = A; one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k); o_ = lambda *L: np.maximum.reduce([oval(*l, .06) for l in L]); flat = lambda v: v * np.ones_like(xx)
 # ---- 떼어 낸 물건
 cat = furry(A, one((726, 446, 812, 492), trim=False), 84); horse = one((160, 470, 394, 684)); king = one((1080, 148, 1182, 398)); ball = tuck(o_((853, 656.6, 22, 22))); blocks = one((708, 594, 814, 680)); board = tuck(np.maximum(polygon([(328, 247), (485, 247), (486, 366), (324, 366)]), one((322, 214, 488, 368))))
@@ -62,5 +63,5 @@ wall = swept(N, P, (316, 210, 492, 374), .2, 21); place.strange('boardTilt', [la
 place.strange('wallWord', [written(N, '놀자', 1080, 178, 38, k, .05) for k in steps(8)], (1030, 144, 1130, 212)); place.strange('palm', lay(N, np.clip(N * 1.7 + 46, 0, 255).astype(np.uint8), hand(608, 330, 1.0, -.1) * within((585, 280, 632, 380)) * .8), (584, 296, 634, 360))
 # ---- 창과 빛
 f = A.astype(np.float32); blue = (f[..., 2] > f[..., 0] * 1.1) & (f[..., 2] > 50); glass = tuck(cv2.morphologyEx((polygon([(584, 424), (582, 260), (590, 214), (616, 186), (640, 178), (664, 186), (690, 214), (698, 260), (696, 424)]) * blue).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), .8) * (1 - tuck(within((600, 170, 628, 198)))) * (1 - tuck(within((655, 178, 682, 206))))
-place.finish(glass=glass, flames=[])
+wonders.add(place, N, P); place.finish(glass=glass, flames=[])
 nightfall(N, [(1183, 420, 300), (170, 400, 170), (96, 450, 90)], place.out + '/dark.webp', [(640, 560, 240), (640, 300, 220)]); bolt(glass, (640, 300), place.out + '/flash.webp')

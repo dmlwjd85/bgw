@@ -6,6 +6,7 @@ e2 해골 연기·유령의 다리·날개를 접은 박쥐·관 속의 해골·
 e3 우리를 보는 용·관의 얼굴·문틈의 눈·손잡이를 쥔 손·묘비의 해골·웃는 종·상자 속의 눈·신사 손님·담쟁이의 눈·달팽이 사탕·성벽의 손가락
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3 = [unstar(load('art-src/park/ghosttrain/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts])
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a)
@@ -52,5 +53,5 @@ place.strange('footprints', [wet_steps(N, [(640, 694, 1.15, .1), (660, 676, 1.1,
 greenish = np.clip((f[..., 1] - f[..., 0] - 6) / 30, 0, 1) * oval(162, 376, 42, 52, .5); place.strange('lanternRed', dye(N, cv2.GaussianBlur(greenish.astype(np.float32), (0, 0), 1.2), .17, .09, .1, 1.0), (118, 322, 208, 430))
 lever = tuck(cv2.dilate(trace([(2178, 742), (2190, 738), (2201, 743), (2219, 794), (2222, 803), (2215, 809), (2236, 862), (2226, 874), (2203, 811), (2196, 808), (2197, 800), (2177, 752)]), e(3)), .6); slot = fill(N, cv2.dilate(lever, e(9)), 7); place.strange('leverTurn', [lay(slot, spin(N, 1113, 446, a), spin(lever, 1113, 446, a)) for a in -.62 * steps(12)], (1076, 360, 1162, 446))
 gap = shift(N, np.where((xx > 680) & (xx < 724), 659 + (xx - 682) * 22 / 41 - xx, 0), xx * 0); place.strange('wallGap', lay(N, gap, tuck(within((681.6, 34, 722.6, 67)), .5)), (676, 32, 728, 70))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(184, 262, 240), (1096, 258, 240), (500, 284, 140), (162, 376, 150), (640, 290, 230), (1211, 227, 110)], place.out + '/dark.webp', [(640, 640, 520)])

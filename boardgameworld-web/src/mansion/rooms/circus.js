@@ -30,7 +30,7 @@ export const circus = {
     { id: 'trapezeDoll', level: 1, kind: '변화', name: '그네 탄 인형', text: '빈 그네에 분홍 옷을 입은 인형이 앉아 있어요.', x: 640, y: 230, rx: 66, ry: 64, rest: true },
     { id: 'lanternSwing', level: 1, kind: '이치', name: '흔들리는 등', text: '바람도 없는데 노란 종이 등이 크게 흔들려요.', x: 250, y: 150, rx: 106, ry: 80 },
     { id: 'trapezeSwing', level: 1, kind: '이치', name: '혼자 흔들리는 그네', text: '아무도 타지 않은 그네가 크게 흔들려요.', x: 640, y: 190, rx: 106, ry: 92 },
-    { id: 'cannonGone', level: 1, kind: '변화', name: '사라진 대포', text: '커다란 빨간 대포가 조금씩 사라져요.', x: 314, y: 434, rx: 122, ry: 98 },
+    { id: 'curtainThin', level: 1, kind: '변화', name: '땅에서 솟은 두건', text: '파란 장막 앞 땅에서 얼굴 없는 두건이 조금씩 솟아올라요.', x: 639, y: 389, rx: 51, ry: 67 },
     { id: 'barSkull', level: 2, kind: '변화', name: '해골 역기', text: '역기의 까만 쇠공 두 개가 해골로 변해요.', x: 442, y: 570, rx: 90, ry: 50 },
     { id: 'barFloat', level: 2, kind: '이치', name: '떠오르는 역기', text: '무거운 역기가 혼자 공중으로 떠올라요.', x: 442, y: 540, rx: 92, ry: 74 },
     { id: 'megaTongue', level: 2, kind: '변화', name: '혀를 내민 확성기', text: '놋쇠 확성기에서 빨갛고 긴 혀가 나와요.', x: 518, y: 664, rx: 46, ry: 38 },
@@ -40,30 +40,30 @@ export const circus = {
     { id: 'benchShades', level: 2, kind: '변화', name: '그림자 관객', text: '빈 관객석에 하얀 눈의 까만 그림자들이 앉아 있어요.', x: 488, y: 416, rx: 62, ry: 50 },
     { id: 'rabbitHorn', level: 2, kind: '변화', name: '뿔 난 토끼', text: '자는 토끼의 머리에 작은 사슴뿔이 돋아요.', x: 636, y: 530, rx: 66, ry: 46 },
     { id: 'rabbitGone', level: 2, kind: '변화', name: '빈 받침대', text: '받침대에서 자던 하얀 토끼가 조금씩 사라져요.', x: 638, y: 534, rx: 62, ry: 42 },
-    { id: 'rabbitBlack', level: 2, kind: '변화', name: '까맣게 변하는 토끼', text: '하얀 토끼의 털이 조금씩 까매져요.', x: 638, y: 534, rx: 62, ry: 42 },
+    { id: 'rabbitTurn', level: 2, kind: '이치', name: '떠오른 토끼', text: '자던 토끼가 잠든 채 떠올라 거꾸로 뒤집혀요.', x: 642, y: 436, rx: 56, ry: 128 },
     { id: 'hatEars', level: 2, kind: '변화', name: '모자 속의 토끼', text: '토끼가 있던 자리에 두 귀만 나온 마술 모자가 놓여 있어요.', x: 640, y: 520, rx: 50, ry: 54 },
     { id: 'skateBones', level: 2, kind: '변화', name: '신발 속의 뼈', text: '바퀴 달린 신발에 다리뼈 두 개가 서 있어요.', x: 296, y: 594, rx: 54, ry: 86 },
     { id: 'skateRoll', level: 2, kind: '이치', name: '혼자 가는 신발', text: '바퀴 달린 신발이 모래 위를 혼자 굴러가요.', x: 334, y: 642, rx: 90, ry: 50 },
     { id: 'cannonMouth', level: 2, kind: '변화', name: '입을 벌린 대포', text: '대포 구멍이 이와 혀가 있는 입으로 변해요.', x: 406, y: 372, rx: 46, ry: 46 },
     { id: 'stiltPants', level: 2, kind: '변화', name: '바지 입은 죽마', text: '기대 놓은 긴 나무다리가 줄무늬 바지를 입고 서 있어요.', x: 1208, y: 352, rx: 46, ry: 80 },
     { id: 'hoopForest', level: 2, kind: '이치', name: '고리 너머의 숲', text: '고리 안쪽으로 달이 뜬 푸른 숲이 보여요.', x: 802, y: 384, rx: 62, ry: 76 },
-    { id: 'hoopGone', level: 2, kind: '변화', name: '사라진 고리', text: '종이를 붙인 커다란 고리가 조금씩 사라져요.', x: 800, y: 448, rx: 64, ry: 142 },
+    { id: 'sandWave', level: 2, kind: '이치', name: '출렁이는 모래', text: '둥근 모래판이 바다처럼 출렁여요.', x: 644, y: 609, rx: 448, ry: 94 },
     { id: 'lionMan', level: 2, kind: '변화', name: '사람 얼굴 사자', text: '우리 속 사자가 노인의 얼굴로 우리를 봐요.', x: 1040, y: 408, rx: 76, ry: 50 },
     { id: 'lanternFace', level: 2, kind: '변화', name: '웃는 등', text: '노란 종이 등에 눈을 감고 웃는 달의 얼굴이 생겨요.', x: 250, y: 166, rx: 62, ry: 60, rest: true },
-    { id: 'lanternOut', level: 2, kind: '변화', name: '꺼진 종이 등', text: '노란 종이 등이 조금씩 꺼져 그 둘레가 어두워져요.', x: 250, y: 164, rx: 80, ry: 78, rest: true },
-    { id: 'curtainRed', level: 2, kind: '변화', name: '붉은 장막', text: '파란 장막이 조금씩 붉게 물들어요.', x: 640, y: 384, rx: 86, ry: 88 },
+    { id: 'tentArm', level: 2, kind: '변화', name: '천막에서 내려오는 팔', text: '천막 꼭대기에서 하얀 장갑 낀 팔이 조금씩 내려와요.', x: 799, y: 116, rx: 36, ry: 110 },
+    { id: 'tentSwell', level: 2, kind: '변화', name: '부푸는 천막', text: '그네 뒤의 빨간 천막이 밖에서 누가 미는 것처럼 부풀어요.', x: 640, y: 150, rx: 36, ry: 79 },
     { id: 'bottleGhost', level: 3, kind: '변화', name: '병 속의 유령', text: '초록 병 안에 작은 유령이 떠 있어요.', x: 1008, y: 640, rx: 36, ry: 44 },
     { id: 'bottleShip', level: 3, kind: '변화', name: '병 속의 배', text: '초록 병 안에 작은 돛단배가 들어 있어요.', x: 1006, y: 640, rx: 36, ry: 44 },
     { id: 'bottleFlip', level: 3, kind: '방향', name: '거꾸로 선 병', text: '모래에 꽂힌 초록 병이 어느새 거꾸로 서 있어요.', x: 1008, y: 636, rx: 36, ry: 46 },
     { id: 'cabinetEyes', level: 3, kind: '변화', name: '상자의 눈', text: '파란 마술 상자의 금빛 별이 모두 눈으로 변해요.', x: 112, y: 424, rx: 84, ry: 126 },
     { id: 'flagFish', level: 3, kind: '변화', name: '물고기 뼈 깃발', text: '줄에 매달린 세모 깃발이 모두 물고기 뼈로 변해요.', x: 794, y: 160, rx: 396, ry: 62 },
-    { id: 'flagGone', level: 3, kind: '변화', name: '빠진 깃발', text: '그네 사이로 보이던 하얀 깃발 하나가 사라져요.', x: 641, y: 182, rx: 36, ry: 38 },
-    { id: 'starGone', level: 3, kind: '변화', name: '빠진 별', text: '모래판 울타리의 금빛 별 하나가 사라져요.', x: 457, y: 527, rx: 36, ry: 36 },
+    { id: 'hoopMelt', level: 3, kind: '이치', name: '녹아내리는 고리', text: '종이를 붙인 쇠고리가 아래부터 녹아 흘러내려요.', x: 800, y: 418, rx: 52, ry: 99 },
+    { id: 'poleGrip', level: 3, kind: '변화', name: '기둥을 쥔 털북숭이', text: '오른쪽 기둥 뒤에서 털북숭이 손가락이 하나씩 나와요.', x: 898, y: 230, rx: 36, ry: 38 },
     { id: 'accBreath', level: 3, kind: '이치', name: '숨 쉬는 아코디언', text: '아무도 켜지 않는 아코디언이 늘었다 줄었다 해요.', x: 852, y: 646, rx: 80, ry: 52 },
     { id: 'megaFlip', level: 3, kind: '방향', name: '돌아선 확성기', text: '오른쪽을 보던 확성기가 어느새 왼쪽을 봐요.', x: 484, y: 648, rx: 60, ry: 46 },
     { id: 'megaSmoke', level: 3, kind: '변화', name: '연기 손', text: '확성기에서 나온 까만 연기가 손 모양이 돼요.', x: 528, y: 616, rx: 42, ry: 54 },
     { id: 'wormBucket', level: 3, kind: '변화', name: '꿈틀대는 양동이', text: '양동이의 색종이가 모두 지렁이로 변해요.', x: 914, y: 556, rx: 50, ry: 44 },
-    { id: 'ringHands', level: 3, kind: '변화', name: '울타리를 짚은 손', text: '모래판 울타리 너머에서 까만 손 두 개가 올라와요.', x: 178, y: 682, rx: 82, ry: 44 },
+    { id: 'sandHands', level: 3, kind: '변화', name: '모래에서 나온 두 손', text: '모래판 앞쪽에서 잿빛 두 손이 천천히 솟아올라요.', x: 620, y: 664, rx: 36, ry: 38 },
     { id: 'veilLady', level: 3, kind: '변화', name: '베일 쓴 관객', text: '빈 관객석에 까만 베일을 쓴 여인이 혼자 앉아 있어요.', x: 490, y: 432, rx: 48, ry: 72 },
     { id: 'podiumFace', level: 3, kind: '변화', name: '웃는 받침대', text: '토끼가 자는 받침대의 무늬가 웃는 얼굴로 변해요.', x: 642, y: 606, rx: 56, ry: 38 },
   ],
@@ -81,12 +81,12 @@ export const circus = {
   flow(s) {
     const { t, k, wave } = s;
     // 종이 등과 빈 그네. 평소에는 아주 조금, 이상해지면 크게 흔들린다. 모습이 바뀔 때는 먼저 멈춘다
-    const glow = 0.18 * s.calm('lanternSpider', 'lanternFace', 'lanternOut') + 0.82 * k('lanternSwing'),
+    const glow = 0.18 * s.calm('lanternSpider', 'lanternFace') + 0.82 * k('lanternSwing'),
       lamp = glow * wave(4, 0.6);
     if (glow) s.put('swing', 6 + 6 * lamp);
-    const bar = 0.2 * s.calm('trapezeBone', 'trapezeDoll') + 0.8 * k('trapezeSwing');
+    const bar = 0.2 * s.calm('trapezeBone', 'trapezeDoll', 'tentSwell') + 0.8 * k('trapezeSwing');
     if (bar) s.put('trapeze', 6 + 6 * bar * wave(4));
-    if (!['rabbitSit', 'rabbitHorn', 'rabbitGone', 'rabbitBlack', 'hatEars'].some(k)) {
+    if (!['rabbitSit', 'rabbitHorn', 'rabbitGone', 'rabbitTurn', 'hatEars'].some(k)) {
       const breath = wave(4);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
@@ -111,7 +111,7 @@ export const circus = {
     // 천막 틈으로 든 빛 속의 먼지
     s.dust([[140, 200, 260, 240, [0.12, 0.09, 0.04]], [540, 300, 220, 220, [0.1, 0.09, 0.06]], [860, 260, 280, 260, [0.1, 0.09, 0.06]]], 40);
     return [
-      [250 + 46 * lamp, 165, 330, (1 - k('lanternOut')) * (0.4 * wave(7) + 0.25 * wave(17, 1)), [0.12, 0.085, 0.035]],
+      [250 + 46 * lamp, 165, 330, 0.4 * wave(7) + 0.25 * wave(17, 1), [0.12, 0.085, 0.035]],
       [640, 540, 420, 0.3 * wave(3) + 0.15 * wave(8, 1), [0.05, 0.04, 0.02]],
     ];
   },

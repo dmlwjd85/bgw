@@ -15,17 +15,17 @@ export const bedroom = {
   ],
   oddities: [
     { id: 'wardrobe', level: 1, kind: '변화', name: '옷장 속의 손', text: '옷장 문이 조금씩 열리고 기다란 손이 문을 잡아요.', x: 206, y: 370, rx: 54, ry: 180 },
-    { id: 'lump', level: 1, kind: '변화', name: '이불 속의 누군가', text: '납작하던 이불이 사람 모양으로 부풀어 올라요.', x: 640, y: 440, rx: 110, ry: 62 },
+    { id: 'lump', level: 1, kind: '변화', name: '이불 속의 누군가', text: '납작하던 이불이 조금씩 부풀어 사람이 누운 모양이 돼요.', x: 640, y: 440, rx: 110, ry: 62 },
     { id: 'catSit', level: 1, kind: '변화', name: '일어나 앉은 고양이', text: '자던 고양이가 침대에 앉아 우리를 봐요.', x: 722, y: 446, rx: 62, ry: 56 },
     { id: 'trunk', level: 1, kind: '변화', name: '여행 가방의 팔', text: '여행 가방이 열리고 창백한 팔이 나와요.', x: 252, y: 632, rx: 104, ry: 64 },
     { id: 'chairBoy', level: 1, kind: '변화', name: '흔들의자의 아이', text: '인형이 있던 자리에 옛날 옷을 입은 아이가 앉아 있어요.', x: 326, y: 466, rx: 60, ry: 88 },
     { id: 'catArch', level: 1, kind: '변화', name: '등을 세운 고양이', text: '고양이가 등을 세우고 꼬리를 치켜들어요.', x: 712, y: 440, rx: 66, ry: 62 },
     { id: 'shadow', level: 1, kind: '변화', name: '모자 쓴 그림자', text: '아무도 없는데 벽에 모자 쓴 사람의 그림자가 져요.', x: 934, y: 440, rx: 62, ry: 116 },
-    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 작아지다 사라져요.', x: 722, y: 464, rx: 58, ry: 38 },
+    { id: 'catGone', level: 1, kind: '변화', name: '사라지는 고양이', text: '이불 위 고양이가 조금씩 옅어지다 사라져요.', x: 722, y: 464, rx: 58, ry: 38 },
     { id: 'catFloat', level: 1, kind: '이치', name: '떠오르는 고양이', text: '고양이가 잠든 채로 침대에서 둥실 떠올라요.', x: 722, y: 438, rx: 60, ry: 62 },
     { id: 'chairRock', level: 1, kind: '이치', name: '혼자 흔들리는 의자', text: '아무도 밀지 않는데 흔들의자가 앞뒤로 흔들려요.', x: 322, y: 466, rx: 88, ry: 110 },
     { id: 'trunkGone', level: 1, kind: '변화', name: '사라진 여행 가방', text: '바닥의 여행 가방이 조금씩 사라져요.', x: 252, y: 638, rx: 104, ry: 64 },
-    { id: 'lampBlue', level: 1, kind: '변화', name: '보랏빛 등불', text: '따뜻하던 등불 빛이 조금씩 보랏빛으로 변해요.', x: 422, y: 390, rx: 50, ry: 66 },
+    { id: 'canopyArm', level: 1, kind: '변화', name: '침대 지붕의 팔', text: '침대 지붕에서 창백한 팔이 베개 위로 조금씩 내려와요.', x: 608, y: 304, rx: 36, ry: 82 },
     { id: 'stoolGone', level: 1, kind: '변화', name: '사라진 의자', text: '화장대 앞 의자가 조금씩 사라져요.', x: 1058, y: 592, rx: 66, ry: 76 },
     { id: 'rain', level: 1, kind: '방향', name: '거꾸로 내리는 비', text: '창밖의 비가 서서히 하늘로 올라가요.', x: 1096, y: 290, rx: 50, ry: 136 },
     { id: 'dollEyes', level: 2, kind: '변화', name: '눈이 빈 인형', text: '도자기 인형의 눈이 까맣게 비고 입이 벌어져요.', x: 315, y: 436, rx: 38, ry: 40 },
@@ -40,10 +40,10 @@ export const bedroom = {
     { id: 'hair', level: 2, kind: '변화', name: '빗의 머리카락', text: '머리빗에서 긴 머리카락이 자라 화장대 밑으로 늘어져요.', x: 1100, y: 484, rx: 42, ry: 56 },
     { id: 'armCandle', level: 2, kind: '변화', name: '촛불을 든 팔', text: '왼쪽 벽의 촛대가 진짜 사람 팔로 바뀌어요.', x: 436, y: 288, rx: 42, ry: 56 },
     { id: 'woolEye', level: 2, kind: '변화', name: '눈알 실뭉치', text: '바닥의 실뭉치가 커다란 눈알로 바뀌어요.', x: 388, y: 574, rx: 44, ry: 38 },
-    { id: 'catWhite', level: 2, kind: '변화', name: '하얗게 변하는 고양이', text: '까만 고양이의 털이 조금씩 하얘져요.', x: 722, y: 464, rx: 58, ry: 38 },
+    { id: 'windowRise', level: 2, kind: '변화', name: '창가의 웃는 아이', text: '창 아래에서 입이 찢어지게 웃는 아이가 조금씩 올라와요.', x: 1082, y: 361, rx: 36, ry: 53 },
     { id: 'catBig', level: 2, kind: '변화', name: '커지는 고양이', text: '고양이가 조금씩 부풀어 아주 커다래져요.', x: 722, y: 452, rx: 84, ry: 52 },
-    { id: 'catTrunk', level: 2, kind: '짝', name: '가방 위의 고양이', text: '똑같은 고양이가 여행 가방 위에도 나타나 자고 있어요.', x: 250, y: 600, rx: 56, ry: 38 },
-    { id: 'tilt', level: 2, kind: '이치', name: '기울어지는 초상화', text: '부인의 초상화가 조금씩 한쪽으로 기울어요.', x: 348, y: 268, rx: 74, ry: 82 },
+    { id: 'postGrip', level: 2, kind: '변화', name: '기둥을 쥔 손', text: '왼쪽 침대 기둥 뒤에서 손가락이 하나씩 나와 기둥을 쥐어요.', x: 472, y: 324, rx: 36, ry: 38 },
+    { id: 'ladyRoll', level: 2, kind: '이치', name: '거꾸로 도는 초상화', text: '액자는 그대로인데 그림 속 부인만 빙 돌아 거꾸로 서요.', x: 348, y: 266, rx: 36, ry: 44 },
     { id: 'slippersWalk', level: 2, kind: '이치', name: '걸어가는 슬리퍼', text: '빈 슬리퍼가 한 발씩 혼자 걸어가요.', x: 816, y: 662, rx: 98, ry: 48 },
     { id: 'woolRoll', level: 2, kind: '이치', name: '풀려 가는 실뭉치', text: '실뭉치가 혼자 굴러가며 실이 길게 풀려요.', x: 414, y: 590, rx: 66, ry: 44 },
     { id: 'vaseGone', level: 2, kind: '변화', name: '사라진 꽃병', text: '침대 옆 장미 꽃병과 컵이 함께 사라져요.', x: 850, y: 392, rx: 48, ry: 54 },
@@ -60,10 +60,10 @@ export const bedroom = {
     { id: 'skullCrown', level: 3, kind: '변화', name: '해골 장식', text: '침대 꼭대기 장식이 해골로 바뀌어요.', x: 640, y: 118, rx: 64, ry: 38 },
     { id: 'doorFace', level: 2, kind: '변화', name: '우는 옷장', text: '옷장 왼쪽 문에 우는 얼굴이 새겨져요.', x: 150, y: 312, rx: 42, ry: 60 },
     { id: 'pillowFace', level: 3, kind: '변화', name: '베개의 얼굴', text: '왼쪽 베개에 슬픈 얼굴 자국이 떠올라요.', x: 590, y: 411, rx: 44, ry: 36 },
-    { id: 'catFlip', level: 3, kind: '방향', name: '돌아누운 고양이', text: '고양이가 어느새 반대쪽을 보고 누워 있어요.', x: 722, y: 464, rx: 58, ry: 38 },
+    { id: 'trunkUp', level: 3, kind: '이치', name: '떠오른 여행 가방', text: '무거운 여행 가방이 떠올라 거꾸로 뒤집혀요.', x: 284, y: 486, rx: 120, ry: 201 },
     { id: 'slippersGone', level: 3, kind: '변화', name: '사라진 슬리퍼', text: '깔개 위 슬리퍼가 조금씩 사라져요.', x: 769, y: 654, rx: 56, ry: 36 },
     { id: 'alarmGone', level: 3, kind: '변화', name: '사라진 시계', text: '등불 옆 자명종 시계가 조금씩 사라져요.', x: 449, y: 416, rx: 34, ry: 38 },
-    { id: 'palmMirror', level: 3, kind: '변화', name: '거울의 손자국', text: '화장대 거울 안쪽에서 하얀 손자국이 떠올라요.', x: 1180, y: 346, rx: 42, ry: 52 },
+    { id: 'rugWave', level: 3, kind: '이치', name: '굽이치는 깔개', text: '평평하던 깔개가 물결처럼 굽이쳐요.', x: 646, y: 676, rx: 321, ry: 38 },
   ],
   loops: [
     { clip: 'rain', pan: 0.5, volume: 0.2 },
@@ -79,7 +79,7 @@ export const bedroom = {
   flow(s) {
     const { t, k, wave } = s;
     s.rain([[1058, 146, 74, 280, 0.32, 1 - 2 * k('rain')]], 1 - 0.7 * k('windowFace'));
-    if (!['catSit', 'catArch', 'catGone', 'catFloat', 'catBig', 'catWhite', 'catFlip', 'lump'].some(k)) {
+    if (!['catSit', 'catArch', 'catGone', 'catFloat', 'catBig', 'lump'].some(k)) {
       const breath = wave(3);
       if (Math.abs(breath) > 0.4) s.put('breath', breath > 0 ? 1 : 0);
     }
@@ -104,12 +104,10 @@ export const bedroom = {
       s.put(`flame${i}`, 3 + 3 * Math.max(-1, Math.min(1, wind + 0.25 * wave(13, i * 1.7))));
     });
     s.dust([[880, 200, 220, 340, [0.1, 0.11, 0.13]], [380, 200, 120, 220, [0.14, 0.11, 0.06]], [540, 180, 220, 220, [0.09, 0.07, 0.06]]], 26);
-    const hue = k('lampBlue');
     return [
       [422, 370, 290, 0.5 * wave(9) + 0.3 * wave(17, 1), [0.13, 0.1, 0.05]],
       [854, 255, 200, (0.6 * wave(7) + 0.4 * wave(17, 2)) * (1 - out) - 1.6 * out, [0.12, 0.09, 0.04]],
       [1219, 400, 210, 0.6 * wave(7, 1) + 0.4 * wave(19, 2), [0.12, 0.09, 0.04]],
-      [422, 370, 330, hue, [-0.02, -0.38, 0.55]],
     ];
   },
 };

@@ -1,5 +1,5 @@
 """이상한 점이 변해 가는 모습을 만든다.
-두 모습을 겹쳐 흐리지 않는다. 어느 순간에도 칸 하나는 앞 모습이거나 뒷모습이고, 물건은 조금씩 다른 그림 여러 장으로 움직인다.
+돌아보거나 자세를 바꾸는 것은 조금씩 다른 그림 여러 장으로 움직인다. 없던 것이 생기거나 있던 것이 사라지는 것은 게임이 한 장을 천천히 비치게 한다.
 방마다 무엇이 어떻게 변하는지는 ways.py에 적는다. 좌표는 1280×720, 그림은 원화 크기의 작은 창(색 셋 + 빛나는 자리)이다."""
 from art_kit import *
 U = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
@@ -90,7 +90,7 @@ def order(M, way='mid', seed=4):
         x, y, ww, hh = st[i, :4]; o = dict(mid=np.hypot((u - ce[i][0]) / max(ww, 3), (v - ce[i][1]) / max(hh, 3)), up=(y + hh - v) / hh, down=(v - y) / hh, left=(x + ww - u) / ww, right=(u - x) / ww, inward=1 - np.hypot((u - x - ww / 2) / ww, (v - y - hh / 2) / hh), wide=np.abs(u - x - ww / 2) / ww * 1.8 + .1 * np.abs(v - y - hh / 2) / hh)[way] + g * (1 if way in ('mid', 'inward') else .5); a = o[s]; O[s] = .02 + .95 * ((a.argsort().argsort() + 1) / len(a) * .6 + .4 * (a - a.min()) / (np.ptp(a) + 1e-6))
     return O
 def melt(w, n=10):
-    """다음 모습으로 칸이 하나씩 넘어간다. 돌아보는 모습처럼 받은 그림이 여러 장일 때 사이를 잇는다"""
-    M = (np.abs(cv2.GaussianBlur(w.N, (3, 3), 0).astype(np.int16) - cv2.GaussianBlur(w.F, (3, 3), 0)).max(-1) > 6).astype(np.uint8); O = order(cv2.dilate(M, U(3)) > 0); return [over(w.N, w.F, soft(O < t, .7)) for t in steps_(n)[:-1]] + [w.F]
+    """다음 모습으로 가운데부터 스며들듯 넘어간다. 돌아보는 모습처럼 받은 그림이 여러 장일 때 사이를 잇는다"""
+    M = (np.abs(cv2.GaussianBlur(w.N, (3, 3), 0).astype(np.int16) - cv2.GaussianBlur(w.F, (3, 3), 0)).max(-1) > 6).astype(np.uint8); O = soft(order(cv2.dilate(M, U(3)) > 0), 2); return [over(w.N, w.F, np.clip((t * 1.5 - O) / .5, 0, 1)) for t in steps_(n)[:-1]] + [w.F]
 MADE = dict(melt=melt, shrink=lambda w: shrink(w), shrinktop=lambda w: shrink(w, 'top'), shrinkmid=lambda w: shrink(w, 'mid'), grow=lambda w: shrink(w, 'bottom', True), growmid=lambda w: shrink(w, 'mid', True), growtop=lambda w: shrink(w, 'top', True), rise=lambda w: slide(w, 'up'), drop=lambda w: slide(w, 'down'), fromright=lambda w: slide(w, 'left'), fromleft=lambda w: slide(w, 'right'), sink=lambda w: slide(Window(w.F, w.N, *w.o), 'up')[-2::-1] + [w.F], swap=swap, turn=about_face, head=lambda w: about_face(w, .55), tumble=tumble, pose=pose)
 SPREAD = dict(spread='mid', spreadup='up', spreaddown='down', spreadleft='left', spreadright='right', spreadwide='wide', spreadin='inward')

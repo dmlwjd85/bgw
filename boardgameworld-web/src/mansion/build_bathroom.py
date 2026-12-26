@@ -6,6 +6,7 @@ e2 욕조를 잡은 손·거울장 속 해골·넘치는 변기·이 난 화분�
 눈금판의 눈, 지느러미, 달의 눈, 물빛은 여기서 그린다.
 """
 from dots import *
+import wonders
 A, P, E1, E2 = [unmark(load('art-src/mansion/bathroom/' + n + '.webp'), 34, 19) for n in ('base', 'plate', 'e1', 'e2')]; P = relight(A, P); N = A; one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k); o_ = lambda *L: np.maximum.reduce([oval(*l, .06) for l in L]); flat = lambda v: v * np.ones_like(xx); paint = lambda c: np.zeros_like(N) + np.array(c, np.uint8)
 # ---- 떼어 낸 물건
 cat = furry(A, one((674, 606, 798, 676), trim=False), 84); duck = one((692, 438, 732, 476), np.maximum.reduce([oval(707.5, 451, 8.4, 8.4, .1), polygon([(694.5, 449), (704, 446), (706, 456), (697, 456)]), polygon([(699, 456), (712, 456), (720, 455), (725, 452.5), (729, 460), (727, 467), (720, 471), (706, 471.5), (698, 467), (697, 461)])]))
@@ -55,5 +56,5 @@ place.strange('wallWord', [written(N, '들어와', 366, 128, 32, k, .03) for k i
 # ---- 창과 빛
 f = A.astype(np.float32); blue = (f[..., 2] > f[..., 0] * 1.1) & (f[..., 2] > 46); glass = tuck(cv2.morphologyEx((polygon([(536, 392), (534, 210), (546, 170), (570, 134), (604, 106), (640, 94), (676, 106), (712, 134), (738, 172), (750, 212), (750, 392)]) * blue).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), .8) * (1 - drape)
 palm = hand(609, 322, .86, -.1) * tuck(within((592, 280, 640, 372))); place.strange('palm', lay(N, np.clip(N * 1.7 + 46, 0, 255).astype(np.uint8), palm * np.maximum(glass, .3) * .85), (588, 292, 632, 350))
-place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAMES])
+wonders.add(place, N, P); place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAMES])
 nightfall(N, [(393, 215, 250), (881, 215, 250)], place.out + '/dark.webp', [(640, 540, 260), (680, 220, 190)]); bolt(glass, (642, 250), place.out + '/flash.webp')

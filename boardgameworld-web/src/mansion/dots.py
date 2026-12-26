@@ -1,6 +1,6 @@
 """그림을 도트로 옮겨 게임이 읽는 파일로 묶는다. 한 장면은 960×540칸이다.
 모든 움직임과 이상한 점은 '그 순간의 온 그림'을 만들어 넘기면, 바탕과 달라진 칸만 골라 담는다."""
-import hashlib, json, os, shutil
+import hashlib, json, os, re, shutil
 from art_kit import *
 from dotify import *
 DW, DH = 960, 540
@@ -13,7 +13,8 @@ class Place:
     def __init__(s, name, base, light=(), colors=192, more=()):
         """base: 평소 그림. more: 색을 고를 때 함께 볼 다른 그림들"""
         s.name, s.base = name, base; s.B = shrink(base, DW, DH); s.pal = np.concatenate([palette([s.B] + [shrink(m, DW, DH)[::3, ::3] for m in more], colors - len(VIVID)), lab(np.array(VIVID, np.float32) / 255)]); s.I = tidy(index(s.B, s.pal), s.pal); s.life, s.odd, s.later, s.empties, s.empty, s.fine = {}, {}, {}, {}, None, False
-        from ways import ways; s.ways = ways(name); s.wanted = {a for _, a in s.ways.values() if a and a not in ('~', '+')}
+        s.ids = set(re.findall(r"id: '(\w+)', level", open(f'src/mansion/rooms/{name}.js').read()))      # 이 방에서 쓰는 이상한 점. 목록에 없는 것은 만들지 않는다
+        from ways import ways; s.ways = {k: v for k, v in ways(name).items() if k in s.ids}; s.wanted = {a for _, a in s.ways.values() if a and a not in ('~', '+')}; s.wanted = {a.lstrip('~+') for a in s.wanted}
         s.out = f'public/mansion/{name}'; shutil.rmtree(s.out, ignore_errors=True); os.makedirs(s.out)
     def dots(s, img, d):
         """img의 네모 d(칸)만 도트로"""
@@ -56,24 +57,31 @@ class Place:
         """이상한 점. 여러 장이면 그대로 차례로 보여 주고, 한 장이면 ways.py에 적은 방법으로 사이 그림을 만든다(finish에서)"""
         L = frames if isinstance(frames, list) else [frames]; way = s.ways.get(name, ('', ''))[0]
         if name in s.wanted: s.empties[name] = L[-1]
-        if len(L) > 1 and not way: s.odd[name] = (*s.pack(L, area, glow), 0); return s.odd[name][0]
+        if name not in s.ids: return
+        s.later.pop(name, None); s.odd.pop(name, None)      # 나중에 만든 것이 앞선 것을 갈음한다
+        if len(L) > 7 or len(L) > 1 and not way: s.odd[name] = (*s.pack(L, area, glow), 0); return s.odd[name][0]
         d = snap((area[0] - 12, area[1] - 12, area[2] + 12, area[3] + 12) if way in ('pose', 'turn', 'head', 'tumble', 'swap') else area); m = 9; D = (max(0, d[0] - m), max(0, d[1] - m), min(DW, d[2] + m), min(DH, d[3] + m)); q = s.cell(D); g = glow if isinstance(glow, list) else [glow] * len(L)
         s.later[name] = (d, D, [np.dstack([f[q], np.zeros(f[q].shape[:2], np.uint8) if v is None else (v[q] * 255).astype(np.uint8)]) for f, v in zip(L, g)])
     def cell(s, D): k = lambda v: int(round(v * S)); return (slice(k(D[1]), k(D[3])), slice(k(D[0]), k(D[2])))
     def become(s, name):
         try: s.between(name)
         except AssertionError as e: raise AssertionError(f'{s.name} {name}: {e}') from e
+    def tame(s, c):
+        """물들인 색이 방의 그림보다 튀지 않게, 밝기마다 그 방에서 가장 진한 만큼까지만 남긴다"""
+        if not hasattr(s, 'limit'):
+            b = s.B.astype(np.float32) * (1 if s.B.max() > 2 else 255); l, h = b.mean(-1), b.max(-1) - b.min(-1); s.limit = np.array([max(26, np.percentile(h[abs(l - v) < 18], 99.2)) if (abs(l - v) < 18).sum() > 400 else 60 for v in range(0, 256, 16)], np.float32)
+        v = c[..., :3].astype(np.float32); l = v.mean(-1); h = v.max(-1) - v.min(-1); k = np.minimum(1, np.interp(l, np.arange(0, 256, 16), s.limit) * .88 / np.maximum(h, 1))[..., None]; return np.dstack([np.clip(l[..., None] + (v - l[..., None]) * k, 0, 255).astype(np.uint8), c[..., 3]])
     def between(s, name):
         """한 장짜리 이상한 점의 사이 그림을 만든다"""
         import turns
-        turns.fine = s.fine; d, D, F = s.later.pop(name); q = s.cell(D); way, arg = s.ways.get(name, ('', '')); way = way or ('shrink' if name.endswith('Gone') else 'spread'); four = lambda i: np.dstack([i[q], np.zeros(i[q].shape[:2], np.uint8)]); N = four(s.base); r = (slice(d[1] - D[1], d[3] - D[1]), slice(d[0] - D[0], d[2] - D[0])); w, h = D[2] - D[0], D[3] - D[1]
+        turns.fine = s.fine; d, D, F = s.later.pop(name); q = s.cell(D); way, arg = s.ways.get(name, ('', '')); way = way or 'fade'; four = lambda i: np.dstack([i[q], np.zeros(i[q].shape[:2], np.uint8)]); N = four(s.base); r = (slice(d[1] - D[1], d[3] - D[1]), slice(d[0] - D[0], d[2] - D[0])); w, h = D[2] - D[0], D[3] - D[1]
         look = lambda c: (tidy(index(shrink(c[..., :3], w, h), s.pal), s.pal)[r], (cv2.resize(c[..., 3], (w, h), interpolation=cv2.INTER_AREA) > 127)[r])
         if way in turns.MADE:
-            only = tuple(map(int, arg.split(','))) if arg[:1].isdigit() else None; E = s.empties.get(arg, s.empty); E = None if E is None else four(E); L = []; P = N
-            for f in F: L += turns.MADE[way](turns.Window(P, f, q[1].start / K, q[0].start / K, turns.beside(P, f, E) if arg == '~' else E, only, arg == '+')); P = f
+            only = tuple(map(int, arg.split(','))) if arg[:1].isdigit() else None; E = s.empties.get(arg.lstrip('~+'), s.empty); E = None if E is None else four(E); L = []; P = N
+            for f in F: L += turns.MADE[way](turns.Window(P, f, q[1].start / K, q[0].start / K, turns.beside(P, f, E) if arg[:1] == '~' else E, only, arg[:1] == '+')); P = f
             I = [look(c) for c in L]; M = [s.changed(i, d) | g for i, g in I]; kind = 0
         else:
-            i, g = look(F[-1]); m = s.changed(i, d) | g; I, M = [(i, g)], [m]; kind = 2 if way == 'tint' else 1
+            i, g = look(s.tame(F[-1]) if way == 'tint' else F[-1]); m = s.changed(i, d) | g; I, M = [(i, g)], [m]; kind = 2 if way in ('tint', 'fade') else 1
         y, x = np.where(np.any(M, 0)); assert len(y), ('달라진 곳이 없다', s.name, name); c = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1)); out = []
         for (i, g), m in zip(I, M): a = np.where(g & m, 160, m * 255)[c]; p = picture(i[c], s.pal); p[a == 0] = 0; out.append(np.dstack([p, a]).astype(np.uint8))
         if kind == 1: o = np.round(turns.order(M[0][c], turns.SPREAD[way]) * 255 / 4) * 4; o[~M[0][c]] = 0; out.append(np.dstack([o, o, o, M[0][c] * 255]).astype(np.uint8))
@@ -99,10 +107,14 @@ class Place:
         for k, (b, f) in s.life.items():
             X, Y, per = at[k]; art['life'][k] = [*b, len(f), X, Y, per]
             for i, c in enumerate(f): A[Y + i // per * (b[3] + 1):, X + i % per * (b[2] + 1):][:b[3], :b[2]] = c
-        assert not (left := {k for k in set(s.ways) - set(s.odd) if not k.startswith('cat')}), ('ways.py에 있지만 만들지 않은 것', left); s.put(A, 'life.webp'); art['v'] = hashlib.md5(b''.join(open(f'{s.out}/{f}', 'rb').read() for f in sorted(os.listdir(s.out)))).hexdigest()[:8]; open(f'src/mansion/rooms/{s.name}.art.js', 'w').write('// build_%s.py가 만든 파일. 직접 고치지 않는다.\nexport default ' % s.name + json.dumps(art, separators=(',', ':')) + ';\n'); n = {f: os.path.getsize(f'{s.out}/{f}') // 1000 for f in sorted(os.listdir(s.out))}; print(s.name, sum(n.values()), 'KB', A.shape, n)
+        assert not (left := {k for k in s.ways if k not in s.odd}), ('ways.py에 있지만 만들지 않은 것', left); s.put(A, 'life.webp'); art['v'] = hashlib.md5(b''.join(open(f'{s.out}/{f}', 'rb').read() for f in sorted(os.listdir(s.out)))).hexdigest()[:8]; open(f'src/mansion/rooms/{s.name}.art.js', 'w').write('// build_%s.py가 만든 파일. 직접 고치지 않는다.\nexport default ' % s.name + json.dumps(art, separators=(',', ':')) + ';\n'); n = {f: os.path.getsize(f'{s.out}/{f}') // 1000 for f in sorted(os.listdir(s.out))}; print(s.name, sum(n.values()), 'KB', A.shape, n)
 
 # ---- 움직임 만들기
-def lay(under, over, a): a = a[..., None]; return (under * (1 - a) + over * a + .5).astype(np.uint8)
+def lay(under, over, a):
+    if np.shape(under) != np.shape(over) or np.shape(a) != under.shape[:2]: a = np.asarray(a)[..., None]; return (under * (1 - a) + over * a + .5).astype(np.uint8)
+    out = under.copy(); m = a != 0; y = np.flatnonzero(m.any(1))
+    if len(y): x = np.flatnonzero(m.any(0)); q = (slice(y[0], y[-1] + 1), slice(x[0], x[-1] + 1)); a = a[q][..., None]; out[q] = (under[q] * (1 - a) + over[q] * a + .5).astype(np.uint8)      # 겹치는 곳만 셈한다
+    return out
 def shift(img, dx, dy, linear=True):
     """(x, y)에 (x+dx, y+dy)의 색을 가져온다. 단위는 1280×720"""
     return cv2.remap(img, ((xx + dx) * K).astype(np.float32), ((yy + dy) * K).astype(np.float32), cv2.INTER_LINEAR if linear else cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE)

@@ -3,6 +3,7 @@
 base 평소 / plate 칸과 물건을 모두 치운 부두 / plate2 바퀴까지 치우고 다리만 남긴 부두
 """
 from dots import *
+import wonders
 A, P, P2, E1, E2, E3 = [unstar(load('art-src/park/wheel/' + n + '.webp')) for n in ('base', 'plate', 'plate2', 'e1', 'e2', 'e3')]; P = level(A, P); P2 = level(A, P2); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts]); wide = lambda m, n=9, w=.8: tuck(cv2.dilate((m > .3).astype(np.uint8), e(n)), w)
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a); most = lambda *m: np.maximum.reduce(m)
@@ -52,5 +53,5 @@ f = N.astype(np.float32); red_ = most(*cabs); place.strange('cabinRed', dye(N, r
 deck = trace([(0, 722), (2560, 722), (2560, 1010), (2380, 1000), (2150, 1046), (1890, 1048), (1680, 1046), (1600, 988), (960, 988), (880, 1046), (650, 1048), (380, 1042), (250, 1052), (0, 1140)]); wet = np.clip((f[..., 2] - f[..., 0] - 3) / 12, 0, 1) * deck * (1 - np.clip(most(*cabs[4:9], ship) * 1.0, 0, 1)) * (1 - one((34, 432, 114, 558))); place.strange('seaRed', dye(N, cv2.GaussianBlur(wet.astype(np.float32), (0, 0), .8), .115, .05, .05, 1.0), (0, 356, 1280, 580))
 beam = np.clip((f[..., 0] - P2[..., 0] * 0 - f[..., 2] + 34) / 60, 0, 1) * trace([(150, 600), (190, 600), (440, 560), (440, 690), (190, 640), (188, 720), (150, 720)]) * (np.abs(xx - 153) > 9); place.strange('houseRed', dye(N, cv2.GaussianBlur(beam.astype(np.float32), (0, 0), 2), .15, .06, .1, 1.0), (72, 278, 224, 366))
 gloom = np.clip(1 - np.hypot(xx - 153, (yy - 236) * .9) / 130, 0, 1) ** .8; flame = tuck(oval(153, 236, 18, 26, .4)); dim = np.clip(N * np.array([.5, .54, .72]), 0, 255).astype(np.uint8); dim = lay(dim, np.clip(dim * .5, 0, 255).astype(np.uint8), flame * .8); place.strange('lampOut', lay(N, dim, (gloom * .95).astype(np.float32)), (24, 108, 284, 382))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(153, 236, 230), (83, 306, 60)], place.out + '/dark.webp', [(640, 420, 420), (640, 620, 420)])

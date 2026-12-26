@@ -20,7 +20,7 @@ export const ghosttrain = {
     { id: 'dragonStare', level: 1, kind: '방향', name: '우리를 보는 용', text: '왼쪽을 보던 용이 고개를 돌려 노란 눈으로 우리를 봐요.', x: 456, y: 390, rx: 60, ry: 56 },
     { id: 'ghostGrin', level: 1, kind: '변화', name: '웃는 유령', text: '하얀 천 유령의 눈이 치켜 올라가고 이가 가득한 입으로 웃어요.', x: 362, y: 113, rx: 42, ry: 44, rest: true },
     { id: 'ghostGone', level: 1, kind: '변화', name: '사라진 유령', text: '줄에 매달린 천 유령이 조금씩 사라져요.', x: 358, y: 176, rx: 72, ry: 134, rest: true },
-    { id: 'ghostBlack', level: 1, kind: '변화', name: '까만 유령', text: '하얀 천 유령이 조금씩 까맣게 물들고 두 눈만 하얘져요.', x: 358, y: 188, rx: 72, ry: 122, rest: true },
+    { id: 'archHang', level: 1, kind: '변화', name: '성벽에서 내려오는 여인', text: '창문 위 성벽에서 머리 긴 여인이 거꾸로 내려와요.', x: 640, y: 222, rx: 36, ry: 96 },
     { id: 'windowWitch', level: 1, kind: '변화', name: '창가의 마녀', text: '노란 창문 뒤에 뾰족한 모자를 쓴 그림자가 나타나요.', x: 670, y: 318, rx: 44, ry: 60 },
     { id: 'windowPumpkin', level: 1, kind: '변화', name: '호박이 된 창문', text: '커다란 창문이 활짝 웃는 호박으로 바뀌어요.', x: 640, y: 282, rx: 92, ry: 104 },
     { id: 'catSit', level: 1, kind: '변화', name: '깨어난 고양이', text: '상자 위에서 자던 고양이가 일어나 앉아 초록 눈으로 우리를 봐요.', x: 384, y: 530, rx: 56, ry: 58 },
@@ -39,7 +39,7 @@ export const ghosttrain = {
     { id: 'coffinHand', level: 2, kind: '변화', name: '관에서 나온 손', text: '관 뚜껑이 비스듬히 열리고 잿빛 손이 뚜껑을 붙잡아요.', x: 78, y: 406, rx: 66, ry: 124 },
     { id: 'caseHand', level: 2, kind: '변화', name: '가방 속의 손', text: '가방이 살짝 열리고 하얀 손가락이 나와요.', x: 488, y: 634, rx: 64, ry: 58 },
     { id: 'signalEye', level: 2, kind: '변화', name: '눈알 신호등', text: '빨간 신호등이 커다란 눈알로 바뀌어요.', x: 1207, y: 227, rx: 40, ry: 40 },
-    { id: 'signalGreen', level: 2, kind: '변화', name: '초록 신호', text: '빨간 불이 꺼지고 그 아래 초록 불이 켜져요.', x: 1206, y: 252, rx: 44, ry: 58 },
+    { id: 'coffinMelt', level: 2, kind: '이치', name: '녹아내리는 관', text: '단단한 관이 촛농처럼 녹아 흘러내려요.', x: 85, y: 530, rx: 37, ry: 94 },
     { id: 'graveHand', level: 2, kind: '변화', name: '묘비 앞의 손', text: '가운데 묘비 앞 바닥에서 뼈만 남은 손이 올라와요.', x: 961, y: 630, rx: 38, ry: 48 },
     { id: 'graveWord', level: 2, kind: '변화', name: '묘비의 글씨', text: '비어 있던 오른쪽 묘비에 ‘너’라는 글씨가 새겨져요.', x: 1032, y: 642, rx: 42, ry: 48 },
     { id: 'smokeSkull', level: 2, kind: '변화', name: '해골 연기', text: '꺼져 있던 열차 굴뚝에서 해골 모양 연기가 피어올라요.', x: 526, y: 332, rx: 42, ry: 80 },
@@ -47,10 +47,10 @@ export const ghosttrain = {
     { id: 'barrelArm', level: 2, kind: '변화', name: '통에서 나온 촉수', text: '녹슨 통 위 등불을 초록 촉수가 감싸요.', x: 170, y: 386, rx: 52, ry: 58 },
     { id: 'doorEyes', level: 2, kind: '변화', name: '문틈의 눈', text: '오른쪽 나무 문이 벌어지고 어둠 속에서 노란 눈이 빛나요.', x: 916, y: 362, rx: 90, ry: 76 },
     { id: 'carVampire', level: 2, kind: '변화', name: '창백한 손님', text: '끝 칸 앞자리에 까만 망토를 두른 신사가 앉아 있어요.', x: 932, y: 440, rx: 48, ry: 72 },
-    { id: 'tunnelEyes', level: 2, kind: '변화', name: '굴속의 눈', text: '깜깜한 굴 안쪽에서 노란 눈들이 떠올라요.', x: 392, y: 370, rx: 50, ry: 48 },
+    { id: 'tunnelCrouch', level: 2, kind: '변화', name: '굴속에 웅크린 것', text: '깜깜한 굴 안에 노란 눈의 검은 것이 웅크리고 있어요.', x: 351, y: 430, rx: 37, ry: 46 },
     { id: 'bellRing', level: 2, kind: '이치', name: '혼자 울리는 종', text: '아무도 당기지 않았는데 금빛 종이 흔들려요.', x: 1179, y: 374, rx: 48, ry: 44 },
-    { id: 'lampOut', level: 2, kind: '변화', name: '꺼진 벽등', text: '왼쪽 벽등이 조금씩 꺼져 그 둘레가 어두워져요.', x: 186, y: 264, rx: 66, ry: 78 },
-    { id: 'windowRed', level: 2, kind: '변화', name: '붉은 창문', text: '노란 창문의 빛이 조금씩 붉게 변해요.', x: 640, y: 280, rx: 92, ry: 106 },
+    { id: 'deckWave', level: 2, kind: '이치', name: '굽이치는 마루', text: '딱딱한 나무 마루가 물결처럼 굽이쳐요.', x: 710, y: 646, rx: 144, ry: 68 },
+    { id: 'windowRise', level: 2, kind: '변화', name: '노란 창의 웃는 아이', text: '노란 창문 아래에서 활짝 웃는 아이가 조금씩 올라와요.', x: 640, y: 310, rx: 38, ry: 56 },
     { id: 'footprints', level: 2, kind: '변화', name: '젖은 발자국', text: '승강장 바닥에 젖은 맨발 자국이 하나씩 찍혀요.', x: 652, y: 640, rx: 44, ry: 72 },
     { id: 'coffinFace', level: 3, kind: '변화', name: '관의 얼굴', text: '관 뚜껑의 나뭇결이 슬픈 얼굴로 변해요.', x: 92, y: 384, rx: 42, ry: 64 },
     { id: 'lollyBite', level: 3, kind: '변화', name: '베어 문 사탕', text: '바닥에 떨어진 사탕을 누가 한입 베어 물었어요.', x: 742, y: 622, rx: 42, ry: 36 },
@@ -58,14 +58,14 @@ export const ghosttrain = {
     { id: 'glassesEyes', level: 3, kind: '변화', name: '안경 속의 눈', text: '바닥에 놓인 안경 속에서 두 눈이 우리를 봐요.', x: 788, y: 674, rx: 48, ry: 36 },
     { id: 'glassesGone', level: 3, kind: '변화', name: '사라진 안경', text: '바닥에 놓인 안경이 조금씩 사라져요.', x: 802, y: 674, rx: 54, ry: 36 },
     { id: 'leverHand', level: 3, kind: '변화', name: '손잡이를 쥔 손', text: '조종대의 쇠 손잡이를 돌로 된 손이 쥐고 있어요.', x: 1090, y: 396, rx: 42, ry: 42 },
-    { id: 'leverTurn', level: 3, kind: '이치', name: '혼자 넘어간 손잡이', text: '왼쪽으로 기울었던 조종대 손잡이가 혼자 오른쪽으로 넘어가요.', x: 1114, y: 404, rx: 48, ry: 46 },
+    { id: 'leverNoodle', level: 3, kind: '이치', name: '축 늘어진 손잡이', text: '조종대의 쇠 손잡이가 고무처럼 휘어 늘어져요.', x: 1132, y: 402, rx: 38, ry: 38 },
     { id: 'graveSkull', level: 3, kind: '변화', name: '묘비의 해골', text: '왼쪽 묘비에 해골과 엇갈린 뼈가 새겨져요.', x: 894, y: 640, rx: 42, ry: 50 },
     { id: 'bellMouth', level: 3, kind: '변화', name: '웃는 종', text: '금빛 종에 눈과 이를 드러낸 입이 생겨요.', x: 1180, y: 374, rx: 38, ry: 42 },
     { id: 'crateEyes', level: 3, kind: '변화', name: '상자 속의 눈', text: '고양이가 자는 상자의 틈에서 노란 눈이 내다봐요.', x: 347, y: 623, rx: 44, ry: 36 },
     { id: 'ivyEyes', level: 3, kind: '변화', name: '담쟁이의 눈', text: '창문 오른쪽 담쟁이 잎 사이에서 작은 눈들이 빛나요.', x: 788, y: 310, rx: 58, ry: 122 },
     { id: 'pinBack', level: 3, kind: '방향', name: '거꾸로 도는 바람개비', text: '깡통에 꽂힌 바람개비가 갑자기 반대쪽으로 돌아요.', x: 588, y: 584, rx: 44, ry: 44 },
-    { id: 'lanternRed', level: 3, kind: '변화', name: '붉은 등불', text: '통 위의 초록 등불이 조금씩 붉게 변해요.', x: 162, y: 374, rx: 42, ry: 50 },
-    { id: 'wallGap', level: 3, kind: '변화', name: '빠진 성벽', text: '가운데 성벽 꼭대기의 네모난 조각 하나가 사라져요.', x: 702, y: 52, rx: 40, ry: 36 },
+    { id: 'coffinGrip', level: 3, kind: '변화', name: '관 뒤의 손가락', text: '왼쪽 관 뒤에서 젖은 손가락이 하나씩 나와 관을 잡아요.', x: 47, y: 400, rx: 36, ry: 38 },
+    { id: 'tombsUp', level: 3, kind: '이치', name: '떠오르는 묘비', text: '무거운 묘비 세 개가 하나씩 허공으로 떠올라요.', x: 956, y: 531, rx: 168, ry: 154 },
   ],
   loops: [
     { clip: 'wind', pan: 0, volume: 0.2 },
@@ -82,7 +82,7 @@ export const ghosttrain = {
   flow(s) {
     const { t, k, wave } = s;
     // 줄에 매달린 천 유령. 평소에는 조금, 이상해지면 크게 흔들린다. 모습이 바뀔 때는 먼저 멈춘다
-    const swing = 0.24 * s.calm('ghostGrin', 'ghostGone', 'ghostBlack', 'ghostLegs') + 0.76 * k('ghostSwing');
+    const swing = 0.24 * s.calm('ghostGrin', 'ghostGone', 'ghostLegs') + 0.76 * k('ghostSwing');
     if (swing) s.put('swing', 6 + 6 * swing * wave(4));
     // 혼자 굴러가는 열차. 상자 위 고양이의 뒤로 지나간다
     const roll = k('trainRoll');
@@ -120,11 +120,10 @@ export const ghosttrain = {
     const o = (t / 10) * Math.PI * 4 + 0.7 * wave(1);
     s.bug(5, 1096 + 42 * Math.cos(o), 262 + 26 * Math.sin(o) + 4 * wave(7), -0.5 * Math.cos(o), 1, 0.35 + 0.65 * Math.abs(wave(37)));
     s.dust([[120, 210, 150, 220, [0.12, 0.09, 0.05]], [1030, 210, 140, 220, [0.12, 0.09, 0.05]], [560, 300, 170, 260, [0.1, 0.08, 0.04]]], 24);
-    const red = k('lanternRed');
     return [
-      [184, 262, 240, (1 - k('lampOut')) * (0.45 * wave(9) + 0.3 * wave(17, 1)), [0.12, 0.09, 0.04]],
+      [184, 262, 240, 0.45 * wave(9) + 0.3 * wave(17, 1), [0.12, 0.09, 0.04]],
       [1096, 258, 240, 0.4 * wave(8, 2) + 0.25 * wave(19), [0.12, 0.09, 0.04]],
-      [162, 376, 130, red || 0.5 * wave(7) + 0.3 * wave(13, 3), red ? [0.22, -0.1, -0.08] : [0.04, 0.12, 0.06]],
+      [162, 376, 130, 0.5 * wave(7) + 0.3 * wave(13, 3), [0.04, 0.12, 0.06]],
       [640, 290, 220, 0.3 * wave(5) + 0.2 * wave(11), [0.08, 0.06, 0.02]],
     ];
   },

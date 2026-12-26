@@ -5,6 +5,7 @@ e1 붉은 눈 올빼미·입 벌린 해골·웃는 흉상·배 없는 바다·�
 e2 비밀 문·머리 없는 흉상·깨진 등·창밖의 얼굴·날개 편 까마귀·해골 지구본·책 속의 눈·등 세운 고양이
 """
 from dots import *
+import wonders
 N, P, E1, E2 = [corner(load('art-src/mansion/library/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2')]; f = N.astype(np.float32)
 at = lambda s, x0, y0, L: [((x - x0[0]) / s + x0[1], (y - y0[0]) / s + y0[1]) for x, y in L]                            # 확대해서 잰 자리를 원래 자리로
 def shape(a, low=26, close=9, least=500): return tuck(matte(N, P, a, low, close, least) * within(a))
@@ -61,5 +62,5 @@ tome = polygon([(104, 431), (120, 431), (121, 506), (105, 508)]); warm = np.clip
 # ---- 창과 빛
 f = P.astype(np.float32); arch = polygon([(538, 424), (538, 240), (544, 190), (560, 150), (586, 116), (618, 92), (640, 82), (664, 92), (696, 118), (720, 152), (736, 194), (742, 240), (742, 424)]); panes = arch * ((f[..., 2] > f[..., 0] * 1.12) & (f[..., 2] > 48)); panes = tuck(cv2.morphologyEx(panes.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3))), .8)
 seat = tuck(polygon([(594, 470), (598, 402), (612, 390), (640, 383), (668, 390), (682, 402), (684, 470)])); glass = panes * (1 - drapes) * (1 - lamp) * (1 - seat) * (1 - quill)
-place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAMES])
+wonders.add(place, N, P); place.finish(glass=glass, flames=[[round(q * .75, 1) for q in p] for p in FLAMES])
 nightfall(N, [(535, 410, 330), (1204, 390, 300)], place.out + '/dark.webp', [(640, 470, 420)]); bolt(glass, (640, 300), place.out + '/flash.webp')

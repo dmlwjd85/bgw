@@ -6,6 +6,7 @@ e2 뱀 가발·거울의 눈·털북숭이 손·눈이 된 방울·신발 속의
 e3 문틈의 광대·탁자 밑의 짐승·북에서 나온 손·나팔 속의 뱀·닭다리 의자·해골 곤봉·상자 틈의 눈·물감 병의 눈·돌아앉은 호랑이·물구나무선 코끼리·까마귀
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3 = [unstar(load('art-src/park/dressing/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts]); paint = lambda c: np.full_like(N, 1) * np.array(c, np.uint8)
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a)
@@ -40,7 +41,7 @@ place.strange('wigFloat', [carried(head, N, wig, 2.6 * np.sin(k * 7), -74 * k) f
 nopink = lay(N, P, tuck(cv2.dilate((pink > .3).astype(np.uint8), e(9)), .8)); ground = lambda k: (nopink * (1 - .4 * (1 - .5 * k) * oval(418, 688, 44, 9, .8))[..., None]).astype(np.uint8); place.strange('balloonRise', [carried(ground(k), N, pink, 4 * np.sin(k * 6), -150 * k) for k in steps(20)], (362, 436, 484, 702))
 aside = lay(N, P, tuck(cv2.dilate((cycle > .3).astype(np.uint8), e(9)), .8) * (1 - drum)); place.strange('cycleRoll', [lay(aside, shift(N, flat(-74 * k), flat(0)), shift(cycle, flat(-74 * k), flat(0)) * (1 - drum)) for k in steps(16)], (1008, 402, 1206, 606))
 f = N.astype(np.float32); shade = tuck(cv2.morphologyEx(((f[..., 0] - f[..., 1] > 34) & (f[..., 0] > 70)).astype(np.uint8), cv2.MORPH_CLOSE, e(9)) * trace([(1500, 602), (1572, 602), (1584, 640), (1606, 716), (1602, 736), (1464, 736), (1462, 716), (1486, 650)]), .8); place.strange('shadeBlue', dye(N, shade, -.13, -.04, .1, 1.0), (726, 296, 808, 372))
-place.strange('mirrorWord', [written(N, '웃어', 640, 318, 52, k, -.05, light=(196, 44, 40)) for k in steps(8)], (582, 274, 700, 362))
+place.strange('mirrorWord', [written(N, '웃어', 640, 318, 52, k, -.05, light=(158, 58, 52)) for k in steps(8)], (582, 274, 700, 362))
 place.strange('duckFlip', lay(lay(N, P, tuck(cv2.dilate((duck > .3).astype(np.uint8), e(11)), .8)), flip(N, 707), flip(duck, 707)), (672, 614, 742, 678)); place.strange('parrotFlip', caged(flip(N, 1030), flip(parrot, 1030)), (1000, 168, 1060, 230))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(640, 150, 330), (767, 336, 210)], place.out + '/dark.webp', [(640, 560, 420)])

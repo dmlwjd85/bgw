@@ -6,6 +6,7 @@ e2 장막 틈의 인형·거꾸로 매달린 해골·해골 사자·뿔 난 토�
 e3 토막 난 상자·사람 얼굴 사자·모자 속의 귀·웃는 등·그네 탄 인형·다리 난 아코디언·연기 손·병 속의 배·지렁이 양동이·울타리를 짚은 손·베일 쓴 여인·얼굴이 된 받침대
 """
 from dots import *
+import wonders
 A, P0, E1, E2, E3 = [unstar(load('art-src/park/circus/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P0); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); trace = lambda pts: polygon([(x / 2, y / 2) for x, y in pts]); paint = lambda c: np.full_like(N, 1) * np.array(c, np.uint8)
 glare = lambda img, a, c=100: cv2.dilate(((img[..., 0].astype(int) - img[..., 2] > c) & (img[..., 0] > 165)).astype(np.float32), np.ones((3, 3))) * within(a); wide = lambda m, n=9, w=.8: tuck(cv2.dilate((m > .3).astype(np.uint8), e(n)), w)
@@ -47,5 +48,5 @@ sand = lay(N, P, wide(bell, 11)); place.strange('barFloat', [carried((sand * (1 
 track = lay(N, P, wide(skates, 11)); place.strange('skateRoll', [carried(track, N, skates, 72 * k, 0) for k in steps(16)], (240, 592, 432, 690))
 place.strange('bottleFlip', lay(lay(N, P, wide(bottle, 11)), shift(N, xx * 0, 2 * 636 - 2 * yy), shift(bottle, xx * 0, 2 * 636 - 2 * yy)), (984, 596, 1032, 678)); place.strange('megaFlip', lay(lay(N, P, wide(mega, 11)), flip(N, 484), flip(mega, 484)), (424, 604, 546, 690))
 place.strange('flagGone', lay(N, shift(N, flat(0), flat(35)), tuck(trace([(1252, 334), (1312, 334), (1284, 406)]), .6)), (620, 164, 662, 206)); place.strange('starGone', lay(N, shift(P, flat(40), flat(-2.4)), oval(457.6, 527.4, 14, 13.4, .16)), (440, 510, 476, 546))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(250, 165, 330), (74, 116, 70), (165, 116, 70), (442, 84, 60), (494, 74, 60), (549, 46, 60)], place.out + '/dark.webp', [(640, 600, 460)])

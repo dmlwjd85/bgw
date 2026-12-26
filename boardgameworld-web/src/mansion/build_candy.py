@@ -3,6 +3,7 @@
 base 평소 / plate 움직일 물건을 모두 치운 가게 / e1~e3 이상한 점을 그려 넣은 세 장
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3 = [unstar(load('art-src/park/candy/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; P = level(A, P); N = A
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); most = lambda *m: np.maximum.reduce(m)
 wide = lambda m, n=9, w=.8: tuck(cv2.dilate((m > .3).astype(np.uint8), e(n)), w); f = N.astype(np.float32); poly = lambda pts, w=.6: tuck(polygon(pts), w)
@@ -66,5 +67,5 @@ def tipped(k):
     return lay(lay(g, spin(N, *pivot, a), spin(beam, *pivot, a)), N, post)
 place.strange('scaleTip', [tipped(k) for k in steps(14)], (924, 518, 1110, 690))
 g_ = P.astype(np.float32); pink = np.clip((g_[..., 0] - g_[..., 1] - 26) / 12, 0, 1) * np.clip((g_[..., 2] - g_[..., 1] + 16) / 8, 0, 1) * (yy < 408) * (1 - within((206, 214, 520, 330))) * (1 - within((578, 164, 702, 306))) * (1 - within((925, 170, 1094, 526))) * (1 - wide((cv2.dilate((np.abs(f - g_).max(-1) > 40).astype(np.uint8), e(3)) > 0).astype(np.float32) * (yy > 126), 5)); place.strange('wallGreen', dye(N, cv2.GaussianBlur(pink.astype(np.float32), (0, 0), 1), -.05, .012, .15, 1.02), (0, 40, 1280, 420))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(523, 172, 230), (757, 172, 230), (1011, 270, 110), (1140, 480, 60)], place.out + '/dark.webp', [(640, 560, 460), (640, 260, 260)])

@@ -3,6 +3,7 @@
 base 평소 / plate 움직일 물건을 모두 치운 경기장 / e1~e3 이상한 점을 그려 넣은 세 장 / e4 여우·초록 차·기댄 타이어만 치운 그림
 """
 from dots import *
+import wonders
 A, P, E1, E2, E3, E4 = [unstar(load('art-src/park/bumper/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3', 'e4')]; P = level(A, P); N = A; E4 = level(A, E4)
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); one = lambda a, **k: lifted(A, P, a, **k); most = lambda *m: np.maximum.reduce(m)
 wide = lambda m, n=9, w=.8: tuck(cv2.dilate((m > .3).astype(np.uint8), e(n)), w); f = N.astype(np.float32); poly = lambda pts, w=.6: tuck(polygon(pts), w)
@@ -50,5 +51,5 @@ place.strange('tireRoll', [lay(track, shift(N, flat(float(cell(104 * k))), flat(
 oil = poly([(906, 676), (918, 667), (934, 662), (934, 652), (948, 648), (966, 650), (986, 648), (1012, 648), (1026, 652), (1024, 664), (1040, 668), (1062, 666), (1084, 674), (1084, 686), (1064, 694), (1046, 694), (1040, 704), (1014, 708), (988, 704), (978, 694), (950, 696), (920, 690)]); near_ = most(tire, tires, cup, cone); place.strange('oilGrow', [lay(lay(N, grow(P, (994, 678), 1 + .5 * k), grow(oil, (994, 678), 1 + .5 * k)), N, near_) for k in steps(20)], (846, 618, 1146, 720))
 place.empties['noPistol'] = lay(N, P, wide(pistol, 9)); place.strange('pistolTurn', lay(place.empties['noPistol'], flip(N, 692.5), flip(pistol, 692.5)), (644, 620, 742, 692))
 g_ = P.astype(np.float32); leaf = np.clip((g_[..., 1] - g_[..., 0] - 2) / 10, 0, 1) * np.clip((g_[..., 1] - g_[..., 2] + 2) / 10, 0, 1) * poly([(0, 60), (170, 128), (1112, 136), (1280, 70), (1280, 470), (1246, 456), (1246, 196), (1010, 196), (1010, 430), (190, 424), (0, 470)]) * (1 - within((366, 164, 502, 380))) * (1 - wide(most(red, green, one((436, 112, 620, 520), least=60), one((644, 114, 912, 512), least=60), one((568, 124, 678, 244)), fan), 3)); place.strange('wallPurple', dye(N, cv2.GaussianBlur(leaf.astype(np.float32), (0, 0), 1), .075, -.045, .2, .98), (0, 56, 1280, 474))
-place.finish()
+wonders.add(place, N, P); place.finish()
 nightfall(N, [(787, 260, 240), (1150, 306, 130), (233, 45, 60), (297, 103, 60), (372, 140, 60), (921, 139, 60), (974, 103, 60), (1043, 45, 60)], place.out + '/dark.webp', [(640, 560, 460), (432, 250, 160)])

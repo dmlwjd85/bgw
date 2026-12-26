@@ -1,6 +1,7 @@
 """수상한 그림 찾기 · 지하실. boardgameworld-web에서: python3 src/mansion/build_cellar.py
 새로 받은 원화는 없다. 장면은 cellar_scene.py가 다른 방의 원화를 오려 짜고, 이상한 모습도 다른 방의 고친 그림에서 가져온다."""
 from cellar_scene import *
+import wonders
 G = stage(); N = G.N; place = Place('cellar', N, more=[G.shot({'corner': dict(part='chestEyes'), 'wash': dict(part='snake')}, (0, 300, 1280, 712)), (shell() * .5).astype(np.uint8)])
 place.fine = True
 def put(name, frames, area, **k): place.strange(name, [G.shot(c, area) for c in (frames if isinstance(frames, list) else [frames])], area, **k)
@@ -46,5 +47,5 @@ put('puddleMan', more('shell', mirrored), (604, 606, 668, 690)); put('duckGone',
 put('jar', swap('bottles', 'jar', size=.98), (276, 246, 312, 312)); put('spider', more('shell', ('spider', (262, 146), dict(size=1.05, shade=(3, 4, 3, .4)), None)), (220, 106, 306, 196)); lit('lampGhost', 'corner', 'lampGhost', (1172, 408, 1214, 454), (1174, 410, 1212, 452)); put('green', swap('wash', 'green'), (0, 596, 128, 660)); put('panGone', swap('rail', 'panGone'), (950, 266, 1022, 380)); put('frog', swap('wash', 'frog'), (248, 498, 306, 558))
 
 # ---- 빛
-way = tuck(polygon([(597, 222), (678, 222), (649, 241), (649, 372), (597, 372)]), 1.5); place.finish(flames=[])
+way = tuck(polygon([(597, 222), (678, 222), (649, 241), (649, 372), (597, 372)]), 1.5); wonders.add(place, N, shell()); place.finish(flames=[])
 nightfall(N, [(640, 150, 360), (1193, 430, 250)], place.out + '/dark.webp', [(150, 560, 330), (590, 640, 200)]); bolt(way, (622, 300), place.out + '/flash.webp', 460)

@@ -6,6 +6,7 @@ e2 해골 달·말 탄 아이·눈알 팝콘·돌아앉은 토끼·해골 지휘
 e3 물고기 꼬리 말·혀 내민 아이스크림·이 난 물고기·뱀이 된 코·나무 얼굴·오르간 입·그림자 사람·의자 밑의 손·관람차의 해골·이 드러낸 말
 """
 from carousel_horses import *
+import wonders
 A, P, E1, E2, E3 = [unstar(load('art-src/park/carousel/' + n + '.webp')) for n in ('base', 'plate', 'e1', 'e2', 'e3')]; b = box(1094, 692, 1168, 720); line = cv2.morphologyEx(cv2.cvtColor(A[b], cv2.COLOR_RGB2GRAY), cv2.MORPH_BLACKHAT, np.ones((13, 13), np.uint8)) > 16; A = A.copy(); A[b] = cv2.inpaint(A[b], cv2.dilate(line.astype(np.uint8), np.ones((5, 5), np.uint8)), 5, cv2.INPAINT_TELEA)      # 서명처럼 보이는 풀 선
 P = relight(A, P); M = horses(A, P); N, F = empty(A, P, M)
 flat = lambda v: v * np.ones_like(xx); e = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n)); diff = lambda a, b, t=26: (np.abs(a.astype(int) - b).max(-1) > t).astype(np.uint8); one = lambda a, m=None, **k: lifted(A, P, a, only=m, **k)
@@ -23,7 +24,7 @@ place.morph('horseBone', A, M['white'], E1, whole(E1, AREA['white'], none), AREA
 place.morph('horseStare', A, M['black'], E1, whole(E1, (516, 384, 554, 440), M['black']), AREA['black'], glare(E1, (522, 402, 546, 416), 110))
 legs = within((710, 432, 786, 532)); place.morph('horseTail', A, M['grey'], E3, whole(E3, (712, 426, 786, 532), M['grey'] * (1 - legs) * (1 - polygon([(710, 384), (752, 384), (752, 430), (710, 432)]))) * (1 - within((700, 524, 800, 540))), (708, 384, 840, 536))
 place.morph('horseScream', A, M['cream'], E3, whole(E3, (856, 386, 908, 436), M['cream'] * (1 - polygon([(866, 386), (908, 386), (908, 432), (884, 432), (872, 420)]))), (834, 384, 910, 506))
-girl = cv2.morphologyEx(diff(E2, A, 24) * (within((600, 384, 656, 484)) * (1 - within((634.5, 370, 672, 402)))).astype(np.uint8), cv2.MORPH_CLOSE, e(9)); girl = tuck(girl, .8); place.part('horseGirl', [spin(E2, 634, 462, 0, v) for v in np.linspace(0, 1, 21)[1:]], [spin(girl, 634, 462, 0, v) for v in np.linspace(0, 1, 21)[1:]], (598, 382, 658, 486)); place.part('creamGone', [spin(A, 872, 502, 0, v) for v in np.linspace(1, 0, 23)[1:-1]], [spin(M['cream'], 872, 502, 0, v) for v in np.linspace(1, 0, 23)[1:-1]], AREA['cream'])
+girl = cv2.morphologyEx(diff(E2, A, 24) * (within((600, 384, 656, 484)) * (1 - within((634.5, 370, 672, 402)))).astype(np.uint8), cv2.MORPH_CLOSE, e(9)); girl = tuck(girl, .8); place.part('horseGirl', [E2], [girl], (598, 382, 658, 486))
 
 # ---- 늘 움직이는 것
 knot = (328, 548); balls = tuck(cv2.morphologyEx(diff(A, P, 24) * polygon([(280, 366), (372, 366), (372, 462), (336, 552), (322, 552), (308, 470), (280, 462)]).astype(np.uint8), cv2.MORPH_CLOSE, e(5)), .6); bare = lay(N, P, tuck(cv2.dilate(balls, e(7)), .8))
@@ -73,6 +74,6 @@ place.strange('bulbsOut', [dim(k) for k in steps(9)], (84, 126, 344, 226))
 
 # ---- 지붕의 전구 자리를 찾아 게임에 알려 준다(돌아가며 반짝이게)
 g = A.astype(np.float32); spark = ((g[..., 0] > 222) & (g[..., 1] > 186) & (g[..., 2] > 100) & (within((328, 176, 952, 368)) > 0)).astype(np.uint8); n, _, st, c = cv2.connectedComponentsWithStats(cv2.morphologyEx(spark, cv2.MORPH_OPEN, e(3))); lights = sorted((round(float(x) / 2, 1), round(float(y) / 2, 1)) for (x, y), q in zip(c[1:], st[1:]) if 10 < q[4] < 300)
-print('전구', len(lights)); place.finish(bulbs=[v for p in lights for v in p])
+print('전구', len(lights)); wonders.add(place, N, P); place.finish(bulbs=[v for p in lights for v in p])
 nightfall(A, [(640, 330, 340), (84, 440, 150), (1040, 92, 190), (1000, 500, 170)], place.out + '/dark.webp', [(453, 89, 150), (430, 670, 110), (640, 640, 320)])
 for k, n in (('N', N), ('gone', G)): Image.fromarray(n).save(f'/tmp/car_{k}.png')
