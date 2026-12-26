@@ -15,6 +15,7 @@ describe('업데이트 안내', () => {
     expect(newsUnread()).toBe(false);
     expect(newsButton()).not.toContain('fresh');
     box.set('dhs-news-seen', '옛 소식');
+    box.set('dhs-journey', JSON.stringify({ marks: {}, tries: {}, news: '옛 소식' }));
     expect(newsUnread()).toBe(true);
   });
   it('저장이 막힌 곳에서는 켤 때마다 뜨지 않는다', () => {
