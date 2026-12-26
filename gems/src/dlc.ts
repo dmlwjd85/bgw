@@ -3,9 +3,10 @@ import type { WorldId } from './game/worlds/types';
 /**
  * 확장편(DLC) 공개 스위치.
  * 규칙과 본편 기록은 그대로 두고, 확장편은 이 목록에 넣는 순간 첫 화면에 '편 고르기'로 나타난다.
- * 그림이 모두 갖춰지기 전에는 비워 두고, 주소 끝에 ?dlc=china (또는 japan) 를 붙인 기기에서만 미리 본다.
+ * 새 편을 만드는 동안에는 여기서 빼 두고, 주소 끝에 ?dlc=china (또는 japan) 를 붙인 기기에서만 미리 본다.
+ * 2026-12-26: 중국편과 일본편 공개 (목소리는 나중에).
  */
-export const RELEASED: WorldId[] = [];
+export const RELEASED: WorldId[] = ['china', 'japan'];
 
 const PREVIEW = 'dhs-dlc-preview';
 const PICK = 'dhs-edition';
