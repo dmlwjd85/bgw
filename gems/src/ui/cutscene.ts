@@ -98,6 +98,7 @@ export function courtScene(id: string, owner: string, mine: boolean, fame: numbe
     mine,
   });
   void warm(queue[queue.length - 1].img);
+  if (lore.voice) preloadVoices([lore.voice as Voice]);
   if (!playing) next();
 }
 

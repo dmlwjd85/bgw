@@ -4,6 +4,7 @@ import { MARKET_ABROAD_MINE, MARKET_ABROAD_OTHER, PACK_VOICES, voiceFile } from 
 import { actOf, filmOf } from './game/film';
 import { stagesOf } from './game/journey';
 import { WORLDS } from './game/world';
+import { nextStage } from './journeyStore';
 import type { WorldId } from './game/worlds/types';
 
 /** 녹음한 글 (파일 이름 → 글) */
@@ -30,9 +31,12 @@ function onScreen(): [string, string][] {
     const a = actOf(s.id);
     out.push([`a-${s.id}`, s.arrive], [`o-${s.id}`, a.open.line], [`c-${s.id}`, a.close.line]);
     for (const k of ['half', 'lead', 'near', 'last'] as const) out.push([`b-${s.id}-${k}`, a.beats[k]]);
+    out.push([`h-${s.id}`, s.rival.hello], [`w-${s.id}`, s.rival.win], [`l-${s.id}`, s.rival.lose]);
+    if (nextStage(s.id)) out.push([`g-${s.id}`, s.leave]);
   }
   for (const w of ids) {
     if (w === 'joseon') continue;
+    for (const c of Object.values(WORLDS[w].courts)) out.push([c.voice ?? `${c.title} 녹음 없음`, c.line]);
     for (const r of [1, 2, 3] as const) out.push([`n-${w}-dh-rank-${r}`, WORLDS[w].rankLore[r].line]);
   }
   return out;
@@ -40,7 +44,7 @@ function onScreen(): [string, string][] {
 
 it('이야기 대사는 모두 녹음이 있고, 녹음한 글이 화면 글과 같다', () => {
   const all = onScreen();
-  expect(all.length).toBeGreaterThan(125);
+  expect(all.length).toBeGreaterThan(205);
   for (const [name, line] of all) {
     expect(existsSync(`public/voice/${name}.mp3`), name).toBe(true);
     expect(flat(recorded.get(name) ?? ''), name).toBe(flat(line));
