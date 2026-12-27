@@ -12,7 +12,7 @@ export function setupHome(root: HTMLElement, go: () => void) {
   // 화면 교체나 게임판 갱신에 영향받지 않는다. 네이티브 설명서 안에는 같은 단추를 따로 둔다.
   root.insertAdjacentHTML('beforebegin', homeButton);
   const home = () => {
-    document.querySelectorAll('[data-roles-guide], [data-install-guide], .home-confirm').forEach(el => el.remove());
+    document.querySelectorAll('[data-roles-guide], .home-confirm').forEach(el => el.remove());
     history.replaceState(null, '', homePath(location.href));
     go();
     document.body.scrollTop = 0;

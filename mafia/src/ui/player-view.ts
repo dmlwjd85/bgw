@@ -9,7 +9,6 @@ import { guardHome } from './home';
 import { makeOmenFlicker } from './omen-flicker';
 import { GUIDE_HAND, guideDone, guideFaces, guideOn } from './first-guide';
 import { roleArt, ART } from '../assets';
-import { installButtonHtml } from './install';
 import { patchHtml } from './patch';
 import { MansionAudio, type FolioSound } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
@@ -2054,7 +2053,6 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         <button type="button" data-act="gfx">${gfxLabel()}</button>
         ${logSpeedHtml()}
         ${inHostSlot ? '' : '<button type="button" class="leave-game is-wide" data-act="leave-game">방에서 나가기</button>'}
-        ${pub.phase === 'lobby' ? installButtonHtml('is-wide') : ''}
       </div>
     </div></div>`;
   }
@@ -2500,7 +2498,6 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       <input id="room-code-input" inputmode="numeric" maxlength="4" value="${esc(code)}" aria-label="방 번호" placeholder="숫자 4자리">
       <button class="primary big" data-act="enter-code">들어가기</button>
       ${manualButtonHtml()}
-      ${installButtonHtml('is-wide')}
       ${note()}`;
   }
 
@@ -2559,7 +2556,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (lobby) {
       // 대기실: 세로는 위아래로, 가로는 왼쪽(이름·준비)과 오른쪽(초상화 전부)으로 나눈다.
       return `<div class="lobby-cols">
-        <div class="lobby-main">${head}${pub.config.caseFile?'<strong class="df-room-title">사건 파일 01 · 자정의 다이아몬드</strong>':''}${seatNameField(mine?.name ?? '')}${readyToggle(mine?.ready === true)}<div class="lobby-tail">${leaveButton()}${installButtonHtml('is-wide')}</div></div>
+        <div class="lobby-main">${head}${pub.config.caseFile?'<strong class="df-room-title">사건 파일 01 · 자정의 다이아몬드</strong>':''}${seatNameField(mine?.name ?? '')}${readyToggle(mine?.ready === true)}<div class="lobby-tail">${leaveButton()}</div></div>
         <div class="lobby-side">${iconPicker()}</div>
       </div>${note()}`;
     }
