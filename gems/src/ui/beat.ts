@@ -1,3 +1,4 @@
+import { speak, stopVoice, type Voice } from '../audio';
 import { scenePlaying } from './cutscene';
 
 /** 판 중간 자막: 맞수가 한마디 건넨다. 손을 막지 않고 잠깐 떠 있다가 사라진다 */
@@ -12,7 +13,7 @@ export function hideBeat() {
   el = null;
 }
 
-export function showBeat(b: { img: string; name: string; line: string }) {
+export function showBeat(b: { img: string; name: string; line: string; voice?: Voice }) {
   // 장면이 나오는 중이면 끝난 뒤에
   if (scenePlaying()) {
     if (timer) clearTimeout(timer);
@@ -24,11 +25,25 @@ export function showBeat(b: { img: string; name: string; line: string }) {
   box.className = 'saying';
   box.setAttribute('role', 'status');
   box.innerHTML = `<img src="${b.img}" alt="" /><p><b>${esc(b.name)}</b>${esc(b.line)}</p>`;
-  box.addEventListener('click', hideBeat);
+  box.addEventListener('click', () => {
+    hideBeat();
+    stopVoice();
+  });
   document.body.appendChild(box);
   el = box;
-  timer = setTimeout(() => {
-    box.classList.add('out');
-    timer = setTimeout(hideBeat, 400);
-  }, 3200 + b.line.length * 60);
+  const leaveIn = (ms: number) => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      box.classList.add('out');
+      timer = setTimeout(hideBeat, 400);
+    }, ms);
+  };
+  const read = 3200 + b.line.length * 60;
+  leaveIn(read);
+  // 말이 끝날 때까지 자막을 남겨 둔다
+  if (b.voice) {
+    void speak(b.voice, 0.2, 1, 2500).then(({ secs, wait }) => {
+      if (secs && el === box) leaveIn(Math.max(read, (wait + secs) * 1000 + 700));
+    });
+  }
 }

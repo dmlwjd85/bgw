@@ -2,11 +2,16 @@
  * 효과음·안내 음성. Web Audio 하나로 튼다(아이폰도 첫 터치 뒤에는 막히지 않게).
  * 효과음: public/sfx/*.mp3 (CC0 실제 녹음), 음성: public/voice/*.mp3
  */
+import type { WorldId } from './game/worlds/types';
+
 const BASE = import.meta.env.BASE_URL ?? '/';
 const KEY = 'gems-sound';
 
 export type Sfx = 'pick' | 'take' | 'buy' | 'pay' | 'reserve' | 'discard' | 'noble' | 'turn' | 'last' | 'win' | 'error' | 'shuffle';
-export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}` | `${'tk' | 'rv' | 'bs' | 'bb'}-${number}` | `jd-${number}` | `court-${string}` | `dh-rank-${number}` | `dh-from-${number}` | 'dh-king' | 'dh-line' | 'dh-full' | 'dh-tax' | 'dh-pick' | 'dh-start' | 'dh-win' | 'dh-tv-end';
+export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}` | `${'tk' | 'rv' | 'bs' | 'bb'}-${number}` | `jd-${number}` | `court-${string}` | `dh-rank-${number}` | `dh-from-${number}` | 'dh-king' | 'dh-line' | 'dh-full' | 'dh-tax' | 'dh-pick' | 'dh-start' | 'dh-win' | 'dh-tv-end' | StoryVoice;
+
+/** 여정 이야기 (사람마다 다른 목소리): f 편의 머리·끝 · a 도착 · o 여는 말 · c 닫는 말 · b 판 중간 한마디 */
+export type StoryVoice = `${'f' | 'a' | 'o' | 'c' | 'b'}-${string}`;
 
 /** 장터 상인 대사 (일레븐랩스): mk-1~4·13~20 내 차례, 나머지 남의 차례 */
 export const MARKET_LINES: Record<number, string> = {
@@ -57,6 +62,9 @@ const mk = (ns: number[]): Voice[] => ns.map((n) => `mk-${n}` as Voice);
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 export const MARKET_MINE: Voice[] = mk([...range(1, 4), ...range(13, 20)]);
 export const MARKET_OTHER: Voice[] = mk([...range(5, 12), ...range(21, 42)]);
+/** 조선 물산·육의전 이야기가 없는 외침: 확장편 장터에서도 그대로 쓴다 */
+export const MARKET_ABROAD_MINE: Voice[] = mk([1, 4, 7, 11, 37]);
+export const MARKET_ABROAD_OTHER: Voice[] = mk([5, 6, 8, 9, 12, 29, 39, 42]);
 
 /**
  * 방금 한 일에 맞춘 물건 대사 (일레븐랩스). 색 번호 0~4 = 청자·홍삼·유기·한지·먹
@@ -152,11 +160,23 @@ export function soundOn(): boolean {
 
 const VOICE_KEY = 'gems-voice';
 
-/** 이 편의 목소리가 녹음돼 있나 (확장편은 맨 마지막에 녹음한다). 없으면 대사는 글로만 */
-let voicePack = true;
-export function setVoicePack(on: boolean) {
-  voicePack = on;
+/** 지금 고른 편: 확장편은 안내를 따로 녹음했고, 조선에만 맞는 말은 틀지 않는다(글로만 나온다) */
+let voicePack: WorldId = 'joseon';
+export function setVoicePack(id: WorldId) {
+  voicePack = id;
 }
+/** 확장편마다 따로 녹음한 안내 (public/voice/n-<편>-<이름>.mp3) */
+export const PACK_VOICES: Voice[] = ['dh-start', 'dh-rank-1', 'dh-rank-2', 'dh-rank-3', 'dh-pick', 'dh-king', 'dh-win'];
+const STORY = /^[faocb]-/;
+/** 어느 나라에서나 뜻이 그대로인 말 */
+const ANYWHERE = new Set<Voice>(['dh-line', 'dh-full', 'lose', ...MARKET_ABROAD_MINE, ...MARKET_ABROAD_OTHER]);
+
+/** 이 편에서 틀 파일 이름. 이 편에 녹음이 없으면 null */
+export function voiceFile(name: Voice, pack: WorldId = voicePack): string | null {
+  if (pack === 'joseon' || ANYWHERE.has(name) || STORY.test(name)) return name;
+  return PACK_VOICES.includes(name) ? `n-${pack}-${name}` : null;
+}
+export const canSay = (name: Voice): boolean => voiceFile(name) !== null;
 
 /** 말소리(대사)만 따로 켜고 끈다. 효과음·배경음은 그대로 */
 export function voiceOn(): boolean {
@@ -409,6 +429,15 @@ export function preloadSounds() {
   (['pick', 'take', 'buy', 'pay', 'reserve', 'turn', 'error'] as Sfx[]).forEach((n) => void load(`${BASE}sfx/${n}.mp3`));
 }
 
+/** 곧 나올 대사를 미리 받아 둔다 (장면이 열렸는데 소리가 늦게 오지 않게) */
+export function preloadVoices(names: Voice[]) {
+  if (!unlocked || !soundOn() || !voiceOn()) return;
+  for (const n of names) {
+    const f = voiceFile(n);
+    if (f) void load(`${BASE}voice/${f}.mp3`);
+  }
+}
+
 /** 효과음. 음성이 나오는 동안은 조금 낮춘다 */
 export async function sfx(name: Sfx, volume = 1, delay = 0) {
   if (!soundOn() || pageHidden) return;
@@ -443,14 +472,19 @@ interface Spoken {
 let spoken: Spoken[] = [];
 const VOICE_GAP = 0.18;
 
-/** 대사를 틀고 {길이, 시작까지 기다린 초}를 돌려준다(못 틀면 길이 0) */
-export async function speak(name: Voice, delay = 0.15, prio: VoicePrio = 1): Promise<{ secs: number; wait: number }> {
+/**
+ * 대사를 틀고 {길이, 시작까지 기다린 초}를 돌려준다(못 틀면 길이 0).
+ * patience: 파일이 이 시간(ms) 안에 오지 않으면 소리 없이 글로 넘어간다 (느린 인터넷)
+ */
+export async function speak(name: Voice, delay = 0.15, prio: VoicePrio = 1, patience = 0): Promise<{ secs: number; wait: number }> {
   const none = { secs: 0, wait: 0 };
-  if (!voicePack || !soundOn() || !voiceOn() || pageHidden) return none;
+  const file = voiceFile(name);
+  if (!file || !soundOn() || !voiceOn() || pageHidden) return none;
   const c = context();
   if (!c || !master) return none;
   wake(c);
-  const buf = await load(`${BASE}voice/${name}.mp3`);
+  const job = load(`${BASE}voice/${file}.mp3`);
+  const buf = await (patience ? Promise.race([job, new Promise<null>((r) => setTimeout(() => r(null), patience))]) : job);
   if (!buf) return none;
   const now = c.currentTime;
   spoken = spoken.filter((v) => v.end > now);
@@ -475,6 +509,8 @@ export async function speak(name: Voice, delay = 0.15, prio: VoicePrio = 1): Pro
   duckBgm(buf.duration + wait);
   src.onended = () => {
     spoken = spoken.filter((v) => v !== item);
+    // 이야기 대사는 한 번 들으면 다시 나올 일이 드물다: 풀어 둔 소리를 놓아준다
+    if (STORY.test(name)) buffers.delete(`${BASE}voice/${file}.mp3`);
   };
   return { secs: buf.duration, wait };
 }
