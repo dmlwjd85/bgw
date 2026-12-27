@@ -10,8 +10,11 @@ const KEY = 'gems-sound';
 export type Sfx = 'pick' | 'take' | 'buy' | 'pay' | 'reserve' | 'discard' | 'noble' | 'turn' | 'last' | 'win' | 'error' | 'shuffle';
 export type Voice = 'start' | 'my_turn' | 'noble' | 'last' | 'last_16' | 'last_21' | 'heavy' | 'big_shop' | 'win' | 'lose' | 'tv_end' | `noble-${number}` | `mk-${number}` | `${'tk' | 'rv' | 'bs' | 'bb'}-${number}` | `jd-${number}` | `court-${string}` | `dh-rank-${number}` | `dh-from-${number}` | 'dh-king' | 'dh-line' | 'dh-full' | 'dh-tax' | 'dh-pick' | 'dh-start' | 'dh-win' | 'dh-tv-end' | StoryVoice;
 
-/** 여정 이야기 (사람마다 다른 목소리): f 편의 머리·끝 · a 도착 · o 여는 말 · c 닫는 말 · b 판 중간 한마디 */
-export type StoryVoice = `${'f' | 'a' | 'o' | 'c' | 'b'}-${string}`;
+/**
+ * 여정 이야기 (사람마다 다른 목소리): f 편의 머리·끝 · a 도착 · o 여는 말 · c 닫는 말 · b 판 중간 한마디 ·
+ * h 다시 겨루기 · w 맞수가 이겼을 때 · l 맞수가 졌을 때 · g 길을 나서며 · p 확장편의 귀인과 명사
+ */
+export type StoryVoice = `${'f' | 'a' | 'o' | 'c' | 'b' | 'h' | 'w' | 'l' | 'g' | 'p'}-${string}`;
 
 /** 장터 상인 대사 (일레븐랩스): mk-1~4·13~20 내 차례, 나머지 남의 차례 */
 export const MARKET_LINES: Record<number, string> = {
@@ -167,7 +170,7 @@ export function setVoicePack(id: WorldId) {
 }
 /** 확장편마다 따로 녹음한 안내 (public/voice/n-<편>-<이름>.mp3) */
 export const PACK_VOICES: Voice[] = ['dh-start', 'dh-rank-1', 'dh-rank-2', 'dh-rank-3', 'dh-pick', 'dh-king', 'dh-win'];
-const STORY = /^[faocb]-/;
+const STORY = /^[faocbhwlgp]-/;
 /** 어느 나라에서나 뜻이 그대로인 말 */
 const ANYWHERE = new Set<Voice>(['dh-line', 'dh-full', 'lose', ...MARKET_ABROAD_MINE, ...MARKET_ABROAD_OTHER]);
 

@@ -556,8 +556,8 @@ export function boot(root: HTMLElement) {
         if (!state.path || state.path.id === 'crown') addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) }, state.world);
       }
       const won = state.winners.includes(me ?? -1);
-      // 고장의 길로 이긴 판은 아직 그 자리에 오른 것이 아니라서 축하 말은 건너뛴다
-      if (!(won && state.path && state.path.id !== 'crown')) void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : won ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
+      // 고장 판의 끝은 맞수가 말한다. 마지막 고장에서 그 자리에 올랐을 때만 축하 말을 더한다
+      if (!state.stage || (won && state.path?.id === 'crown')) void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : won ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
     } else if (me !== null && state.turn === me && state.phase === 'discard' && heard.phase !== 'discard') {
       void voice(isDhs(state) ? 'dh-tax' : 'heavy', 0.3);
     } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
@@ -588,11 +588,11 @@ export function boot(root: HTMLElement) {
     const s = stageOf(state.stage!);
     stageResult = { seed: state.seed, r };
     const bg = stageArt(s.id);
-    storyScene({ img: rivalArt(s.id), bg, herald: r.now.win ? '승부가 났소' : '다음을 기약하오', name: s.rivals[0].name, seal: s.seal, title: s.rival.title, line: r.now.win ? s.rival.lose : s.rival.win, story: r.now.win ? `${s.name} ${s.town}의 도장을 얻었다` : `${s.path.name} · 다시 도전할 수 있어요` });
+    storyScene({ img: rivalArt(s.id), bg, herald: r.now.win ? '승부가 났소' : '다음을 기약하오', name: s.rivals[0].name, seal: s.seal, title: s.rival.title, line: r.now.win ? s.rival.lose : s.rival.win, story: r.now.win ? `${s.name} ${s.town}의 도장을 얻었다` : `${s.path.name} · 다시 도전할 수 있어요`, voice: `${r.now.win ? 'l' : 'w'}-${s.id}` });
     if (r.firstClear) {
       closeScene(s.id);
       const nx = nextStage(s.id);
-      if (nx) storyScene({ img: rankArt(0), bg, herald: '길을 나서며', name: '여정', seal: '路', title: `다음은 ${nx.season}의 ${nx.name} ${nx.town}`, line: s.leave, story: '노잣돈이 하나 늘었어요' });
+      if (nx) storyScene({ img: rankArt(0), bg, herald: '길을 나서며', name: '여정', seal: '路', title: `다음은 ${nx.season}의 ${nx.name} ${nx.town}`, line: s.leave, story: '노잣돈이 하나 늘었어요', voice: `g-${s.id}` });
     }
     if (r.finished) endFilm(s.world, s.id);
   }

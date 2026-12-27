@@ -51,19 +51,23 @@ function arrive(id: StageId) {
   shoot(act.open, id, `o-${id}`);
 }
 
+/** 판을 두는 동안 나올 말: 바로 이어 말할 수 있게 먼저 받아 둔다 */
+const ahead = (id: StageId): Voice[] => [...BEATS.map((k): Voice => `b-${id}-${k}`), 'dh-pick', `w-${id}`, `l-${id}`, `c-${id}`];
+
 /** 여는 장면: (편의 첫 판이면 포스터와 머리 이야기) → 막 제목 → 도착 → 맞수의 이야기 → 이기는 길 */
 export function openScenes(id: StageId, first: boolean) {
   const s = stageOf(id);
   if (first) prologue(s.world);
   arrive(id);
-  preloadVoices([...BEATS.map((k): Voice => `b-${id}-${k}`), 'dh-pick']);
+  preloadVoices(ahead(id));
   storyScene({ img: rivalArt(id), bg: stageArt(id), herald: '이기는 길', name: s.path.name, seal: s.path.seal, title: `${s.rivals[0].name}${s.path.rule.foe ? '도 같은 길로 겨룬다' : `, ${s.rival.title}`}`, line: pathText(s, easedNeed(readJourney(), id)), story: s.path.rule.id === 'crown' ? `명성 ${s.goal}점 · 먼저 추천받으면 이겨요` : `${s.rivals[0].name}보다 먼저 닿아야 해요` });
 }
 
 /** 바로 다시 겨룰 때 */
 export function rematchScene(id: StageId) {
   const s = stageOf(id);
-  storyScene({ img: rivalArt(id), bg: stageArt(id), herald: '다시 겨루기', name: s.rivals[0].name, seal: s.path.seal, title: s.rival.title, line: s.rival.hello, story: `${s.path.name} · ${pathText(s, easedNeed(readJourney(), id))}` });
+  storyScene({ img: rivalArt(id), bg: stageArt(id), herald: '다시 겨루기', name: s.rivals[0].name, seal: s.path.seal, title: s.rival.title, line: s.rival.hello, story: `${s.path.name} · ${pathText(s, easedNeed(readJourney(), id))}`, voice: `h-${id}` });
+  preloadVoices(ahead(id));
 }
 
 /** 처음 이겼을 때: 도장과 함께 비법이 떠오른다 */
