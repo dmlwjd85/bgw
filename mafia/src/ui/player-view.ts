@@ -236,6 +236,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     return rows.sort((a, b) => a.at - b.at).slice(-60);
   }
+  // 전체화면 전환·회전 시 맨 아래를 따라가되, 지난 대화로 올려 둔 동안에는 움직이지 않는다.
+  let followChat = true;
+  const feedResize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([entry]) => {
+    if (followChat && entry) entry.target.scrollTop = entry.target.scrollHeight;
+  });
   const df=fileUi();
   let wiTab:WitnessTab|null=null;
   let wiFilters=[-1,-1,-1];
@@ -271,6 +276,15 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let omen: { kind: 'night' | 'ghost' | 'danger'; until: number } | null = null;
   let omenTimer = 0;
   let wasDanger = false;
+  // 좁은 화면에서는 답을 고르는 동안에만 선택지 세 줄을 펼친다.
+  const compactTalk = window.matchMedia('(max-height: 660px), (orientation: portrait) and (max-height: 1150px)');
+  let repliesOpen: boolean | null = null;
+  let reading = false;
+  const showReplies = () => repliesOpen ?? !compactTalk.matches;
+  const resizeTalk = () => {
+    if (pub?.phase === 'day') draw();
+  };
+
   /**
    * 낮 토론 채팅: 대사 세 가지 가운데 하나를 골라 말한다. 한 번 말하면 5초 쉰다.
    * 선택지는 내가 말했거나, 누가 내게 말을 걸었거나, 대화가 몇 줄 흘렀을 때만 바뀐다(누르려는 순간 바뀌지 않게).
@@ -300,11 +314,21 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (!sayOpts.length) return '';
     const wait = sayWait();
-    const easy=pub.config.soloLevel==='easy';
+    const easy = pub.config.soloLevel === 'easy';
+    const open = showReplies();
+    const report = startSolo && sayOpts.some(opt => opt.kind === 'police-mafia');
+    const hearing = startSolo && pub.hearing === 'open' && !pub.blackout && !pub.revenge;
     return `<section class="say-bar ${wait > 0 ? 'is-wait' : ''}" data-say-bar aria-label="말하기">
       ${easy?'':trustHtml()}
-      <h3>${startSolo?'':'💬 '}${startSolo&&pub.hearing==='open'&&pub.phase==='day'&&!pub.blackout&&!pub.revenge?'<button type="button" class="trial-link" data-file="hearing">내 반박</button>':'말하기'} <button ${easy?'hidden':''} type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">${startSolo?'':'🎭 '}직업 밝히기·거짓말 잡기</button> <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에` : ''}</small></h3>
-      ${sayOpts.map((opt, i) => `<button type="button" class="say-opt ${startSolo && opt.kind === 'police-mafia' ? 'is-key' : ''}" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
+      <h3>
+        <button type="button" class="reply-toggle" data-act="toggle-replies" aria-expanded="${open}" aria-controls="say-options">${open ? '말하기 ▾' : report ? '조사 결과 ▴' : '말하기 ▴'}</button>
+        ${hearing ? '<button type="button" class="trial-link" data-file="hearing">내 반박</button>' : ''}
+        <button ${easy?'hidden':''} type="button" class="claim-toggle ${claimOpen ? 'is-on' : ''}" data-act="claim-open" aria-expanded="${!!claimOpen}">직업 밝히기·거짓말 잡기</button>
+        <small data-say-wait>${wait > 0 ? `${Math.ceil(wait / 1000)}초 뒤에` : ''}</small>
+      </h3>
+      <div id="say-options" ${open ? '' : 'hidden'}>
+        ${sayOpts.map((opt, i) => `<button type="button" class="say-opt ${startSolo && opt.kind === 'police-mafia' ? 'is-key' : ''}" data-act="say" data-say="${i}" ${wait > 0 ? 'disabled' : ''}><em>${esc(opt.label)}</em><span>${esc(opt.text)}</span></button>`).join('')}
+      </div>
     </section>`;
   }
 
@@ -907,6 +931,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
+    if (target.dataset.act === 'toggle-reading') {
+      reading = !reading;
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'toggle-replies') {
+      repliesOpen = !showReplies();
+      draw();
+      return;
+    }
     if (target.dataset.act === 'claim-open') {
       claimOpen = target.dataset.v === 'menu' ? 'menu' : claimOpen ? false : 'menu';
       draw();
@@ -944,6 +978,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (!opt || sayWait() > 0) return;
       saidAt = Date.now();
       sayKey = '';
+      if (compactTalk.matches) repliesOpen = null;
       player.say({ kind: opt.kind, to: opt.to, about: opt.about, n: opt.n });
       target.blur();
       tapFeedback();
@@ -1118,7 +1153,12 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   el.addEventListener('keydown', onKey);
   el.addEventListener('pointercancel', onCancel);
   el.addEventListener('input', onInput);
+  compactTalk.addEventListener('change', resizeTalk);
   const offPublic = player.onPublic((state) => {
+    if (state?.phase !== 'day' || state.day !== pub?.day || state.blackout || state.revenge) {
+      reading = false;
+      repliesOpen = null;
+    }
     if (!state) {
       if (!startSolo) forgetSeat();
       pub = null;
@@ -1373,6 +1413,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   });
   const onEsc = (event: KeyboardEvent) => {
     if(event.key==='Escape'&&wiTab) return wiShow(null);
+    if (event.key === 'Escape' && reading && !manual.open && !document.documentElement.classList.contains('has-popup')) {
+      reading = false;
+      draw();
+      return;
+    }
     if (event.key !== 'Escape' || !manual.open) return;
     manual.escape();
     closeManual(el);
@@ -1426,6 +1471,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     el.removeEventListener('pointercancel', onCancel);
     el.removeEventListener('input', onInput);
     window.removeEventListener('keydown', onEsc);
+    compactTalk.removeEventListener('change', resizeTalk);
+    feedResize?.disconnect();
     offPublic();
     offSecret();
     offNotice();
@@ -1684,7 +1731,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       return;
     }
     const oldFeed = el.querySelector<HTMLElement>('[data-log-feed]');
-    const stick = !oldFeed || oldFeed.scrollHeight - oldFeed.scrollTop - oldFeed.clientHeight < 40;
+    const stick = !oldFeed || followChat;
     const oldTop = oldFeed?.scrollTop ?? 0;
     const nameFocus = document.activeElement?.id === 'seat-name' ? (document.activeElement as HTMLInputElement) : null;
     const nameCaret = nameFocus?.selectionStart ?? null;
@@ -1727,6 +1774,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     syncManualDialog(el, manual);
     const newFeed = el.querySelector<HTMLElement>('[data-log-feed]');
+    if (newFeed !== oldFeed) {
+      feedResize?.disconnect();
+      followChat = stick;
+      if (newFeed) {
+        newFeed.addEventListener('scroll', () => {
+          followChat = newFeed.scrollHeight - newFeed.scrollTop - newFeed.clientHeight < 16;
+        }, { passive: true });
+        feedResize?.observe(newFeed);
+      }
+    }
     if (newFeed) newFeed.scrollTop = stick ? newFeed.scrollHeight : oldTop;
   }
 
@@ -1795,7 +1852,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   function togetherView(): string {
     if (!pub || !self) return '';
     const ended = pub.phase === 'ended';
-    return `<div class="split is-together ${startSolo ? 'is-solo' : ''}" data-split>
+    return `<div class="split is-together ${startSolo ? 'is-solo' : ''}${reading ? ' is-reading' : ''}" data-split>
       <section class="split-board tod-${timeOfDay()}" aria-label="참가자">
         ${phaseBannerHtml()}
         ${backdropHtml(sceneKey(pub))}
@@ -1843,8 +1900,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 지금 할 일. 큰 글 한 줄, 작은 도움말 한 줄, 그리고 그 일을 하는 단추 하나. */
   function nowStrip(): string {
     const now = nowText();
+    const timer = reading && pub && clockOf(pub, hostNow());
+    const remaining = timer ? `<span class="reading-time" aria-live="off"><span data-clock>${timer.text}</span>초</span> ` : '';
     return `<section class="now-strip tone-${now.tone}" data-now aria-live="polite">
-      <p class="now-text"><b>${esc(now.big)}</b>${notice && !isNameSuccessNotice(notice) ? `<small class="is-alert" role="alert">${esc(notice)}</small>` : now.small ? `<small>${esc(now.small)}</small>` : ''}</p>
+      <p class="now-text"><b>${remaining}${esc(now.big)}</b>${notice && !isNameSuccessNotice(notice) ? `<small class="is-alert" role="alert">${esc(notice)}</small>` : now.small ? `<small>${esc(now.small)}</small>` : ''}</p>
       ${nowButton()}
     </section>`;
   }
@@ -1882,6 +1941,11 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const mark = mySuspect();
     const ratio = clockOf(pub, hostNow())?.ratio ?? 1;
     if (ratio <= 0.25) return { big: '곧 투표예요!', small: mark != null && mark >= 0 ? `내 의심 → ${nameOf(mark)}` : '누구를 보낼지 정해요', tone: 'soon' };
+    if (reading) return {
+      big: '대화 기록',
+      small: soloOrder() || (mark != null && mark >= 0 ? `내 의심 → ${nameOf(mark)}` : '원탁 보기에서 사람을 골라요'),
+      tone: 'day',
+    };
     if (mark != null && mark >= 0) return { big: `내 의심 →\u00a0${nameOf(mark)}`, small: '다시 누르면 지워져요', tone: 'done' };
     const brief = soloBrief?.();
     if (brief) return { big: '수상한 사람을 눌러요', small: soloOrder() || (brief.done ? brief.goal : brief.line), tone: 'day' };
@@ -1923,14 +1987,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const role = self.role && !(self.spectate && pub.phase !== 'ended')
       ? `<button type="button" class="tiny bar-role" data-act="toggle-card" aria-pressed="${cardOpen}">내 직업</button>` : '';
     const slips = pub.config.slips ? '<button type="button" class="tiny" data-act="notebook">추리 수첩</button>' : '';
-    return `<nav class="me-bar" aria-label="내 도구">${role}${caseButton()}${slips}<i></i>
+    const zoom = pub.phase === 'day' && !covered && !pub.blackout && !pub.revenge
+      ? `<button type="button" class="tiny read-toggle" data-act="toggle-reading" aria-expanded="${reading}" aria-controls="chat-log">${reading ? '원탁 보기' : '대화 크게'}</button>` : '';
+    return `<nav class="me-bar" aria-label="내 도구">${role}${caseButton()}${slips}${zoom}<i></i>
       <button type="button" class="tiny bar-icon" data-act="menu-open" aria-expanded="${menuOpen}">메뉴</button>
       <button type="button" class="tiny bar-icon" data-mafia-home aria-label="마피아 하우스 홈으로">홈</button></nav>`;
   }
 
   function talkPane(): string {
     const rows = feedRows();
-    return `<aside class="me-log" aria-label="기록"><ol class="log-feed" data-log-feed>${rows.map((row) => row.html).join('') || '<li class="log-sys">아직 기록이 없어요.</li>'}</ol></aside>`;
+    return `<aside class="me-log" id="chat-log" aria-label="대화와 기록"><ol class="log-feed" data-log-feed>${rows.map((row) => row.html).join('') || '<li class="log-sys">아직 기록이 없어요.</li>'}</ol></aside>`;
   }
 
   /** 끝난 뒤: 직업 공개 → 추리왕 → 되감기. */

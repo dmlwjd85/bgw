@@ -2,7 +2,9 @@
    위(가로면 왼쪽)는 원탁, 아래(오른쪽)는 지금 할 일 → 내 도구 → 대화 → 말하기 순서로 쌓는다. */
 
 /* ── 배치 ── */
-.split.is-together { grid-template-rows: minmax(0, 1fr) minmax(0, 46svh); }
+/* .split 자체에 안전 여백이 있다. 전체화면과 주소 표시줄 변화에 맞춰 가용 높이를 전부 쓴다. */
+.screen-player:has(.split.is-together) { padding-top: 0; }
+.split.is-together { height: 100dvh; grid-template-rows: minmax(0, 1fr) minmax(0, 46%); }
 .split.is-together .split-me {
   display: grid; height: auto; min-height: 0; max-height: none; overflow: hidden; gap: 0; padding: 0;
   grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -49,26 +51,60 @@ body:has(.split.is-together) > .mafia-home { display: none; }
 .now-go.is-fill.is-on::before { background: #2f6b3a; }
 
 /* ── ② 내 도구 ── */
-.me-bar { display: flex; align-items: center; gap: min(0.5rem, 1.8cqw); padding: 0.42rem min(0.6rem, 2cqw); background: #120b0f; }
+.me-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; background: #120b0f; }
 .me-bar > i { flex: 1; }
 .screen-player .me-bar button.tiny, .me-bar button.tiny { min-height: 34px; padding: 0.15rem 0.6rem; font-size: 0.86rem; white-space: nowrap; }
 .me-bar .bar-role { background: #4a2a12; color: #ffe2ad; }
 .me-bar .bar-icon { background: #1b1418; color: #d9c4ac; }
 
+.screen-player .is-together .me-bar button.read-toggle { color: #abedff; background: #14394c; }
+@container (max-width: 425px) {
+  .screen-player .split.is-together .me-bar button.tiny { padding-inline: 1.6cqw; font-size: clamp(12px, 3.6cqw, 15px); }
+  .is-together .me-bar { gap: 1.45cqw; padding-inline: 1.8cqw; }
+  .is-together .now-strip { padding: 5px 8px; gap: 5px; min-height: 52px; }
+  .is-together .now-text b { font-size: clamp(15px, 4.5cqw, 18px); }
+  .is-together .now-text small { font-size: clamp(12px, 3.3cqw, 14px); }
+}
+
 /* ── ③ 대화 ── */
 .is-together .me-log { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; border: 0; background: none; }
-.is-together .log-feed { padding: 0.5rem 0.75rem 0.7rem; gap: 0.38rem; }
-.is-together .log-feed li { font-size: 0.92rem; line-height: 1.45; }
+.split.is-together .log-feed { gap: 4px; padding: 5px 9px 7px; }
+.split.is-together .log-feed li { font-size: clamp(14px, 3.8cqw, 18px); line-height: 1.4; }
+.split.is-together .log-feed li.log-talk { padding: 4px 6px; display: flow-root; }
+.split.is-together .log-feed li.log-talk img { width: 1.42em; height: 1.42em; vertical-align: -0.32em; }
 .log-feed .log-mark { display: flex; align-items: center; gap: 0.6rem; margin: 0.3rem 0 0.1rem; font-size: 0.82rem !important; color: #ffcf8a; white-space: nowrap; }
 .log-feed .log-mark::before, .log-feed .log-mark::after { content: ''; flex: 1; height: 2px; background: #5a4030; }
 .is-together .cover-screen { align-content: center; }
 
 /* ── ④ 말하기 ── */
 .split.is-together .split-me > .say-bar { grid-column: 1; grid-row: auto; }
-.split.is-together:has(.say-bar) { grid-template-rows: minmax(0, 1fr) minmax(0, 52svh); }
+.split.is-together:has(.say-bar) { grid-template-rows: minmax(0, 37%) minmax(0, 1fr); }
 .split.is-together:has(.say-bar) .split-me { height: auto; max-height: none; }
 .split.is-together:has(.say-bar) .split-board { min-height: 0; }
 @media (orientation: landscape) and (min-width: 520px) { .split.is-together:has(.say-bar) { grid-template-rows: minmax(0, 1fr); } }
+
+.split.is-together .say-bar { min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+.screen-player .split.is-together .say-bar h3 { gap: 5px; }
+.screen-player .split.is-together .say-bar button.reply-toggle {
+  min-height: 36px; padding: 4px 11px; font-size: 14px;
+  background: #e4bb75; color: #241710; border: 1px solid #ffdd94; text-shadow: none;
+}
+.screen-player .split.is-together .say-bar .claim-toggle { min-height: 34px; font-size: 13px; }
+.is-together #say-options:not([hidden]) {
+  display: grid; grid-auto-rows: max-content; gap: 5px; max-height: min(33dvh, 185px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 2px;
+}
+.screen-player .is-together .say-bar button.say-opt {
+  display: block; min-height: 36px; padding: 5px 8px; line-height: 1.36; white-space: normal;
+}
+
+/* 대화 크게: 원탁이 차지하던 칸까지 확장한다. */
+.split.is-together.is-reading { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.split.is-reading .split-board { display: none; }
+.split.is-together.is-reading .split-me { border: 0; padding-left: env(safe-area-inset-left, 0px); }
+.is-reading .reading-time { color: #ffcf76; white-space: nowrap; }
+.is-reading .now-strip { padding-right: 56px; }
+.is-reading .log-feed li { width: min(100%, 860px); align-self: center; }
 
 /* ── 결과 ── */
 .result-pane { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0.6rem 0.75rem 4.5rem; display: grid; align-content: start; gap: 0.6rem; }
@@ -284,7 +320,6 @@ body:has(.lobby-together) > .mafia-home { display: none; }
   .now-go b { font-size: clamp(0.95rem, 4cqw, 1.15rem); }
   .now-go small { font-size: 0.85rem; }
   .screen-player .me-bar button.tiny { min-height: 44px; font-size: clamp(0.86rem, 3.6cqw, 1rem); padding: 0.2rem min(0.9rem, 2.4cqw); }
-  .is-together .log-feed li { font-size: 1.05rem; }
   .seat-card .ballots img.ballot { left: -25px; top: -18px; width: 50px; height: 36px; }
   .is-together .seat-card .tally { font-size: 1.6rem; }
   .menu-sheet { width: min(100%, 620px); }
@@ -302,10 +337,7 @@ body:has(.lobby-together) > .mafia-home { display: none; }
   .night-veil .nv-memo span { font-size: 0.86rem; }
   .now-strip { min-height: 48px; padding: 0.3rem 0.5rem 0.35rem 0.6rem; }
   .screen-player .now-go { min-height: 40px; }
-  .me-bar { padding: 0.28rem 0.5rem; }
   .screen-player .me-bar button.tiny { min-height: 30px; font-size: 0.8rem; }
-  .is-together .log-feed { padding: 0.35rem 0.6rem 0.5rem; gap: 0.25rem; }
-  .is-together .log-feed li { font-size: 0.82rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .seat-card .ballots img.ballot, .is-together .round-table.is-hush .seat-card.is-leading, .is-together .tally.is-edge, .now-strip.tone-soon .now-text b { animation: none; }
