@@ -6,7 +6,6 @@ import { mountHost } from './host-view';
 import { mountPlayer } from './player-view';
 import { mountRain } from './rain';
 import { reloadFresh } from './version-check';
-import { installButtonHtml } from './install';
 import { rolesGuideButtonHtml } from './roles-guide';
 import { lockRooms, roomsLockHtml, roomsUnlocked, tryUnlockRooms } from './rooms-lock';
 import { loadFirebaseSettings, wantsLocalMode } from '../sync/config';
@@ -110,7 +109,6 @@ export function boot(root: HTMLElement) {
     };
     homeAudio.setScene('lobby');
     updateNetwork();
-    watchDownload();
     if (navigator.onLine && !wantsLocalMode()) void showResumeCard();
     root.onclick = (event) => {
       const target = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -160,26 +158,6 @@ export function boot(root: HTMLElement) {
         forgetMafiaTicket(storage);
       },
     });
-  }
-
-  function watchDownload() {
-    if (!import.meta.env.PROD || import.meta.env.VITE_BGW_APP === '1' || !('serviceWorker' in navigator)) return;
-    const status = root.querySelector<HTMLElement>('[data-offline-status]');
-    if (!status) return;
-    status.textContent = '오프라인 준비 중';
-    const scope = new URL(import.meta.env.BASE_URL, location.href).href;
-    const check = async () => {
-      const registration = await navigator.serviceWorker.getRegistration(scope);
-      if (registration?.scope === scope && registration.active?.state === 'activated') {
-        status.textContent = '오프라인 준비 완료';
-        return;
-      }
-      if (status.isConnected && ++attempts < 30) window.setTimeout(() => void check().catch(failed), 1000);
-      else failed();
-    };
-    const failed = () => { status.textContent = '다음 접속 때 다시 저장해요'; };
-    let attempts = 0;
-    void check().catch(failed);
   }
 
   function updateNetwork() {
@@ -418,13 +396,11 @@ function homeHtml(): string {
     </header>
     <div class="title-dock home-actions">
       <div data-resume-slot></div>
-      <button class="primary" data-act="go-solo">혼자 하기 · 오프라인</button>
-      ${import.meta.env.PROD && import.meta.env.VITE_BGW_APP !== '1' ? '<small class="mode" aria-live="polite" data-offline-status></small>' : ''}
+      <button class="primary" data-act="go-solo">혼자 하기${import.meta.env.VITE_BGW_APP === '1' ? ' · 오프라인' : ''}</button>
       <button data-online data-act="go-host">방 만들기</button>
       <button data-online data-act="go-play">방 들어가기</button>
       ${rolesGuideButtonHtml()}
       <button data-online data-act="go-rooms">방 관리 · 비밀번호</button>
-      ${installButtonHtml()}
     </div>
   </section>`;
 }

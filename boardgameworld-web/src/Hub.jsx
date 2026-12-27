@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import { games, comingSoon, hubRows } from './games.js';
 import './hub.css';
 import UpdateButton from './UpdateButton.jsx';
-import InstallButton from './InstallButton.jsx';
 import FullButton from './FullButton.jsx';
 import ResumeBanner from './ResumeBanner.jsx';
-import OfflinePack from './OfflinePack.jsx';
 import GuardianMenu from './GuardianMenu.jsx';
 import { APP_BUILD } from '../../shared/app-shell.js';
 import { connectPlayBilling, store } from '../../shared/store/index.js';
@@ -72,7 +70,6 @@ export default function Hub() {
     <main className="hub">
       <header className="hub-head">
         <div className="hub-tools">
-          <InstallButton />
           <FullButton className="hub-full" list>
             <span>전체 화면</span>
           </FullButton>
@@ -80,7 +77,6 @@ export default function Hub() {
         {!APP_BUILD && <UpdateButton />}
         <h1>보드게임 월드</h1>
       </header>
-      {!APP_BUILD && <OfflinePack online={online} />}
       {online && <ResumeBanner />}
       <nav className="hub-filters" aria-label="몇 명이 놀까요?">
         {Object.entries({ all: '모두', solo: '혼자', pair: '둘이', group: '3명 이상' }).map(

@@ -592,7 +592,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       </section>`;
     }
     return `<section class="host-sheet-card">
-      <p class="phase">${solo ? '혼자 하기 · 오프라인' : '방장 메뉴 · 참가 모드'}</p>
+      <p class="phase">${solo ? (import.meta.env.VITE_BGW_APP === '1' ? '혼자 하기 · 오프라인' : '혼자 하기') : '방장 메뉴 · 참가 모드'}</p>
       <p class="quiet">${solo ? (pub.phase==='ended'?'다음 판은 메뉴에서 골라요.':'지금 단계를 끝내려면 넘어가기를 누르세요.') : '방장도 직업은 내 화면에서만 봅니다. 화면이 멈추면 넘어가기를 누르세요.'}</p>
       ${pub.phase === 'ended' ? `<button class="primary big" data-act="rematch">${rematchLabel}</button>` : '<button class="big" data-act="skip">넘어가기</button>'}
       ${solo && pub.phase === 'ended' && canOfferReward() ? `<button type="button" class="big" data-act="reward-again">${rewardButtonLabel('광고 보고 바로 다시 하기', '바로 다시 하기')}</button>` : ''}

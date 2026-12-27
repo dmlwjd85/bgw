@@ -7,7 +7,7 @@ describe('마피아 하우스 홈', () => {
     expect(homePath('https://example.org/bgw/mafia/' + route)).toBe('/bgw/mafia/');
   });
 
-  it('연결 방식과 설치 경로는 유지한다', () => {
+  it('연결 방식과 게임 경로는 유지한다', () => {
     expect(homePath('https://example.org/mafia/?local=1&room=1234&role=host#host')).toBe('/mafia/?local=1');
   });
 

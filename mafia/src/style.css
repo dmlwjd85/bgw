@@ -1838,16 +1838,6 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
   .face.is-worried > img:first-child { animation: none; }
 }
 
-/* 앱으로 설치하기 */
-.install-app { font-size: 0.9rem; }
-.install-app.is-wide { display: block; width: 100%; margin-top: 0.6rem; }
-.install-veil { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 1rem; background: rgba(4, 2, 6, 0.78); }
-.install-card { max-width: 24rem; width: 100%; padding: 1.1rem 1.1rem 1rem; background: #1a1016; box-shadow: 0 0 0 3px #e7d2bc, 0 0 0 6px #120c10, 0 12px 30px rgba(0, 0, 0, 0.6); color: #f0e2d0; line-height: 1.55; }
-.install-title { margin: 0 0 0.6rem; font-size: 1.15rem; color: #ffd98a; }
-.install-card ol { margin: 0 0 0.7rem; padding-left: 1.3rem; display: grid; gap: 0.45rem; }
-.install-card b { color: #ffd98a; font-weight: 400; }
-.install-note { margin: 0 0 0.8rem; font-size: 0.85rem; color: #c8b8a8; }
-.install-card .primary { width: 100%; }
 .ios-share, .ios-add { display: inline-block; min-width: 1.4em; text-align: center; padding: 0 0.2em; background: #2e7cf6; color: #fff; border-radius: 4px; }
 
 /* 진행 중인 방 */
@@ -2136,7 +2126,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .lobby-cols { display: grid; gap: 0.6rem; }
 .lobby-main, .lobby-side { display: grid; gap: 0.6rem; align-content: start; min-width: 0; }
 .lobby-tail { display: grid; gap: 0.5rem; }
-/* 세로: 이름·준비 → 초상화 → 나가기·설치 순서 */
+/* 세로: 이름·준비 → 초상화 → 나가기 순서 */
 @media (orientation: portrait) {
   .lobby-cols { display: flex; flex-direction: column; }
   .lobby-main { display: contents; }
@@ -2314,7 +2304,7 @@ body > .mafia-home {
   position: fixed; z-index: 10001;
   top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
 }
-body:not(:has([data-roles-guide], [data-install-guide])) > .mafia-home:has(+ .screen-home),
+body:not(:has([data-roles-guide])) > .mafia-home:has(+ .screen-home),
 body:has(.manual-dialog[open]) > .mafia-home { display: none; }
 .manual-head { grid-template-columns: auto minmax(0, 1fr) auto; }
 .master-tab, .master-panel { top: calc(max(10px, env(safe-area-inset-top)) + 54px); }
