@@ -125,6 +125,13 @@ jobs:
           test -f pages/gems/invite-assets/hero-*.webp
           test -f pages/gems/dhs/index.html
 
+      # pages/에는 웹 초대판이 이미 들어 있다. 앱 전용 번들은 별도로 다시 빌드한다.
+      - name: Publish offline Android game updates
+        run: |
+          node app/scripts/build-web.mjs --feed
+          node --test app/scripts/game-packs.test.mjs
+          test -s pages/mobile/v1/catalog.json
+
       - name: Deploy
         uses: JamesIves/github-pages-deploy-action@v4
         with:

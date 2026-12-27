@@ -43,6 +43,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="com.android.vending.BILLING" />
     <!-- 광고 ID. 가족 안전 설정이어도 SDK가 요구할 수 있다. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" />

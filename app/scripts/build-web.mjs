@@ -8,6 +8,7 @@
 // GitHub Pages 배포(.github/workflows/deploy-pages.yml)와 같은 순서로 허브와 게임을 빌드하되,
 // VITE_BGW_APP=1 을 주어 주소가 /bgw/ 가 아니라 / 에서 시작하게 한다(shared/app-shell.js 참고).
 import { spawnSync } from 'node:child_process';
+import { buildPacks } from './game-packs.mjs';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,7 +77,7 @@ for (const [dir, slot] of projects) {
 for (const file of ['sw.js', 'mafia/sw.js']) rmSync(path.join(www, file), { force: true });
 
 // 확인: 화면마다 index.html 이 있고, 웹 전용 주소(/bgw/)로 파일을 찾는 화면이 없어야 한다.
-const pages = ['', 'aquarium', 'hockey', 'lens', 'rr', 'mafia', 'gems/dhs', 'chess'];
+const pages = ['', 'aquarium', 'hockey', 'lens', 'mansion', 'rr', 'mafia', 'gems/dhs', 'chess'];
 const problems = [];
 for (const page of pages) {
   const file = path.join(www, page, 'index.html');
@@ -93,6 +94,9 @@ if (problems.length) {
   process.exit(1);
 }
 
+// 앱의 오프라인 기준 목록과 웹 배포용 변경 파일은 반드시 같은 앱 빌드로 만든다.
+buildPacks(www, flags.has('--feed') ? path.join(repo, 'pages/mobile/v1') : null);
+rmSync(path.join(www, '.vite'), { recursive: true, force: true });
 const files = walk(www);
 const bytes = files.reduce((sum, file) => sum + statSync(file).size, 0);
 console.log(`\n✔ app/www 준비 완료: 파일 ${files.length}개, ${(bytes / 1024 / 1024).toFixed(1)} MB`);
