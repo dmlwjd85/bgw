@@ -14,8 +14,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="마피아" />
-    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/mafia/assets/index-D4PJwhEk.js"></script>
-    <link rel="stylesheet" crossorigin href="/mafia/assets/index-Di7Nq1Ot.css">
+    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/mafia/assets/index-2oQ2stHU.js"></script>
+    <link rel="stylesheet" crossorigin href="/mafia/assets/index-CttBWDtD.css">
   </head>
   <body>
     <div id="app"></div>
