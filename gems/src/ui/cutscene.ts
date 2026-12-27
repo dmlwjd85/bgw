@@ -1,5 +1,5 @@
 import { artUrl, NOBLE_LORE, NOBLE_NAMES, nobleFull, nobleIndex } from '../art';
-import { sfx, speak, sting, stopSting, stopVoice, voice, type Voice } from '../audio';
+import { preloadVoices, sfx, speak, sting, stopSting, stopVoice, voice, type Voice } from '../audio';
 import { court } from '../game/daehaengsu';
 import { W } from '../game/world';
 
@@ -106,6 +106,7 @@ export function storyScene(o: { img: string; herald: string; name: string; seal:
   queue.push({ ...o, verb: '여정', fame: 0, owner: '', mine: true });
   if (o.img) void warm(o.img);
   if (o.bg) void warm(o.bg);
+  if (o.voice) preloadVoices([o.voice]);
   if (!playing) next();
 }
 
@@ -297,7 +298,8 @@ function show(scene: Shot) {
   setTimeout(async () => {
     if (done) return;
     // 앞 대사가 끝날 때까지 기다렸다면 그만큼 늦게 글자를 친다 (소리와 글자를 맞춘다)
-    const { secs, wait } = scene.voice ? await speak(scene.voice, 0, 2) : { secs: 0, wait: 0 };
+    const { secs, wait } = scene.voice ? await speak(scene.voice, 0, 2, 2500) : { secs: 0, wait: 0 };
+    if (done) return stopVoice(); // 소리가 오는 사이 넘겼으면 뒤늦게 말하지 않는다
     if (wait > 0.05) await new Promise((r) => setTimeout(r, wait * 1000));
     if (done) return;
     const span = (secs || Math.max(2.6, lore.line.length * 0.09)) * 1000;

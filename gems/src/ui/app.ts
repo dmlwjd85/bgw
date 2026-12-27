@@ -14,12 +14,12 @@ import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, guestKey, saveHost, savedHos
 import { setTurnHold, SoloTable, type Table } from '../sync/table';
 import { paintTheme, THEME } from '../theme';
 import { card } from '../game/cards';
-import { MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setVoicePack, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
+import { canSay, MARKET_ABROAD_MINE, MARKET_ABROAD_OTHER, MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setVoicePack, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
 import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
 import { dhsHelp, rankArt, recordsHtml } from './dhsView';
 import { markNewsSeen, NEWS, newsButton, newsSheet, newsUnread } from './news';
 import { heroArt, journeyHtml, rivalArt, stageArt } from './journeyView';
-import { climax, closeScene, endFilm, ledgerHtml, masteryCount, masteryTitle, nextBeat, openScenes, rematchScene } from './filmView';
+import { climax, closeScene, endFilm, ledgerHtml, masteryCount, masteryTitle, nextBeat, openScenes, rematchScene, replay } from './filmView';
 import { showBeat, hideBeat } from './beat';
 import { easedLevel, easedNeed, nextStage, readJourney, recordStage, startGift, totalStars, unlocked, worldOpen, type StageResult } from '../journeyStore';
 import { snowRound, stageOf, stagesOf } from '../game/journey';
@@ -156,7 +156,7 @@ export function boot(root: HTMLElement) {
     if (dressed === id) return;
     dressed = id;
     paintTheme();
-    setVoicePack(id === 'joseon'); // 확장편 목소리는 맨 마지막에 녹음한다
+    setVoicePack(id);
     document.title = THEME.title;
     document.documentElement.style.setProperty('--hero', `url('${heroArt()}')`);
   }
@@ -409,7 +409,7 @@ export function boot(root: HTMLElement) {
   /** 차례가 넘어갈 때 장터 상인 대사: 내 차례면 손님 맞이, 남이면 장터 소리 (바로 앞 것은 피한다) */
   let lastLine = '';
   function marketLine(mine: boolean): Voice {
-    const pool = mine ? MARKET_MINE : MARKET_OTHER;
+    const pool = W().id === 'joseon' ? (mine ? MARKET_MINE : MARKET_OTHER) : mine ? MARKET_ABROAD_MINE : MARKET_ABROAD_OTHER;
     const pick = () => pool[Math.floor(Math.random() * pool.length)];
     let v = pick();
     if (v === lastLine) v = pick();
@@ -436,12 +436,14 @@ export function boot(root: HTMLElement) {
   }
 
   /** 차례가 넘어갈 때 외칠 말: 방금 나온 물건 이야기를 먼저(4번 중 3번), 아니면 장터 소리 */
-  function turnLine(state: GameState, from: number, mine: boolean): Voice {
+  function turnLine(state: GameState, from: number, mine: boolean): Voice | null {
     const item = itemLine(state, from);
-    if (item && item !== lastLine && Math.random() < 0.75) {
+    if (item && canSay(item) && item !== lastLine && Math.random() < 0.75) {
       lastLine = item;
       return item;
     }
+    // 확장편은 쓸 수 있는 외침이 몇 없어서, 같은 말이 자꾸 들리지 않게 두 번에 한 번만
+    if (W().id !== 'joseon' && Math.random() < 0.5) return null;
     return marketLine(mine);
   }
 
@@ -462,7 +464,8 @@ export function boot(root: HTMLElement) {
       heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
       if (state.log.length <= 1) {
         void sfx('shuffle', 0.9);
-        if (!(state.log[0]?.kind === 'start' && startScene(state, me))) void voice(isDhs(state) ? 'dh-start' : 'start', 0.4);
+        // 고장 판은 이야기가 대신 말한다
+        if (!(state.log[0]?.kind === 'start' && startScene(state, me)) && !state.stage) void voice(isDhs(state) ? 'dh-start' : 'start', 0.4);
         if (me !== null && state.turn === me) {
           turnPop = Date.now() + 1500;
           setTimeout(() => render(), 1550);
@@ -552,7 +555,9 @@ export function boot(root: HTMLElement) {
         // 고장의 길로 겨룬 판은 여정 장부에만 남긴다 (내 기록은 명성으로 겨룬 판)
         if (!state.path || state.path.id === 'crown') addRecord({ seed: state.seed, won: state.winners.includes(me), prov: p.prov, round: state.round, rank: rankOf(state, p) }, state.world);
       }
-      void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : state.winners.includes(me ?? -1) ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
+      const won = state.winners.includes(me ?? -1);
+      // 고장의 길로 이긴 판은 아직 그 자리에 오른 것이 아니라서 축하 말은 건너뛴다
+      if (!(won && state.path && state.path.id !== 'crown')) void voice(tv ? (d ? 'dh-tv-end' : 'tv_end') : won ? (d ? 'dh-win' : 'win') : 'lose', 1.4);
     } else if (me !== null && state.turn === me && state.phase === 'discard' && heard.phase !== 'discard') {
       void voice(isDhs(state) ? 'dh-tax' : 'heavy', 0.3);
     } else if (me !== null && state.turn === me && state.phase === 'play' && heard.turn !== me) {
@@ -565,10 +570,12 @@ export function boot(root: HTMLElement) {
       } catch {
         /* 진동 없는 기기 */
       }
-      if (!spoke) void voice(turnLine(state, heardLog, true), 0.5, 0);
+      const call = spoke ? null : turnLine(state, heardLog, true);
+      if (call) void voice(call, 0.5, 0);
     } else if (state.phase === 'play' && heard.turn !== state.turn && heard.log < state.log.length && !spoke) {
       // 남의 차례로 넘어갈 때 장터 소리
-      void voice(turnLine(state, heardLog, false), 0.4, 0);
+      const call = turnLine(state, heardLog, false);
+      if (call) void voice(call, 0.4, 0);
     }
     heard = { log: state.log.length, turn: state.turn, phase: state.phase, seed: state.seed };
   }
@@ -866,6 +873,8 @@ export function boot(root: HTMLElement) {
         case 'ledger':
           openLedger = true;
           return render();
+        case 'lg-play':
+          return replay(d.world as WorldId, d.part ?? '');
         case 'ledger-close':
           openLedger = false;
           return render();
