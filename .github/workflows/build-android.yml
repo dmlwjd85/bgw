@@ -47,7 +47,9 @@ jobs:
           node-version: '20'
 
       - name: Test and build web for the app
-        run: node app/scripts/build-web.mjs --install --test
+        run: |
+          node app/scripts/build-web.mjs --install --test
+          node --test app/scripts/game-packs.test.mjs
 
       # Capacitor CLI 9 는 Node 24 이상이 필요하다.
       - name: Setup Node.js 24 (Capacitor)
@@ -72,7 +74,7 @@ jobs:
 
       - name: Build test APK (debug)
         working-directory: app/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4

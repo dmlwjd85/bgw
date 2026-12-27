@@ -10,6 +10,7 @@ export default defineConfig(({ command }) => ({
   plugins: [trialGate(), react(), offlineBuild('hub')],
   build: {
     sourcemap: false,
+    manifest: appBuild, // 앱용 게임마다 필요한 공유 청크와 동적 import를 수집한다.
     rollupOptions: { input: ['index.html', 'aquarium/index.html', 'hockey/index.html', 'lens/index.html', 'mansion/index.html'] },
   },
   base: command === 'build' && !appBuild ? '/bgw/' : '/',
