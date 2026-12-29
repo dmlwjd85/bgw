@@ -8,6 +8,7 @@
  */
 import { adsConfig, initializeOptions, requestOptions } from './config.js';
 import { store } from '../store/index.js';
+import { optionalAdsOff } from './breaks.js';
 
 let started = null;
 
@@ -29,6 +30,8 @@ export function adsRemoved() {
 
 /** 보상 단추를 보여 줄지. 광고를 볼 수 있거나, 이미 광고 제거 상태일 때. */
 export function canOfferReward() {
+  // 수업 모드이거나 비춤 수업 연결이면 선택형 광고 단추도 숨긴다(광고 제거 구매자는 광고 없이 받으므로 그대로).
+  if (!adsRemoved() && optionalAdsOff()) return false;
   return adsRemoved() || adsAvailable();
 }
 

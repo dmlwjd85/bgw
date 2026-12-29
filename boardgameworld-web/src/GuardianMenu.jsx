@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FULL_PASS, checkGate, makeGate, productName, store } from '../../shared/store/index.js';
+import { classModeOn, setClassMode } from '../../shared/ads/breaks.js';
 
 function day(ms) {
   if (!ms) return '';
@@ -17,6 +18,7 @@ export default function GuardianMenu({ onChange }) {
   const [answer, setAnswer] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [classMode, setClassModeState] = useState(() => classModeOn());
 
   const { entitlements } = store;
   const ready = entitlements.enforced;
@@ -109,6 +111,23 @@ export default function GuardianMenu({ onChange }) {
                       {ready ? '광고 제거 · 후원 패스 구매' : '구매는 앱에서만 할 수 있어요'}
                     </button>
                   )}
+                </div>
+                <div className="hub-guardian-block">
+                  <h3>수업 모드</h3>
+                  <p>
+                    {classMode
+                      ? '오늘 수업 모드가 켜져 있어요. 오늘 하루 모든 광고가 나오지 않아요.'
+                      : '수업 시간에 켜면 오늘 하루 모든 광고가 나오지 않아요. 내일은 다시 꺼져요.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClassModeState(setClassMode(!classMode));
+                      onChange?.();
+                    }}
+                  >
+                    {classMode ? '수업 모드 끄기' : '오늘 수업 모드 켜기'}
+                  </button>
                 </div>
                 <div className="hub-guardian-block">
                   <h3>구매 복원</h3>
