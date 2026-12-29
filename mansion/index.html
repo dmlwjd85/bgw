@@ -36,6 +36,38 @@
   let start;
   window.bichumReady = new Promise(resolve => { start = resolve; });
   const send = (type, extra) => parent.postMessage({ type, game, play, channel, ...extra }, site);
+  const themed = play === 'lens' || play === 'mansion';
+  let approval;
+  function mountThemes(data) {
+    const hearts = data.hearts || {};
+    let trialKey;
+    window.bichumThemes = {
+      paid: data.stars === true,
+      trial: data.trial === true,
+      left: key => hearts[key] || 0,
+      async begin(key, title) {
+        if (approval) return false;
+        if (!data.stars) {
+          if (data.trial && trialKey && key !== trialKey) {
+            throw Error('무료 체험은 처음 고른 테마에서 이어 가요.');
+          }
+          trialKey = key;
+          hearts[key] ||= 3;
+          return true;
+        }
+        const request = crypto.randomUUID();
+        return new Promise(resolve => {
+          approval = { request, resolve, hearts };
+          send('bichum:theme', { key, title, request });
+        });
+      },
+      lose(key, remaining) {
+        if (!hearts[key] || remaining >= hearts[key]) return;
+        hearts[key] = remaining;
+        if (data.stars) send('bichum:heart', { key, remaining });
+      },
+    };
+  }
   const slots = new Map();
   let dirty = false;
   let timer;
@@ -80,10 +112,19 @@
   addEventListener('message', event => {
     const data = event.data;
     if (event.source !== parent || parent !== top || event.origin !== site) return;
+    if (active && approval && data?.type === 'bichum:theme-result' && data.game === game &&
+        data.play === play && data.channel === channel && data.request === approval.request) {
+      const { resolve, hearts } = approval;
+      approval = null;
+      Object.assign(hearts, data.hearts);
+      resolve(data.ok === true);
+      return;
+    }
     if (data?.type !== 'bichum:enter' || data.game !== game || data.play !== play || active) return;
     if (data.channel && data.channel !== channel) return;
     if (start) {
       if (data.channel && Array.isArray(data.keys) && data.slots) mount(data);
+      if (themed && data.themePlay === 1) mountThemes(data);
       start();
       start = null;
     }
@@ -103,7 +144,7 @@
     // Settlement may write rewards synchronously after announcing the result.
     queueMicrotask(() => publish(true, event.detail));
   });
-  if (parent === top) send('bichum:ready');
+  if (parent === top) send('bichum:ready', themed ? { themePlay: 1 } : {});
 })();
 </script>
     <meta charset="UTF-8" />
@@ -111,9 +152,9 @@
     <meta name="theme-color" content="#0c0809" />
     <link rel="icon" href="../favicon.svg" />
     <title>수상한 그림 찾기 · 한눈탐정</title>
-    <script type="module">if (window.bichumReady) await window.bichumReady; await import("/bgw/assets/index-DcujuRFk.js")</script>
+    <script type="module">if (window.bichumReady) await window.bichumReady; await import("/bgw/assets/index-dn3bjL46.js")</script>
     <link rel="modulepreload" crossorigin href="/bgw/assets/fullscreen-Buoe7IfP.js">
-    <link rel="stylesheet" crossorigin href="/bgw/assets/index-sVDPnvCo.css">
+    <link rel="stylesheet" crossorigin href="/bgw/assets/index-BR1siXzM.css">
   </head>
   <body>
     <div id="app"></div>
