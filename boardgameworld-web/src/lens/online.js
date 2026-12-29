@@ -12,6 +12,7 @@ import {
   update,
 } from 'firebase/database';
 import { firebaseConfig } from '../../../mafia/src/firebase-config';
+import { roomLives } from './themePlay.js';
 import { start, play, expire, gameOver } from './game.js';
 
 let login;
@@ -23,7 +24,7 @@ async function connect() {
   return { uid: user.uid, db: getDatabase(app) };
 }
 const random = () => crypto.getRandomValues(new Uint32Array(1))[0];
-export async function room({ code, stage, mode, receive, fail }) {
+export async function room({ code, stage, mode, receive, fail, beforeJoin }) {
   const host = !code;
   const { db, uid } = await (login ??= connect().catch((e) => {
     login = null;
@@ -88,6 +89,7 @@ export async function room({ code, stage, mode, receive, fail }) {
     if (next !== g) publish({ ...data, game: next });
   }
   let enrolled = false;
+  let requests = {};
   try {
     const clock = ref(db, '.info/serverTimeOffset');
     stops.push(
@@ -103,7 +105,8 @@ export async function room({ code, stage, mode, receive, fail }) {
         onValue(
           path('joinRequests'),
           (snap) => {
-            const ids = Object.keys(snap.val() || {}).filter((id) => id !== uid);
+            requests = snap.val() || {};
+            const ids = Object.keys(requests).filter((id) => id !== uid);
             const players = [uid, ...data.players.slice(1).filter((id) => ids.includes(id))];
             for (const id of ids)
               if (!players.includes(id) && !data.game && players.length < (mode === 'duel' ? 2 : 4))
@@ -142,7 +145,12 @@ export async function room({ code, stage, mode, receive, fail }) {
       if (info.players.includes(uid)) throw Error('이미 참여 중이에요. 다른 기기로 접속해 주세요.');
       if (info.game) throw Error('이미 시작한 방이에요.');
       if (info.players.length >= (info.mode === 'duel' ? 2 : 4)) throw Error('방이 가득 찼어요.');
-      await set(path(mine), true);
+      const hearts = beforeJoin ? await beforeJoin(info.stage) : true;
+      if (!hearts) {
+        close();
+        throw Error('방 참가를 취소했어요.');
+      }
+      await set(path(mine), hearts);
       stops.push(
         onValue(
           path('public'),
@@ -177,9 +185,10 @@ export async function room({ code, stage, mode, receive, fail }) {
   }
   return {
     close,
-    begin(stage, previous) {
+    begin(stage, previous, initial) {
       if (!host || data.players.length < 2) return;
-      const lives = data.game && !gameOver(data.game) ? data.game.lives : undefined;
+      const lives = data.game && !gameOver(data.game) ? data.game.lives
+        : initial && roomLives(mode, initial[0], data.players.slice(1).map(id => requests[id]));
       publish({
         ...data,
         stage,

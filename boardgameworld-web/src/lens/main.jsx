@@ -15,6 +15,7 @@ import {
   stamp,
   variantIndex,
 } from './scenes.js';
+import { themeAt, nextInTheme, initialLives, myLives } from './themePlay.js';
 import { start, play, count, hintCost, score, winner, duration, expire, gameOver, grantExtraHint, revive } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 import { pageHref } from '../../../shared/app-shell.js';
@@ -24,6 +25,12 @@ import { lensStorage, songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoi
 import './style.css';
 
 setupFullscreen();
+// Set only by the versioned Bichum web bridge. The store app keeps its own rules.
+const tickets = window.bichumThemes;
+async function authorize(i) {
+  const { key, title } = themeAt(i);
+  return !tickets || tickets.begin(key, title);
+}
 
 // 배경음악 파일: 틀린 그림 찾기 bgm-1~3.mp3, 숨은 인물 찾기 seek-bgm-1~3.mp3
 const songUrls = import.meta.glob('./{bgm,seek-bgm}-*.mp3', {
@@ -125,6 +132,7 @@ function App() {
     [showResult, setShowResult] = useState(false);
   const [sound, setSound] = useState(true),
     [confirm, setConfirm] = useState(false);
+  const reserve = useRef(0);
   const connection = useRef(null),
     request = useRef(0);
   // 조선판과 나머지 시리즈는 음악 켬/끔과 고른 곡을 따로 기억한다.
@@ -272,7 +280,10 @@ function App() {
   useEffect(() => {
     if (g && seconds <= 10 && seconds > 0 && !g.done && !paused && sound) tone(seconds < 4 ? 422 : 320);
   }, [seconds]);
+  const launching = useRef(false);
   async function launch(i) {
+    if (launching.current) return;
+    launching.current = true;
     const id = network ? request.current : ++request.current;
     if (sound) tone(520);
     setBusy('장면을 펼치고 있어요');
@@ -280,10 +291,16 @@ function App() {
     try {
       await preload(i);
       if (request.current !== id) return;
+      if (tickets && (!g || gameOver(g))) {
+        if (network && network.players.length < 2) return;
+        setBusy('테마를 확인하고 있어요');
+        if (!(await authorize(i)) || request.current !== id) return;
+      }
+      const lives = tickets ? initialLives(mode, tickets.left(themeAt(i).key)) : undefined;
       setStage(i);
       setNow(nowAt());
       setShowResult(false);
-      if (network) connection.current?.begin(i, lastBoards[i]);
+      if (network) connection.current?.begin(i, lastBoards[i], lives);
       else
         setGame(
           start(
@@ -293,12 +310,13 @@ function App() {
             Date.now() + 1100,
             crypto.getRandomValues(new Uint32Array(1))[0],
             lastBoards[i],
-            g && !gameOver(g) ? g.lives : undefined
+            g && !gameOver(g) ? g.lives : lives
           )
         );
-    } catch {
-      setError('그림을 불러오지 못했어요. 다시 시도해 주세요.');
+    } catch (e) {
+      if (request.current === id) setError(e.message?.endsWith('요.') ? e.message : '그림을 불러오지 못했어요. 다시 시도해 주세요.');
     } finally {
+      launching.current = false;
       if (request.current === id) setBusy('');
     }
   }
@@ -318,13 +336,33 @@ function App() {
     try {
       const { room } = await import('./online.js');
       if (request.current !== id) return;
+      let lastTheme = null;
+      let started = false;
       const conn = await room({
         stage,
         mode,
         code: join ? code : '',
+        beforeJoin: tickets ? async (i) => {
+          if (!Number.isInteger(i) || !scenes[i]) throw Error('방의 그림을 확인해 주세요.');
+          await preload(i);
+          if (request.current !== id || !(await authorize(i)) || request.current !== id) return false;
+          lastTheme = themeAt(i).key;
+          return tickets.left(lastTheme);
+        } : undefined,
         fail,
         receive: (info) => {
           if (request.current !== id) return;
+          if (tickets && info.game) {
+            const key = themeAt(info.game.stage).key;
+            if ((!info.host && key !== lastTheme) || (!started && !tickets.left(key))) {
+              fail('테마를 다시 확인해 주세요.');
+              return;
+            }
+            if (!started) {
+              reserve.current = Math.max(0, tickets.left(key) - info.game.lives[0]);
+              started = true;
+            }
+          }
           if (!info.game) {
             setConfirm(false);
             setShowResult(false);
@@ -337,9 +375,9 @@ function App() {
           if (!info.game || info.game.done) {
             const next =
               info.game && gameOver(info.game)
-                ? firstStage(info.stage)
+                ? (tickets ? themeAt(info.stage).first : firstStage(info.stage))
                 : info.game
-                  ? Math.min(lastStage(info.stage), info.stage + 1)
+                  ? (tickets ? nextInTheme(info.stage) : Math.min(lastStage(info.stage), info.stage + 1))
                   : info.stage;
             void preload(next).catch(() => {});
           }
@@ -400,9 +438,17 @@ function App() {
       : '15개 테마 · 150장';
   const win = g?.done && g.mode === 'duel' ? winner(g) : null;
   const over = g && gameOver(g);
+  const theme = themeAt(stage);
+  const remaining = tickets?.left(theme.key);
+  const nextPicture = tickets ? nextInTheme(stage) : stage + 1;
+  const cost = !tickets?.paid ? '' : remaining ? ' · 추가 차감 없음' : ' · 1코인';
   const playingSeed = useRef(null);
+  const lifeCount = g && myLives(network, g, reserve.current);
   useEffect(() => {
-    if (g?.done && playingSeed.current === g.seed) {
+    if (tickets && g) tickets.lose(themeAt(g.stage).key, lifeCount);
+  }, [g?.stage, lifeCount]);
+  useEffect(() => {
+    if (g?.done && playingSeed.current === g.seed && (!tickets || lifeCount === 0)) {
       globalThis.dispatchEvent?.(new Event('bichum:finish'));
     }
     playingSeed.current = g && !g.done ? g.seed : null;
@@ -413,7 +459,7 @@ function App() {
         ? '무승부'
         : win + 1 + '번이 이겼어요!'
       : cleared
-        ? stage === lastStage(stage)
+        ? (!tickets && stage === lastStage(stage))
           ? '마지막 그림 완성!'
           : '그림 완성!'
         : g?.lives[0] === 0
@@ -487,12 +533,12 @@ function App() {
                     ))}
                   </div>
                 )}
-                {canStart && !over && stage < lastStage(stage) && (
-                  <button className="gold" onClick={() => launch(stage + 1)}>
-                    다음 그림　›
+                {canStart && !over && (tickets || stage < lastStage(stage)) && (
+                  <button className="gold" onClick={() => launch(nextPicture)}>
+                    다음 그림{tickets ? ' · 추가 차감 없음' : ''}　›
                   </button>
                 )}
-                {canStart && over && g.mode === 'solo' && !g.revived && canOfferReward() && (
+                {!tickets && canStart && over && g.mode === 'solo' && !g.revived && canOfferReward() && (
                   <button
                     className="gold"
                     onClick={async () => {
@@ -507,14 +553,15 @@ function App() {
                 )}
                 {canStart ? (
                   over ? (
-                    <button className="gold" onClick={() => launch(startAt)}>
-                      첫 그림부터 다시 시작
+                    tickets && network ? <button className="gold" onClick={leave}>테마 선택으로</button> :
+                    <button className="gold" onClick={() => launch(tickets ? theme.first : startAt)}>
+                      {tickets ? '같은 테마 다시 시작' + (tickets.paid ? ' · 1코인' : '') : '첫 그림부터 다시 시작'}
                     </button>
                   ) : (
                     <button onClick={() => launch(stage)}>이 그림 다시 하기</button>
                   )
                 ) : (
-                  <p>방장이 다음 경기를 준비하고 있어요</p>
+                  <p>{tickets && over ? '방에서 나가면 남은 하트로 이어 할 수 있어요.' : '방장이 다음 경기를 준비하고 있어요'}</p>
                 )}
                 <button onClick={() => setShowResult(false)}>정답 다시 보기</button>
                 <button onClick={leave}>
@@ -562,9 +609,10 @@ function App() {
               나는 {players[0] + 1}번　·　{network.players.length} / {mode === 'duel' ? 2 : 4}명 모였어요
             </p>
             <p>{modeNote(mode, stage)}</p>
+            {tickets?.paid && <p>{remaining ? '이 테마는 추가 차감 없이 이어서 해요.' : '테마 시작 시 1코인 · 하트를 다 쓸 때까지'}</p>}
             {canStart ? (
               <button className="gold" disabled={network.players.length < 2} onClick={() => launch(stage)}>
-                게임 시작
+                게임 시작{cost}
               </button>
             ) : (
               <p>방장이 시작하면 함께 출발해요.</p>
@@ -627,6 +675,7 @@ function App() {
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               />
               <button>들어가기</button>
+              {tickets?.paid && <small>새 테마는 방에 참가할 때 1코인 · 확인 후 차감해요.</small>}
             </form>
           )}
           <Choices
@@ -673,7 +722,7 @@ function App() {
                 {pad(number(stage) - 1)}　{scene.title}
               </h2>
               <p>
-                {duration(stage)}초　·　♥ 3　·　{seek ? '사람 5명 찾기' : `다른 곳 ${count(stage)}개`}
+                {duration(stage)}초　·　♥ {remaining || 3}　·　{seek ? '사람 5명 찾기' : `다른 곳 ${count(stage)}개`}
               </p>
               {!seek && (
                 <div className="variants" aria-label={gallery ? '작품 선택' : '테마 안의 그림 선택'}>
@@ -698,12 +747,17 @@ function App() {
                   })}
                 </div>
               )}
+              {tickets && <div className="theme-fee" aria-live="polite">
+                <span>{theme.title}</span>
+                <b>{tickets.paid ? (remaining ? '추가 차감 없음' : '테마 1코인') : tickets.trial ? '무료 체험' : '코인 차감 없음'}</b>
+                <small>{remaining ? '남은 하트 ' + remaining + '개로 이어서 도전해요.' : '하트 3개를 다 쓸 때까지 이 테마에서 계속 도전해요.'}</small>
+              </div>}
               <button className="gold" onClick={() => launch(stage)}>
                 {mode === 'solo'
-                  ? '게임 시작'
+                  ? remaining ? '이어서 도전' : '게임 시작'
                   : mode === 'team'
                     ? '한 화면에서 같이 시작'
-                    : '한 화면에서 마주 보고 시작'}
+                    : '한 화면에서 마주 보고 시작'}{cost}
               </button>
               {online && mode !== 'solo' && (
                 <button className="host-room" onClick={() => connect(false)}>
@@ -734,7 +788,7 @@ function App() {
             </div>
             <div className="shelf" id="shelf" tabIndex={-1}>
               <div className="label">
-                <strong>{seek ? '장면 고르기' : gallery ? '작가 고르기' : '테마 고르기'}</strong>
+                <strong>{seek ? '장면 고르기' : gallery ? '작가 고르기' : '테마 고르기'}{tickets?.paid ? ' · 선택은 무료' : ''}</strong>
                 <span>
                   {scenes.slice(startAt, startAt + total).filter((_, i) => stamps[stamp(i + startAt)]).length}{' '}
                   / {total} 완료
@@ -756,6 +810,9 @@ function App() {
                     <img loading="lazy" src={s.thumb ?? art + 't' + (i + 1) + '.webp'} alt="" />
                     <b>{pad(i)}</b>
                     <span>{gallery ? s.artist : s.title}</span>
+                    {tickets?.paid && <small className="theme-price">
+                      {tickets.left(themeAt(startAt + i * stride).key) ? '이어하기' : '시작 시 1코인'}
+                    </small>}
                     <em>
                       {seek
                         ? '★'.repeat(stamps[stamp(i + startAt)] || 0)

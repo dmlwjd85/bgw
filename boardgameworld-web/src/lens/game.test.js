@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { themeAt, nextInTheme, initialLives, roomLives, myLives } from './themePlay.js';
 import { count, duration, hit, layout, start, play, winner, score, expire, gameOver } from './game.js';
 import {
   scenes,
@@ -203,4 +204,45 @@ test('명화의 정답은 화면 밖으로 나가거나 서로 겹치지 않고 
       }
     }
   }
+});
+
+test('한 테마에서만 다음 그림으로 넘어가고 끝에서 처음으로 순환한다', () => {
+  const groups = new Map();
+  for (const [i] of scenes.entries()) {
+    const theme = themeAt(i);
+    assert.equal(themeAt(nextInTheme(i)).key, theme.key);
+    assert.ok(theme.title);
+    const group = groups.get(theme.key) || [];
+    group.push(i);
+    groups.set(theme.key, group);
+  }
+  assert.equal(groups.size, 23);
+  for (const pictures of groups.values()) {
+    assert.deepEqual(pictures.map(nextInTheme), [...pictures.slice(1), pictures[0]]);
+    assert.ok(pictures.every(i => themeAt(i).first === pictures[0]));
+  }
+  assert.equal(nextInTheme(0), 15);
+  assert.equal(nextInTheme(135), 0);
+});
+test('오답과 시간 초과 후 같은 테마의 다음 그림에 생명이 이어진다', () => {
+  const first = game();
+  const missed = play(first, 0, -1, first.begin + 1);
+  const failed = expire(missed, first.end);
+  assert.equal(gameOver(failed), false);
+  const next = start(nextInTheme(0), 'solo', [0], 1000, 27, [], initialLives('solo',failed.lives[0]));
+  assert.deepEqual(next.lives,[1]);
+  assert.equal(gameOver(play(next,0,-1,next.begin+2)), true);
+  assert.deepEqual(initialLives('duel',2),[2,2]);
+});
+
+test('각자 휴대폰으로 대결할 때 내 하트만 줄고 함께 찾을 때 남는 하트는 보존한다', () => {
+  const players = ['a', 'b'];
+  const lives = roomLives('duel', 3, [1]);
+  assert.deepEqual(lives, [3,1]);
+  const end = { mode:'duel', players, lives:[3,0] };
+  assert.equal(myLives({ uid:'a' }, end, 0), 3);
+  assert.equal(myLives({ uid:'b' }, end, 0), 0);
+  const shared = roomLives('team', 3, [2,1]);
+  assert.deepEqual(shared, [1]);
+  assert.equal(myLives({ uid:'a' }, { mode:'team', lives:[0] }, 3 - shared[0]), 2);
 });

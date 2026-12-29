@@ -1157,3 +1157,19 @@ canvas.retouch {
     pointer-events: none;
   }
 }
+.theme-fee {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:5px 10px;
+  border-radius:14px;
+  border:1px solid #71e8cc47;
+  background:#103247;
+  padding:11px 13px;
+  font-size:15px;
+  font-weight:700;
+  color:#f4fafb;
+}
+.theme-fee b {color:#ffdf88}
+.theme-fee small {grid-column:1/-1; color:#bde3eb; font-size:13px; line-height:1.42; font-weight:500}
+.chapters .theme-price {display:block; color:#8eeace; font-size:12px; padding:1px 3px 8px}
+#join-room small {grid-column:1/-1; color:#ffe19b}

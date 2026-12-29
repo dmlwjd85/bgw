@@ -7,6 +7,20 @@ import { rooms, themes } from './rooms/index.js';
 import { LOOP, STAGES, ANSWER_TIME, LIVES, NIGHTS, DEEP_OPENS, darkness, topScore, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, timeLeft, sceneTime, points, pages, seen, caught, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
+const tickets = window.bichumThemes;
+const themeKey = () => themeOf(room).id + (players === 1 ? '' : '-party');
+const fee = () => tickets?.paid ? (tickets.left(themeKey()) ? ' · 추가 차감 없음' : ' · 1코인') : '';
+let entering = false;
+async function enterTheme(go) {
+  if (!tickets) return go();
+  if (entering || scene?.room !== room) return;
+  entering = true;
+  try {
+    if (await tickets.begin(themeKey(), themeOf(room).name)) go();
+  } catch (e) {
+    announce('테마를 확인해 주세요', e.message);
+  } finally { entering = false; }
+}
 const colors = ['#e5484d', '#4f9cf0', '#f2b134', '#46b47a', '#b07be8', '#ef7fb0'];
 const names = ['빨강', '파랑', '노랑', '초록', '보라', '분홍'];
 const nights = ['첫째 밤', '둘째 밤', '셋째 밤', '넷째 밤', '마지막 밤'];
@@ -135,7 +149,8 @@ function paint() {
         .map((n) => `<button data-players="${n}" aria-pressed="${n === players}">${n === 1 ? '혼자' : n + '명'}</button>`)
         .join('')}</div>
       ${canDeep(room) ? `<div class="depth" role="group" aria-label="어느 밤에 갈까요?">${[['보통 밤', false], ['깊은 밤', true]].map(([n, v]) => `<button data-deep="${v}" aria-pressed="${isDeep(room) === v}">${n}</button>`).join('')}</div>` : ''}
-      <button class="main" data-do="calm">${room.go ?? `${room.name}에 들어가기`}</button>
+      ${tickets ? `<p class="ticket-info">${players === 1 ? '촛불 ' + (tickets.left(themeKey()) || LIVES) + '개 · 다 쓸 때까지 같은 테마에서 계속 도전' : '여러 명은 한 판에 다섯 밤을 함께 해요.'}</p>` : ''}
+      <button class="main" data-do="calm">${room.go ?? `${room.name}에 들어가기`}${fee()}</button>
       <button class="plain" data-do="album">탐정 수첩 보기</button>
       <p class="how">${
         players === 1
@@ -210,7 +225,7 @@ function paint() {
     }<section class="haul"><h3>${news.length ? `처음 찾은 것 ${news.length}가지` : '이번에 찾은 것'}</h3>${
       mine.length ? `<ul class="cards">${mine.map((o) => `<li><button data-peek="${o.id}"><canvas width="184" height="138" data-thumb="${o.id}"></canvas>${news.includes(o.id) ? '<i class="new">새로</i>' : ''}<b>${o.name}</b></button></li>`).join('')}</ul>` : '<p>하나도 못 찾았어요. 다른 곳을 보다가 다시 돌아와 보세요.</p>'
     }<p class="rank"><b>${readFound(room).length}/${room.oddities.length}</b> ${ahead(room)}</p></section>${diary(room, fresh)}${solved() ? `<p class="secret">${theme.secret[1]}</p>` : ''}
-    <div class="ways"><button class="main" data-do="again">다시 하기</button><button class="plain" data-do="album">탐정 수첩</button><button class="plain" data-room="${other.id}">${other.name} 가기</button></div></div>`;
+    <div class="ways"><button class="main" data-do="again">다시 하기${fee()}</button><button class="plain" data-do="album">탐정 수첩</button><button class="plain" data-room="${other.id}">${other.name} 가기</button></div></div>`;
     void thumbs();
   }
 }
@@ -295,6 +310,7 @@ function set(to) {
   const from = game;
   game = to;
   if (to === from) return;
+  if (tickets && from && to.solo && to.lives < from.lives) tickets.lose(themeKey(), to.lives);
   const wrong = to.miss && to.miss !== from?.miss;
   if (wrong) {
     missMark.hidden = false;
@@ -319,6 +335,7 @@ function set(to) {
 }
 function begin() {
   const g = newGame(room, players, crypto.getRandomValues(new Uint32Array(1))[0], { recent: store.get('recent-' + room.id, []), found: readFound(room), deep: isDeep(room) });
+  if (tickets && g.solo) g.lives = tickets.left(themeKey()) || LIVES;
   news = [];
   void scene.ready(room, g.nights.flat().map((i) => room.oddities[i].id)).catch(() => {}); // 첫 변화가 시작되기 전에 받아 둔다
   game = null;
@@ -336,7 +353,8 @@ function keep(g) {
 }
 function finish(g) {
   game = g;
-  globalThis.dispatchEvent?.(new Event('bichum:finish'));
+  if (tickets && !g.solo) tickets.lose(themeKey(), 0);
+  if (!tickets || !g.solo || g.lives === 0) globalThis.dispatchEvent?.(new Event('bichum:finish'));
   view = [640, 360, 1];
   store.set('recent-' + room.id, seen(g));
   if (g.solo) store.set(best(g), Math.max(store.get(best(g), 0), g.scores[0]));
@@ -371,10 +389,12 @@ const actions = {
   },
   calm() {
     if (scene?.room !== room) return;
-    clock = 0;
-    fx('start', 0.5);
-    go('calm');
-    announce(`평소의 ${room.name}`, '무엇이 어떻게 움직이는지 봐 두세요');
+    return enterTheme(() => {
+      clock = 0;
+      fx('start', 0.5);
+      go('calm');
+      announce(`평소의 ${room.name}`, '무엇이 어떻게 움직이는지 봐 두세요');
+    });
   },
   begin,
   quit() {
@@ -386,7 +406,7 @@ const actions = {
     hush();
     go('title');
   },
-  again: begin,
+  again: () => enterTheme(begin),
   title: () => actions.quit(),
   album() {
     peeked = null;
@@ -405,6 +425,7 @@ const actions = {
   },
 };
 app.addEventListener('click', (e) => {
+  if (entering) return;
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.players) {
