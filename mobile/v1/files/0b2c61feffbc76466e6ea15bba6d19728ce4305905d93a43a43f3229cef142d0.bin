@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ko">
+  <head><script>window.__bgwBoot=0;window.addEventListener("error",e=>{if(!window.__bgwBoot&&(e.error||e.target?.tagName==="SCRIPT"||e.target?.rel==="stylesheet"))window.__bgwBoot=-1},true)</script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1626" />
+    <title>조선 대행수</title>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/gems/assets/index-B3j8IxNI.js"></script>
+    <link rel="stylesheet" crossorigin href="/gems/assets/index-rWANSPgC.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>이 놀이는 자바스크립트가 켜져 있어야 합니다.</noscript>
+  </body>
+</html>
