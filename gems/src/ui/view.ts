@@ -1,13 +1,13 @@
 import { card, noble } from '../game/cards';
 import { act, bannedFor, bonuses, canDrop, finalPoints, holding, isDhs, isEndless, overflow, payment, roundCap, points, RESERVE_PENALTY, reserveLimit, shelf, tokenCount } from '../game/engine';
-import { canShareHere, SHARE_GOODS, courtSeatsLeft, gateToll, rankOf, dhsNeed, ENDLESS_CAP, goodsCount, specialOf, taxLimit, topRank } from '../game/daehaengsu';
-import { courtTitle, eulReul, eunNeun, euro, W } from '../game/world';
+import { canShareHere, SHARE_GOODS, courtSeatsLeft, deedFirst, DEED_RANK, gateToll, rankOf, dhsNeed, ENDLESS_CAP, goodsCount, shopLocked, specialOf, taxLimit, topRank } from '../game/daehaengsu';
+import { courtTitle, eulReul, eunNeun, euro, W, iGa } from '../game/world';
 import { tip } from './tips';
 import type { StageResult } from '../journeyStore';
 import { pathText, stageOf } from '../game/journey';
 import { raceChip, raceHtml } from './filmView';
 import { rivalArt, stageFx, stageOver } from './journeyView';
-import { banPickHtml, canDoHtml, chipMini, courtsBand, topsBand, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, shareSheet, specialTag, taxHead } from './dhsView';
+import { banPickHtml, canDoHtml, chipMini, courtsBand, topsBand, topsFrom, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, shareSheet, specialTag, taxHead } from './dhsView';
 import { GOLD, type BotLevel, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { canOfferReward, rewardButtonLabel } from '../../../shared/ads/rewarded.js';
@@ -294,7 +294,7 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
     .join('');
   const reserved = p.reserved.length
     ? p.reserved.map((id) => cardHtml(id, { mine: p, small: true })).join('')
-    : `<span class="empty"${tip(`계약: 시장 가게를 눌러 '계약'하면 계약증으로 잡아 둬요.\n남이 못 들이고, 나중에 들일 때 1개 깎아 줘요.\n최대 ${reserveLimit(state, p)}장.`)}>${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${reserveLimit(state, p)})</span>`;
+    : `<span class="empty"${tip(`계약: 시장 가게를 눌러 '계약'하면 계약증으로 잡아 둬요.\n남이 못 들이고, 나중에 들일 때 1개 깎아 줘요.\n${W().w.top} 가게는 계약해 두면 ${W().ranks[1]}도 들일 수 있어요.\n최대 ${reserveLimit(state, p)}장.`)}>${THEME.reserveWord.replace('하기', '')}한 ${THEME.cardWord} 없음 (최대 ${reserveLimit(state, p)})</span>`;
   const load = dhs()
     ? `<em class="${goodsCount(p) > taxLimit(state, p) ? 'warn' : ''}">물산 ${goodsCount(p)}/${taxLimit(state, p)}</em>`
     : `<em>${tokenCount(p)}/10개</em>`;
@@ -320,6 +320,14 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
   </section>`;
 }
 
+/** 아직 잠긴 맨 윗줄 가게 창: 계약해 두면 언제 들일 수 있는지, 물산은 얼마나 더 모으면 되는지 */
+function deedLine(state: GameState, p: Player, id: string): string {
+  const mid = W().ranks[1];
+  const left = Math.max(0, lackOf(p, id).missing - 1); // 계약하면 1개 깎아 준다
+  if (rankOf(state, p) < DEED_RANK) return `<p class="sheet-sub deed-line"><b>계약해 두면 ${iGa(mid)} 됐을 때 들일 수 있어요.</b> ${left ? `지금은 물산 ${left}개가 모자라요.` : '물산은 넉넉해요.'}</p>`;
+  return `<p class="sheet-sub deed-line"><b>계약해 두면 ${mid}도 들일 수 있어요.</b> ${left ? `물산 ${left}개를 더 모으면 돼요.` : '물산은 넉넉해요.'}</p>`;
+}
+
 /** topsBar: 아직 잠긴 맨 위 줄을 접어 둔 띠 (휴대폰에서만 보인다) */
 function marketHtml(state: GameState, me: number | null, ui: Ui, topsBar: string): string {
   const mine = me !== null ? state.players[me] : undefined;
@@ -330,13 +338,16 @@ function marketHtml(state: GameState, me: number | null, ui: Ui, topsBar: string
         .map((id) => (id ? cardHtml(id, { mine, flash: ui.flash.includes(id), lit: focus.cards?.includes(id) }) : '<span class="card blank"></span>'))
         .join('');
       const shut = dhs() && tier === 3 && !!mine && rankOf(state, mine) < topRank(state);
+      const from = shut ? `<em class="deck-shut">${topsFrom(state, mine!)}<i>부터</i></em>` : '';
+      // 객주는 계약해서 들일 수 있으니 보부상일 때만큼 어둡게 하지 않는다
+      const dim = shut ? ` shut${rankOf(state, mine!) >= DEED_RANK ? ' deed' : ''}` : '';
       // 유리창: 더미 맨 위 가게가 펼쳐져 있다
       const top = state.stage === 'yurichang' ? state.decks[tier - 1][0] : undefined;
       const band = tier === 3 ? topsBar : '';
       if (top)
-        return `${band}<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}"><span class="deck-top">${cardHtml(top, { mine, lit: focus.cards?.includes(top) })}<em aria-label="${THEME.tierNames[tier - 1]} 더미 맨 위 가게, 남은 가게 ${deckLeft}">맨 위</em></span>${cards}</div>`;
-      return `${band}<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}">
-        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${shut ? `<em class="deck-shut">${W().ranks[topRank(state)]}<i>부터</i></em>` : ''}</button>
+        return `${band}<div class="mrow${lit(focus.tiers?.includes(tier))}${dim}"><span class="deck-top">${cardHtml(top, { mine, lit: focus.cards?.includes(top) })}<em aria-label="${THEME.tierNames[tier - 1]} 더미 맨 위 가게, 남은 가게 ${deckLeft}">맨 위</em></span>${cards}</div>`;
+      return `${band}<div class="mrow${lit(focus.tiers?.includes(tier))}${dim}">
+        <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${from}</button>
         ${cards}
       </div>`;
     })
@@ -401,6 +412,8 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     const inHand = !!p && p.reserved.includes(id);
     const canBuy = myTurn && !!p && (inMarket || inHand) && !!payment(p, id, state);
     const canReserve = myTurn && !!p && inMarket && p.reserved.length < reserveLimit(state, p);
+    // 잠긴 맨 윗줄 가게: 들이기 대신 계약이 먼저다
+    const locked = dhs() && !!p && inMarket && shopLocked(state, p, id);
     const pay = p ? payment(p, id, state) : null;
     const payText = pay
       ? pay.map((n, g) => (n ? `${gemName(g)} ${n}` : '')).filter(Boolean).join(', ') || '공짜(보너스로 충분)'
@@ -408,12 +421,13 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     body = `<div class="sheet-card">${cardHtml(id, { viewer: p ?? undefined })}</div>
       <p class="sheet-title">${esc(cardLabel(id))}</p>
       ${pay && myTurn ? `<p class="sheet-sub">낼 ${THEME.token}: ${payText}</p>` : ''}
+      ${locked && deedFirst(state, p!) ? deedLine(state, p!, id) : ''}
       ${dhs() && specialOf(id) ? `<p class="sheet-sub sp-line">현판 <b>${W().specials[specialOf(id)!].name}</b> · 들이면 ${W().specials[specialOf(id)!].text}</p>` : ''}
       <div class="sheet-btns">
-        ${seated && (inMarket || inHand) ? `<button class="btn go" data-act="buy" data-id="${id}"${off(!canBuy)}>${THEME.buyWord}</button>` : ''}
+        ${seated && (inMarket || inHand) ? `<button class="btn${locked ? '' : ' go'}" data-act="buy" data-id="${id}"${off(!canBuy)}>${THEME.buyWord}</button>` : ''}
         ${seated && dhs() && me !== null && (inMarket || inHand) ? partnerBtn(state, me, id, myTurn) : ''}
         ${seated && inHand && me !== null && canDrop(state, me) ? `<button class="btn" data-act="drop" data-id="${id}"${off(!myTurn || state.phase !== 'play')}>내려놓기<small>판을 끝내려면 찜을 처리해요</small></button>` : ''}
-        ${seated && inMarket ? `<button class="btn" data-act="reserve" data-id="${id}"${off(!canReserve)}>${THEME.reserveWord}${dhs() ? '<small>들일 때 1개 깎기</small>' : state.bank[GOLD] ? ` (+${THEME.gold})` : ''}</button>` : ''}
+        ${seated && inMarket ? `<button class="btn${locked ? ' go' : ''}" data-act="reserve" data-id="${id}"${off(!canReserve)}>${THEME.reserveWord}${dhs() ? '<small>들일 때 1개 깎기</small>' : state.bank[GOLD] ? ` (+${THEME.gold})` : ''}</button>` : ''}
         <button class="btn ghost" data-act="close">닫기</button>
       </div>`;
   } else if (sheet.kind === 'deck') {
@@ -637,7 +651,7 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
   const openCourts = unfold.courts || !!focus.courts?.length;
   const openTops = unfold.tops || !!focus.tiers?.includes(3) || !!focus.cards?.some((id) => card(id).tier === 3);
   const courtsBar = seatOf ? courtsBand(state, me!, openCourts) : '';
-  const topsBar = seatOf && rankOf(state, seatOf) < topRank(state) ? topsBand(state, openTops) : '';
+  const topsBar = seatOf && rankOf(state, seatOf) < topRank(state) ? topsBand(state, me!, openTops) : '';
   const folds = `${courtsBar && !openCourts ? ' fold-c' : ''}${topsBar && !openTops ? ' fold-t' : ''}`;
   return `<div class="game${dhs() ? ' dhs' : ''}${folds}${state.stage ? ` jn jn-${state.stage}` : ''}${myTurnNow ? ' my-turn' : ''}${me === null ? ' tv' : ''}${dhs() && me !== null ? ' docked' : ''}${opts.coach ? ' coached' : ''}${ui.discardAway && state.phase === 'discard' ? ' discard-away' : ''}">
     ${state.stage ? stageFx(state.stage) : ''}

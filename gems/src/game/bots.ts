@@ -1,7 +1,7 @@
 import { card, noble } from './cards';
 import { orderFame, orderGoods, orderReady } from './orders';
 import { act, bannedFor, PALPO, shelf, bonuses, canDrop, goalTarget, freeProvs, isDhs, rng, hasMove, overflow, payment, points, reserveLimit, tokenCount, TOKEN_LIMIT } from './engine';
-import { BALANCE_LINES, canShareHere, cartLoad, fallen, risen, SHARE_GOODS, specialOf, gateToll, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtGoods, courtMet, courtOpen, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, isBoon, pairFloor, sellCoins, takeMax, rumor, taxLimit } from './daehaengsu';
+import { BALANCE_LINES, DEED_RANK, canShareHere, cartLoad, fallen, risen, SHARE_GOODS, specialOf, gateToll, topShops, canLine, cardHits, shopLocked, rankOf, RANK_SHOPS, court, courtGoods, courtMet, courtOpen, dhsNeed, eventFor, eventIs, goodsCount, hasSpecial, nextFame, isBoon, pairFloor, sellCoins, takeMax, rumor, taxLimit } from './daehaengsu';
 import { W } from './world';
 import { MASTER, masterHave, onPath, pathHave, shopsFull, type PathId } from './paths';
 import { GOLD, type Action, type BotLevel, type Color, type Five, type GameState, type Gem, type Player } from './types';
@@ -181,8 +181,28 @@ function value(state: GameState, p: Player, cardId: string): number {
 function candidates(state: GameState, p: Player): string[] {
   if (state.path && shopsFull(state, state.players.indexOf(p))) return [];
   const all = [...shelf(state), ...p.reserved];
-  // 대행수: 아직 못 들이는 육의전 가게(거상부터)는 노리지 않는다
+  // 대행수: 아직 못 들이는 육의전 가게(거상부터, 계약해 둔 것은 객주부터)는 노리지 않는다
   return isDhs(state) ? all.filter((id) => !shopLocked(state, p, id)) : all;
+}
+
+/** 명성이 곧 길이 되는 고장: 길을 걷는 사람에게도 육의전 가게가 지름길이다 */
+const FAME_WAYS: PathId[] = ['swift', 'slim', 'lead', 'deeds', 'master'];
+/** 여정의 맞수도 육의전 가게를 미리 계약하는 고장: 대행수의 길(개성)과 문서의 길(유리창). 다른 고장에서는 맞수만 빨라져 판이 기울어서, 맞수는 거상이 된 뒤에 들인다 */
+const FOE_DEEDS: PathId[] = ['crown', 'deeds'];
+
+/** 대행수: 객주도 미리 계약해 둔 육의전 가게는 들일 수 있다. 아직 육의전이 없으면 가장 실속 있는 것(명성에 견줘 덜 모자란 것)을 계약해 둔다 */
+function deedTop(state: GameState): Action | null {
+  const seat = state.turn;
+  const p = state.players[seat];
+  if (!isDhs(state) || rankOf(state, p) < DEED_RANK) return null;
+  if (state.path && seat !== 0 && !FOE_DEEDS.includes(state.path.id)) return null;
+  const rule = onPath(state, seat);
+  if (rule ? !FAME_WAYS.includes(rule.id) || shopsFull(state, seat) : topShops(p) > 0) return null;
+  if (p.reserved.length >= reserveLimit(state, p) || p.reserved.some((id) => card(id).tier === 3)) return null;
+  const rows = state.market[2].filter((id): id is string => !!id);
+  if (!rows.length) return null;
+  const worth = (id: string) => (card(id).points + 2) / (shortBy(p, id) + 2);
+  return { type: 'reserve', card: rows.sort((a, b) => worth(b) - worth(a))[0] };
 }
 
 function chooseDiscard(state: GameState, p: Player): Gem[] {
@@ -504,7 +524,8 @@ function pathStep(state: GameState, id: string): Action | null {
     }
     if (p.reserved.length < reserveLimit(state, p)) {
       const worth = (x: string) => card(x).points / (shortBy(p, x) + 2);
-      const open = shelf(state).filter((x) => !shopLocked(state, p, x) && card(x).points > 0).sort((a, b) => worth(b) - worth(a));
+      // 계약부터 하는 길이라, 계약하면 들일 수 있는 맨 윗줄 가게까지 본다
+      const open = shelf(state).filter((x) => (card(x).tier < 3 || rankOf(state, p) >= DEED_RANK) && card(x).points > 0).sort((a, b) => worth(b) - worth(a));
       if (open.length && p.cards.length >= 3) return { type: 'reserve', card: open[0] };
     }
   }
@@ -575,7 +596,7 @@ function merchantAction(state: GameState): Action {
     if (sell) return sell;
     const ln = lineAction(state, 1);
     if (ln && !buy) return ln;
-    const dd = buy ? null : deedAction(state, target);
+    const dd = buy ? null : (deedAction(state, target) ?? deedTop(state));
     if (dd) return dd;
   }
 
@@ -757,6 +778,8 @@ function candidateActions(state: GameState): Action[] {
   if (p.reserved.length < reserveLimit(state, p)) {
     const tgt = pickTarget(state, p);
     if (tgt && !p.reserved.includes(tgt)) out.push({ type: 'reserve', card: tgt });
+    const top = deedTop(state);
+    if (top) out.push(top);
   }
   if (isDhs(state)) {
     for (const row of state.courts ?? []) if (!canLine(state, state.turn, row.id)) out.push({ type: 'line', court: row.id });

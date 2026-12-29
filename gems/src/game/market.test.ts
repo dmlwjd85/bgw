@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { botAction } from './bots';
 import { CARDS } from './cards';
-import { rumorSeat, taxLimit } from './daehaengsu';
+import { rankOf, rumorSeat, taxLimit } from './daehaengsu';
 import { act, bannedFor, createGame, tokenCount, type JourneySetup } from './engine';
-import { STAGES, starsOf, taskDone } from './journey';
+import { stageOf, STAGES, starsOf, taskDone } from './journey';
 import { orderFrom, orderGoods, orderIds, orderReady } from './orders';
 import type { BotLevel, Color, GameState, StageId } from './types';
 
@@ -118,7 +118,7 @@ describe('금난전권', () => {
 
 /** 나 + 맞수로 여정 판을 연다 */
 function stageGame(id: StageId, seed = 9, gift: Color[] = [], level: BotLevel = 2) {
-  const s = STAGES.find((x) => x.id === id)!;
+  const s = stageOf(id);
   const setup: JourneySetup = { stage: id, color: s.color, rival: 1, gift };
   return createGame(
     [{ id: 'me', name: '나', bot: true, level }, ...s.rivals.map((r, i) => ({ id: `r${i}`, name: r.name, bot: true, level: Math.min(r.level, 2) as BotLevel }))],
@@ -133,6 +133,27 @@ function stageGame(id: StageId, seed = 9, gift: Color[] = [], level: BotLevel = 
 const settle = (g: GameState) => (g.phase === 'prov' ? act(g, g.turn, botAction(g)).state : g);
 
 describe('팔도 여정', () => {
+  it('맞수는 개성과 유리창에서만 육의전 가게를 거상이 되기 전에 계약한다 (다른 길에서는 맞수만 빨라지므로)', () => {
+    const early = (id: StageId) => {
+      let n = 0;
+      for (let seed = 1; seed <= 6; seed += 1) {
+        let g = settle(stageGame(id, seed * 131));
+        for (let k = 0; g.phase !== 'over' && k < 3000; k += 1) {
+          const seat = g.turn;
+          const rank = rankOf(g, g.players[seat]);
+          const a = botAction(g);
+          const r = act(g, seat, a);
+          if (!r.ok) throw new Error(r.error);
+          const m = a.type === 'with-discard' ? a.move : a;
+          if (seat > 0 && m.type === 'reserve' && m.card && CARDS.find((c) => c.id === m.card)!.tier === 3 && rank < 2) n += 1;
+          g = r.state;
+        }
+      }
+      return n;
+    };
+    for (const id of ['hwanghae', 'pyeongan', 'yeolha'] as StageId[]) expect(early(id)).toBe(0);
+    for (const id of ['gyeonggi', 'yurichang'] as StageId[]) expect(early(id)).toBeGreaterThan(0);
+  });
   it('다섯 도가 서로 다른 특산물이고, 맞수는 그 도 출신', () => {
     expect(new Set(STAGES.map((s) => s.color)).size).toBe(5);
     for (const s of STAGES) expect(stageGame(s.id).players[1].prov).toBe(s.color);
@@ -172,12 +193,12 @@ describe('팔도 여정', () => {
     for (let c = 0; c < 5; c += 1) expect(sum(b, c)).toBe(sum(a, c) - 1);
     expect(sum(b, 5)).toBe(sum(a, 5) + 2);
   });
-  it('경기: 송대방과 일대일, 송대방은 홍삼 2개·엽전 2개를 쥐고 시작', () => {
+  it('경기: 송대방과 일대일, 송대방은 홍삼 1개·엽전 1개를 쥐고 시작', () => {
     const g = stageGame('gyeonggi');
     const plain = stageGame('jeolla');
     expect(g.players.length).toBe(2);
-    expect(g.players[1].tokens[1] - plain.players[1].tokens[1]).toBe(2);
-    expect(g.players[1].tokens[5] - plain.players[1].tokens[5]).toBe(2);
+    expect(g.players[1].tokens[1] - plain.players[1].tokens[1]).toBe(1);
+    expect(g.players[1].tokens[5] - plain.players[1].tokens[5]).toBe(1);
     expect(total(g)).toBe(total(plain));
   });
   it('전라: 세 바퀴마다 모두가 청자를 받는다', () => {

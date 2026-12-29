@@ -109,6 +109,7 @@ describe('컴퓨터의 생각은 화면과 다른 줄에서', () => {
 
 describe('컴퓨터 빠르기', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.doUnmock('../speed');
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -120,16 +121,18 @@ describe('컴퓨터 빠르기', () => {
     vi.useFakeTimers();
     let now = 'fast';
     vi.doMock('../speed', () => ({ speed: () => now }));
+    // 뜸 들이는 시간은 제비뽑기라, 가장 짧게 나온 셈 치고 잰다 (빠름 0.6초, 보통 2초)
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     const { Referee } = await import('./table');
     const s = deal();
     s.players.forEach((p) => (p.level = 1));
     const ref = new Referee(s, () => {});
     now = 'normal';
-    await vi.advanceTimersByTimeAsync(1350);
+    await vi.advanceTimersByTimeAsync(700);
     expect(ref.state.turn).toBe(1);
-    await vi.advanceTimersByTimeAsync(1900);
+    await vi.advanceTimersByTimeAsync(1800);
     expect(ref.state.turn).toBe(1); // 보통은 2초부터
-    await vi.advanceTimersByTimeAsync(3200);
+    await vi.advanceTimersByTimeAsync(200);
     expect(ref.state.turn).toBe(0);
     ref.stop();
   });

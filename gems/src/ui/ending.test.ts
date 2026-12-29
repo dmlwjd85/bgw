@@ -7,6 +7,7 @@ import { whyLost } from './ending';
 import { emptyUi, gameHtml } from './view';
 
 const top = CARDS.filter((c) => c.tier === 3).map((c) => c.id);
+const low = CARDS.filter((c) => c.tier === 1 && c.points === 0).map((c) => c.id);
 const solo = (): GameState => {
   const g = createGame([0, 1].map((i) => ({ id: `p${i}`, name: ['나', '토리'][i], bot: i > 0, level: 3 as const })), 7, 15, 0, 'daehaengsu');
   g.phase = 'over';
@@ -21,7 +22,7 @@ const road = (id: StageId): GameState => {
   return g;
 };
 const qualify = (g: GameState, seat: number) => {
-  g.players[seat].cards = [top[seat]];
+  g.players[seat].cards = [top[seat], ...low.slice(0, 5)];
   g.players[seat].lines = g.courts!.slice(0, 2).map((c) => c.id);
 };
 
@@ -44,6 +45,19 @@ describe('진 까닭', () => {
     expect(me).toContain('측근 2명이 모자랐어요');
     expect(me).not.toContain('육의전');
     expect(me).toContain('명성이 더 높아도');
+  });
+
+  it('객주로 육의전 가게를 열었지만 거상이 못 됐으면, 모자란 가게 수를 알려 준다', () => {
+    const g = solo();
+    qualify(g, 1);
+    g.players[0].cards = [top[3], ...low.slice(5, 9)];
+    g.players[0].lines = g.courts!.slice(0, 2).map((c) => c.id);
+    expect(whyLost(g, 0)[1]).toContain('자격에 거상이 될 가게 1곳이 모자랐어요');
+    // 모자란 육의전 가게도 가게 한 곳이라, 두 번 세지 않는다
+    g.players[0].cards = low.slice(5, 9);
+    expect(whyLost(g, 0)[1]).toContain('육의전 가게 1곳, 거상이 될 가게 1곳이 모자랐어요');
+    g.players[0].cards = low.slice(5, 10);
+    expect(whyLost(g, 0)[1]).toContain('자격에 육의전 가게 1곳이 모자랐어요');
   });
 
   it('고장의 길: 맞수가 같은 길을 먼저 채웠는지, 추천을 먼저 받았는지, 바퀴가 다 됐는지 가린다', () => {

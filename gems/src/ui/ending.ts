@@ -1,4 +1,4 @@
-import { BALANCE_LINES, balanced, topShops } from '../game/daehaengsu';
+import { BALANCE_LINES, balanced, RANK_SHOPS, topShops } from '../game/daehaengsu';
 import { isDhs, isEndless, points } from '../game/engine';
 import { stageOf } from '../game/journey';
 import { onPath, pathHave } from '../game/paths';
@@ -32,7 +32,11 @@ export function whyLost(state: GameState, me: number | null): string[] {
     return out;
   }
   if (!isEndless(state) && balanced(state, foe) && !balanced(state, mine)) {
-    const lack = [topShops(mine) < 1 ? `${w.top} 가게 1곳` : '', (mine.lines?.length ?? 0) < BALANCE_LINES ? `${w.court} ${BALANCE_LINES - (mine.lines?.length ?? 0)}명` : ''].filter(Boolean).join(', ');
+    const lines = mine.lines?.length ?? 0;
+    const noTop = topShops(mine) < 1;
+    // 객주도 육의전 가게를 가질 수 있어서, 거상이 될 가게 수가 모자랄 수도 있다 (모자란 육의전 가게도 한 곳으로 친다)
+    const shops = RANK_SHOPS[2] - mine.cards.length - (noTop ? 1 : 0);
+    const lack = [noTop ? `${w.top} 가게 1곳` : '', lines < BALANCE_LINES ? `${w.court} ${BALANCE_LINES - lines}명` : '', shops > 0 ? `${iGa(W().ranks[2])} 될 가게 ${shops}곳` : ''].filter(Boolean).join(', ');
     return [`${iGa(foe.name)} ${W().hero} 자격(${quals})을 갖췄어요.`, `나는 자격에 ${iGa(lack)} 모자랐어요.${points(mine) > points(foe) ? ' 명성이 더 높아도 자격이 있는 사람이 이겨요.' : ''}`];
   }
   const gap = points(foe) - points(mine);
