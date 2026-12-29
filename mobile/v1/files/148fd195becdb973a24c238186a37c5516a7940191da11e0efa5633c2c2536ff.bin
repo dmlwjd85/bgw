@@ -7,8 +7,8 @@
     <title>조선 대행수</title>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/gems/assets/index-DfhG2jL3.js"></script>
-    <link rel="stylesheet" crossorigin href="/gems/assets/index-CM7Dwjha.css">
+    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/gems/assets/index-BF8pzaZO.js"></script>
+    <link rel="stylesheet" crossorigin href="/gems/assets/index-rWANSPgC.css">
   </head>
   <body>
     <div id="app"></div>
