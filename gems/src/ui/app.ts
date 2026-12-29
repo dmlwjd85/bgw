@@ -4,7 +4,7 @@ import { APP_BUILD, shareRoot } from '../../../shared/app-shell.js';
 import { showRewarded } from '../../../shared/ads/rewarded.js';
 import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
 import { SHARE_GOODS, cartLoad, provinceOf, rankOf, rumor, RUMOR_VOICE } from '../game/daehaengsu';
-import { eunNeun, setWorld, W, WORLDS, type WorldId } from '../game/world';
+import { courtTitle, eunNeun, setWorld, W, WORLDS, type WorldId } from '../game/world';
 import { editions, pickedEdition, pickEdition } from '../dlc';
 import { addRecord } from '../records';
 import { isDhsApp, VARIANT } from '../variant';
@@ -14,9 +14,10 @@ import { GuestRoom, HostRoom, isGemsCode, NAME_MAX, guestKey, saveHost, savedHos
 import { setTurnHold, SoloTable, type Table } from '../sync/table';
 import { paintTheme, THEME } from '../theme';
 import { card } from '../game/cards';
+import { LEVEL_LABEL } from '../game/bots';
 import { canSay, MARKET_ABROAD_MINE, MARKET_ABROAD_OTHER, MARKET_MINE, MARKET_OTHER, playBgm, preloadSounds, setVoicePack, setSoundOn, setVoiceOn, setVolume, sfx, soundOn, unlockAudio, voice, voiceOn, volume, watchPageVisibility, type VolKind, type Voice } from '../audio';
-import { emptyUi, gameHtml, helpHtml, type Ui } from './view';
-import { dhsHelp, rankArt, recordsHtml } from './dhsView';
+import { emptyUi, gameHtml, helpHtml, type Ui, type Unfold } from './view';
+import { courtFull, dhsHelp, rankArt, recordsHtml } from './dhsView';
 import { markNewsSeen, NEWS, newsButton, newsSheet, newsUnread } from './news';
 import { heroArt, journeyHtml, rivalArt, stageArt } from './journeyView';
 import { climax, closeScene, endFilm, ledgerHtml, masteryCount, masteryTitle, nextBeat, openScenes, rematchScene, replay } from './filmView';
@@ -25,6 +26,7 @@ import { easedLevel, easedNeed, nextStage, readJourney, recordStage, startGift, 
 import { snowRound, stageOf, stagesOf } from '../game/journey';
 import { MASTER } from '../game/paths';
 import { clearSolo, readSolo, saveSolo, type SoloSave } from '../soloSave';
+import { setSpeed, speed, SPEED_LABEL, type Speed } from '../speed';
 import { closeTip, openTip, tipHtml } from './tips';
 import { whyFromError, whyNotBuy, whyNotDiscard, whyNotNow, whyNotPick, whyNotReserve, whyNotTake, type Why } from './why';
 import { clearScenes, courtScene, nobleScene, scenePlaying, storyScene } from './cutscene';
@@ -45,7 +47,6 @@ const GOAL_KEY = 'gems-goal';
 const GOAL_HINT: Record<number, string> = { 15: '기본 · 느긋한 한 판', 16: '조금 더 길게', 21: '큰 판 · 긴 장기전', 0: '추천 없이 50바퀴까지 · 가장 긴 판' };
 /** 목표 이름: 끝까지(0)는 점수 대신 */
 const goalLabel = (g: number) => (g === 0 ? '끝까지' : `${g}점`);
-const LEVEL_LABEL: Record<BotLevel, string> = { 1: '쉬움', 2: '보통', 3: '어려움', 4: '최고수' };
 
 function savedLevel(): BotLevel {
   const n = Number(load(LEVEL_KEY, '2'));
@@ -65,6 +66,13 @@ function levelSegs(): string {
   return ([1, 2, 3, 4] as BotLevel[])
     .map((n) => `<button class="seg${n === lv ? ' on' : ''}" aria-pressed="${n === lv}" data-level="${n}">${LEVEL_LABEL[n]}</button>`)
     .join('');
+}
+/** 컴퓨터 빠르기 고르기 (첫 화면 설정과 판 안의 설정 창에서 같이 쓴다) */
+function speedField(): string {
+  if (!isDhsApp()) return '';
+  const now = speed();
+  const segs = (Object.keys(SPEED_LABEL) as Speed[]).map((k) => `<button class="seg${k === now ? ' on' : ''}" aria-pressed="${k === now}" data-speed="${k}">${SPEED_LABEL[k]}</button>`).join('');
+  return `<div class="field"><span>컴퓨터 빠르기 · ${now === 'fast' ? '바로 두고, 남의 줄대기는 짧게' : '천천히 두고, 줄대기 장면도 다 보여 줘요'}</span><div class="segs speeds">${segs}</div></div>`;
 }
 const BOT_NAMES = ['토리', '모모', '루루'];
 
@@ -171,6 +179,8 @@ export function boot(root: HTMLElement) {
   /** 보드게임월드 첫 화면(게임 목록) 주소: /bgw/gems/ → /bgw/ */
   const HUB_URL = import.meta.env.BASE_URL.replace(/gems\/?$/, '');
   let volOpen = false;
+  /** 휴대폰에서 접어 둔 줄(측근·육의전)을 손으로 펼쳤나 */
+  let unfold: Unfold = { courts: false, tops: false };
 
   function volRow(kind: VolKind, label: string, off: boolean): string {
     const pct = Math.round(volume(kind) * 100);
@@ -181,8 +191,11 @@ export function boot(root: HTMLElement) {
   function volSheetHtml(): string {
     if (!volOpen) return '';
     const on = soundOn();
-    return `<div class="veil" data-act="vol-close"></div><div class="sheet vol-sheet" role="dialog" aria-label="소리 설정">
-      <h2>소리 설정</h2>
+    // 판 안에서는 컴퓨터 빠르기도 여기서 바꾼다 (방에서는 방장만)
+    const pace = table && (!room || room.isHost) ? speedField() : '';
+    const title = pace ? '소리와 빠르기' : '소리 설정';
+    return `<div class="veil" data-act="vol-close"></div><div class="sheet vol-sheet" role="dialog" aria-label="${title}">
+      <h2>${title}</h2>
       <div class="two">
         <button class="btn${on ? ' go' : ''}" data-act="sound">소리 ${on ? '켬' : '끔'}</button>
         <button class="btn${on && voiceOn() ? ' go' : ''}" data-act="voice"${on ? '' : ' disabled'}>말소리 ${voiceOn() ? '켬' : '끔'}</button>
@@ -190,6 +203,7 @@ export function boot(root: HTMLElement) {
       ${volRow('bgm', '배경 음악', !on)}
       ${volRow('voice', '말소리', !on || !voiceOn())}
       ${volRow('sfx', '효과음', !on)}
+      ${pace}
       <button class="btn ghost" data-act="vol-close">닫기</button>
     </div>`;
   }
@@ -221,11 +235,12 @@ export function boot(root: HTMLElement) {
         ${main ? `<button class="btn${load(tutorialKey(), '') ? '' : ' fresh'}" data-act="tutorial">배워 보기<small>처음부터 한 수씩 알려 줘요</small></button>` : ''}
         ${resumeHtml()}
         ${isDhsApp() ? journeyDoor() : ''}
-        <button class="btn go big" data-act="solo">혼자 하기<small>컴퓨터 ${bots}명 · ${LEVEL_LABEL[savedLevel()]} · ${goalLabel(savedGoal())}</small></button>
+        <button class="btn go big" data-act="solo">혼자 하기<small>컴퓨터 ${bots}명 · ${LEVEL_LABEL[savedLevel()]}${speed() === 'fast' ? ' · 빠르게' : ''} · ${goalLabel(savedGoal())}</small></button>
         <button class="btn ghost" data-act="options" aria-expanded="${showOptions}" aria-controls="preferences">${showOptions ? '설정 접기 ▴' : '컴퓨터와 목표 바꾸기 ▾'}</button>
         <div id="preferences"${showOptions ? '' : ' hidden'}>
           <div class="field"><span>컴퓨터 몇 명과 할까요?</span><div class="segs">${botBtns}</div></div>
           <div class="field"><span>컴퓨터 실력</span><div class="segs">${levelSegs()}</div></div>
+          ${speedField()}
           <div class="field"><span>${goalTitle()} · ${GOAL_HINT[savedGoal()]}</span><div class="segs">${goalSegs(savedGoal())}</div></div>
         </div>
         ${!main ? `<p class="tag">${W().name}은 혼자 하기 전용이에요. 규칙은 본편과 같아요.</p>` : navigator.onLine ? `<div class="split"><span>친구들과 함께</span></div>
@@ -370,7 +385,7 @@ export function boot(root: HTMLElement) {
       const isRoom = !!room;
       const canRestart = !isRoom || !!room?.isHost;
       const coachView = coach && !room ? coach.view(state) : null;
-      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, rematch: room?.rematch?.() ?? null, host: !!room?.isHost, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView, stage: stageResult && stageResult.seed === state.seed ? stageResult.r : null, nextStage: state.stage ? !!nextStage(state.stage) : false }) + volSheetHtml() + tipHtml() + toastHtml());
+      paint(gameHtml(state, table.me, ui, { canRestart, code: room?.code, rematch: room?.rematch?.() ?? null, host: !!room?.isHost, backToLobby: !!room?.isHost, sound: soundOn(), voice: voiceOn(), coach: coachView, stage: stageResult && stageResult.seed === state.seed ? stageResult.r : null, nextStage: state.stage ? !!nextStage(state.stage) : false, unfold }) + volSheetHtml() + tipHtml() + toastHtml());
       // 튜토리얼 걸음이 바뀌면 가리키는 곳을 화면 안으로 (가려진 곳을 손가락질하지 않게)
       const stepKey = coachView ? `${coachView.step}:${coachView.title}` : '';
       if (stepKey && stepKey !== lastCoachKey) {
@@ -378,11 +393,25 @@ export function boot(root: HTMLElement) {
         // 가리킬 곳이 아직 없으면(남의 차례 등) 다음 그림 때 다시 찾는다
         const wantsTarget = !!coachView && Object.values(coachView.focus).some((v) => (Array.isArray(v) ? v.length : !!v));
         if (target || !wantsTarget) lastCoachKey = stepKey;
-        if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+        if (target) requestAnimationFrame(() => bringTo(target));
       }
       return;
     }
     paint((screen === 'join' ? joinHtml() : screen === 'journey' ? journeyHtml(openStage) : homeHtml()) + (openLedger ? ledgerHtml(editions()) : '') + volSheetHtml() + tipHtml() + toastHtml());
+  }
+
+  /** 배워 보기가 가리키는 곳을 보이는 자리 한가운데로. 세로 화면에서는 설명 창과 손잡이 칸을 뺀 나머지가 보이는 자리다 */
+  function bringTo(target: HTMLElement) {
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    const dock = root.querySelector<HTMLElement>('.dock');
+    const talk = root.querySelector<HTMLElement>('.coach');
+    if (!dock || !talk || target.closest('.dock') || getComputedStyle(dock).position !== 'fixed') return target.scrollIntoView({ block: 'center', inline: 'nearest', behavior });
+    const box = talk.getBoundingClientRect();
+    const up = talk.classList.contains('up');
+    const top = up ? box.bottom : 0;
+    const bottom = up ? dock.getBoundingClientRect().top : box.top;
+    const r = target.getBoundingClientRect();
+    window.scrollBy({ top: (r.top + r.bottom - top - bottom) / 2, behavior });
   }
 
   let toastText = '';
@@ -517,9 +546,20 @@ export function boot(root: HTMLElement) {
         spoke = true;
       } else if (e.kind === 'line') {
         const row = state.courts?.find((c) => c.id === e.court);
-        courtScene(e.court, state.players[e.seat]?.name ?? '', mine, e.fame);
-        if (row && row.slots.length >= 3 && !mine) void voice('dh-full', 4);
-        spoke = true;
+        const who = state.players[e.seat]?.name ?? '';
+        // '빠름'이면 남의 줄대기는 장면 대신 짧은 띠로 (TV에서는 컴퓨터가 댄 것만). 방 손님은 방장이 고른 빠르기를 따른다
+        const fast = room && !room.isHost ? !!state.fast : speed() === 'fast';
+        const brief = fast && !mine && (!tv || state.players[e.seat]?.bot);
+        const full = !!row && row.slots.length >= 3 && !mine;
+        if (brief) {
+          showBeat({ img: courtFull(e.court), name: `${who} · 줄대기`, line: `${courtTitle(e.court)}에게 줄을 댔어요. 명성 +${e.fame}`, brief: true });
+          void sfx('noble', 0.35);
+          if (full) void voice('dh-full', 0.4);
+        } else {
+          courtScene(e.court, who, mine, e.fame);
+          if (full) void voice('dh-full', 4);
+        }
+        spoke = !brief || full;
       }
       else if (e.kind === 'noble') {
         // 귀인 등장 장면 (효과음·대사 포함)
@@ -717,6 +757,7 @@ export function boot(root: HTMLElement) {
   function beginSolo(solo: SoloTable) {
     table = solo;
     ui = emptyUi();
+    unfold = { courts: false, tops: false };
     prevMarket = solo.state().market.flat().filter((id): id is string => !!id);
     solo.subscribe(onState);
     heard.seed = -1;
@@ -797,7 +838,7 @@ export function boot(root: HTMLElement) {
     }
     if (closeTip()) return render(); // 풍선을 닫는 손짓은 다른 동작으로 넘기지 않는다
     const el = (ev.target as HTMLElement).closest<HTMLElement>(
-      '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-goal],[data-discard],[data-noble],[data-kick],[data-order],[data-stage],[data-edition]',
+      '[data-act],[data-gem],[data-card],[data-court],[data-sell],[data-deck],[data-player],[data-bots],[data-level],[data-speed],[data-goal],[data-discard],[data-noble],[data-kick],[data-order],[data-stage],[data-edition]',
     );
     if (!el) return;
     const d = el.dataset;
@@ -811,6 +852,20 @@ export function boot(root: HTMLElement) {
     if (d.act === 'vol' || d.act === 'vol-close') {
       volOpen = d.act === 'vol';
       return render();
+    }
+    if (d.act === 'fold') {
+      unfold = { ...unfold, [d.id as keyof Unfold]: el.getAttribute('aria-expanded') !== 'true' };
+      void sfx('pick', 0.6);
+      return render();
+    }
+    if (d.act === 'show-shops') {
+      // 들일 수 있는 가게가 화면 밖이면 데려오고, 어느 것인지 한 번 번쩍인다
+      const shops = [...root.querySelectorAll<HTMLElement>('.market .card.can')];
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      shops[0]?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      for (const c of shops) c.animate?.([{ filter: 'brightness(1)' }, { filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }], { duration: 420, iterations: calm ? 1 : 3, delay: 200 });
+      void sfx('pick', 0.7);
+      return;
     }
     if (d.act === 'voice') {
       setVoiceOn(!voiceOn());
@@ -833,6 +888,11 @@ export function boot(root: HTMLElement) {
     }
     if (d.level) {
       save(LEVEL_KEY, d.level);
+      return render();
+    }
+    if (d.speed) {
+      setSpeed(d.speed as Speed);
+      void sfx('pick', 0.8);
       return render();
     }
     if (d.goal) {

@@ -13,7 +13,8 @@ export function hideBeat() {
   el = null;
 }
 
-export function showBeat(b: { img: string; name: string; line: string; voice?: Voice }) {
+/** brief: 남의 소식을 알리는 짧은 띠 (장면 대신) */
+export function showBeat(b: { img: string; name: string; line: string; voice?: Voice; brief?: boolean }) {
   // 장면이 나오는 중이면 끝난 뒤에
   if (scenePlaying()) {
     if (timer) clearTimeout(timer);
@@ -22,7 +23,7 @@ export function showBeat(b: { img: string; name: string; line: string; voice?: V
   }
   hideBeat();
   const box = document.createElement('div');
-  box.className = 'saying';
+  box.className = `saying${b.brief ? ' brief' : ''}`;
   box.setAttribute('role', 'status');
   box.innerHTML = `<img src="${b.img}" alt="" /><p><b>${esc(b.name)}</b>${esc(b.line)}</p>`;
   box.addEventListener('click', () => {
@@ -38,7 +39,7 @@ export function showBeat(b: { img: string; name: string; line: string; voice?: V
       timer = setTimeout(hideBeat, 400);
     }, ms);
   };
-  const read = 3200 + b.line.length * 60;
+  const read = b.brief ? 2200 : 3200 + b.line.length * 60;
   leaveIn(read);
   // 말이 끝날 때까지 자막을 남겨 둔다
   if (b.voice) {

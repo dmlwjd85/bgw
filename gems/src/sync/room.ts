@@ -3,6 +3,7 @@ import { card } from '../game/cards';
 import type { Action, ActionResult, BotLevel, GameState, Variant } from '../game/types';
 import type { Net } from './net';
 import { newSeed, pickFirst, Referee, TURN_LIMIT_MS, type Table } from './table';
+import { speed } from '../speed';
 import { VARIANT } from '../variant';
 
 /**
@@ -107,6 +108,7 @@ export function publicView(state: GameState): GameState {
     p.reserved = p.reserved.map((id) => (p.hidden.includes(id) ? `h${card(id).tier}` : id));
     p.hidden = p.hidden.map((id) => `h${card(id).tier}`);
   }
+  if (speed() === 'fast') copy.fast = true;
   return copy;
 }
 

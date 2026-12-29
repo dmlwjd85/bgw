@@ -42,9 +42,10 @@ import {
   SHARE_GOODS,
   taxDue,
   taxLimit,
+  topRank,
   type SpecialKind,
 } from '../game/daehaengsu';
-import { PALPO, points, roundCap } from '../game/engine';
+import { PALPO, payment, points, roundCap, shelf } from '../game/engine';
 import { ORDER_COIN, orderFame, orderFrom, orderGoods, orderReady } from '../game/orders';
 import { courtTitle, eulReul, euro, eunNeun, iGa, josa, W } from '../game/world';
 import { artUrl, coinArt } from '../art';
@@ -114,7 +115,8 @@ export function courtsHtml(state: GameState, me: number | null, lit: string[] = 
       const when = c.when ? `<span class="ct-when${open ? ' on' : ''}">${esc(whenText(row.id).tag)}</span>` : '';
       const needCls = p && !mine ? (met ? ' met' : ' unmet') : '';
       const payCls = p && !mine && c.pay ? (canPay ? ' met' : ' unmet') : '';
-      const count = prog && !mine ? ` <b class="ct-count">${Math.min(prog.have, prog.need)}/${prog.need}</b>` : '';
+      // 몇 개 가운데 몇 개인지는 아직 덜 채웠을 때만 (다 채웠거나 하나만 있으면 되는 조건은 ✓/✗로 충분하다)
+      const count = prog && !mine && !met && prog.need > 1 ? ` <b class="ct-count">${Math.min(prog.have, prog.need)}/${prog.need}</b>` : '';
       return `<button class="court${ready ? ' ready' : ''}${full ? ' full' : ''}${mine ? ' lined' : ''}${shut ? ' shut' : ''}${lit.includes(row.id) ? ' coach-lit' : ''}" data-court="${row.id}" aria-label="${esc(courtTitle(c.id))}: ${esc(needText(c.need, gemName))}, 바칠 것 ${esc(pays)}${c.when ? `, ${esc(whenText(row.id).long)}` : ''}">
         <span class="medal" style="--art:url('${courtArt(row.id)}')"></span>
         <b class="ct-title">${esc(courtTitle(c.id))}</b>
@@ -125,6 +127,44 @@ export function courtsHtml(state: GameState, me: number | null, lit: string[] = 
       </button>`;
     })
     .join('');
+}
+
+// ---------------- 휴대폰: 아직 못 쓰는 줄은 한 줄로 접어 둔다 ----------------
+/** 접어 둔 줄의 띠 (좁은 세로 화면에서만 보인다). 누르면 펼치고, 신분이 올라 쓸 수 있게 되면 저절로 펼쳐진다 */
+function foldBand(id: 'courts' | 'tops', name: string, body: string, from: string, open: boolean, long: string): string {
+  return `<button class="foldband${open ? ' open' : ''}" data-act="fold" data-id="${id}" aria-expanded="${open}" aria-label="${esc(long)}"><b>${esc(name)}</b><span class="fb-body" aria-hidden="true">${body}</span><em>${open ? '접기' : `${esc(from)}부터`}<i aria-hidden="true">${open ? '▴' : '▾'}</i></em></button>`;
+}
+
+/** 측근 줄: 객주가 되기 전에는 줄을 댈 수 없다. 지금 만날 수 있는 사람이 하나라도 있으면 접지 않는다 */
+export function courtsBand(state: GameState, me: number, open: boolean): string {
+  const rows = state.courts ?? [];
+  const p = state.players[me];
+  if (!rows.length || rankOf(state, p) >= 1 || rows.some((r) => r.slots.includes(me) || !canLine(state, me, r.id))) return '';
+  const faces = rows.map((r) => `<i class="fb-face" style="--art:url('${courtArt(r.id)}')"></i>`).join('');
+  return foldBand('courts', `${W().w.court} ${rows.length}명`, faces, W().ranks[1], open, `${W().w.court} ${rows.map((r) => courtTitle(r.id)).join(', ')}. ${W().ranks[1]}부터 줄을 댈 수 있어요. 눌러서 ${open ? '접기' : '펼치기'}`);
+}
+
+/** 맨 위 줄 가게: 거상이 되기 전에는 들일 수 없다 (계약은 할 수 있어서 눌러서 펼칠 수 있게) */
+export function topsBand(state: GameState, open: boolean): string {
+  const list = state.market[2].filter((id): id is string => !!id).map(card);
+  const from = W().ranks[topRank(state)];
+  const body = list.map((c) => `<span class="fb-shop"><i class="fb-dot g${c.color}"></i>${c.points}점</span>`).join('');
+  return foldBand('tops', W().w.top, body, from, open, `${W().w.top} 가게 ${list.map((c) => `${gemName(c.color)} ${c.points}점`).join(', ')}. ${from}부터 들일 수 있어요. 눌러서 ${open ? '접기' : '펼치기'}`);
+}
+
+/** 내 차례에 지금 할 수 있는 일: 화면 밖에 있기 쉬운 것(줄대기 · 계약한 가게 · 아래로 밀린 가게)을 손잡이 칸에서 알려 준다 */
+export function canDoHtml(state: GameState, me: number): string {
+  const p = state.players[me];
+  const out: string[] = [];
+  for (const r of state.courts ?? [])
+    if (!canLine(state, me, r.id)) out.push(`<button class="cando" data-court="${r.id}">${esc(courtTitle(r.id))} 줄대기 <b>+${nextFame(state, r.id)}</b></button>`);
+  for (const id of p.reserved)
+    if (payment(p, id, state)) out.push(`<button class="cando" data-card="${id}">${THEME.reserveWord}한 가게 <b>들이기</b></button>`);
+  const shops = shelf(state).filter((id) => payment(p, id, state)).length;
+  if (shops) out.push(`<button class="cando shops" data-act="show-shops">들일 가게 <b>${shops}곳</b></button>`);
+  const slip = (state.orders ?? []).find((id) => orderReady(p.tokens, id));
+  if (slip) out.push(`<button class="cando" data-order="${slip}">납품 <b>+${orderFame(state)}</b></button>`);
+  return out.length ? `<span class="candos" role="group" aria-label="지금 할 수 있는 일">${out.join('')}</span>` : '';
 }
 
 /** 장날 띠: 이번 바퀴 장날 · 면역인 도 · 다음 바퀴 소문 · 남은 카드 수 */
@@ -156,7 +196,7 @@ export function fairHtml(state: GameState, me: number | null, lit = false): stri
     const p = me !== null ? state.players[me] : null;
     const hit = p ? cardHits(state, p, rm) : null;
     const mine = p && hit !== null ? `<i class="${boon ? 'good' : hit ? 'hurt' : 'safe'}">${boon ? '모두 받아요' : hit ? '나도 걸려요' : '나는 면역'}</i>` : '';
-    body += `<div class="jd soon ${boon ? 'boon' : 'hit'}"><small>소문 · 다음 바퀴 장날</small><b>${esc(rumorName(rm))}</b><em>${esc(rumorText(rm).replace(/^이번 바퀴/, '다음 바퀴'))}</em>${mine}${hit !== false ? `<em class="prep">${esc(RUMOR_PREP[r.kind](gemName(r.color)))}</em>` : ''}</div>`;
+    body += `<div class="jd soon ${boon ? 'boon' : 'hit'}"><small>소문<u> · 다음 바퀴 장날</u></small><b>${esc(rumorName(rm))}</b><em>${esc(rumorText(rm).replace(/^이번 바퀴/, '다음 바퀴'))}</em>${mine}${hit !== false ? `<em class="prep">${esc(RUMOR_PREP[r.kind](gemName(r.color)))}</em>` : ''}</div>`;
   } else if (left > 0) {
     // 장날이 서는 바퀴는 미리 정해져 있어 다음 장날까지 몇 바퀴 남았는지 알려 준다 (카드 이름은 한 바퀴 전 소문으로)
     const nextAt = state.eventRounds?.find((r) => r > state.round + 1);
@@ -361,6 +401,16 @@ export function priced(state: GameState, id: string, p?: Player): number[] {
 export function chipMeta(state: GameState, p: Player): string {
   const lim = taxLimit(state, p);
   return `<span${tip(`계약 ${p.reserved.length}: 계약증으로 잡아 둔 가게 수\n줄 ${p.lines?.length ?? 0}: 줄을 댄 ${W().w.court} 수\n짐 ${goodsCount(p)}/${lim}: 가진 물산 / 세금 한도\n차례가 끝날 때 물산이 ${lim}개를 넘으면 넘친 만큼 + 1개를 세금으로 내요. ${eunNeun(W().coin)} 세지 않아요.`)}>${THEME.reserveWord} ${p.reserved.length} · 줄 ${p.lines?.length ?? 0} · 짐 ${goodsCount(p)}/${lim}</span>${balanceHtml(state, p)}`;
+}
+
+/** 좁은 세로 화면의 이름표 끝 줄: 0이 아닌 것만 짧게 (자세한 것은 이름표를 누르면) */
+export function chipMini(state: GameState, p: Player): string {
+  const deeds = p.reserved.length ? [`${THEME.reserveWord} ${p.reserved.length}`] : [];
+  if (state.goal && balanced(state, p)) return `<span class="pc-mini ok">${['✓ 자격', ...deeds].join(' · ')}</span>`;
+  const lines = p.lines?.length ?? 0;
+  const tops = topShops(p);
+  const bits = [...(lines ? [`줄 ${lines}`] : []), ...(tops ? [`${W().w.top} ${tops}`] : []), ...deeds];
+  return bits.length ? `<span class="pc-mini">${bits.join(' · ')}</span>` : '';
 }
 
 /** 추천 자격(두 길): 측근 줄 n/2 · 가게 명성 n/5 */

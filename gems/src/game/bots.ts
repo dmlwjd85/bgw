@@ -1085,7 +1085,9 @@ export function braceAction(state: GameState): Action | null {
   }
 }
 
-/** AI 실력 이름 (그 편의 신분 이름을 따른다) */
+/** 고르는 화면에 나오는 실력 이름. 대행수는 결과 창과 고장 안내에서도 이 이름을 쓴다 (신분 이름과 헷갈리지 않게) */
+export const LEVEL_LABEL: Record<BotLevel, string> = { 1: '쉬움', 2: '보통', 3: '어려움', 4: '최고수' };
+/** 거상 판의 AI 실력 이름 (신분 이름을 따른다) */
 export const levelName = (lv: BotLevel): string => (lv === 4 ? W().hero : W().ranks[lv - 1]);
 
 export function botAction(state: GameState, level?: BotLevel): Action {

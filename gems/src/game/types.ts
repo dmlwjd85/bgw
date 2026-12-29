@@ -116,6 +116,8 @@ export interface GameState {
   seed: number;
   /** 사람 차례가 끝나야 하는 시각 (판을 쥔 기기가 정함, ms). 시간 제한이 없으면 없음 */
   deadline?: number;
+  /** 방장이 컴퓨터 빠르기를 '빠름'으로 뒀나 (방 손님 화면도 남의 줄대기를 짧게 보여 주려고) */
+  fast?: boolean;
   players: Player[];
   bank: Six;
   decks: [string[], string[], string[]];

@@ -232,6 +232,8 @@ function show(scene: Shot) {
   const el = document.createElement('div');
   el.className = `ns${scene.mine ? ' mine' : ''}${scene.story ? ' story' : ''}${scene.bg ? ' land' : ''}${scene.img ? '' : ' nofig'}`;
   el.style.setProperty('--ln', String(text.split('\n').length));
+  // 이름 길이: 넓은 화면에서 긴 이름이 낱말 가운데서 꺾이지 않게 글자 크기를 맞춘다
+  el.style.setProperty('--nl', String(Math.max(3, [...name].reduce((n, ch) => n + (ch === ' ' ? 0.4 : 1), 0))));
   if (scene.bg) el.style.setProperty('--land', `url('${scene.bg}')`);
   if (scene.pan) {
     el.classList.add('panned');

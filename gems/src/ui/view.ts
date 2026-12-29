@@ -5,15 +5,16 @@ import { courtTitle, eulReul, eunNeun, euro, W } from '../game/world';
 import { tip } from './tips';
 import type { StageResult } from '../journeyStore';
 import { pathText, stageOf } from '../game/journey';
-import { raceHtml } from './filmView';
+import { raceChip, raceHtml } from './filmView';
 import { rivalArt, stageFx, stageOver } from './journeyView';
-import { banPickHtml, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, shareSheet, specialTag, taxHead } from './dhsView';
-import { GOLD, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
+import { banPickHtml, canDoHtml, chipMini, courtsBand, topsBand, ordersHtml, orderSheet, rumorPickHtml, stageBand, chronicle, goalSheet, rankBadge, rankPanel, recordsHtml, provPickHtml, chipMeta, courtSheet, courtsHtml, dhsHelp, fairHtml, mySpecials, partnerBtn, priced, provBadge, sellSheet, shareSheet, specialTag, taxHead } from './dhsView';
+import { GOLD, type BotLevel, type Color, type GameState, type Move, type Gem, type Player, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { canOfferReward, rewardButtonLabel } from '../../../shared/ads/rewarded.js';
 import { fullButton } from '../../../shared/fullscreen.js';
 import { cardArt, cardItemName, coinArt, nobleArt, nobleName } from '../art';
-import { levelName } from '../game/bots';
+import { LEVEL_LABEL, levelName } from '../game/bots';
+import { whyLost } from './ending';
 import { cardLabel, logText } from './text';
 import { TURN_LIMIT_MS } from '../sync/table';
 import type { Why } from './why';
@@ -46,6 +47,12 @@ export interface Ui {
   discardAway: boolean;
 }
 
+/** 아직 못 쓰는 줄(측근·육의전)을 펼쳐 두었나. 차례가 바뀌어도 남아야 해서 Ui에 넣지 않는다 */
+export interface Unfold {
+  courts: boolean;
+  tops: boolean;
+}
+
 export function emptyUi(): Ui {
   return { picks: [], sheet: null, discard: [], error: '', flash: [], why: null, discardAway: false, sell: [] };
 }
@@ -57,11 +64,18 @@ const off = (blocked: boolean) => (blocked ? ' aria-disabled="true"' : '');
 
 /** 튜토리얼이 가리키는 곳 */
 let focus: CoachFocus = {};
+/** 휴대폰에서 접어 둔 줄 가운데 손으로 펼친 것 */
+let unfold: Unfold = { courts: false, tops: false };
 const lit = (on: boolean | undefined) => (on ? ' coach-lit' : '');
+
+/** 배워 보기 중인가 */
+let coaching = false;
 
 /** 지금 그리는 판 (대행수: 시세·특수 가게를 카드에 붙이려고) */
 let CUR: GameState | null = null;
 const dhs = () => !!CUR && isDhs(CUR);
+/** 컴퓨터 실력 이름: 대행수는 고를 때 본 이름 그대로 */
+const lvName = (lv: BotLevel) => (dhs() ? LEVEL_LABEL[lv] : levelName(lv));
 
 function gemDot(g: Gem, n?: number, extra = ''): string {
   const label = n === undefined ? '' : String(n);
@@ -113,10 +127,11 @@ export function lackOf(p: Player, id: string): { short: number[]; gold: number; 
 function lackTag(p: Player, id: string): string {
   if (!payment(p, id, CUR ?? undefined)) return '';
   const { gold } = lackOf(p, id);
-  return gold ? `<span class="cd-lack gold" title="${THEME.gold} ${gold}개를 쓰면 들일 수 있어요">${THEME.gold} ${gold}개로 구매</span>` : '';
+  return gold ? `<span class="cd-lack gold" title="${THEME.gold} ${gold}개를 쓰면 들일 수 있어요">${THEME.gold} ${gold}${dhs() ? '<i>개로 구매</i>' : '개로 구매'}</span>` : '';
 }
 
-function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: boolean; lit?: boolean } = {}): string {
+/** viewer: 값만 이 사람 기준으로 (가뭄 면역이면 안 오른 값). mine이면 켜고 끈 값·들일 수 있는지까지 */
+function cardHtml(id: string, opts: { mine?: Player; viewer?: Player; flash?: boolean; small?: boolean; lit?: boolean } = {}): string {
   const c = card(id);
   const p = opts.mine;
   let can = '';
@@ -130,11 +145,14 @@ function cardHtml(id: string, opts: { mine?: Player; flash?: boolean; small?: bo
     if (dhs() && p.prov !== undefined) have[p.prov] += 1;
     tag = lackTag(p, id);
   }
-  const cost = dhs() && CUR ? priced(CUR, id, p) : c.cost;
+  const cost = dhs() && CUR ? priced(CUR, id, p ?? opts.viewer) : c.cost;
+  const toll = dhs() && CUR && gateToll(CUR, id) ? `<span class="cost g5${p ? (p.tokens[GOLD] ? ' on' : ' off') : ''}" title="통행세">1</span>` : '';
+  // 값이 네 가지면 한 줄로는 명성 숫자까지 올라가 가린다: 두 줄로
+  const many = dhs() && cost.filter((n) => n > 0).length + (toll ? 1 : 0) > 3 ? ' many' : '';
   return `<button class="card t${c.tier} c${c.color}${can}${opts.flash ? ' flash' : ''}${opts.small ? ' small' : ''}${lit(opts.lit)}" data-card="${id}" aria-label="${esc(cardLabel(id))}${cardItemName(id) ? ` · ${esc(cardItemName(id))}` : ''}">
     <span class="cd-head"><b class="pts">${c.points || ''}</b>${gemDot(c.color, undefined, 'bonus')}</span>
     <span class="cd-art" aria-hidden="true"${cardArt(id) ? ` style="--art:url('${cardArt(id)}')"` : ''}></span>
-    <span class="cd-cost">${costHtml(cost, have)}${dhs() && CUR && gateToll(CUR, id) ? `<span class="cost g5${p ? (p.tokens[GOLD] ? ' on' : ' off') : ''}" title="통행세">1</span>` : ''}</span>
+    <span class="cd-cost${many}">${costHtml(cost, have)}${toll}</span>
     ${dhs() ? specialTag(id) : ''}
     ${tag}
     ${cardItemName(id) ? `<span class="cd-name" style="--len:${nameLen(cardItemName(id))}">${cardItemName(id)}</span>` : ''}
@@ -190,9 +208,10 @@ function playerChip(state: GameState, seat: number, me: number | null): string {
     .join('');
   return `<button class="pchip${turn ? ' turn' : ''}${seat === me ? ' me' : ''}${turn && state.deadline ? ' timed' : ''}${state.stage && seat === 1 ? ' rival' : ''}"${state.stage && seat === 1 ? ` style="--rv:url('${rivalArt(state.stage)}')"` : ''} data-player="${seat}">
     ${turn && state.deadline ? turnRing(state.deadline, seat === me) : ''}
-    <span class="pc-name">${dhs() ? provBadge(p) : ''}<span class="pc-who">${esc(p.name)}</span>${p.bot ? `<small${dhs() ? ` aria-label="AI ${levelName(p.level ?? 2)}"` : ''}>${dhs() ? `<u>AI </u>${'★'.repeat(p.level ?? 2)}` : levelName(p.level ?? 2)}</small>` : ''}</span>
+    <span class="pc-name">${dhs() ? provBadge(p) : ''}<span class="pc-who">${esc(p.name)}</span>${p.bot ? `<small${dhs() ? ` aria-label="AI ${lvName(p.level ?? 2)}"` : ''}>${dhs() ? `<u>AI </u>${'★'.repeat(p.level ?? 2)}` : levelName(p.level ?? 2)}</small>` : ''}</span>
     <span class="pc-line"><span class="pc-pts"${dhs() ? tip(`명성 ${points(p)}점\n가게 왼쪽 위 숫자와 ${W().w.court} 줄대기로 얻어요. ${state.goal ? `목표 ${state.goal}점.` : '끝까지 가기 판: 장이 파할 때 가장 높은 사람이 이겨요.'}`) : ''}>${points(p)}<small>점</small></span>${dhs() && CUR ? rankBadge(CUR, p) : ''}<span class="pc-legend"${dhs() ? tip(`네모 숫자 = 그 색 점포 수 (가게 값이 늘 깎여요)\n동그라미 숫자 = 가진 물산 수\n맨 끝 동그라미 = ${W().coin} (아무 물산 대신)`) : ' aria-hidden="true"'}><s class="lg-shop"></s>점포 <s class="lg-coin"></s>${THEME.token}</span></span>
     <span class="pc-gems">${gems}<span class="pc g5"><i>${p.tokens[GOLD]}</i></span></span>
+    ${state.stage ? raceChip(state, seat) : ''}${dhs() && CUR ? chipMini(CUR, p) : ''}
     <span class="pc-meta">${dhs() && CUR ? chipMeta(CUR, p) : `${THEME.reserveWord.replace('하기', '')} ${p.reserved.length} · ${THEME.nobleWord} ${p.nobles.length}`}</span>
     ${p.nobles.length ? `<span class="pc-nobles" aria-label="${p.nobles.map(nobleName).join(', ')}">${p.nobles.map((id) => `<i style="--art:url('${nobleArt(id)}')" title="${nobleName(id)}"></i>`).join('')}</span>` : ''}
   </button>`;
@@ -236,7 +255,10 @@ function dockHtml(state: GameState, me: number, ui: Ui, myTurn: boolean): string
 function takeBar(state: GameState, me: number, ui: Ui): string {
   if (!ui.picks.length) {
     if (dhs()) {
-      return `<div class="takebar dhs"><span class="hint"${tip(`내 차례엔 하나만 해요.\n· 물산 받기: 창고 동전을 눌러 고르기\n· 가게 들이기 · 계약: 가게 카드를 눌러서\n· 줄대기: ${eulReul(W().w.court)} 눌러서\n· 팔기: 물산 2개 → ${W().coin} 1개`)}>물산을 고르거나, <span class="nb">가게·${eulReul(W().w.court)}</span> 눌러 보세요</span>${canShareHere(state) ? `<button class="btn" data-act="share-open"${off(state.players[me].tokens.slice(0, 5).filter((n) => n > 0).length < SHARE_GOODS)}>나누기</button>` : ''}<button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
+      // 줄대기·납품·계약한 가게는 화면 밖에 있기 쉬워서, 지금 되면 여기에 단추로 알려 준다 (배워 보기 중엔 안내 말만)
+      const can = coaching ? '' : canDoHtml(state, me);
+      const hint = `<span class="hint"${tip(`내 차례엔 하나만 해요.\n· 물산 받기: 창고 동전을 눌러 고르기\n· 가게 들이기 · 계약: 가게 카드를 눌러서\n· 줄대기: ${eulReul(W().w.court)} 눌러서\n· 팔기: 물산 2개 → ${W().coin} 1개`)}>물산을 고르거나, <span class="nb">가게·${eulReul(W().w.court)}</span> 눌러 보세요</span>`;
+      return `<div class="takebar dhs">${can || hint}${canShareHere(state) ? `<button class="btn" data-act="share-open"${off(state.players[me].tokens.slice(0, 5).filter((n) => n > 0).length < SHARE_GOODS)}>나누기</button>` : ''}<button class="btn${lit(focus.sell)}" data-act="sell-open"${off(!state.players[me].tokens.slice(0, 5).some((n) => n > 0))}>팔기</button></div>`;
     }
     return `<p class="hint">물산을 눌러 고르거나, 가게를 눌러 들이거나 찜하기</p>`;
   }
@@ -298,7 +320,8 @@ function myPanel(state: GameState, me: number, ui: Ui): string {
   </section>`;
 }
 
-function marketHtml(state: GameState, me: number | null, ui: Ui): string {
+/** topsBar: 아직 잠긴 맨 위 줄을 접어 둔 띠 (휴대폰에서만 보인다) */
+function marketHtml(state: GameState, me: number | null, ui: Ui, topsBar: string): string {
   const mine = me !== null ? state.players[me] : undefined;
   return ([3, 2, 1] as Tier[])
     .map((tier) => {
@@ -309,9 +332,10 @@ function marketHtml(state: GameState, me: number | null, ui: Ui): string {
       const shut = dhs() && tier === 3 && !!mine && rankOf(state, mine) < topRank(state);
       // 유리창: 더미 맨 위 가게가 펼쳐져 있다
       const top = state.stage === 'yurichang' ? state.decks[tier - 1][0] : undefined;
+      const band = tier === 3 ? topsBar : '';
       if (top)
-        return `<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}"><span class="deck-top">${cardHtml(top, { mine, lit: focus.cards?.includes(top) })}<em aria-label="${THEME.tierNames[tier - 1]} 더미 맨 위 가게, 남은 가게 ${deckLeft}">맨 위</em></span>${cards}</div>`;
-      return `<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}">
+        return `${band}<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}"><span class="deck-top">${cardHtml(top, { mine, lit: focus.cards?.includes(top) })}<em aria-label="${THEME.tierNames[tier - 1]} 더미 맨 위 가게, 남은 가게 ${deckLeft}">맨 위</em></span>${cards}</div>`;
+      return `${band}<div class="mrow${lit(focus.tiers?.includes(tier))}${shut ? ' shut' : ''}">
         <button class="deck t${tier}" data-deck="${tier}"${off(!deckLeft)}><b>${THEME.tierNames[tier - 1]}</b><small>${deckLeft}</small>${shut ? `<em class="deck-shut">${W().ranks[topRank(state)]}<i>부터</i></em>` : ''}</button>
         ${cards}
       </div>`;
@@ -338,7 +362,8 @@ export function clockText(deadline: number): string {
 
 /** 바퀴 칸 설명: 언제 끝나는지 */
 function roundTip(state: GameState): string {
-  const head = `${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.`;
+  const fairAt = state.eventRounds?.find((r) => r > state.round);
+  const head = `${state.round}바퀴째: 모두가 한 번씩 차례를 마치면 한 바퀴예요.${isDhs(state) && fairAt ? `\n다음 장날은 ${fairAt}바퀴째예요. 한 바퀴 전에 소문이 돌아요.` : ''}`;
   if (isEndless(state))
     return `${head}\n끝까지 가기 판: ${ENDLESS_CAP}바퀴째가 되거나, ${W().w.court} 자리가 모두 차거나(남은 자리 ${courtSeatsLeft(state)}개), 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝나요.`;
   if (state.stage && state.path && state.path.id !== 'crown') return `${head}\n이 고장에서는 ${pathText(stageOf(state.stage), state.path.need)}\n맞수가 명성 ${state.goal}점과 자격을 갖춰 먼저 추천을 받으면, 내게 한 차례만 남아요.`;
@@ -351,8 +376,11 @@ function turnBanner(state: GameState, me: number | null): string {
   const mine = state.turn === me;
   const held = holding(state);
   const closer = state.closer !== undefined ? state.players[state.closer] : null;
+  const word = isDhs(state) ? THEME.reserveWord : '찜';
+  // 좁은 휴대폰에서는 <u> 안을 빼고 '마지막 · 계약 1장'으로 한 줄에
+  const left = held && closer ? (isDhs(state) ? `마지막<u> 바퀴</u> · <u>${esc(closer.name)} </u>${word} ${held}장<u> 남음</u>` : `마지막 바퀴 · ${esc(closer.name)} ${word} ${held}장 남음`) : '마지막 바퀴';
   const path = !!state.stage && !!state.path && state.path.id !== 'crown';
-  const last = path ? (state.lastRound ? '<em>내게 남은 건 한 차례</em>' : '') : state.lastRound ? `<em${held && closer ? ` title="${esc(closer.name)}의 찜 ${held}장을 처리해야 끝나요"` : ''}>마지막 바퀴${held && closer ? ` · ${esc(closer.name)} 찜 ${held}장 남음` : ''}</em>` : '';
+  const last = path ? (state.lastRound ? '<em>내게 남은 건 한 차례</em>' : '') : state.lastRound ? `<em${held && closer ? ` title="${esc(closer.name)}의 ${word} ${held}장을 처리해야 끝나요"` : ''}>${left}</em>` : '';
   const thinking = p.bot && state.phase === 'play';
   const act = state.phase === 'rumor' ? '소문 고르기' : state.phase === 'ban' ? `${W().w.ban}` : state.phase === 'prov' ? `출신 ${W().w.home} 고르기` : '';
   const text = act ? (mine ? act : `${esc(p.name)} · ${act}`) : mine ? '내 차례' : `${esc(p.name)} 차례${thinking ? ' <span class="thinking">셈하는 중<i>.</i><i>.</i><i>.</i></span>' : ''}`;
@@ -377,7 +405,7 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
     const payText = pay
       ? pay.map((n, g) => (n ? `${gemName(g)} ${n}` : '')).filter(Boolean).join(', ') || '공짜(보너스로 충분)'
       : '';
-    body = `<div class="sheet-card">${cardHtml(id)}</div>
+    body = `<div class="sheet-card">${cardHtml(id, { viewer: p ?? undefined })}</div>
       <p class="sheet-title">${esc(cardLabel(id))}</p>
       ${pay && myTurn ? `<p class="sheet-sub">낼 ${THEME.token}: ${payText}</p>` : ''}
       ${dhs() && specialOf(id) ? `<p class="sheet-sub sp-line">현판 <b>${W().specials[specialOf(id)!].name}</b> · 들이면 ${W().specials[specialOf(id)!].text}</p>` : ''}
@@ -413,6 +441,7 @@ function sheetHtml(state: GameState, me: number | null, ui: Ui): string {
         ? p.nobles.map((id) => nobleHtml(id, state, null)).join('')
         : '<span class="empty">없음</span>';
     body = `<p class="sheet-title">${esc(p.name)} · ${points(p)}점 · 산 ${THEME.cardWord} ${p.cards.length}장</p>
+      ${dhs() ? `<p class="sheet-sub">${W().ranks[rankOf(state, p)]} · 짐 ${goodsCount(p)}/${taxLimit(state, p)} · ${THEME.gold} ${p.tokens[GOLD]}개</p>` : ''}
       <p class="sheet-sub">${THEME.reserveWord.replace('하기', '')}</p><div class="sheet-row">${reserved}</div>
       <p class="sheet-sub">${THEME.nobleWord}</p><div class="sheet-row">${nobles}</div>
       <div class="sheet-btns"><button class="btn ghost" data-act="close">닫기</button></div>`;
@@ -500,6 +529,7 @@ export interface GameOpts {
   /** 여정: 방금 끝난 판의 별 · 다음 고장이 있는지 */
   stage?: StageResult | null;
   nextStage?: boolean;
+  unfold?: Unfold;
 }
 
 function whyHtml(why: Why): string {
@@ -536,10 +566,11 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
     .sort((a, b) => (state.path ? Number(state.winners.includes(b.seat)) - Number(state.winners.includes(a.seat)) : 0) || b.pts - a.pts || (dhs() ? tokenCount(b.p) - tokenCount(a.p) : a.p.cards.length - b.p.cards.length))
     .map(
       (r, i) => `<li class="${state.winners.includes(r.seat) ? 'win' : ''}${r.seat === me ? ' me' : ''}">
-        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${levelName(r.p.level ?? 2)}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `${state.winners.includes(r.seat) && !(state.path && state.path.id !== 'crown') ? `${W().hero}` : W().ranks[rankOf(state, r.p)]} · 가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}${r.p.reserved.length ? ` · 못 들인 찜 −${r.p.reserved.length * RESERVE_PENALTY}` : ''}`}</small></li>`,
+        <span>${i + 1}</span><b>${esc(r.p.name)}${r.p.bot ? `<i class="lv lv${r.p.level ?? 2}">${lvName(r.p.level ?? 2)}</i>` : ''}</b><em>${r.pts}점</em><small>${dhs() ? `${state.winners.includes(r.seat) && !(state.path && state.path.id !== 'crown') ? `${W().hero}` : W().ranks[rankOf(state, r.p)]} · 가게 ${r.p.cards.length}곳 · 줄 ${r.p.lines?.length ?? 0} · ${THEME.token} ${goodsCount(r.p)}` : `${THEME.cardWord} ${r.p.cards.length}장 · ${THEME.nobleWord} ${r.p.nobles.length}${r.p.reserved.length ? ` · 못 들인 찜 −${r.p.reserved.length * RESERVE_PENALTY}` : ''}`}</small></li>`,
     )
     .join('');
   const iWon = me !== null && state.winners.includes(me);
+  const lost = whyLost(state, me);
   // 이긴 AI 난이도: 가장 어려운 상대부터
   const beaten = state.players
     .filter((p, seat) => p.bot && !state.winners.includes(seat))
@@ -548,13 +579,14 @@ function overHtml(state: GameState, me: number | null, opts: GameOpts): string {
   const tally = [...new Set(beaten)]
     .map((lv) => {
       const n = beaten.filter((x) => x === lv).length;
-      return `<b class="lv lv${lv}">${levelName(lv)}</b>${n > 1 ? ` ${n}명` : ''}`;
+      return `<b class="lv lv${lv}">${lvName(lv)}</b>${n > 1 ? ` ${n}명` : ''}`;
     })
     .join(' · ');
   const beatLine = iWon && beaten.length ? `<p class="sheet-sub beat">이긴 AI · ${tally}</p>` : '';
   return `<div class="veil"></div><div class="sheet over" role="dialog">
     <p class="sheet-title">${iWon ? (state.stage ? `${stageOf(state.stage).name} ${stageOf(state.stage).town}의 으뜸 상인! 🎉` : dhs() ? `${W().w.heroFull}에 올랐어요! 🎉` : '이겼어요! 🎉') : `${esc(state.winners.map((w) => state.players[w].name).join(', '))} 승리`}</p>
     ${beatLine}
+    ${lost.length ? `<ul class="why-lost" aria-label="진 까닭">${lost.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${opts.stage ? stageOver(state, opts.stage) : ''}
     <ol class="rank">${rows}</ol>
     ${dhs() && me !== null ? `<div class="chron"><p class="chron-t">내가 걸어온 길</p><ol>${chronicle(state, me).map((l) => `<li>${esc(l)}</li>`).join('')}</ol></div>${state.path && state.path.id !== 'crown' ? '' : recordsHtml()}` : ''}
@@ -579,6 +611,8 @@ function againHtml(opts: GameOpts): string {
 
 export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: GameOpts): string {
   focus = opts.coach?.focus ?? {};
+  unfold = opts.unfold ?? { courts: false, tops: false };
+  coaching = !!opts.coach;
   CUR = state;
   const myTurn = me !== null && state.turn === me && state.phase === 'play';
   const chips = state.players.map((_, seat) => playerChip(state, seat, me)).join('');
@@ -598,22 +632,29 @@ export function gameHtml(state: GameState, me: number | null, ui: Ui, opts: Game
   } else if (me !== null && state.turn === me && state.phase === 'noble') modal = nobleChoiceHtml(state);
   else modal = sheetHtml(state, me, ui);
   const myTurnNow = me !== null && state.turn === me && state.phase !== 'over';
-  return `<div class="game${dhs() ? ' dhs' : ''}${state.stage ? ` jn jn-${state.stage}` : ''}${myTurnNow ? ' my-turn' : ''}${me === null ? ' tv' : ''}${dhs() && me !== null ? ' docked' : ''}${opts.coach ? ' coached' : ''}${ui.discardAway && state.phase === 'discard' ? ' discard-away' : ''}">
+  // 휴대폰: 아직 못 쓰는 줄(측근·육의전)은 띠로 접는다. 손으로 펼쳤거나 배워 보기가 그 줄을 가리키면 펼친다
+  const seatOf = dhs() && me !== null ? state.players[me] : null;
+  const openCourts = unfold.courts || !!focus.courts?.length;
+  const openTops = unfold.tops || !!focus.tiers?.includes(3) || !!focus.cards?.some((id) => card(id).tier === 3);
+  const courtsBar = seatOf ? courtsBand(state, me!, openCourts) : '';
+  const topsBar = seatOf && rankOf(state, seatOf) < topRank(state) ? topsBand(state, openTops) : '';
+  const folds = `${courtsBar && !openCourts ? ' fold-c' : ''}${topsBar && !openTops ? ' fold-t' : ''}`;
+  return `<div class="game${dhs() ? ' dhs' : ''}${folds}${state.stage ? ` jn jn-${state.stage}` : ''}${myTurnNow ? ' my-turn' : ''}${me === null ? ' tv' : ''}${dhs() && me !== null ? ' docked' : ''}${opts.coach ? ' coached' : ''}${ui.discardAway && state.phase === 'discard' ? ' discard-away' : ''}">
     ${state.stage ? stageFx(state.stage) : ''}
     <header class="topbar">
       <button class="icon-btn leave-btn" data-act="leave" aria-label="나가기"><span aria-hidden="true">✕</span><b>나가기</b></button>
       ${turnBanner(state, me)}
       ${opts.code ? `<span class="room-code">방 ${opts.code}</span>` : ''}
-      <button class="icon-btn${opts.sound ? '' : ' off'}" data-act="vol" aria-label="소리 설정">♪</button>
+      <button class="icon-btn${opts.sound ? '' : ' off'}" data-act="vol" aria-label="${dhs() ? '소리와 빠르기 설정' : '소리 설정'}">♪</button>
       <button class="icon-btn${opts.voice ? '' : ' off'}" data-act="voice" aria-label="말소리 ${opts.voice ? '끄기' : '켜기'}">말</button>
       ${dhs() ? '<button class="icon-btn goal-btn" data-act="goal" aria-label="이 판의 목표" title="이 판의 목표">🎯</button>' : ''}
       <button class="icon-btn" data-act="help" aria-label="규칙">?</button>
       ${fullButton('icon-btn full-btn')}
     </header>
-    <div class="players${lit(focus.players)}">${chips}</div>
+    <div class="players n${state.players.length}${lit(focus.players)}">${chips}</div>
     <main class="board">
-      ${dhs() ? `<div class="dhs-top"><div class="dhs-fair-top">${stageBand(state, me)}${raceHtml(state)}${fairHtml(state, me, focus.fair)}</div>${ordersHtml(state, me, focus.orders)}<div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
-      <div class="market">${marketHtml(state, me, ui)}</div>
+      ${dhs() ? `<div class="dhs-top"><div class="dhs-fair-top">${stageBand(state, me)}${raceHtml(state)}${fairHtml(state, me, focus.fair)}</div>${ordersHtml(state, me, focus.orders)}${courtsBar}<div class="nobles courts">${nobles}</div></div>` : `<div class="nobles${lit(focus.nobles)}">${nobles}</div>`}
+      <div class="market">${marketHtml(state, me, ui, topsBar)}</div>
     </main>
     <aside class="side">
       ${dhs() ? `<div class="dhs-side">${stageBand(state, me)}${raceHtml(state)}${fairHtml(state, me, focus.fair)}</div>` : ''}

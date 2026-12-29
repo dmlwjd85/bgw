@@ -1,4 +1,5 @@
 import { pathText, stageOf, stagesOf, taskDone, type Stage } from '../game/journey';
+import { LEVEL_LABEL } from '../game/bots';
 import { MASTER, masterHave } from '../game/paths';
 import type { GameState, StageId } from '../game/types';
 import { cleared, easedLevel, easedNeed, journeyDone, nextStage, readJourney, retryCoins, starCount, totalStars, travelGift, unlocked, type JourneySave, type StageMark, type StageResult } from '../journeyStore';
@@ -16,8 +17,6 @@ export const stageArt = (id: StageId) => `${folder(id)}jn-${id}.webp`;
 export const rivalArt = (id: StageId) => `${folder(id)}rival-${id}.webp`;
 /** 여정 끝 칸과 첫 화면 바탕 */
 export const heroArt = (): string => (W().id === 'joseon' ? `${BASE}art/hero-dhs.webp` : stageArt(stagesOf(W().id)[0].id));
-
-const LEVELS = () => ['', `${W().ranks[0]}`, `${W().ranks[1]}`, `${W().ranks[2]}`, `${W().hero}`];
 
 function starRow(m?: StageMark): string {
   const on = [m?.win, m?.task, m?.fast];
@@ -93,7 +92,7 @@ function stageSheet(id: StageId, j: JourneySave): string {
   const level = easedLevel(j, id, s.rivals[0].level);
   return `<div class="veil" data-act="stage-close"></div><div class="sheet jsheet jn-${id}" role="dialog" aria-label="${esc(s.name)} ${esc(s.town)}">
     <div class="jhero" style="--art:url('${stageArt(id)}')"><img src="${rivalArt(id)}" alt="" /><div class="jh-txt"><small>${esc(s.season)} · ${esc(s.name)} ${esc(s.town)}</small><b>${esc(s.title)}</b></div></div>
-    <p class="jrival"><b>${esc(s.rivals[0].name)}</b> ${esc(s.rival.title)} <small>${LEVELS()[level]} 실력${level < s.rivals[0].level ? ' (여러 번 겨룬 사이라 한 수 봐줘요)' : ''}${s.rivals.length > 1 ? ` · 길동무 ${s.rivals.slice(1).map((r) => esc(r.name)).join(', ')}` : ''} · ${esc(gemName(s.color))} 특산</small></p>
+    <p class="jrival"><b>${esc(s.rivals[0].name)}</b> ${esc(s.rival.title)} <small>실력 ${LEVEL_LABEL[level]}${level < s.rivals[0].level ? ' (여러 번 겨룬 사이라 한 수 봐줘요)' : ''}${s.rivals.length > 1 ? ` · 길동무 ${s.rivals.slice(1).map((r) => esc(r.name)).join(', ')}` : ''} · ${esc(gemName(s.color))} 특산</small></p>
     ${pathBox(s, easedNeed(j, id))}${s.id === 'edo' ? masterHtml(null) : ''}
     <div class="jrule"><b>${esc(s.rule)}</b><span>${esc(s.ruleText)}</span></div>
     ${starList(s, j.marks[id])}

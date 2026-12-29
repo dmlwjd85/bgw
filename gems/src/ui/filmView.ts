@@ -132,6 +132,20 @@ export function myWay(state: GameState): { have: number; need: number; at: numbe
   return { have, need: state.path.need, at: Math.min(1, have / state.path.need), unit: s.path.unit };
 }
 
+/** 낮은 휴대폰 화면에서 두 줄 저울 대신: 나와 앞선 맞수의 이름표 안에 얼마나 왔는지 (글은 점수 옆, 막대는 아래 테두리) */
+export function raceChip(state: GameState, seat: number): string {
+  const me = myWay(state);
+  if (!me) return '';
+  const r = rivalWay(state);
+  if (seat !== 0 && seat !== r.seat) return '';
+  const rule = state.path!;
+  const at = seat === 0 ? me.at : r.at;
+  // 남은 바퀴는 위의 '○바퀴 / 22'에 있으니 가게 수 한도만 덧붙인다
+  const text = seat === 0 ? `${me.unit} ${Math.min(me.have, me.need)}/${me.need}${rule.cap !== undefined ? ` · 가게 ${state.players[0].cards.length}/${rule.cap}` : ''}` : rule.foe ? `${me.unit} ${r.fame}/${rule.foe}` : `명성 ${r.fame}/${state.goal}`;
+  const foe = seat === 0 ? '' : ' foe';
+  return `<span class="pc-race${foe}">${esc(text)}</span><i class="pc-bar${foe}" style="--p:${Math.round(at * 100)}%" aria-hidden="true"></i>`;
+}
+
 /** 판 위의 두 줄 저울 */
 export function raceHtml(state: GameState): string {
   const me = myWay(state);
@@ -140,7 +154,7 @@ export function raceHtml(state: GameState): string {
   const rule = state.path!;
   const left = rule.limit !== undefined ? ` · 남은 바퀴 ${Math.max(0, rule.limit - state.round + 1)}` : rule.cap !== undefined ? ` · 가게 ${state.players[0].cards.length}/${rule.cap}` : '';
   const foe = rule.foe ? `${esc(me.unit)} ${r.fame}/${rule.foe}` : `명성 ${r.fame}/${state.goal}`;
-  return `<div class="race" aria-label="나 ${me.unit} ${me.have}/${me.need}, ${esc(state.players[r.seat].name)} ${foe}">
+  return `<div class="race${rule.id === 'master' ? ' stamps' : ''}" aria-label="나 ${me.unit} ${me.have}/${me.need}, ${esc(state.players[r.seat].name)} ${foe}">
     <span class="rc me${me.at >= 0.75 ? ' hot' : ''}"><b>나</b><i style="--p:${Math.round(me.at * 100)}%"></i><em>${esc(me.unit)} ${Math.min(me.have, me.need)}/${me.need}${left}</em></span>
     <span class="rc foe${r.at >= 0.8 ? ' hot' : ''}"><b>${esc(state.players[r.seat].name)}</b><i style="--p:${Math.round(r.at * 100)}%"></i><em>${foe}</em></span>
     ${masterStrip(state)}
