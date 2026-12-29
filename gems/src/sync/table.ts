@@ -2,7 +2,9 @@ import { botAction } from '../game/bots';
 import { act, createGame, DEFAULT_GOAL, isDhs, type Seat, type JourneySetup } from '../game/engine';
 import type { Action, ActionResult, GameState } from '../game/types';
 import type { WorldId } from '../game/worlds/types';
+import { speed } from '../speed';
 import { VARIANT } from '../variant';
+import { ask, HEAVY_LEVEL } from './brain';
 
 /** 화면이 보는 판. 혼자 대전·방 대전·TV 모두 같은 모양으로 준다. */
 export interface Table {
@@ -25,6 +27,10 @@ const AFTER_LIMIT_MS = 10000;
 /** AI가 생각하는 시간(ms): 사람처럼 2~5초 사이에서 그때그때 */
 export type BotDelay = number | [number, number];
 export const BOT_DELAY_MS: BotDelay = [2000, 5000];
+/** 컴퓨터 빠르기를 '빠름'으로 골랐을 때 */
+export const BOT_DELAY_FAST: BotDelay = [600, 1300];
+/** 따로 정하지 않은 판은 지금 고른 빠르기를 따른다 (판 도중에 바꿔도 다음 수부터) */
+const pace = (): BotDelay => (speed() === 'fast' ? BOT_DELAY_FAST : BOT_DELAY_MS);
 
 function pickDelay(d: BotDelay): number {
   return typeof d === 'number' ? d : d[0] + Math.random() * (d[1] - d[0]);
@@ -45,7 +51,7 @@ export function setTurnHold(fn: () => boolean) {
   holdTurns = fn;
 }
 /** 장면이 끝난 뒤 숨 돌릴 틈(ms) */
-const AFTER_HOLD_MS = 900;
+const afterHold = () => (speed() === 'fast' ? 350 : 900);
 
 /** 판을 쥐고 규칙대로 바꾸고, AI 차례면 알아서 둔다. 혼자 대전과 방장 기기가 같이 쓴다. */
 export class Referee {
@@ -53,11 +59,13 @@ export class Referee {
   private clock: ReturnType<typeof setTimeout> | null = null;
   /** 지금 사람 차례 (라운드:자리) — 바뀔 때만 시계를 새로 맞춘다 */
   private turnKey = '';
+  /** 차례를 새로 잡을 때마다 오른다: 나가거나 다시 시작한 뒤 늦게 온 답을 버리려고 */
+  private run = 0;
 
   constructor(
     public state: GameState,
     private onChange: (state: GameState) => void,
-    private delay: BotDelay = BOT_DELAY_MS,
+    private delay?: BotDelay,
     /** 사람 차례 시간 제한(ms). 0이면 없음 (튜토리얼·대행수) */
     private turnLimit = 0,
   ) {
@@ -80,6 +88,7 @@ export class Referee {
   }
 
   stop() {
+    this.run += 1;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.clock) clearTimeout(this.clock);
@@ -153,20 +162,28 @@ export class Referee {
     const s = this.state;
     if (s.phase !== 'over' && !s.players[s.turn].bot && s.deadline) this.watch();
     if (s.phase === 'over' || !s.players[s.turn].bot) return;
+    const run = this.run;
     // 버리기·귀족 고르기는 짧게, 본 행동은 사람이 따라볼 수 있게 천천히
-    const wait = s.phase === 'play' ? pickDelay(this.delay) : 600;
+    const wait = s.phase === 'play' ? pickDelay(this.delay ?? pace()) : 600;
+    // 수읽기가 긴 컴퓨터는 뜸 들이는 동안 다른 줄에서 미리 생각해 둔다 (화면이 멈추지 않게)
+    const thought = s.phase === 'play' && (s.players[s.turn].level ?? 2) >= HEAVY_LEVEL ? ask(s) : null;
     const fire = () => {
       this.timer = null;
       // 귀인 등장 장면이 나오는 동안은 기다렸다가, 끝나면 잠깐 쉬고 둔다
       if (holdTurns()) {
         const waitOut = () => {
           if (holdTurns()) this.timer = setTimeout(waitOut, 250);
-          else this.timer = setTimeout(fire, AFTER_HOLD_MS);
+          else this.timer = setTimeout(fire, afterHold());
         };
         this.timer = setTimeout(waitOut, 250);
         return;
       }
-      this.apply(this.state.turn, botAction(this.state));
+      if (!thought) return void this.apply(this.state.turn, botAction(this.state));
+      void thought.then((action) => {
+        if (this.run !== run) return; // 그사이 나갔거나 다시 시작했다
+        const seat = this.state.turn;
+        if (!action || !this.apply(seat, action).ok) this.apply(seat, botAction(this.state));
+      });
     };
     this.timer = setTimeout(fire, wait);
   }
@@ -180,7 +197,7 @@ export class SoloTable implements Table {
 
   constructor(
     private seats: Seat[],
-    delay: BotDelay = BOT_DELAY_MS,
+    delay?: BotDelay,
     seed = newSeed(),
     private goal = DEFAULT_GOAL,
     /** 튜토리얼은 늘 내가 먼저 */

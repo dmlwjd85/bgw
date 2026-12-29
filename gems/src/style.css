@@ -3329,7 +3329,7 @@ button:focus-visible {
 /* 조선 대행수 가로 화면: 측근 줄이 가게 위로 올라왔으니 그만큼 가게 카드를 줄인다 */
 @media (orientation: landscape) and (min-width: 600px) {
   .game.dhs {
-    --court-h: 134px;
+    --court-h: 160px;
     --cw: min(calc((100dvh - 2 * var(--pad) - 104px - 4 * var(--gap) - var(--court-h)) / (3 * 1.36)), calc((100vw - 340px) / 5.4), 156px);
   }
 }
@@ -5420,3 +5420,467 @@ em.deck-shut { font-size: calc(var(--cw) * 0.06 + 4.8px); letter-spacing: -0.06e
   .deck-shut i { display: none; }
 }
 .ns .ns-title { word-break: keep-all; text-wrap: balance; }
+
+/* ================= 대행수: 휴대폰 세로에서 지금 쓸 수 있는 줄부터 보이게 ================= */
+/* 아직 못 쓰는 줄(측근·육의전)은 띠 한 줄로 접는다. 띠와 온전한 줄을 둘 다 그려 두고 화면 크기로 고른다 */
+.foldband,
+.pc-mini,
+.pc-race,
+.pc-bar {
+  display: none;
+}
+.foldband {
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  text-align: left;
+  color: var(--ivory2);
+  border: 1px solid var(--hair);
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgb(74 54 22 / 0.5), rgb(18 16 19 / 0.7));
+}
+.foldband > b {
+  flex: none;
+  font-family: var(--serif);
+  font-size: 0.82rem;
+  color: var(--gold-hi);
+}
+.fb-body {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  overflow: hidden;
+}
+.fb-face {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--art) center 20% / cover;
+  box-shadow: 0 0 0 1px var(--gold-lo);
+  filter: saturate(0.6) brightness(0.86);
+}
+.fb-courts .fb-body {
+  gap: 5px;
+  padding: 1px;
+}
+.fb-shop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.fb-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px rgb(255 248 230 / 0.5);
+}
+.foldband > em {
+  flex: none;
+  margin-left: auto;
+  font-style: normal;
+  font-size: 0.75rem;
+  color: #ffcf9a;
+  white-space: nowrap;
+}
+.foldband > em i {
+  margin-left: 5px;
+  font-style: normal;
+  color: var(--gold);
+}
+
+/* 내 차례에 할 수 있는 일 단추 */
+.takebar .candos {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.candos::-webkit-scrollbar {
+  display: none;
+}
+.cando {
+  flex: none;
+  min-height: 40px;
+  padding: 4px 10px;
+  font-family: var(--serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ivory);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  background: rgb(201 165 92 / 0.14);
+}
+.cando b {
+  color: var(--gold-hi);
+}
+
+@media (max-width: 599px) and (orientation: portrait) and (max-height: 959px) {
+  .game.dhs .foldband {
+    display: flex;
+  }
+  .game.fold-c .courts,
+  .game.fold-t .mrow.shut {
+    display: none;
+  }
+  /* 이름표: 계약·줄·육의전은 생겼을 때만 한 줄 */
+  .game.dhs .pchip .pc-meta {
+    display: none;
+  }
+  .game.dhs .pc-mini {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.66rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    color: var(--ivory2);
+    border-radius: 7px;
+    background: rgb(201 165 92 / 0.16);
+  }
+  .game.dhs .pc-mini.ok {
+    font-weight: 800;
+    color: #1b2a12;
+    background: #9fe0a8;
+  }
+  /* 여정: 조용한 바퀴에는 고장 띠 한 줄만 */
+  .game.jn .dhs-fair-top .fair.quiet:not(.coach-lit) {
+    display: none;
+  }
+  /* 측근 패: 글자를 조금 키우고, 때 꼬리표가 자리 동그라미를 덮지 않게 초상 칸을 넓힌다 */
+  .game.dhs .court {
+    width: 132px;
+    grid-template-columns: 41px minmax(0, 1fr);
+    column-gap: 5px;
+  }
+  .game.dhs .court .medal {
+    width: 34px;
+    justify-self: center;
+  }
+  .game.dhs .court .ct-shut,
+  .game.dhs .court .ct-when {
+    top: 33px;
+    left: 3px;
+    font-size: 0.55rem;
+  }
+  .game.dhs .court .ct-need,
+  .game.dhs .court .ct-pay {
+    font-size: 0.63rem;
+  }
+  /* 소문은 두 줄로: 이름 옆에 나도 걸리는지, 아래에 대비할 일 */
+  .game.dhs .dhs-fair-top .jd.soon {
+    padding-block: 2px;
+  }
+  .game.dhs .dhs-fair-top .jd.soon small u,
+  .game.dhs .dhs-fair-top .jd.soon:has(.prep) > em:not(.prep) {
+    display: none;
+  }
+  .game.jn .dhs-fair-top .race {
+    gap: 2px;
+    margin: 0;
+    padding: 4px 10px;
+  }
+}
+
+/* 주소창이 있는 휴대폰처럼 낮은 화면: 사이를 좁히고 카드와 측근 패를 조금 낮게 */
+@media (max-width: 599px) and (orientation: portrait) and (max-height: 759px) {
+  .game.dhs {
+    gap: 5px;
+  }
+  .game.dhs .board,
+  .game.dhs .dhs-top,
+  .game.dhs .market {
+    gap: 5px;
+  }
+  .game.dhs .market .card,
+  .game.dhs .market .deck {
+    height: calc(var(--cw) * 1.26);
+  }
+  /* 여정: 승부의 저울은 이름표 안으로 (에도의 도장 줄만 남긴다) */
+  .game.jn .dhs-fair-top .race:not(.stamps),
+  .game.jn .dhs-fair-top .race .rc {
+    display: none;
+  }
+  .game.jn .pc-race {
+    display: block;
+    text-align: right;
+    font-size: 0.7rem;
+    line-height: 1.2;
+    font-weight: 600;
+    white-space: nowrap;
+    letter-spacing: -0.03em;
+    color: #ffe2a6;
+  }
+  .game.jn .pc-race.foe {
+    color: #ffb3a4;
+  }
+  .game.jn .pc-bar {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, #b98a3b, #ffd988) left / var(--p) 100% no-repeat rgb(255 255 255 / 0.13);
+  }
+  .game.jn .pc-bar.foe {
+    background-image: linear-gradient(90deg, #7c2a2a, #e06a58);
+  }
+  .game.jn .pchip {
+    padding-bottom: 9px;
+  }
+  /* 둘이 겨루는 고장은 칸이 넓어 점수 옆 빈자리에 */
+  .game.jn .n2 .pc-race {
+    position: absolute;
+    top: 35px;
+    right: 8px;
+  }
+  /* 장날이 없는 바퀴엔 띠를 숨긴다 (다음 장날은 위의 '○바퀴'를 누르면) */
+  .game.dhs .dhs-fair-top .fair.quiet:not(.coach-lit) {
+    display: none;
+  }
+  .game.dhs .market .cd-sp {
+    bottom: 24%;
+  }
+  .game.dhs .foldband {
+    min-height: 30px;
+  }
+  .game.dhs .nobles.courts {
+    padding-block: 2px;
+  }
+  .game.docked {
+    --dock-h: 150px;
+  }
+  .game.docked .dock {
+    gap: 3px;
+    padding-top: 4px;
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ================= 대행수: 겹치던 글자 바로잡기 ================= */
+/* 값이 네 가지인 가게: 값을 두 줄로 놓아 왼쪽 위 명성 숫자를 비운다 */
+.cd-cost.many {
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+}
+/* 측근 꼬리표(줄 댐·줄댈 수 있어요): 위가 잘리거나 이름을 덮지 않게 패 안으로 */
+.dhs-app .court.lined::after,
+.dhs-app .court.ready::after {
+  top: 2px;
+}
+/* 줄대기 장면: '명성 +○' 줄이 대사 상자에 가리지 않게 대사 줄 수만큼 위로 (이야기 장면과 같은 방법) */
+.dhs-app .ns:not(.story) .ns-line {
+  min-height: calc(var(--ln, 2) * 1.68rem + 24px);
+}
+@media not all and (orientation: landscape) and (min-width: 600px) {
+  .dhs-app .ns:not(.story) .ns-text {
+    bottom: calc(8vh + 34px + max(2, var(--ln, 2)) * 1.72rem + 14px);
+  }
+}
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 560px) {
+  .dhs-app .ns:not(.story) .ns-text {
+    top: calc(8vh + 6px);
+  }
+  .dhs-app .ns:not(.story) .ns-name {
+    font-size: clamp(28px, 5.2vw, 44px);
+  }
+  .dhs-app .ns:not(.story) .ns-seal {
+    width: 40px;
+    height: 40px;
+    font-size: 1.4rem;
+  }
+  .dhs-app .ns:not(.story) .ns-title {
+    margin-top: 3px;
+  }
+  .dhs-app .ns:not(.story) .ns-visit {
+    margin-top: 6px;
+    padding-block: 4px;
+  }
+  .dhs-app .ns:not(.story) .ns-owner {
+    margin-top: 4px;
+  }
+  .dhs-app .ns:not(.story) .ns-line {
+    top: auto;
+    bottom: calc(8vh + 8px);
+    min-height: 0;
+    padding-block: 9px;
+  }
+}
+
+/* 넓은 화면: 긴 이름도 한 줄에 */
+@media (orientation: landscape) and (min-width: 600px) and (min-height: 561px) {
+  .dhs-app .ns-name {
+    font-size: min(clamp(2.6rem, 7vw, 6rem), calc((40vw - 92px) / var(--nl, 3) / 1.08));
+    white-space: nowrap;
+  }
+}
+/* 낮은 가로 화면: 석 줄짜리 이야기에서 이름 아래 글이 상자에 걸리지 않게 */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 560px) {
+  .dhs-app .ns.story .ns-text {
+    top: 15vh;
+  }
+}
+
+/* 결과 창: 진 까닭 */
+.why-lost {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 14px;
+  list-style: none;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  word-break: keep-all;
+  border-left: 3px solid var(--ju);
+  border-radius: 4px;
+  background: rgb(168 50 43 / 0.16);
+}
+.why-lost li:first-child {
+  font-weight: 700;
+  color: var(--ivory);
+}
+
+/* 짧은 소식 띠 (빠르기 '빠름'일 때 남의 줄대기) */
+.saying.brief {
+  min-height: 50px;
+  grid-template-columns: 44px 1fr;
+  gap: 10px;
+  padding: 5px 14px 5px 8px;
+}
+.saying.brief img {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 50%;
+  object-position: 50% 4%;
+  -webkit-mask: none;
+  mask: none;
+}
+.saying.brief p {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.saying.brief b {
+  font-size: 13px;
+}
+
+/* '엽전 ○개로 구매' 꼬리표: 카드 폭 안에 다 들어오게. 아주 좁은 카드(낮은 가로 화면)에서는 '엽전 ○'만 */
+.dhs-app .cd-lack {
+  right: 0;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 1px 3px;
+  letter-spacing: -0.06em;
+}
+.cd-lack i {
+  font-style: normal;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .dhs-app .market .cd-lack i {
+    display: none;
+  }
+}
+
+.jd.soon small u {
+  text-decoration: none;
+}
+/* 초상 옆에 이름이 오는 낮은 패: 금빛 테두리와 ✓ 두 개로 충분하다. '줄 댐'은 바친 물산 자리에 */
+@media (max-width: 599px) and (orientation: portrait) {
+  .dhs-app .court.ready::after {
+    display: none;
+  }
+  .dhs-app .court.lined::after {
+    top: auto;
+    right: auto;
+    bottom: 5px;
+    left: 6px;
+    transform: none;
+    font-size: 0.6rem;
+  }
+  .dhs-app .court.lined .ct-pay {
+    visibility: hidden;
+  }
+}
+
+/* 단추가 여럿이어도 손잡이 칸이 옆으로 늘어나지 않게 */
+.dock {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* 이미 줄을 댄 사람에게는 문 여는 때가 필요 없다 */
+.dhs-app .court.lined .ct-when {
+  display: none;
+}
+
+/* 낮은 가로 화면(폰 가로): 못 쓰는 줄을 접은 만큼 가게 카드를 키운다 */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 520px) {
+  .game.dhs .foldband {
+    display: flex;
+    min-height: 28px;
+  }
+  .game.fold-c .courts,
+  .game.fold-t .mrow.shut {
+    display: none;
+  }
+  .game.dhs.fold-c {
+    --court-h: 28px;
+  }
+  .game.dhs.fold-t {
+    --cw: min(calc((100dvh - 2 * var(--pad) - 136px - 4 * var(--gap) - var(--court-h)) / (2 * 1.36)), calc((100vw - 340px) / 5.4), 156px);
+  }
+  .dhs-app .court.ready::after {
+    display: none;
+  }
+  .dhs-app .court.lined::after {
+    top: auto;
+    bottom: 3px;
+    left: 3px;
+    transform: none;
+  }
+}
+/* 세로: 가게 줄을 덮지 않게 측근 줄 자리에 띄운다 */
+@media (max-width: 599px) and (orientation: portrait) {
+  .saying.brief {
+    top: calc(env(safe-area-inset-top, 0px) + 234px);
+    bottom: auto;
+  }
+}
+
+.banner em u {
+  text-decoration: none;
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  .banner em u {
+    display: none;
+  }
+  .game.dhs .topbar:not(:has(.room-code)) .banner em {
+    padding: 1px 4px;
+    font-size: min(0.68rem, 2.7vw);
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+  }
+}
+/* 아주 좁은 휴대폰: 단추를 조금 줄여 차례 알림과 겹치지 않게 */
+@media (max-width: 340px) and (orientation: portrait) {
+  .game.dhs .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
