@@ -18,6 +18,7 @@ import {
 import { themeAt, nextInTheme, initialLives, myLives, badgePicture } from './themePlay.js';
 import { start, play, count, hintCost, score, winner, duration, expire, gameOver, grantExtraHint, revive } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
+import { afterSoloResult, beforeSoloStart, initBreakAds } from '../../../shared/ads/breaks.js';
 import { pageHref } from '../../../shared/app-shell.js';
 import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
@@ -307,6 +308,14 @@ function App() {
   const launching = useRef(false);
   async function launch(i) {
     if (launching.current) return;
+    // 혼자 하기에서 새 판(처음 시작·처음부터 다시)을 열 때만 하루 무료 판수를 확인한다. 다음 그림·다시 하기는 같은 판이다.
+    if (!network && mode === 'solo' && !tickets && (!g || gameOver(g))) {
+      launching.current = true;
+      const ok = await beforeSoloStart({ solo: true });
+      launching.current = false;
+      if (!ok) return;
+    }
+    if (launching.current) return;
     launching.current = true;
     const id = network ? request.current : ++request.current;
     if (sound) tone(520);
@@ -488,6 +497,18 @@ function App() {
     }
     playingSeed.current = g && !g.done ? g.seed : null;
   }, [g?.done, g?.seed]);
+  // 혼자 하기 판이 끝난 결과 화면이 나온 뒤 전면 광고를 살핀다(빈도 제한은 공통 규칙).
+  const adCheckedSeed = useRef(null);
+  useEffect(() => {
+    initBreakAds();
+  }, []);
+  useEffect(() => {
+    // 그림 한 장이 아니라 하트를 다 써서 판이 끝났을 때만 센다(하루 무료 판수와 같은 기준).
+    if (!g?.done || !gameOver(g) || !showResult || network || g.mode !== 'solo' || tickets) return;
+    if (adCheckedSeed.current === g.seed) return;
+    adCheckedSeed.current = g.seed;
+    void afterSoloResult({ solo: true });
+  }, [g?.done, g?.seed, g?.mode, showResult, network]);
   const result =
     win !== null
       ? win === -1

@@ -2,6 +2,7 @@ import morphdom from 'morphdom';
 import QRCode from 'qrcode';
 import { APP_BUILD, shareRoot } from '../../../shared/app-shell.js';
 import { showRewarded } from '../../../shared/ads/rewarded.js';
+import { afterSoloResult, beforeSoloStart, initBreakAds } from '../../../shared/ads/breaks.js';
 import { act, cleanGoal, goalsFor, isDhs, isEndless, MAX_PLAYERS, MIN_PLAYERS, overflow } from '../game/engine';
 import { SHARE_GOODS, cartLoad, provinceOf, rankOf, rumor, RUMOR_VOICE } from '../game/daehaengsu';
 import { courtTitle, eunNeun, setWorld, W, WORLDS, type WorldId } from '../game/world';
@@ -595,6 +596,8 @@ export function boot(root: HTMLElement) {
     }
     if (state.phase === 'over' && heard.phase !== 'over') {
       if (!tv) globalThis.dispatchEvent?.(new Event('bichum:finish'));
+      // 혼자 하기 판이 끝난 결과 화면 뒤에서만 전면 광고를 살핀다
+      if (!room && !tv && me !== null && !coach) void afterSoloResult({ solo: true });
       void sfx('win', 1, 0.6);
       const d = isDhs(state);
       if (d && me !== null && !state.players[me].bot) {
@@ -835,7 +838,7 @@ export function boot(root: HTMLElement) {
     render();
   }
 
-  root.addEventListener('click', (ev) => {
+  root.addEventListener('click', async (ev) => {
     // 대행수: 설명 글을 누르면 풍선. 풍선이 떠 있으면 아무 데나 눌러 닫는다
     const tipEl = (ev.target as HTMLElement).closest<HTMLElement>('[data-tip]');
     if (tipEl) {
@@ -926,6 +929,7 @@ export function boot(root: HTMLElement) {
           showOptions = !showOptions;
           return render();
         case 'solo':
+          if (!(await beforeSoloStart({ solo: true }))) return;
           return startSolo();
         case 'tutorial':
           return startSolo(true);
@@ -957,6 +961,7 @@ export function boot(root: HTMLElement) {
           openStage = null;
           return render();
         case 'stage-go':
+          if (!(await beforeSoloStart({ solo: true }))) return;
           coach = null;
           resumeAllowed = false;
           return startStage(d.id as StageId);
@@ -1146,6 +1151,7 @@ export function boot(root: HTMLElement) {
       case 'ban':
         return send({ type: 'ban', color: d.color === 'none' ? null : (Number(d.color) as Color) });
       case 'next-stage': {
+        // 여기서는 단계 선택 화면만 연다. 실제 시작(stage-go)에서 하루 무료 판수를 확인한다.
         const nx = state.stage ? nextStage(state.stage) : null;
         leaveAll();
         if (nx) openStage = nx.id;
@@ -1206,6 +1212,7 @@ export function boot(root: HTMLElement) {
         });
         return;
       case 'restart':
+        if (!room && !coach && !(await beforeSoloStart({ solo: true }))) return;
         ui = emptyUi();
         if (coach) endTutorial();
         if (state.stage) {
@@ -1321,3 +1328,5 @@ export function boot(root: HTMLElement) {
   const courtId = params.get('court');
   if (courtId) courtScene(courtId, '토리', true, 3);
 }
+
+initBreakAds();

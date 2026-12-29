@@ -28,15 +28,30 @@ export function createEntitlements({ storage = deviceStorage(), billing = getBil
       /* 저장 공간을 못 쓰면 이번 실행 동안만 기억한다 */
     }
   };
-  const owns = (productId) => owned.some((p) => p.productId === productId);
+  // 저장된 구매 기록을 매번 다시 읽어, 다른 화면에서 구매·복원한 기록도 바로 반영한다.
+  // 저장소를 못 읽으면 이번 실행에서 기억한 목록을 쓴다. 저장 내용은 바꾸지 않는다.
+  const current = () => {
+    try {
+      if (!storage || typeof storage.getItem !== 'function') return owned;
+      const raw = storage.getItem(KEY);
+      if (raw === null || raw === undefined) return owned;
+      // 저장이 실패해 이번 실행 기억에만 있는 구매도 잃지 않도록 둘을 합친다.
+      const saved = read(storage);
+      const ids = new Set(saved.map((p) => p.productId));
+      return [...saved, ...owned.filter((p) => !ids.has(p.productId))];
+    } catch {
+      return owned;
+    }
+  };
+  const owns = (productId) => current().some((p) => p.productId === productId);
 
   return {
     get enforced() {
       return billing().available === true;
     },
     owns,
-    hasPass: () => owned.some((p) => isAdFreeProduct(p.productId)),
-    hasAdFree: () => owned.some((p) => isAdFreeProduct(p.productId)),
+    hasPass: () => current().some((p) => isAdFreeProduct(p.productId)),
+    hasAdFree: () => current().some((p) => isAdFreeProduct(p.productId)),
     ownsGame() {
       return true;
     },

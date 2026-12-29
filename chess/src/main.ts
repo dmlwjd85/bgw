@@ -13,6 +13,7 @@ import {
   loadAiSeat, loadGame, loadNextMode, loadSettings, saveAiSeat, saveGame, saveNextMode, saveSettings, type Settings,
 } from './store';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../shared/ads/rewarded.js';
+import { afterSoloResult, beforeSoloStart, initBreakAds } from '../../shared/ads/breaks.js';
 
 const tutor=new Tutor();
 const classes='<a class="btn edu-link" href="#learn">배우기</a><a class="btn" href="#watch">관전</a>';
@@ -382,6 +383,8 @@ function afterChange(sound?: Sfx): void {
   if (match.result && !announced) {
     globalThis.dispatchEvent?.(new Event('bichum:finish'));
     announced = true;
+    // 컴퓨터와 둔 판이 끝난 결과 창 뒤에서만 전면 광고를 살핀다
+    if (match.ai) void afterSoloResult({ solo: true });
     resultSeen = false;
     overlay = null;
     playSfx('end', settings.sound);
@@ -519,7 +522,13 @@ app.addEventListener('click', (ev) => {
     case 'pickmode': nextMode = val; render(); break;
     case 'pickopp': nextOpp = val; render(); break;
     case 'pickside': nextSide = val === 'b' ? 'b' : 'w'; render(); break;
-    case 'startgame': startNewGame(); break;
+    case 'startgame':
+      // 컴퓨터와 두는 새 판만 하루 무료 판수를 확인한다. 친구랑 둘이는 광고가 없다.
+      if (nextOpp !== 'human') {
+        void beforeSoloStart({ solo: true }).then((ok) => { if (ok) startNewGame(); });
+        break;
+      }
+      startNewGame(); break;
     case 'viewboard': resultSeen = true; render(); break;
     case 'resign': overlay = { kind: 'resign', seat }; render(); break;
     case 'resign-do': match.resign(seat); announced = false; overlay = null; afterChange(); break;
@@ -766,3 +775,4 @@ render();
 void ensureScene();
 queueAi();
 void keepAwake();
+initBreakAds();

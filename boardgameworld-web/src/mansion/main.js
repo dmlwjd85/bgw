@@ -6,11 +6,14 @@ import { pageHref } from '../../../shared/app-shell.js';
 import { fullButton, setupFullscreen } from '../../../shared/fullscreen.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
+import { afterSoloResult, beforeSoloStart, initBreakAds } from '../../../shared/ads/breaks.js';
 import { rooms, themes } from './rooms/index.js';
 import { LOOP, STAGES, ANSWER_TIME, LIVES, NIGHTS, DEEP_OPENS, darkness, topScore, progress, newGame, tick, buzz, point, next, oddity, tonight, hiding, lastOfNight, timeLeft, sceneTime, points, pages, seen, caught, isLocked, winners } from './rules.js';
 
 const base = import.meta.env.BASE_URL + 'mansion/';
 const tickets = window.bichumThemes;
+
+initBreakAds();
 const themeKey = () => themeOf(room).id + (players === 1 ? '' : '-party');
 const fee = () => tickets?.paid ? (tickets.left(themeKey()) ? ' · 추가 차감 없음' : ' · 1코인') : '';
 let entering = false;
@@ -388,6 +391,8 @@ function finish(g) {
   game = g;
   if (tickets && !g.solo) tickets.lose(themeKey(), 0);
   if (!tickets || !g.solo || g.lives === 0) globalThis.dispatchEvent?.(new Event('bichum:finish'));
+  // 혼자 하기 판이 끝난 결과 화면 뒤에서만 전면 광고를 살핀다
+  if (g.solo && !tickets) void afterSoloResult({ solo: true });
   view = [640, 360, 1];
   store.set('recent-' + room.id, seen(g));
   if (g.solo) store.set(best(g), Math.max(store.get(best(g), 0), g.scores[0]));
@@ -421,8 +426,10 @@ const actions = {
     audio.toggle(sound);
     paint();
   },
-  calm() {
+  async calm() {
     if (scene?.room !== room) return;
+    // 혼자 하기 새 판을 열기 전에 하루 무료 판수를 확인한다
+    if (players === 1 && !tickets && !(await beforeSoloStart({ solo: true }))) return;
     return enterTheme(() => {
       clock = 0;
       fx('start', 0.5);
@@ -440,7 +447,10 @@ const actions = {
     hush();
     go('title');
   },
-  again: () => enterTheme(begin),
+  again: async () => {
+    if (players === 1 && !tickets && !(await beforeSoloStart({ solo: true }))) return;
+    return enterTheme(begin);
+  },
   title: () => actions.quit(),
   album() {
     peeked = null;

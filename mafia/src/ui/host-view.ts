@@ -10,6 +10,7 @@ import { botSeats } from '../game/bots';
 import QRCode from 'qrcode';
 import { shareRoot } from '../../../shared/app-shell.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
+import { afterSoloResult, beforeSoloStart, initBreakAds } from '../../../shared/ads/breaks.js';
 import { backdropHtml } from './scene';
 import { END_GAME_CONFIRM } from '../sync/end-game';
 import { MansionAudio } from '../audio/mansion';
@@ -344,6 +345,35 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   el.addEventListener('input', onInput);
   el.addEventListener('keydown', onKey);
   el.addEventListener('submit', preventSubmit);
+  if (solo) {
+    initBreakAds();
+    // 혼자 하기에서 새 사건을 시작하기 전에 하루 무료 판수를 확인한다.
+    const soloHost = solo.host;
+    const startMystery = soloHost.startMystery.bind(soloHost);
+    const startDiamond = soloHost.startDiamond.bind(soloHost);
+    soloHost.startMystery = (plan) => {
+      void beforeSoloStart({ solo: true }).then((ok) => { if (ok) startMystery(plan); });
+    };
+    soloHost.startDiamond = () => {
+      void beforeSoloStart({ solo: true }).then((ok) => { if (ok) startDiamond(); });
+    };
+    // 결말의 다시 하기·다음 사건과 대기실 시작은 내부에서 직접 시작한다.
+    // 결과 화면을 대기실로 바꾸기 전에 확인해야 그만하기를 골라도 결과가 남는다.
+    const retryMystery = soloHost.retryMystery.bind(soloHost);
+    const nextMystery = soloHost.nextMystery.bind(soloHost);
+    const start = soloHost.start.bind(soloHost);
+    soloHost.retryMystery = async () => {
+      if (soloHost.getState()?.public.phase !== 'ended') return;
+      if (await beforeSoloStart({ solo: true })) await retryMystery();
+    };
+    soloHost.nextMystery = async () => {
+      if (soloHost.getState()?.public.phase !== 'ended') return;
+      if (await beforeSoloStart({ solo: true })) await nextMystery();
+    };
+    soloHost.start = () => {
+      void beforeSoloStart({ solo: true }).then((ok) => { if (ok) start(); });
+    };
+  }
   const stopDesk = solo ? mountDesk(el,solo.host) : undefined;
   const offState = host.onState((state) => {
     if (solo && !state) {
@@ -409,6 +439,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       const phase = state.public.phase;
       if (phase !== lastPhase) {
         if (phase === 'ended' && lastPhase) globalThis.dispatchEvent?.(new Event('bichum:finish'));
+        // 혼자 하기 사건이 끝난 결과 화면 뒤에서만 전면 광고를 살핀다
+        if (solo && phase === 'ended' && lastPhase) void afterSoloResult({ solo: true });
         // 게임이 시작되면 방장 메뉴를 닫아 내 화면이 보이게 한다.
         if (lastPhase === 'lobby' || phase === 'ended') sheetOpen = false;
         if (phase === 'lobby' && lastPhase === 'ended') view.scrollTop = 0;

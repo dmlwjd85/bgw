@@ -2,6 +2,9 @@ import './hockey.css';
 import { Rink, W, H, mid, step } from './rink.js';
 import { setupFullscreen } from '../../../shared/fullscreen.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
+import { afterSoloResult, beforeSoloStart, initBreakAds } from '../../../shared/ads/breaks.js';
+
+initBreakAds();
 
 const $ = (id) => document.getElementById(id);
 const table = $('rink');
@@ -143,6 +146,8 @@ function effect(kind, i, force) {
   if (kind === 'won') {
     draw();
     globalThis.dispatchEvent?.(new CustomEvent('bichum:finish', { detail: match.score.join('–') }));
+    // 혼자 하기 판이 끝난 결과 화면 뒤에서만 전면 광고를 살핀다
+    if (solo) void afterSoloResult({ solo: true });
   }
 }
 function hud() {
@@ -273,7 +278,8 @@ function pause(open) {
     void light();
   }
 }
-function restart(ai) {
+async function restart(ai) {
+  if (ai && !(await beforeSoloStart({ solo: true }))) return;
   solo = ai;
   match.target = pendingTarget;
   match.restart();
