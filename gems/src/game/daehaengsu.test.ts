@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { botAction, braceAction } from './bots';
-import { act, createGame, tokenCount } from './engine';
-import { SPECIALS, taxLimit, type SpecialKind, canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, rankOf, recommended, rumor, startRound, wayName, whenText } from './daehaengsu';
+import { act, createGame, payment, tokenCount } from './engine';
+import { balanced, shopLocked, SPECIALS, taxLimit, type SpecialKind, canLine, courtMet, courtProgress, COURTS, eventFor, IMMUNE_TO, isBoon, rankOf, recommended, rumor, startRound, wayName, whenText } from './daehaengsu';
 import { CARDS } from './cards';
 import type { BotLevel, GameState } from './types';
 
@@ -180,11 +180,13 @@ describe('대행수 손보기', () => {
   it('한 길만 파서는 추천을 못 받는다: 육의전 가게 + 측근 2명', () => {
     const g = createGame(two(), 3, undefined, 0, 'daehaengsu');
     const p = g.players[0];
-    const big = CARDS.filter((c) => c.tier === 3).slice(0, 4).map((c) => c.id);
+    const big = CARDS.filter((c) => c.tier === 3).slice(0, 6).map((c) => c.id);
     p.cards = big; // 가게만 잔뜩
     expect(recommended(g, p, 20)).toBe(false);
     p.lines = ['a', 'b'];
     expect(recommended(g, p, 20)).toBe(true);
+    p.cards = big.slice(0, 5); // 거상(가게 6곳)이 못 됐으면 아직
+    expect(recommended(g, p, 30)).toBe(false);
     p.cards = [CARDS.find((c) => c.tier === 1 && c.points === 0)!.id]; // 측근만
     p.lines = ['a', 'b', 'c', 'd', 'e'];
     expect(recommended(g, p, 20)).toBe(false);
@@ -285,7 +287,7 @@ describe('대행수(4단계) 소문 대비', () => {
 });
 
 describe('신분: 보부상 → 객주 → 거상 → 대행수 후보', () => {
-  it('가게 3곳 객주, 가게 6곳 + 측근 1명 거상, 육의전 가게는 거상부터', () => {
+  it('가게 3곳 객주, 가게 6곳 + 측근 1명 거상, 시장의 육의전 가게는 거상부터', () => {
     const g = createGame(bots([1, 1]), 3, undefined, 0, 'daehaengsu');
     const p = g.players[0];
     const t1 = CARDS.filter((c) => c.tier === 1).map((c) => c.id);
@@ -307,6 +309,65 @@ describe('신분: 보부상 → 객주 → 거상 → 대행수 후보', () => {
     p.cards.push(top);
     p.lines = ['a', 'b'];
     expect(rankOf(g, p)).toBe(3);
+  });
+
+  it('미리 계약해 둔 육의전 가게는 객주도 들인다', () => {
+    const g = createGame(bots([1, 1]), 3, undefined, 0, 'daehaengsu');
+    const p = g.players[0];
+    const t1 = CARDS.filter((c) => c.tier === 1).map((c) => c.id);
+    const [top, other] = g.market[2].filter((id): id is string => !!id);
+    p.tokens = [7, 7, 7, 7, 7, 5];
+    p.reserved = [top];
+    g.market[2][g.market[2].indexOf(top)] = null;
+    p.cards = t1.slice(0, 2); // 보부상은 계약만 쥐고 기다린다
+    expect(shopLocked(g, p, top)).toBe(true);
+    expect(payment(p, top, g)).toBeNull();
+    expect(act(g, 0, { type: 'buy', card: top }).error).toContain('객주부터');
+    p.cards = t1.slice(0, 3);
+    expect(rankOf(g, p)).toBe(1);
+    expect(shopLocked(g, p, top)).toBe(false);
+    expect(shopLocked(g, p, other)).toBe(true); // 계약 안 한 것은 그대로 거상부터
+    expect(act(g, 0, { type: 'buy', card: other }).error).toContain('미리 계약해 둔 것만');
+    const r = act(g, 0, { type: 'buy', card: top });
+    expect(r.ok).toBe(true);
+    expect(r.state.phase).toBe('ban'); // 금난전권도 그대로
+    // 육의전 가게와 줄 둘을 갖춰도, 거상의 가게 수를 채워야 후보
+    const q = r.state.players[0];
+    q.lines = ['a', 'b'];
+    expect(rankOf(r.state, q)).toBe(1);
+    expect(balanced(r.state, q)).toBe(false);
+    q.cards.push(...t1.slice(3, 5));
+    expect(q.cards.length).toBe(6);
+    expect(rankOf(r.state, q)).toBe(3);
+    expect(balanced(r.state, q)).toBe(true);
+  });
+
+  it('컴퓨터 상대도 객주가 되면 육의전 가게를 계약해 두고, 거상이 되기 전에 들이기도 한다', () => {
+    let early = 0;
+    let deeds = 0;
+    for (let seed = 1; seed <= 12; seed += 1) {
+      let g = createGame(bots([2, 2, 2]), seed * 97, 15, 0, 'daehaengsu');
+      for (let k = 0; g.phase !== 'over' && k < 4000; k += 1) {
+        const seat = g.turn;
+        const rank = rankOf(g, g.players[seat]);
+        const a = botAction(g);
+        const r = act(g, seat, a);
+        if (!r.ok) throw new Error(r.error);
+        const m = a.type === 'with-discard' ? a.move : a;
+        const tier = (m.type === 'reserve' || m.type === 'buy') && m.card ? CARDS.find((c) => c.id === m.card)!.tier : 0;
+        if (tier === 3 && m.type === 'reserve') {
+          deeds += 1;
+          expect(rank).toBeGreaterThanOrEqual(1);
+        }
+        if (tier === 3 && m.type === 'buy' && rank === 1) early += 1;
+        g = r.state;
+      }
+      expect(g.phase).toBe('over');
+      const w = g.players[g.winners[0]];
+      if (g.players.some((p) => balanced(g, p))) expect(balanced(g, w)).toBe(true);
+    }
+    expect(deeds).toBeGreaterThan(12);
+    expect(early).toBeGreaterThan(5);
   });
   it('신분이 오르면 기록에 남는다 (AI 한 판)', () => {
     const g = play([2, 2], 5);

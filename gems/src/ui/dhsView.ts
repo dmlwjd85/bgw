@@ -43,13 +43,16 @@ import {
   taxDue,
   taxLimit,
   topRank,
+  deedFirst,
+  DEED_RANK,
   type SpecialKind,
 } from '../game/daehaengsu';
-import { PALPO, payment, points, roundCap, shelf } from '../game/engine';
+import { PALPO, payment, points, reserveLimit, roundCap, shelf } from '../game/engine';
 import { ORDER_COIN, orderFame, orderFrom, orderGoods, orderReady } from '../game/orders';
 import { courtTitle, eulReul, euro, eunNeun, iGa, josa, W } from '../game/world';
 import { artUrl, coinArt } from '../art';
 import { highTide, kilnOpens, snowRound, stageOf } from '../game/journey';
+import { onPath } from '../game/paths';
 import { readRecords } from '../records';
 import { GOLD, type Color, type GameState, type Gem, type Player } from '../game/types';
 import { THEME, gemName } from '../theme';
@@ -144,12 +147,33 @@ export function courtsBand(state: GameState, me: number, open: boolean): string 
   return foldBand('courts', `${W().w.court} ${rows.length}명`, faces, W().ranks[1], open, `${W().w.court} ${rows.map((r) => courtTitle(r.id)).join(', ')}. ${W().ranks[1]}부터 줄을 댈 수 있어요. 눌러서 ${open ? '접기' : '펼치기'}`);
 }
 
-/** 맨 위 줄 가게: 거상이 되기 전에는 들일 수 없다 (계약은 할 수 있어서 눌러서 펼칠 수 있게) */
-export function topsBand(state: GameState, open: boolean): string {
+/** 잠긴 맨 위 줄에 붙는 말: 거상부터 바로 들이고, 객주는 계약부터 */
+export const topsFrom = (state: GameState, p: Player): string => (deedFirst(state, p) ? '계약' : W().ranks[topRank(state)]);
+const topsRule = (state: GameState, p: Player): string => {
+  const [, low, high] = W().ranks;
+  return deedFirst(state, p) ? `${eunNeun(high)} 바로, ${eunNeun(low)} 미리 계약해 둔 것만 들일 수 있어요` : `${W().ranks[topRank(state)]}부터 들일 수 있어요`;
+};
+
+/** 맨 위 줄 가게: 거상이 되기 전에는 바로 들일 수 없다 (계약은 할 수 있어서 눌러서 펼칠 수 있게) */
+export function topsBand(state: GameState, me: number, open: boolean): string {
+  const p = state.players[me];
   const list = state.market[2].filter((id): id is string => !!id).map(card);
-  const from = W().ranks[topRank(state)];
   const body = list.map((c) => `<span class="fb-shop"><i class="fb-dot g${c.color}"></i>${c.points}점</span>`).join('');
-  return foldBand('tops', W().w.top, body, from, open, `${W().w.top} 가게 ${list.map((c) => `${gemName(c.color)} ${c.points}점`).join(', ')}. ${from}부터 들일 수 있어요. 눌러서 ${open ? '접기' : '펼치기'}`);
+  return foldBand('tops', W().w.top, body, topsFrom(state, p), open, `${W().w.top} 가게 ${list.map((c) => `${gemName(c.color)} ${c.points}점`).join(', ')}. ${topsRule(state, p)}. 눌러서 ${open ? '접기' : '펼치기'}`);
+}
+
+/** 육의전 가게를 계약해 두기 좋은 때: 객주가 됐는데 육의전 가게도 계약도 아직 없을 때 (고장의 길로 겨룰 때는 빼고) */
+export function canPlanTop(state: GameState, me: number): boolean {
+  const p = state.players[me];
+  return (
+    rankOf(state, p) >= DEED_RANK &&
+    deedFirst(state, p) &&
+    !onPath(state, me) &&
+    !topShops(p) &&
+    p.reserved.length < reserveLimit(state, p) &&
+    !p.reserved.some((id) => card(id).tier === 3) &&
+    state.market[2].some((id) => !!id)
+  );
 }
 
 /** 내 차례에 지금 할 수 있는 일: 화면 밖에 있기 쉬운 것(줄대기 · 계약한 가게 · 아래로 밀린 가게)을 손잡이 칸에서 알려 준다 */
@@ -164,6 +188,8 @@ export function canDoHtml(state: GameState, me: number): string {
   if (shops) out.push(`<button class="cando shops" data-act="show-shops">들일 가게 <b>${shops}곳</b></button>`);
   const slip = (state.orders ?? []).find((id) => orderReady(p.tokens, id));
   if (slip) out.push(`<button class="cando" data-order="${slip}">납품 <b>+${orderFame(state)}</b></button>`);
+  // 물산만 받을 차례에: 객주는 육의전 가게를 계약해 두면 거상이 되기 전에도 들일 수 있다
+  if (!out.length && canPlanTop(state, me)) out.push(`<button class="cando plan" data-act="show-tops">${W().w.top} <b>계약하기</b></button>`);
   return out.length ? `<span class="candos" role="group" aria-label="지금 할 수 있는 일">${out.join('')}</span>` : '';
 }
 
@@ -311,7 +337,7 @@ export function stageBand(state: GameState, me: number | null = null): string {
   else if (s.id === 'jeolla') now = kilnOpens(state.round) ? '가마가 열렸어요!' : `가마는 ${state.round + (3 - (state.round % 3))}바퀴째에 열려요`;
   else if (s.id === 'gangwon') now = '짐 2개 적게 · 의뢰 명성 +1';
   else if (s.id === 'pyeongan') now = `물산 귀함 · 팔면 ${W().coin} +1`;
-  else if (s.id === 'gyeonggi') now = `송대방은 ${W().goods[1].name} 2·${W().coin} 2로 시작`;
+  else if (s.id === 'gyeonggi') now = `송대방은 ${W().goods[1].name} 1·${W().coin} 1로 시작`;
   else if (s.id === 'chaekmun') {
     const p = me !== null ? state.players[me] : null;
     now = p ? `짐 ${goodsCount(p)}개 · 꼭 ${PALPO}개면 은자 +1` : `짐이 꼭 ${PALPO}개면 은자 +1`;
@@ -419,7 +445,9 @@ export function balanceHtml(state: GameState, p: Player): string {
   const lines = p.lines?.length ?? 0;
   const top = topShops(p);
   const ok = balanced(state, p);
-  return `<span class="balance${ok ? ' ok' : ''}"${tip(`${W().hero} 자격: ${W().w.top}(맨 위 줄) 가게 1곳과 ${W().w.court} ${BALANCE_LINES}명이 있어야 ${W().w.guild} 추천을 받을 수 있어요.\n한 길만 파서는 못 이겨요.`)}>${ok ? `✓ ${W().hero} 자격` : `${W().w.top} ${Math.min(top, 1)}/1 · 줄 ${Math.min(lines, BALANCE_LINES)}/${BALANCE_LINES}`}</span>`;
+  // 육의전과 줄은 다 갖췄는데 거상이 아직이면 가게 수를 알려 준다
+  const left = top >= 1 && lines >= BALANCE_LINES ? `가게 ${p.cards.length}/${RANK_SHOPS[2]}` : `${W().w.top} ${Math.min(top, 1)}/1 · 줄 ${Math.min(lines, BALANCE_LINES)}/${BALANCE_LINES}`;
+  return `<span class="balance${ok ? ' ok' : ''}"${tip(`${W().hero} 자격: ${iGa(W().ranks[2])} 되고, ${W().w.top}(맨 위 줄) 가게 1곳과 ${W().w.court} ${BALANCE_LINES}명이 있어야 ${W().w.guild} 추천을 받을 수 있어요.\n한 길만 파서는 못 이겨요.`)}>${ok ? `✓ ${W().hero} 자격` : left}</span>`;
 }
 
 /** 가게 창: 동업 들이기 단추 */
@@ -511,12 +539,12 @@ export function taxHead(state: GameState, me: number): string {
 
 export function dhsHelp(goal: number): string {
   const end = goal
-    ? `<li>${W().hero} 자격: <b>${W().w.top} 가게 1곳</b>과 <b>${W().w.court} ${BALANCE_LINES}명</b>이 꼭 있어야 해요. 한 길만 파서는 못 이겨요.</li>
+    ? `<li>${W().hero} 자격: ${iGa(W().ranks[2])} 되고, <b>${W().w.top} 가게 1곳</b>과 <b>${W().w.court} ${BALANCE_LINES}명</b>이 꼭 있어야 해요. 한 길만 파서는 못 이겨요.</li>
       <li>${W().w.guild} 추천: 자격을 갖추고 명성 ${goal}점. 그 바퀴까지 하고 끝(추천받은 사람이 계약을 들고 있으면 처리할 때까지 더). 자격을 갖춘 사람 중 명성이 높은 사람이 이기고, 같으면 남은 물산이 많은 사람.</li>`
     : `<li>끝까지 가기: ${W().w.guild} 추천 없이, ${ENDLESS_CAP}바퀴째가 되거나 ${W().w.court} 자리가 모두 차거나(2명이면 ${W().w.court}마다 2자리) 한 단계 가게가 바닥나면 그 바퀴까지 하고 끝. 명성이 가장 높은 사람이 ${W().hero}, 같으면 남은 물산이 많은 사람.</li>`;
   return `<p class="sheet-title">${W().id === 'joseon' ? W().title : W().name} · 어떻게 해요?</p>
     <ol class="help">
-      <li><b>${W().ranks[0]} → ${W().ranks[1]} → ${W().ranks[2]} → ${W().ranks[3]} → ${W().hero}.</b> 봇짐 하나로 시작해요. 가게 3곳을 들이면 ${W().ranks[1]}(${W().w.court} 줄대기가 열림), 6곳 + ${W().w.court} 1명이면 ${W().ranks[2]}(${W().w.top} 가게가 열림), ${W().w.top} 가게 1곳 + ${W().w.court} 2명이면 ${W().ranks[3]}.</li>
+      <li><b>${W().ranks[0]} → ${W().ranks[1]} → ${W().ranks[2]} → ${W().ranks[3]} → ${W().hero}.</b> 봇짐 하나로 시작해요. 가게 3곳을 들이면 ${W().ranks[1]}(${W().w.court} 줄대기와 계약한 ${W().w.top} 가게가 열림), 6곳 + ${W().w.court} 1명이면 ${W().ranks[2]}(${W().w.top} 가게를 바로 들임), 거기에 ${W().w.top} 가게 1곳 + ${W().w.court} 2명이면 ${W().ranks[3]}.</li>
       <li>내 차례엔 하나: <b>물산 받기</b> · <b>가게 들이기</b> · <b>납품</b> · <b>계약</b> · <b>팔기</b> · <b>줄대기</b></li>
       <li>물산은 서로 다른 것 1~2개, 또는 같은 것 2개(4개 이상 남았을 때). <b>${W().ranks[0]}일 때는 발품을 팔아 서로 다른 것 3개까지</b> 받아요.</li>
       <li><b>납품 의뢰</b>: 펼친 의뢰서 3장 중 하나에 적힌 물산 3개를 갖다 주면 명성 1점과 ${W().coin} 1개. ${W().ranks[0]}도 할 수 있어요.</li>
@@ -525,7 +553,7 @@ export function dhsHelp(goal: number): string {
       <li>내 ${W().w.home} 특산물은 늘 1개 할인.</li>
       <li>장날 카드: 앉은 ${W().w.home}마다 1장 + 좋은 일 2장. 판 내내 고르게 서고(셋째~스물넷째 바퀴), 한 바퀴 전에 소문으로 미리 알려 줘요. <b>어떤 소문이 돌지는 명성이 가장 낮은 사람이 두 장 중에서 골라요.</b> 바퀴가 시작될 때 터지며, 한 판에 한 번씩, 그 바퀴 동안만. ${W().w.home}마다 면역 카드가 하나 있어요 — ${W().provinces.map((pv) => `${pv.name} ${W().rumors[IMMUNE_TO[pv.color]].name}`).join(' · ')}. ${courtTitle(shieldCourt(W().id))}에게 줄을 대면 모든 나쁜 장날 카드에 면역.</li>
       <li>좋은 일 카드 2장도 섞여 있어요: ${W().rumors.fest.name}(그 물산 가게 1개씩 싸짐) · ${W().rumors.trade.name}(그 물산 1개만 팔아도 ${W().coin}). 모두가 받아요.</li>
-      <li>계약은 시장 가게만, 2장까지. 계약한 가게는 들일 때 1개 깎아 줘요. ${eunNeun(W().coin)} ${W().specials.fair.name} 현판이 있을 때만 줘요.</li>
+      <li>계약은 시장 가게만, 2장까지. 계약한 가게는 들일 때 1개 깎아 줘요. <b>${W().w.top} 가게는 미리 계약해 두면 ${W().ranks[1]}도 들일 수 있어요.</b> ${eunNeun(W().coin)} ${W().specials.fair.name} 현판이 있을 때만 줘요.</li>
       <li>물산 2개를 팔면 ${W().coin} 1개. ${eunNeun(W().coin)} 아무 물산 대신.</li>
       <li><b>${W().w.court} 줄대기는 사람마다 방식과 때가 달라요.</b> 선물 · 골라 바치기 · 값 올리기(앞사람보다 1개 더) · 고루 갖추기 · 가게 자랑 · 납품 실적 · 소개받기 · 몽땅 싣기${W().id === 'joseon' ? ' · 문서 보이기' : W().id === 'japan' ? ' · 문서 보이기 · 빈손으로 찾기 · 한 가지로 채우기' : ''}. 초상 아래 꼬리표가 문 여는 때예요. 초록이면 지금 만날 수 있어요. 명성은 먼저 온 순서로 더 많이.</li>
       <li>차례가 끝날 때 물산이 8개(${W().rumors.insp.name} 땐 6개, ${W().specials.port.name} 현판이 있으면 2개 더)를 넘으면 넘친 만큼 + 1개를 세금으로.</li>
@@ -561,8 +589,8 @@ export function goalSheet(state: GameState, me: number | null): string {
   const mark = (i: number) => (r < 0 ? '' : r >= i ? '<b class="gs-ok">✓</b>' : r === i - 1 ? '<b class="gs-next">다음 목표</b>' : '');
   const prog = (t: string) => (p ? `<small>${t}</small>` : '');
   const steps = [
-    { name: W().ranks[1], need: `가게 ${RANK_SHOPS[1]}곳`, opens: `${W().w.court} 줄대기가 열려요`, now: `가게 ${Math.min(shops, RANK_SHOPS[1])}/${RANK_SHOPS[1]}` },
-    { name: W().ranks[2], need: `가게 ${RANK_SHOPS[2]}곳 + ${W().w.court} ${RANK_LINES}명`, opens: `${W().w.top}(맨 윗줄) 가게가 열려요`, now: `가게 ${Math.min(shops, RANK_SHOPS[2])}/${RANK_SHOPS[2]} · ${W().w.court} ${Math.min(lines, RANK_LINES)}/${RANK_LINES}` },
+    { name: W().ranks[1], need: `가게 ${RANK_SHOPS[1]}곳`, opens: `${W().w.court} 줄대기와, 계약해 둔 ${W().w.top} 가게가 열려요`, now: `가게 ${Math.min(shops, RANK_SHOPS[1])}/${RANK_SHOPS[1]}` },
+    { name: W().ranks[2], need: `가게 ${RANK_SHOPS[2]}곳 + ${W().w.court} ${RANK_LINES}명`, opens: `${W().w.top}(맨 윗줄) 가게를 계약 없이 바로 들여요`, now: `가게 ${Math.min(shops, RANK_SHOPS[2])}/${RANK_SHOPS[2]} · ${W().w.court} ${Math.min(lines, RANK_LINES)}/${RANK_LINES}` },
     { name: W().ranks[3], need: `${W().w.top} 가게 1곳 + ${W().w.court} ${BALANCE_LINES}명`, opens: endless ? '마지막까지 명성을 쌓아요' : `명성을 채우면 ${W().w.guild} 추천을 받을 수 있어요`, now: `${W().w.top} ${Math.min(tops, 1)}/1 · ${W().w.court} ${Math.min(lines, BALANCE_LINES)}/${BALANCE_LINES}` },
   ];
   const ladder = steps

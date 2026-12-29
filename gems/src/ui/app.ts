@@ -414,6 +414,14 @@ export function boot(root: HTMLElement) {
     window.scrollBy({ top: (r.top + r.bottom - top - bottom) / 2, behavior });
   }
 
+  /** 가게 카드들을 보이는 자리로 데려와 번쩍인다 */
+  function flashShops(shops: HTMLElement[]) {
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    shops[0]?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+    for (const c of shops) c.animate?.([{ filter: 'brightness(1)' }, { filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }], { duration: 420, iterations: calm ? 1 : 3, delay: 200 });
+    void sfx('pick', 0.7);
+  }
+
   let toastText = '';
   /** 내 차례 알림 (잠깐 크게) */
   let turnPop = 0;
@@ -858,13 +866,16 @@ export function boot(root: HTMLElement) {
       void sfx('pick', 0.6);
       return render();
     }
+    if (d.act === 'show-tops') {
+      // 접혀 있으면 펼치고, 맨 윗줄 가게를 보이는 자리로 데려와 한 번 번쩍인다
+      unfold = { ...unfold, tops: true };
+      render();
+      flashShops([...root.querySelectorAll<HTMLElement>('.market .card.t3')]);
+      return;
+    }
     if (d.act === 'show-shops') {
       // 들일 수 있는 가게가 화면 밖이면 데려오고, 어느 것인지 한 번 번쩍인다
-      const shops = [...root.querySelectorAll<HTMLElement>('.market .card.can')];
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      shops[0]?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
-      for (const c of shops) c.animate?.([{ filter: 'brightness(1)' }, { filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }], { duration: 420, iterations: calm ? 1 : 3, delay: 200 });
-      void sfx('pick', 0.7);
+      flashShops([...root.querySelectorAll<HTMLElement>('.market .card.can')]);
       return;
     }
     if (d.act === 'voice') {

@@ -3539,9 +3539,12 @@ button.pv-row:focus-visible {
   font-size: 0.64rem;
   color: var(--ivory2);
 }
-/* 아직 안 열린 것: 육의전 줄(거상부터) · 측근(객주부터) */
+/* 아직 안 열린 것: 육의전 줄(거상부터, 객주는 계약부터) · 측근(객주부터) */
 .mrow.shut .card:not(.blank) {
   filter: saturate(0.35) brightness(0.72);
+}
+.mrow.shut.deed .card:not(.blank) {
+  filter: saturate(0.8) brightness(0.92);
 }
 .deck-shut,
 .ct-shut {
@@ -5409,6 +5412,16 @@ body.climax .rc.hot i::after { animation: rc-beat 1.1s ease-in-out infinite; }
 /* 가운뎃점으로 이은 말은 한 덩어리로 */
 .nb { white-space: nowrap; }
 .sheet-btns .btn { word-break: keep-all; }
+/* 금색 단추 안의 작은 글씨는 어두운 글자로 */
+.game.dhs .sheet-btns .btn.go small { color: #4f3a16; font-weight: 600; }
+/* 가로로 눕힌 휴대폰: 가게 창의 카드를 줄여 단추가 아래로 잘리지 않게 */
+@media (orientation: landscape) and (max-height: 480px) {
+  .game.dhs .sheet-card .card { --cw: 104px; }
+  .game.dhs .sheet { gap: 8px; }
+}
+/* 잠긴 육의전 가게 창: 계약하면 언제 들일 수 있는지 */
+.deed-line { word-break: keep-all; text-wrap: balance; }
+.deed-line b { display: block; color: var(--gold-hi); }
 /* 잠긴 맨 위 더미: 이름·장수·신분이 액자 안에 다 들어오게, 글자 크기는 카드 너비를 따라간다 */
 .deck b { white-space: nowrap; }
 .deck small { font-size: calc(var(--cw) * 0.05 + 7.4px); line-height: 1; }

@@ -722,35 +722,40 @@ export const RANK_SHOPS = [0, 3, 6] as const;
 export const RANK_LINES = 1;
 
 /** 지금 신분: 가게 3곳이면 객주, 가게 6곳 + 측근 1명이면 거상, 거기에 육의전 가게 + 측근 2명이면 대행수 후보 */
-export function rankOf(_state: GameState, p: Player): Rank {
+export function rankOf(state: GameState, p: Player): Rank {
   const shops = p.cards.length;
-  const lines = p.lines?.length ?? 0;
-  const geosang = shops >= RANK_SHOPS[2] && lines >= RANK_LINES;
-  if (geosang && lines >= BALANCE_LINES && topShops(p) >= 1) return 3;
-  if (geosang) return 2;
+  if (balanced(state, p)) return 3;
+  if (shops >= RANK_SHOPS[2] && (p.lines?.length ?? 0) >= RANK_LINES) return 2;
   if (shops >= RANK_SHOPS[1]) return 1;
   return 0;
 }
 
-/** 신분이 올라야 열리는 것: 측근 줄대기는 객주부터, 육의전 가게는 거상부터 */
+/** 신분이 올라야 열리는 것: 측근 줄대기는 객주부터 */
 export function canCourt(state: GameState, p: Player): boolean {
   return rankOf(state, p) >= 1;
 }
-/** 맨 윗줄 가게를 들일 수 있는 신분 (산해관에서는 점주부터) */
+/** 맨 윗줄 가게를 바로 들일 수 있는 신분 (산해관에서는 점주부터) */
 export const topRank = (state: GameState): Rank => (state.stage === 'sanhae' ? 1 : 2);
+/** 미리 계약해 둔 맨 윗줄 가게를 들일 수 있는 신분 */
+export const DEED_RANK: Rank = 1;
+/** 이 가게가 아직 잠겨 있나: 맨 윗줄(육의전)은 거상이면 바로, 객주는 미리 계약해 둔 것만 들인다 */
 export function shopLocked(state: GameState, p: Player, cardId: string): boolean {
-  return card(cardId).tier === 3 && rankOf(state, p) < topRank(state);
+  if (card(cardId).tier !== 3) return false;
+  const r = rankOf(state, p);
+  return r < topRank(state) && !(r >= DEED_RANK && p.reserved.includes(cardId));
 }
+/** 맨 윗줄 가게를 들이려면 계약부터 해야 하나 (화면 안내) */
+export const deedFirst = (state: GameState, p: Player): boolean => rankOf(state, p) < topRank(state) && topRank(state) > DEED_RANK;
 /** 다음 신분까지 남은 것 (화면 안내) */
 export function rankNext(state: GameState, p: Player): string {
   const r = rankOf(state, p);
   const shops = p.cards.length;
-  if (r === 0) return `가게 ${RANK_SHOPS[1] - shops}곳 더 들이면 ${W().ranks[1]} (${W().w.court} 줄대기가 열려요)`;
+  if (r === 0) return `가게 ${RANK_SHOPS[1] - shops}곳 더 들이면 ${W().ranks[1]} (${W().w.court} 줄대기, ${topRank(state) > DEED_RANK ? '계약한 ' : ''}${W().w.top} 가게가 열려요)`;
   if (r === 1) {
     const need: string[] = [];
     if (shops < RANK_SHOPS[2]) need.push(`가게 ${RANK_SHOPS[2] - shops}곳`);
     if ((p.lines?.length ?? 0) < RANK_LINES) need.push(`${W().w.court} ${RANK_LINES}명`);
-    return `${need.join(' · ')} 더 갖추면 ${W().ranks[2]} (${W().w.top} 가게가 열려요)`;
+    return `${need.join(' · ')} 더 갖추면 ${W().ranks[2]}${topRank(state) > DEED_RANK ? ` (${W().w.top} 가게를 바로 들여요)` : ''}`;
   }
   if (r === 2) {
     const need: string[] = [];
@@ -762,7 +767,7 @@ export function rankNext(state: GameState, p: Player): string {
   return `명성을 채워 ${W().w.guild} 추천을 받으면 ${W().hero}!`;
 }
 
-/** 한 길만 파서는 못 이긴다: 육의전 가게 1곳 + 측근 줄 2명을 둘 다 갖춰야 추천을 받는다 */
+/** 한 길만 파서는 못 이긴다: 거상이 되고, 육의전 가게 1곳 + 측근 줄 2명을 둘 다 갖춰야 추천을 받는다 */
 export const BALANCE_LINES = 2;
 
 /** 육의전(3단계) 가게 수 */
@@ -770,9 +775,9 @@ export function topShops(p: Player): number {
   return p.cards.filter((id) => card(id).tier === 3).length;
 }
 
-/** 대행수 자격(육의전 가게 + 측근 2명)을 갖췄나 */
+/** 대행수 자격(거상의 가게 6곳 + 육의전 가게 + 측근 2명)을 갖췄나. 객주도 육의전 가게를 가질 수 있어서 가게 수까지 본다 */
 export function balanced(_state: GameState, p: Player): boolean {
-  return (p.lines?.length ?? 0) >= BALANCE_LINES && topShops(p) >= 1;
+  return p.cards.length >= RANK_SHOPS[2] && (p.lines?.length ?? 0) >= BALANCE_LINES && topShops(p) >= 1;
 }
 
 /** 끝까지 가기 판의 안전장치: 이 바퀴가 되면 마지막 바퀴 */

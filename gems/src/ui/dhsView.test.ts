@@ -4,11 +4,12 @@ import { courtTitle } from '../game/world';
 import { createGame } from '../game/engine';
 import { stageOf } from '../game/journey';
 import type { Color, GameState, StageId } from '../game/types';
-import { canLine, courtMet } from '../game/daehaengsu';
-import { canDoHtml, courtSheet, courtsHtml, dhsHelp, fairHtml, goalSheet, priced, rumorName } from './dhsView';
+import { canLine, courtMet, dhsNeed } from '../game/daehaengsu';
+import { balanceHtml, canDoHtml, courtSheet, courtsHtml, dhsHelp, fairHtml, goalSheet, priced, rumorName, topsFrom } from './dhsView';
 import { DhsCoach } from './dhsTutorial';
 import { raceChip, raceHtml, rivalWay } from './filmView';
 import { emptyUi, gameHtml } from './view';
+import { whyNotBuy } from './why';
 
 const game = (goal = 15): GameState =>
   createGame([0, 1, 2].map((i) => ({ id: `p${i}`, name: ['나', '토리', '모모'][i], bot: i > 0 })), 7, goal, 0, 'daehaengsu');
@@ -97,6 +98,18 @@ describe('휴대폰: 아직 못 쓰는 줄 접기', () => {
     expect(html).not.toContain('foldband');
   });
 
+  it('잠긴 육의전 줄은 계약부터라고 알려 준다 (산해관은 점주부터)', () => {
+    const g = game();
+    g.phase = 'play';
+    for (const shops of [0, 3]) {
+      rise(g, shops, 0);
+      const html = gameHtml(g, 0, emptyUi(), opts);
+      expect(html).toContain('<em class="deck-shut">계약<i>부터</i></em>');
+      expect(html).toMatch(/data-id="tops"[^>]*aria-label="육의전 가게 [^"]*거상은 바로, 객주는 미리 계약해 둔 것만 들일 수 있어요/);
+    }
+    expect(topsFrom({ ...g, stage: 'sanhae' } as GameState, g.players[0])).not.toBe('계약');
+  });
+
   it('손으로 펼친 줄은 그대로 두고, TV 공개판은 접지 않는다', () => {
     const g = game();
     g.phase = 'play';
@@ -162,6 +175,33 @@ describe('할 수 있는 일 단추', () => {
     expect(html).toContain('data-act="show-shops"');
     expect(html).toContain('data-order=');
   });
+  it('객주가 됐는데 할 일이 없으면 육의전 가게 계약을 권한다', () => {
+    const g = game();
+    g.phase = 'play';
+    const p = g.players[0];
+    const low = CARDS.filter((c) => c.tier === 1 && c.points === 0).map((c) => c.id);
+    const plan = 'data-act="show-tops"';
+    p.tokens = [0, 0, 0, 0, 0, 0];
+    p.cards = low.slice(0, 2);
+    expect(canDoHtml(g, 0)).not.toContain(plan); // 보부상은 아직
+    p.cards = low.slice(0, 3);
+    g.courts = [];
+    expect(canDoHtml(g, 0)).toContain(plan);
+    expect(canDoHtml(g, 0)).toContain('육의전 <b>계약하기</b>');
+    p.reserved = [g.market[2][0]!];
+    expect(canDoHtml(g, 0)).toBe(''); // 이미 하나 쥐었으면 그만
+    p.reserved = [];
+    p.cards = [...low.slice(0, 2), CARDS.find((c) => c.tier === 3)!.id];
+    expect(canDoHtml(g, 0)).toBe('');
+    // 고장의 길로 겨루는 판에서는 권하지 않는다
+    const s = stageOf('jeolla');
+    const j = createGame([{ id: 'me', name: '나', bot: false }, { id: 'r', name: '연화', bot: true, level: 1 }], 7, s.goal, 0, 'daehaengsu', true, { stage: 'jeolla', color: s.color, rival: 1, gift: [] });
+    j.phase = 'play';
+    j.courts = [];
+    j.players[0].cards = low.slice(0, 3);
+    j.players[0].tokens = [0, 0, 0, 0, 0, 0];
+    expect(canDoHtml(j, 0)).not.toContain(plan);
+  });
   it('배워 보기 중에는 안내 말만 보인다', () => {
     const g = game();
     g.phase = 'play';
@@ -171,6 +211,57 @@ describe('할 수 있는 일 단추', () => {
     const taught = gameHtml(g, 0, emptyUi(), { canRestart: false, sound: true, voice: true, coach: new DhsCoach().view(g) });
     expect(taught).not.toContain('class="candos"');
     expect(taught).toContain('물산을 고르거나');
+  });
+});
+
+describe('육의전 가게 창', () => {
+  const opts = { canRestart: false, sound: true, voice: true };
+  const low = CARDS.filter((c) => c.tier === 1 && c.points === 0).map((c) => c.id);
+  const open = (shops: number, lines = 0) => {
+    const g = game();
+    g.phase = 'play';
+    g.turn = 0;
+    g.players[0].cards = low.slice(0, shops);
+    g.players[0].lines = g.courts!.slice(0, lines).map((c) => c.id);
+    const id = g.market[2][0]!;
+    const html = gameHtml(g, 0, { ...emptyUi(), sheet: { kind: 'card' as const, id } }, opts);
+    return { g, id, html: html.slice(html.indexOf('class="sheet-card"')) };
+  };
+  it('거상이 되기 전에는 계약이 먼저라고 알려 주고, 계약 단추를 앞세운다', () => {
+    const poor = open(0);
+    expect(poor.html).toContain('계약해 두면 객주가 됐을 때 들일 수 있어요');
+    const mid = open(3);
+    expect(mid.html).toContain('계약해 두면 객주도 들일 수 있어요');
+    // 모자란 수는 계약으로 1개 깎은 값이다
+    const need = dhsNeed(mid.g, mid.g.players[0], mid.id, null).reduce((a, n) => a + n, 0);
+    expect(mid.html).toContain(`물산 ${need - 1}개를 더 모으면 돼요`);
+    expect(mid.html).toMatch(/class="btn go" data-act="reserve"/);
+    expect(mid.html).toMatch(/class="btn" data-act="buy"/);
+    const big = open(6, 1);
+    expect(big.html).not.toContain('deed-line');
+    expect(big.html).toMatch(/class="btn go" data-act="buy"/);
+  });
+  it("못 들이는 까닭: 객주는 계약부터, 보부상은 객주부터, 계약해 둔 것은 모자란 물산만", () => {
+    const mid = open(3);
+    expect(whyNotBuy(mid.g, 0, mid.id)!.title).toBe('육의전 가게는 계약부터');
+    expect(whyNotBuy(mid.g, 0, mid.id)!.lines[0]).toContain("'계약'을 먼저");
+    const poor = open(1);
+    expect(whyNotBuy(poor.g, 0, poor.id)!.lines[0]).toContain('지금은 보부상이에요');
+    poor.g.players[0].reserved = [poor.id];
+    poor.g.market[2][0] = null;
+    expect(whyNotBuy(poor.g, 0, poor.id)!.title).toBe('육의전 가게는 객주부터');
+    mid.g.players[0].reserved = [mid.id];
+    mid.g.market[2][0] = null;
+    expect(whyNotBuy(mid.g, 0, mid.id)!.title).toContain('아직 못 들여요');
+  });
+  it('육의전과 줄을 갖췄는데 거상이 아직이면 남은 가게 수를 보여 준다', () => {
+    const { g } = open(4);
+    const p = g.players[0];
+    p.cards = [...low.slice(0, 4), CARDS.find((c) => c.tier === 3)!.id];
+    p.lines = ['a', 'b'];
+    expect(balanceHtml(g, p)).toContain('가게 5/6');
+    p.cards.push(low[5]);
+    expect(balanceHtml(g, p)).toContain('✓ 대행수 자격');
   });
 });
 

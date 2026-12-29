@@ -1,7 +1,7 @@
 import { shopsFull } from '../game/paths';
 import { card } from '../game/cards';
 import { act, bannedFor, bonuses, isDhs, overflow, payment, reserveLimit, shelf, tokenCount } from '../game/engine';
-import { dhsNeed, eventFor, gateToll, goodsCount, RANK_LINES, rankNext, RANK_SHOPS, rankOf, shopLocked, takeMax, taxLimit, topRank } from '../game/daehaengsu';
+import { deedFirst, DEED_RANK, dhsNeed, eventFor, gateToll, goodsCount, RANK_LINES, RANK_SHOPS, rankOf, shopLocked, takeMax, taxLimit } from '../game/daehaengsu';
 import { GOLD, type Color, type GameState, type Tier } from '../game/types';
 import { THEME, gemName } from '../theme';
 import { cardLabel } from './text';
@@ -48,11 +48,20 @@ export function whyNotBuy(state: GameState, me: number, id: string): Why | null 
   if (!inMarket && !p.reserved.includes(id)) return { title: '들일 수 없는 가게예요', lines: ['진열된 가게나 내가 찜한 가게만 들일 수 있어요.'] };
   const dhs = isDhs(state);
   if (dhs && shopLocked(state, p, id)) {
-    const need = W().ranks[topRank(state)];
+    const [low, mid, high] = W().ranks;
+    const top = W().w.top;
+    const shops = `가게 ${RANK_SHOPS[1]}곳을 들여 ${iGa(mid)} 되면`;
+    const deed = '계약해 두면 남이 못 가져가고, 들일 때 1개 깎아 줘요.';
+    // 산해관은 점주부터 바로. 계약해 둔 가게는 객주가 되면 들인다 (여기까지 왔으면 아직 보부상)
+    if (!deedFirst(state, p) || p.reserved.includes(id))
+      return { title: `${top} 가게는 ${mid}부터`, lines: [`지금은 ${josa(low, '이에요', '예요')}. ${shops} ${p.reserved.includes(id) ? '계약해 둔 이' : top} 가게를 들일 수 있어요. (지금 ${p.cards.length}곳)`], tip: p.reserved.includes(id) ? undefined : deed };
     return {
-      title: `${W().w.top} 가게는 ${need}부터`,
-      lines: topRank(state) === 1 ? [`지금은 ${W().ranks[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[1]}곳을 들여 ${iGa(need)} 되면 ${W().w.top} 가게를 들일 수 있어요.`] : [`지금은 ${W().ranks[rankOf(state, p)]}이에요. 가게 ${RANK_SHOPS[2]}곳 + ${W().w.court} ${RANK_LINES}명을 갖춰 ${iGa(W().ranks[2])} 되면 ${W().w.top} 가게를 들일 수 있어요.`, `지금 가게 ${p.cards.length}곳 · 줄 ${p.lines?.length ?? 0}명 → ${rankNext(state, p)}`],
-      tip: `미리 계약해 두면 남이 못 가져가고, ${iGa(need)} 된 뒤 1개 깎아서 들여요.`,
+      title: `${top} 가게는 계약부터`,
+      lines: [
+        rankOf(state, p) >= DEED_RANK ? `${eunNeun(mid)} 미리 계약해 둔 ${top} 가게만 들일 수 있어요. '계약'을 먼저 눌러 주세요.` : `지금은 ${josa(low, '이에요', '예요')}. 계약해 두면, ${shops} 들일 수 있어요.`,
+        `가게 ${RANK_SHOPS[2]}곳 + ${W().w.court} ${RANK_LINES}명을 갖춰 ${iGa(high)} 되면 계약 없이 바로 들여요. (지금 가게 ${p.cards.length}곳 · 줄 ${p.lines?.length ?? 0}명)`,
+      ],
+      tip: deed,
     };
   }
   if (state.path && shopsFull(state, me)) {

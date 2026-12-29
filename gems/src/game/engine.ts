@@ -229,16 +229,8 @@ function setUpJourney(state: GameState, j: JourneySetup) {
     for (let c = 0; c < 5; c += 1) state.bank[c] -= 1;
     state.bank[GOLD] += 2;
   }
-  if (j.stage === 'gyeonggi') {
-    // 송상의 텃세: 고장 물산과 돈을 쥐고 시작 (가게를 주면 할인이 판 내내 쌓여 이길 수가 없다)
-    for (const c of [j.color, j.color, GOLD, GOLD]) {
-      if (state.bank[c] <= 0) continue;
-      state.bank[c] -= 1;
-      state.players[j.rival].tokens[c] += 1;
-    }
-  }
-  if (j.stage === 'yeolha' || j.stage === 'edo') {
-    // 하대인·가네야: 고장 물산과 돈을 1개씩 쥐고 시작 (2개씩이면 '어려움'도 열에 셋밖에 못 이긴다)
+  if (j.stage === 'gyeonggi' || j.stage === 'yeolha' || j.stage === 'edo') {
+    // 송대방·하대인·가네야: 고장 물산과 돈을 1개씩 쥐고 시작 (2개씩이면 '어려움'도 열에 한둘밖에 못 이기고, 가게를 주면 할인이 판 내내 쌓여 이길 수가 없다)
     for (const c of [j.color, GOLD]) {
       if (state.bank[c] <= 0) continue;
       state.bank[c] -= 1;
@@ -311,7 +303,7 @@ export function tokenCount(player: Player): number {
 export function payment(player: Player, cardId: string, state?: GameState, partner: Color | null = null): Six | null {
   const cost = card(cardId).cost;
   const bonus = bonuses(player);
-  // 대행수: 육의전 가게는 거상부터 들일 수 있다
+  // 대행수: 육의전 가게는 거상이면 바로, 객주는 미리 계약해 둔 것만 들일 수 있다
   if (state && isDhs(state) && shopLocked(state, player, cardId)) return null;
   // 알짜의 길: 가게를 다 채웠으면 더 못 들인다
   if (state?.path && shopsFull(state, state.players.indexOf(player))) return null;
@@ -775,7 +767,13 @@ function applyMove(input: GameState, seat: number, action: Move): Outcome {
       if (!fromMarket && fromHand < 0) return fail(input, '살 수 있는 카드가 아니에요.');
       const partner: Color | null = null;
       if (action.partner) return fail(input, '동업패는 이제 쓰지 않아요.');
-      if (isDhs(state) && shopLocked(state, p, action.card)) return fail(input, topRank(state) === 1 ? `${W().w.top} 가게는 ${W().ranks[1]}부터 들일 수 있어요. 가게 ${RANK_SHOPS[1]}곳을 먼저 들이세요.` : `${W().w.top} 가게는 ${W().ranks[2]}부터 들일 수 있어요. 가게 ${RANK_SHOPS[2]}곳과 ${W().w.court} 1명을 먼저 갖추세요.`);
+      if (isDhs(state) && shopLocked(state, p, action.card))
+        return fail(
+          input,
+          topRank(state) === 1 || !fromMarket
+            ? `${W().w.top} 가게는 ${W().ranks[1]}부터 들일 수 있어요. 가게 ${RANK_SHOPS[1]}곳을 먼저 들이세요.`
+            : `${W().w.top} 가게를 바로 들이는 건 ${W().ranks[2]}부터예요. ${eunNeun(W().ranks[1])} 미리 계약해 둔 것만 들일 수 있어요.`,
+        );
       if (shopsFull(state, seat)) return fail(input, `이 고장에서는 가게를 ${state.path!.cap}곳까지만 들일 수 있어요.`);
       const pay = payment(p, action.card, state, partner);
       if (!pay) return fail(input, '토큰이 모자라요.');
