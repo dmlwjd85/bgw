@@ -1173,3 +1173,30 @@ canvas.retouch {
 .theme-fee small {grid-column:1/-1; color:#bde3eb; font-size:13px; line-height:1.42; font-weight:500}
 .chapters .theme-price {display:block; color:#8eeace; font-size:12px; padding:1px 3px 8px}
 #join-room small {grid-column:1/-1; color:#ffe19b}
+
+.chapters img.shelf-medal {
+  position: absolute;
+  width: min(42%, 49px);
+  height: auto;
+  aspect-ratio: 1;
+  top: 3px;
+  left: 3px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px #060c1d) drop-shadow(0 0 4px #120a04);
+}
+.chapters button:has(.shelf-medal) {
+  background: linear-gradient(180deg, #151528, #43301b);
+  border-color: #f9cc6b;
+  color: #ffe8ad;
+}
+.series-tabs .tab-medal { width: 25px; height: 25px; object-fit: contain; margin-left: 5px; vertical-align: middle; }
+.variants button[data-perfect=yes] b, .chapters [data-perfect=yes] b { color: #332000; background: #ffda7f; }
+.settings .medal-line { padding: 7px 10px; gap: 8px; }
+.settings .medal-line .detective-medal { width: 34px; height: 34px; }
+.dialog .medal-line:not(.celebrate) img { width: 38px; object-fit: contain; }
+.dialog:has(.celebrate) { border-color: #ffda82; }
+@media (max-width: 740px) {
+  .home .settings:has(.medal-line) { gap: 7px; }
+  .settings .theme-fee { padding: 8px 10px; gap: 3px 8px; }
+  .settings .medal-line { padding: 6px 10px; }
+}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { themeAt, nextInTheme, initialLives, roomLives, myLives } from './themePlay.js';
+import { badgeState, recordPicture } from '../detective/perfect.js';
+import { badgePicture, themeAt, nextInTheme, initialLives, roomLives, myLives } from './themePlay.js';
 import { count, duration, hit, layout, start, play, winner, score, expire, gameOver } from './game.js';
 import {
   scenes,
@@ -245,4 +246,36 @@ test('각자 휴대폰으로 대결할 때 내 하트만 줄고 함께 찾을 �
   const shared = roomLives('team', 3, [2,1]);
   assert.deepEqual(shared, [1]);
   assert.equal(myLives({ uid:'a' }, { mode:'team', lives:[0] }, 3 - shared[0]), 2);
+});
+
+test('완벽한 탐정은 23개 테마의 그림을 하나씩 빠짐없이 완성할 때만 받는다', () => {
+  let book = {};
+  for (let i = 0; i < scenes.length; i++) {
+    const target = badgePicture(i);
+    const { key, size, index } = target;
+    assert.equal(size, ['seek','medieval'].includes(key) ? 20 : 10);
+    const prior = badgeState(book, key, size);
+    assert.equal(prior.count, index);
+    assert.equal(prior.earned, false);
+    book = recordPicture(book, target, 3, true);
+    assert.equal(recordPicture(book, target, 3, true), book);
+    assert.equal(badgeState(book, key, size).earned, index === size - 1);
+    book = JSON.parse(JSON.stringify(book));
+  }
+  assert.equal(Object.values(book).filter(entry => entry === true).length, 23);
+  assert.equal(recordPicture(book, badgePicture(0), 0, false), book);
+});
+
+test('마지막 그림에서 오답이나 시간 초과가 나면 도전만 초기화하고 다른 테마 기록은 지킨다', () => {
+  let book = recordPicture({}, badgePicture(1), 3, true);
+  for (let i = 0; i < 9; i++) book = recordPicture(book, badgePicture(i*15), 3, true);
+  const last = badgePicture(135);
+  assert.equal(recordPicture(book, last, 3, false), book);
+  for (const completed of [true, false]) {
+    const missed = recordPicture(book, last, 2, completed);
+    assert.deepEqual(missed, { 'spot-1': [0] });
+    assert.equal(recordPicture(missed, last, 1, true), missed);
+    const retry = recordPicture(missed, last, 3, true);
+    assert.deepEqual(retry['spot-0'], [9]);
+  }
 });

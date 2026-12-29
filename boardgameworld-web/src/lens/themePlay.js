@@ -38,3 +38,10 @@ export function myLives(room, game, reserve) {
   if (game.mode === 'duel') return game.lives[game.players.indexOf(room.uid)];
   return reserve + game.lives[0];
 }
+
+export function badgePicture(stage) {
+  const { key, first } = themeAt(stage);
+  const kind = kindOf(stage);
+  if (kind === 'spot') return { key, index: Math.floor(stage / themeCount), size: 10 };
+  return { key, index: stage - first, size: kind === 'gallery' ? 10 : collections[kind].size };
+}

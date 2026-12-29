@@ -1,3 +1,4 @@
+import { recordPicture } from '../detective/perfect.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deal, progress, QUIET, SLOW, newGame, tick, buzz, point, next, oddity, hiding, tonight, pages, apart, isLocked, winners, sceneTime, points, timeLeft, seen, LIMIT, STAGES, LOOP, LAST_LOOP, ANSWER_TIME, LIVES, NIGHTS, PLAN, DEEP_PLAN, topScore, caught } from './rules.js';
@@ -170,4 +171,21 @@ test('혼자 할 때는 바로 짚고, 촛불 세 개를 다 쓰면 끝난다', 
   for (let i = 0; i < LIVES; i++) g = point(g, 1279, 719);
   assert.deepEqual([g.phase, g.lives, tonight(g)], ['reveal', 0, [-1]]);
   assert.equal(next(g).phase, 'end');
+});
+
+test('저택과 놀이공원은 각 열 장소에서 촛불을 모두 지키고 다섯 밤을 풀어야 한다', () => {
+  let book = {};
+  for (const theme of themes) {
+    const key = theme.id;
+    theme.rooms.forEach((room, index) => {
+      const target = { key, size: theme.rooms.length, index };
+      let g = newGame(room, 1, 43);
+      assert.equal(recordPicture(book, target, g.lives, pages(g).every(Boolean)), book);
+      for (let step = 0; step < 20 && g.phase !== 'end'; step++) g = next(solve(g));
+      assert.equal(g.phase, 'end');
+      book = recordPicture(book, target, g.lives, pages(g).every(Boolean));
+      assert.equal(book[key] === true, index === theme.rooms.length - 1);
+    });
+  }
+  assert.deepEqual(book, { mansion:true, park:true });
 });

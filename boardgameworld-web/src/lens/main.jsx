@@ -15,14 +15,17 @@ import {
   stamp,
   variantIndex,
 } from './scenes.js';
-import { themeAt, nextInTheme, initialLives, myLives } from './themePlay.js';
+import { themeAt, nextInTheme, initialLives, myLives, badgePicture } from './themePlay.js';
 import { start, play, count, hintCost, score, winner, duration, expire, gameOver, grantExtraHint, revive } from './game.js';
 import { canOfferReward, rewardButtonLabel, showRewarded } from '../../../shared/ads/rewarded.js';
 import { pageHref } from '../../../shared/app-shell.js';
 import { useQuip } from './useQuip.js';
 import { playMusic, stopMusic, holdMusic, playVoice, stopVoice } from './sound.js';
 import { lensStorage, songs, seekSongs, loadPrefs, savePrefs, loadVoice, saveVoice } from './songs.js';
+import { badgeState, recordPicture } from '../detective/perfect.js';
+import medal from '../detective/perfect.webp';
 import './style.css';
+import '../detective/perfect.css';
 
 setupFullscreen();
 // Set only by the versioned Bichum web bridge. The store app keeps its own rules.
@@ -107,6 +110,25 @@ function preload(stage) {
   const scene = scenes[stage];
   return Promise.all([scene.image, ...scene.layers].map(warm));
 }
+const perfectKey = 'lens-perfect-v1';
+function Medal({ badge, title, fresh, lost, duel }) {
+  const { earned, count, size } = badge;
+  const detail = earned ? (fresh ? title + ' · 하트 3개를 모두 지켰어요!' : title + ' · 모두 완성!')
+    : duel ? '혼자 하기나 같이 찾기에서 도전해요.'
+      : lost ? '다음에 하트 3개로 다시 도전해요.'
+        : '하트를 지켜 ' + size + '장 모두 완성해요!';
+  return (
+    <div role="status" className={'medal-line' + (earned ? ' collected' : '') + (fresh ? ' celebrate' : '')}>
+      <img src={medal} alt="" className="detective-medal" />
+      <div>
+        <b>완벽한 탐정{fresh ? ' 배지 획득!' : earned ? ' 배지 획득' : ' 도전'}</b>
+        <small>{detail}</small>
+      </div>
+      {!fresh && !duel && !lost && <strong>{count}/{size}</strong>}
+    </div>
+  );
+}
+
 function App() {
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -121,6 +143,8 @@ function App() {
   const [joining, setJoining] = useState(false);
   const [stage, setStage] = useState(fromHash),
     [mode, setMode] = useState('solo');
+  const [badges, setBadges] = useState(() => read(perfectKey));
+  const [award, setAward] = useState(null);
   const [stamps, setStamps] = useState(read),
     [game, setGame] = useState(null),
     [network, setNetwork] = useState(null);
@@ -440,13 +464,24 @@ function App() {
   const over = g && gameOver(g);
   const theme = themeAt(stage);
   const remaining = tickets?.left(theme.key);
+  const badge = badgeState(badges, theme.key, badgePicture(stage).size);
+  const celebrating = !!g && g.seed === award && badge.earned;
   const nextPicture = tickets ? nextInTheme(stage) : stage + 1;
   const cost = !tickets?.paid ? '' : remaining ? ' · 추가 차감 없음' : ' · 1코인';
   const playingSeed = useRef(null);
   const lifeCount = g && myLives(network, g, reserve.current);
   useEffect(() => {
-    if (tickets && g) tickets.lose(themeAt(g.stage).key, lifeCount);
-  }, [g?.stage, lifeCount]);
+    if (!tickets || !g) return;
+    const picture = badgePicture(g.stage);
+    // Like the existing picture stamps, a shared clear counts, a duel does not.
+    const updated = recordPicture(badges, picture, lifeCount, cleared && g.mode !== 'duel');
+    if (updated !== badges) {
+      if (updated[picture.key] === true) setAward(g.seed);
+      setBadges(updated);
+      try { storeForLens.setItem(perfectKey, JSON.stringify(updated)); } catch {}
+    }
+    tickets.lose(picture.key, lifeCount);
+  }, [g?.stage, g?.seed, g?.done, lifeCount]);
   useEffect(() => {
     if (g?.done && playingSeed.current === g.seed && (!tickets || lifeCount === 0)) {
       globalThis.dispatchEvent?.(new Event('bichum:finish'));
@@ -508,6 +543,8 @@ function App() {
                   {over && win !== null ? '게임 오버 · ' : ''}
                   {result}
                 </h2>
+                {tickets && cleared && g.mode !== 'duel' && (celebrating || (!badge.earned && lifeCount === 3)) &&
+                  <Medal badge={badge} title={theme.title} fresh={celebrating} />}
                 {finale && cleared && <p className="finale">{finale}</p>}
                 <p className="remaining">
                   {g.timedOut && (g.mode === 'duel' ? '시간 초과 · 각자 ♥ −1' : '시간 초과 · ♥ −1')}
@@ -691,6 +728,8 @@ function App() {
             {group.map((key) => (
               <button key={key} aria-pressed={key === series} data-series={key} onClick={() => switchTo(key)}>
                 {collections[key].tab}
+                {tickets && seek && badges[key] === true &&
+                  <img className="tab-medal" src={medal} alt="완벽한 탐정 배지 획득" />}
               </button>
             ))}
           </div>
@@ -733,6 +772,7 @@ function App() {
                         key={idx}
                         onClick={() => setStage(idx)}
                         data-variant={n}
+                        data-perfect={tickets && (badge.earned || badge.done.has(n)) ? 'yes' : undefined}
                         aria-label={gallery ? scenes[idx].title : n + 1 + '번째 그림'}
                         title={scenes[idx].title}
                         aria-pressed={idx === stage}
@@ -750,8 +790,9 @@ function App() {
               {tickets && <div className="theme-fee" aria-live="polite">
                 <span>{theme.title}</span>
                 <b>{tickets.paid ? (remaining ? '추가 차감 없음' : '테마 1코인') : tickets.trial ? '무료 체험' : '코인 차감 없음'}</b>
-                <small>{remaining ? '남은 하트 ' + remaining + '개로 이어서 도전해요.' : '하트 3개를 다 쓸 때까지 이 테마에서 계속 도전해요.'}</small>
+                <small>{remaining ? '남은 하트 ' + remaining + '개로 이어서 도전해요.' : '하트 3개를 다 쓸 때까지 계속 도전해요.'}</small>
               </div>}
+              {tickets && <Medal badge={badge} title={theme.title} lost={!!remaining && remaining < 3} duel={mode === 'duel'} />}
               <button className="gold" onClick={() => launch(stage)}>
                 {mode === 'solo'
                   ? remaining ? '이어서 도전' : '게임 시작'
@@ -799,6 +840,7 @@ function App() {
                   <button
                     key={i}
                     data-stage={startAt + i * stride}
+                    data-perfect={tickets && seek && badge.done.has(i) ? 'yes' : undefined}
                     aria-pressed={selected === i}
                     onClick={() => {
                       setStage(startAt + i * stride);
@@ -808,7 +850,8 @@ function App() {
                     }}
                   >
                     <img loading="lazy" src={s.thumb ?? art + 't' + (i + 1) + '.webp'} alt="" />
-                    <b>{pad(i)}</b>
+                    {tickets && !seek && badges[themeAt(startAt + i * stride).key] === true ?
+                      <img className="shelf-medal" src={medal} alt="완벽한 탐정 배지 획득" /> : <b>{pad(i)}</b>}
                     <span>{gallery ? s.artist : s.title}</span>
                     {tickets?.paid && <small className="theme-price">
                       {tickets.left(themeAt(startAt + i * stride).key) ? '이어하기' : '시작 시 1코인'}

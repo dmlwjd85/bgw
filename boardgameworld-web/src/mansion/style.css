@@ -166,3 +166,6 @@ h1 { font-size: clamp(34px, min(10.4vw, 14vh), 84px); line-height: 1.1; white-sp
 }
 @media (max-width: 420px) { .count { grid-template-columns: repeat(3, 84px); } }
 .ticket-info { font-size:14px; line-height:1.4; margin:2px 0; padding:7px 12px; color:#ffe3a8; background:#170f12cf; border-radius:10px; text-align:center; word-break:keep-all }
+.themes .room-medal { width: 26px; height: 26px; vertical-align: middle; margin-right: 4px; object-fit: contain; }
+.fit .medal-line { width: min(100%, 465px); }
+.fit .medal-line small { display: block; line-height: 1.45; }

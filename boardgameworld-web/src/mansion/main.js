@@ -1,4 +1,7 @@
 import './style.css';
+import '../detective/perfect.css';
+import { badgeState, recordPicture } from '../detective/perfect.js';
+import medal from '../detective/perfect.webp';
 import { pageHref } from '../../../shared/app-shell.js';
 import { fullButton, setupFullscreen } from '../../../shared/fullscreen.js';
 import { createScene } from './scene.js';
@@ -45,6 +48,31 @@ const store = {
     } catch {}
   },
 };
+
+let badges = store.get('perfect-v1', {});
+let celebrating = false;
+function recordRoom(lives, cleared) {
+  const theme = themeOf(room);
+  const target = { key: theme.id, size: theme.rooms.length, index: theme.rooms.indexOf(room) };
+  const next = recordPicture(badges, target, lives, cleared);
+  if (next === badges) return;
+  celebrating = next[target.key] === true;
+  badges = next;
+  store.set('perfect-v1', badges);
+}
+function badgeLine(theme) {
+  if (!tickets || players !== 1) return '';
+  const { earned, count, size } = badgeState(badges, theme.id, theme.rooms.length);
+  const fresh = celebrating && screen === 'end';
+  const left = tickets.left(theme.id);
+  const detail = earned ? theme.name + '에서 촛불 3개를 모두 지켰어요!'
+    : left && left < LIVES ? '다음에 촛불 3개로 다시 도전해요.'
+      : '촛불을 지키며 열 곳의 다섯 밤을 모두 해결해요.';
+  return `<div class="medal-line${earned ? ' collected' : ''}${fresh ? ' celebrate' : ''}" role="status">
+    <img src="${medal}" alt="" class="detective-medal">
+    <div><b>완벽한 탐정${fresh ? ' 배지 획득!' : earned ? ' 배지 획득' : ' 도전'}</b><small>${detail}</small></div>
+    ${fresh ? '' : `<strong>${count}/${size}</strong>`}</div>`;
+}
 
 let screen = 'title'; // title → calm(평소 모습) → play → end. album(수첩) → peek(다시 보기)
 let game = null;
@@ -142,8 +170,9 @@ function paint() {
     hud.innerHTML = `<a class="quiet" href="${pageHref('../lens/')}">한눈탐정</a>${soundButton}`;
     panel.innerHTML = `<div class="fit"><h1>수상한 그림 찾기</h1><p class="lead">${solved() ? theme.secret[0] : '살아 움직이는 그림에서 이상한 일을 찾아요'}</p>
       ${themeTabs()}
+      ${badgeLine(theme)}
       <div class="rooms" role="group" aria-label="${theme.name}의 어디로 갈까요?">${theme.rooms
-        .map((r) => `<button data-room="${r.id}" aria-pressed="${r === room}"><b>${r.name}</b><small>찾은 것 ${readFound(r).length}/${r.oddities.length}</small>${meter(r)}</button>`)
+        .map((r, i) => `<button data-room="${r.id}" aria-pressed="${r === room}"><b>${tickets && players === 1 && badgeState(badges, theme.id, theme.rooms.length).done.has(i) ? '✓ ' : ''}${r.name}</b><small>찾은 것 ${readFound(r).length}/${r.oddities.length}</small>${meter(r)}</button>`)
         .join('')}</div>
       <div class="count" role="group" aria-label="몇 명이서 할까요?">${[1, 2, 3, 4, 5, 6]
         .map((n) => `<button data-players="${n}" aria-pressed="${n === players}">${n === 1 ? '혼자' : n + '명'}</button>`)
@@ -214,7 +243,7 @@ function paint() {
       g.solo
         ? all ? '다섯 밤의 이상한 일을 모두 찾았어요' : g.lives <= 0 ? '촛불이 모두 꺼졌어요' : `이상한 일 ${g.found}가지를 찾았어요`
         : win.length === 0 ? `${theme.place}이 이겼어요` : win.length === 1 ? `${names[win[0]]} 승리` : `${win.map((i) => names[i]).join(', ')} 공동 승리`
-    }</h2>${
+    }</h2>${badgeLine(theme)}${
       g.solo
         ? `<p class="total">${total}<small>점 / ${topScore(g)}점</small></p><p>가장 높은 점수 ${store.get(best(g), 0)}점</p>`
         : `<ol class="scores">${g.scores
@@ -235,7 +264,7 @@ const themeTabs = () =>
     .map((t) => {
       const all = t.rooms.reduce((n, r) => n + r.oddities.length, 0),
         got = t.rooms.reduce((n, r) => n + readFound(r).length, 0);
-      return `<button data-theme="${t.id}" aria-pressed="${t === themeOf(room)}"><b>${t.name}</b><small>찾은 것 ${got}/${all}</small></button>`;
+      return `<button data-theme="${t.id}" aria-pressed="${t === themeOf(room)}"><b>${tickets && badges[t.id] === true ? `<img class="room-medal" src="${medal}" alt="완벽한 탐정 배지 획득">` : ''}${t.name}</b><small>찾은 것 ${got}/${all}</small></button>`;
     })
     .join('')}</div>`;
 const stars = (o) => `<span class="stars" aria-label="어려움 ${o.level}">${'★'.repeat(o.level)}</span>`;
@@ -310,7 +339,10 @@ function set(to) {
   const from = game;
   game = to;
   if (to === from) return;
-  if (tickets && from && to.solo && to.lives < from.lives) tickets.lose(themeKey(), to.lives);
+  if (tickets && from && to.solo && to.lives < from.lives) {
+    recordRoom(to.lives, false);
+    tickets.lose(themeKey(), to.lives);
+  }
   const wrong = to.miss && to.miss !== from?.miss;
   if (wrong) {
     missMark.hidden = false;
@@ -334,6 +366,7 @@ function set(to) {
   if (turned || to.night !== from.night || to.lives !== from.lives) paint();
 }
 function begin() {
+  celebrating = false;
   const g = newGame(room, players, crypto.getRandomValues(new Uint32Array(1))[0], { recent: store.get('recent-' + room.id, []), found: readFound(room), deep: isDeep(room) });
   if (tickets && g.solo) g.lives = tickets.left(themeKey()) || LIVES;
   news = [];
@@ -360,6 +393,7 @@ function finish(g) {
   if (g.solo) store.set(best(g), Math.max(store.get(best(g), 0), g.scores[0]));
   const old = readPages(room),
     now = pages(g);
+  if (tickets && g.solo) recordRoom(g.lives, now.every(Boolean));
   fresh = now.flatMap((v, i) => (v && !old[i] ? [i] : []));
   store.set('pages-' + room.id, old.map((v, i) => v || now[i]));
   go('end');
