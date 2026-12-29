@@ -1,0 +1,221 @@
+{
+ "bus": {
+  "name": "관광버스 가이드",
+  "sex": "여",
+  "age": "30대",
+  "use": "빠르고 장난기 많은 신나는 안내. 여행·축제·보드게임 진행",
+  "kind": "clone",
+  "ref": "bus.flac",
+  "text": "자, 여러분, 드디어 출발합니다. 저기 보이세요? 여기가 바로 그 유명한 곳이에요. 오늘은 또 무슨 일이 벌어질까요? 저랑 같이 신나게 달려 봐요!",
+  "f0": 309,
+  "desc": "A Korean woman in her late thirties, a veteran tour-bus guide famous for being hilarious. Hearty, slightly husky adult voice around 210 Hz, quick tempo, teasing and jolly, wide playful intonation, a laugh behind the words. Never screams, never falsetto, never squeaky. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "park": {
+  "name": "놀이공원 안내원",
+  "sex": "여",
+  "age": "20대",
+  "use": "밝고 상냥하게 들뜬 안내. 첫 화면·도움말·칭찬",
+  "kind": "clone",
+  "ref": "park.flac",
+  "text": "자, 여러분, 드디어 출발합니다. 저기 보이세요? 여기가 바로 그 유명한 곳이에요. 오늘은 또 무슨 일이 벌어질까요? 저랑 같이 신나게 달려 봐요!",
+  "f0": 274,
+  "desc": "A Korean woman in her late twenties, a theme-park attraction host with a microphone. Upbeat, playful and quick, grinning as she talks. Medium-pitched adult chest voice around 230 Hz, strong and grounded. Snappy tempo, lively rises and falls on key words. Never screams, never falsetto, never squeaky. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "pop": {
+  "name": "통통 튀는 안내원",
+  "sex": "여",
+  "age": "20대",
+  "use": "높고 빠르게 튀는 목소리. 보너스·당첨·깜짝 알림",
+  "kind": "clone",
+  "ref": "pop.flac",
+  "text": "자, 여러분, 드디어 출발합니다. 저기 보이세요? 여기가 바로 그 유명한 곳이에요. 오늘은 또 무슨 일이 벌어질까요? 저랑 같이 신나게 달려 봐요!",
+  "f0": 360,
+  "desc": "A Korean woman in her late twenties, a theme-park attraction host with a microphone. Upbeat, playful and quick, grinning as she talks. Medium-pitched adult chest voice around 230 Hz, strong and grounded. Snappy tempo, lively rises and falls on key words. Never screams, never falsetto, never squeaky. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "mc": {
+  "name": "게임쇼 진행자",
+  "sex": "여",
+  "age": "30대",
+  "use": "긴장감을 올렸다 터뜨리는 진행. 결과 발표·승부",
+  "kind": "clone",
+  "ref": "mc.flac",
+  "text": "자, 여러분, 드디어 출발합니다. 저기 보이세요? 여기가 바로 그 유명한 곳이에요. 오늘은 또 무슨 일이 벌어질까요? 저랑 같이 신나게 달려 봐요!",
+  "f0": 359,
+  "desc": "A Korean woman in her early thirties, MC of a TV travel show. Crisp, confident and upbeat, adult voice around 220 Hz in chest register, brisk tempo, punches the key words, playful suspense. Never screams, never falsetto, never squeaky. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "inn": {
+  "name": "주막 이야기꾼",
+  "sex": "여",
+  "age": "30대",
+  "use": "낮고 능청스러운 옛이야기 말투. 사극·전설 해설",
+  "kind": "clone",
+  "ref": "inn.flac",
+  "text": "어서들 와요. 이 고장 이야기라면 내가 제일 잘 알지. 천천히 둘러보다가, 마음에 드는 땅이 있거든 얼른 잡아 둬요.",
+  "f0": 208,
+  "desc": "A Korean woman in her late thirties telling old tales by lamplight at a country inn. Low, velvety, slightly husky, unmistakably female voice, around 200 Hz. Relaxed, sly and warm, lets the pauses breathe, a smile hidden in the words. Never shouts, never shrill. Korean historical drama style. Native Korean. Clean studio recording."
+ },
+ "lady": {
+  "name": "여장부",
+  "sex": "여",
+  "age": "50대",
+  "use": "깊고 느긋하고 호탕함. 큰손 상인·대장",
+  "kind": "clone",
+  "ref": "lady.flac",
+  "text": "어서들 와요. 이 고장 이야기라면 내가 제일 잘 알지. 천천히 둘러보다가, 마음에 드는 땅이 있거든 얼른 잡아 둬요.",
+  "f0": 183,
+  "desc": "A Korean woman in her fifties with a deep, rich, full contralto voice. Low for a woman, around 185 Hz, but unmistakably female and feminine. Speaks in a relaxed, unhurried, good-humoured way, like a wealthy woman merchant chuckling with an old friend. Never shouts, never shrill. Korean historical drama style. Native Korean. Clean studio recording."
+ },
+ "elder": {
+  "name": "허스키한 장인",
+  "sex": "여",
+  "age": "60대",
+  "use": "거칠지만 따뜻함. 할머니·스승",
+  "kind": "clone",
+  "ref": "elder.flac",
+  "text": "어서들 와요. 이 고장 이야기라면 내가 제일 잘 알지. 천천히 둘러보다가, 마음에 드는 땅이 있거든 얼른 잡아 둬요.",
+  "f0": 173,
+  "desc": "A Korean woman in her early sixties, a proud master storyteller. Low, husky, weathered, unmistakably female voice, around 190 Hz, stubborn but warm, steady pace, quiet confidence. Never shouts, never shrill. Korean historical drama style. Native Korean. Clean studio recording."
+ },
+ "mom": {
+  "name": "다정한 동화 선생님",
+  "sex": "여",
+  "age": "30대",
+  "use": "그림책을 읽어 주는 부드러운 말투. 동화·잠자리 이야기",
+  "kind": "clone",
+  "ref": "mom.flac",
+  "text": "안녕하세요, 여러분! 저는 오늘 함께할 시티투어 안내원이에요. 우와, 저기 좀 보세요! 정말 멋지죠? 자, 그럼 신나게 출발해 볼까요?",
+  "f0": 238,
+  "desc": "A warm Korean woman in her thirties who reads picture books aloud to children. Medium pitch, soft rounded timbre, a gentle smile in the voice, expressive storytelling intonation, very clear diction. Native Seoul Korean accent. Clean studio recording."
+ },
+ "host": {
+  "name": "예능 진행자",
+  "sex": "남",
+  "age": "30대",
+  "use": "장난기 있는 남자 사회자. 퀴즈·파티 게임",
+  "kind": "clone",
+  "ref": "host.flac",
+  "text": "안녕하세요, 여러분. 오늘 함께할 시티투어 안내원입니다. 저기 보이는 곳이 바로 이 도시의 자랑이지요. 정말 멋지죠? 자, 그럼 같이 출발해 볼까요?",
+  "f0": 158,
+  "desc": "A Korean man in his mid thirties hosting a family variety show. Deep-to-medium baritone voice, clearly adult and masculine, around 130 Hz, warm, playful and confident, clear articulation. Native Seoul Korean accent. Clean studio recording."
+ },
+ "captain": {
+  "name": "호탕한 선주",
+  "sex": "남",
+  "age": "50대",
+  "use": "아주 낮고 느긋한 사극 말투. 장군·부자 상인",
+  "kind": "clone",
+  "ref": "captain.flac",
+  "text": "배가 곧 떠나네. 고르지 말고 몽땅 실어. 운하 끝까지 자네 깃발을 달고 갈 테니.",
+  "f0": 93,
+  "desc": "A middle-aged Korean man in his fifties with a very deep, thick bass voice. Low pitch, around 100 Hz. Speaks in a relaxed, unhurried, good-humoured way, like a rich shipowner chuckling with an old friend. Never shouts. Korean historical drama style. Native Korean. Clean studio recording."
+ },
+ "smith": {
+  "name": "불꽃 장인",
+  "sex": "남",
+  "age": "60대",
+  "use": "거칠고 고집 있는 노인. 장인·노인·도사",
+  "kind": "clone",
+  "ref": "smith.flac",
+  "text": "큰 솥이 많을수록 큰 꽃이 핀다. 앞사람 것보다 더 큰 놈으로 쏘아 주지. 하늘을 봐라, 자네 거다.",
+  "f0": 157,
+  "desc": "A Korean man in his late sixties, a proud fireworks craftsman. Low, husky, weathered voice, around 110 Hz, stubborn but warm, steady pace, quiet confidence. Never shouts. Korean historical drama style. Native Korean. Clean studio recording."
+ },
+ "caster": {
+  "name": "중계 캐스터",
+  "sex": "남",
+  "age": "30대",
+  "use": "숨 가쁜 스포츠 중계. 풋살·배드민턴·체스 대전",
+  "kind": "clone",
+  "ref": "caster.flac",
+  "text": "자, 왼쪽 측면을 파고듭니다. 한 명 제치고, 두 명 제치고, 그대로 올려 줍니다. 아, 정말 아깝습니다. 하지만 아직 시간은 남아 있어요.",
+  "f0": 221,
+  "desc": "A Korean man in his thirties, a football commentator calling a match on live television. Gripping, fast and driven, strong chest voice around 160 Hz, tension that keeps climbing, crisp articulation at speed. Excited but never screaming. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "teacher": {
+  "name": "낱말 선생님",
+  "sex": "여",
+  "age": "30대",
+  "use": "또박또박 차분한 설명. 어휘 학습·규칙 설명",
+  "kind": "clone",
+  "ref": "teacher.flac",
+  "text": "자, 오늘은 이 낱말부터 살펴볼까요? 뜻을 하나씩 짚어 보면 어렵지 않아요. 천천히 따라 읽어 봅시다. 네, 아주 잘했어요.",
+  "f0": 238,
+  "desc": "A Korean woman in her late thirties, a beloved elementary school teacher explaining a new word. Clear, patient and encouraging, medium pitch around 220 Hz, careful diction, gentle smile, unhurried but not slow. Never childish. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "horror": {
+  "name": "공포 해설자",
+  "sex": "남",
+  "age": "50대",
+  "use": "아주 낮게 속삭이듯. 저택·마피아·괴담 해설",
+  "kind": "clone",
+  "ref": "horror.flac",
+  "text": "그날 밤, 저택의 시계가 멈췄습니다. 아무도 없는 복도에서, 누군가의 발소리가 들려왔지요. 이제, 문을 열어 보시겠습니까?",
+  "f0": 101,
+  "desc": "A Korean man in his fifties narrating a ghost story. Very low, hushed, gravelly bass around 90 Hz, slow and controlled, cold and unsettling, long pauses, almost a whisper but still fully voiced. Never shouts. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "ghost": {
+  "name": "저택의 유령",
+  "sex": "여",
+  "age": "성인",
+  "use": "숨결 섞인 서늘한 목소리. 유령·꿈·회상",
+  "kind": "clone",
+  "ref": "ghost.flac",
+  "text": "왜 이제야 왔나요. 나는 여기서 아주 오래 기다렸어요. 촛불을 끄지 말아 주세요. 어둠은, 너무 추우니까요.",
+  "f0": 186,
+  "desc": "A Korean woman, a sorrowful ghost in an old mansion. Soft, breathy, distant and melancholy adult female voice around 210 Hz, slow and fragile, chilling in its calm. Never shouts, never shrill. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "boy": {
+  "name": "개구쟁이 소년",
+  "sex": "남",
+  "age": "소년",
+  "use": "용감하고 장난스러운 소년(여자 성우풍). 주인공·동물 친구",
+  "kind": "clone",
+  "ref": "boy.flac",
+  "text": "좋아, 이번엔 내가 앞장설게. 겁나면 내 뒤에 바짝 붙어. 괜찮아, 우리가 힘을 합치면 못 이길 게 없다고.",
+  "f0": 388,
+  "desc": "A Korean voice actress playing a brave, mischievous ten-year-old boy hero in an animated series. Husky, bright and spirited boyish voice around 290 Hz, confident and cheeky, clear articulation. Never squeaky. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "fairy": {
+  "name": "숲의 요정",
+  "sex": "여",
+  "age": "요정",
+  "use": "가볍고 반짝이는 목소리. 요정·작은 동물·길잡이",
+  "kind": "clone",
+  "ref": "fairy.flac",
+  "text": "안녕, 나는 숲의 요정이야. 길을 잃었구나? 걱정하지 마, 반딧불이를 따라오면 돼. 자, 이쪽이야, 어서 와.",
+  "f0": 373,
+  "desc": "A Korean voice actress playing a tiny cheerful forest fairy in an animated series. Light, sweet and sparkling voice around 340 Hz, playful and quick, giggly and kind. Not shrill. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "villain": {
+  "name": "냉혹한 악당",
+  "sex": "남",
+  "age": "40대",
+  "use": "차갑고 비웃는 저음. 보스·흑막",
+  "kind": "clone",
+  "ref": "villain.flac",
+  "text": "겨우 이 정도인가. 실망이군. 네가 지키려던 것들은 이미 내 손안에 있다. 자, 이제 무릎을 꿇어라.",
+  "f0": 85,
+  "desc": "A Korean man in his forties, an elegant and ruthless villain. Smooth, cold, low baritone around 105 Hz, slow and mocking, every word deliberate, quiet menace. Never shouts. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "hero": {
+  "name": "듬직한 영웅",
+  "sex": "남",
+  "age": "20대",
+  "use": "따뜻하고 단단한 청년. 주인공·기사",
+  "kind": "clone",
+  "ref": "hero.flac",
+  "text": "다친 데는 없어? 다행이다. 여기부터는 내가 맡을게. 너는 아이들을 데리고 먼저 가. 꼭 뒤따라갈 테니까.",
+  "f0": 129,
+  "desc": "A Korean man in his mid twenties, the dependable hero of an adventure game. Warm, firm, youthful tenor-baritone around 135 Hz, sincere and brave, steady pace, natural and unforced. Never shouts. Professional voice actor, native Seoul Korean. Clean studio recording."
+ },
+ "sohee": {
+  "name": "소희",
+  "sex": "여",
+  "age": "20~30대",
+  "use": "Qwen에 들어 있는 한국어 목소리. 따뜻하고 또렷함. --style로 말투를 시킬 수 있다",
+  "kind": "preset",
+  "speaker": "sohee",
+  "style": "밝고 명랑한 시티투어 안내원처럼, 또랑또랑하고 신나게 말해 주세요.",
+  "f0": 260
+ }
+}
