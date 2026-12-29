@@ -99,7 +99,10 @@
         value = String(value);
         if (values(key).get(key) === value) return;
         values(key).set(key, value);
-        if (allowed.has(key)) changed();
+        if (allowed.has(key)) {
+          changed();
+          if (themed && key === play + '-perfect-v1') publish();
+        }
       },
       removeItem(key) {
         if (values(key).delete(key) && allowed.has(key)) changed();
@@ -152,9 +155,11 @@
     <meta name="theme-color" content="#0c0809" />
     <link rel="icon" href="../favicon.svg" />
     <title>수상한 그림 찾기 · 한눈탐정</title>
-    <script type="module">if (window.bichumReady) await window.bichumReady; await import("/bgw/assets/index-dn3bjL46.js")</script>
+    <script type="module">if (window.bichumReady) await window.bichumReady; await import("/bgw/assets/index-CGz_RzdQ.js")</script>
     <link rel="modulepreload" crossorigin href="/bgw/assets/fullscreen-Buoe7IfP.js">
-    <link rel="stylesheet" crossorigin href="/bgw/assets/index-BR1siXzM.css">
+    <link rel="modulepreload" crossorigin href="/bgw/assets/perfect-DpFo5z80.js">
+    <link rel="stylesheet" crossorigin href="/bgw/assets/perfect-OzRCixWf.css">
+    <link rel="stylesheet" crossorigin href="/bgw/assets/index-ITu2vMHL.css">
   </head>
   <body>
     <div id="app"></div>

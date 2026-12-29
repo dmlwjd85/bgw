@@ -99,7 +99,10 @@
         value = String(value);
         if (values(key).get(key) === value) return;
         values(key).set(key, value);
-        if (allowed.has(key)) changed();
+        if (allowed.has(key)) {
+          changed();
+          if (themed && key === play + '-perfect-v1') publish();
+        }
       },
       removeItem(key) {
         if (values(key).delete(key) && allowed.has(key)) changed();

@@ -6,10 +6,12 @@
     <meta name="theme-color" content="#0c0809" />
     <link rel="icon" href="../favicon.svg" />
     <title>수상한 그림 찾기 · 한눈탐정</title>
-    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/assets/index-KwtDtM1m.js"></script>
+    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/assets/index-HkQgysm7.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/fullscreen-DNr57WXD.js">
+    <link rel="modulepreload" crossorigin href="/assets/perfect-CbyublCy.js">
     <link rel="modulepreload" crossorigin href="/assets/app-shell-O9hmGPir.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-BCmOuWUy.css">
+    <link rel="stylesheet" crossorigin href="/assets/perfect-OzRCixWf.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-D5nb9xr-.css">
   </head>
   <body>
     <div id="app"></div>

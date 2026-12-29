@@ -99,7 +99,10 @@
         value = String(value);
         if (values(key).get(key) === value) return;
         values(key).set(key, value);
-        if (allowed.has(key)) changed();
+        if (allowed.has(key)) {
+          changed();
+          if (themed && key === play + '-perfect-v1') publish();
+        }
       },
       removeItem(key) {
         if (values(key).delete(key) && allowed.has(key)) changed();
@@ -160,7 +163,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="마피아" />
-    <script type="module">if (window.bichumReady) await window.bichumReady; await import("/bgw/mafia/assets/index-COBmJaWf.js")</script>
+    <script type="module">if (window.bichumReady) await window.bichumReady; await import("/bgw/mafia/assets/index-C7To_n5p.js")</script>
     <link rel="stylesheet" crossorigin href="/bgw/mafia/assets/index-D_1akNIG.css">
   </head>
   <body>

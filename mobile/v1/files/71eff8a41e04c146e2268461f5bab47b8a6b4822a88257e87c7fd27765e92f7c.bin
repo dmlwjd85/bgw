@@ -6,14 +6,16 @@
     <meta name="theme-color" content="#0b1326" />
     <link rel="icon" href="../favicon.svg" />
     <title>한눈탐정 · 보드게임 월드</title>
-    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/assets/index-Dt_3ttn5.js"></script>
+    <script type="module" onload="if(!window.__bgwBoot)window.__bgwBoot=1" crossorigin src="/assets/index-gNv8_LIr.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/fullscreen-DNr57WXD.js">
     <link rel="modulepreload" crossorigin href="/assets/preload-helper-ckwbz45p.js">
     <link rel="modulepreload" crossorigin href="/assets/FullButton-DZBMqI8m.js">
     <link rel="modulepreload" crossorigin href="/assets/index-Dk3VJt3c.js">
     <link rel="modulepreload" crossorigin href="/assets/rewarded-BIjn-K2G.js">
     <link rel="modulepreload" crossorigin href="/assets/app-shell-O9hmGPir.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-bU3snX2K.css">
+    <link rel="modulepreload" crossorigin href="/assets/perfect-CbyublCy.js">
+    <link rel="stylesheet" crossorigin href="/assets/perfect-OzRCixWf.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-COv5LF1L.css">
   </head>
   <body>
     <div id="root"></div>
