@@ -37,12 +37,8 @@ export const TEST_INTERSTITIAL_ID = 'ca-app-pub-3940256099942544/1033173712';
 export const LIVE_APP_ID = 'ca-app-pub-4596820159935939~2911802317';
 /** 실제 AdMob 보상형 광고 단위 (bgw_rewarded_main). */
 export const LIVE_REWARDED_ID = 'ca-app-pub-4596820159935939/4496860071';
-/**
- * 전면 광고 단위 (bgw_interstitial_break).
- * TODO: AdMob 에 bgw_interstitial_break 전면 광고 단위를 만든 뒤 이 값을 실제 ID 로 바꾼다.
- * 지금은 Google 공식 테스트 ID 라서 시험 광고만 나오고 수익이 생기지 않는다.
- */
-export const LIVE_INTERSTITIAL_ID = TEST_INTERSTITIAL_ID;
+/** 실제 AdMob 전면 광고 단위 (bgw_interstitial_break). */
+export const LIVE_INTERSTITIAL_ID = 'ca-app-pub-4596820159935939/4054515099';
 
 function flag(value, fallback) {
   if (value === undefined || value === null || value === '') return fallback;

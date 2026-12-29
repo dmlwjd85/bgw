@@ -77,7 +77,7 @@ test('앱을 켠 뒤 첫 판은 건너뛰고, 3판마다 4분 간격으로 띄�
   assert.equal((await breaks.afterSoloResult({ solo: true }, t0 + 7 * MIN)).shown, true);
   assert.equal(shows(), 2);
   assert.ok(prepared >= 1);
-  assert.ok(shown.some((x) => x[0] === 'prepare' && x[1] === 'ca-app-pub-3940256099942544/1033173712' && x[2] === true));
+  assert.ok(shown.some((x) => x[0] === 'prepare' && x[1] === 'ca-app-pub-4596820159935939/4054515099' && x[2] === true));
 });
 
 test('하루 최대 6회', async () => {
