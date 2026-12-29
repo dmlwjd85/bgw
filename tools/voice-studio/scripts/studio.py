@@ -11,7 +11,7 @@ if os.name == 'nt': PY = os.path.join(HOME, 'v', 'Scripts', 'python.exe')
 if os.path.exists(PY) and os.path.realpath(sys.prefix) != os.path.realpath(os.path.join(HOME, 'v')):
     sys.exit(subprocess.call([PY, os.path.abspath(__file__)] + sys.argv[1:]))
 REPO = dict(base='Qwen/Qwen3-TTS-12Hz-1.7B-Base', custom='Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice', design='Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign',
-            asr='Systran/faster-whisper-large-v3', sex='alefiury/wav2vec2-large-xlsr-53-gender-recognition-librispeech')
+            asr='openai/whisper-large-v3-turbo', sex='alefiury/wav2vec2-large-xlsr-53-gender-recognition-librispeech')
 SR = 24000
 
 
@@ -22,7 +22,7 @@ def need(name):
         from huggingface_hub import snapshot_download
         print('받는 중:', REPO[name], flush=True)
         for i in range(14):                                                # 여럿이 쓰는 주소라 허깅페이스가 잠깐씩 막는다(429). 기다렸다 이어 받는다
-            try: snapshot_download(REPO[name], local_dir=d, max_workers=2, ignore_patterns=[] if name == 'asr' else ['*.bin']); break
+            try: snapshot_download(REPO[name], local_dir=d, max_workers=2, ignore_patterns=['*.bin']); break
             except Exception as e:
                 if i == 13: raise
                 w = min(75, 6*2**i); print(f'  {"잠깐 막혀서" if "429" in repr(e)+repr(e.__cause__) else "끊겨서"} {w}초 뒤에 이어 받아요', flush=True); time.sleep(w)
@@ -47,7 +47,7 @@ def room():                                                                # 한
 
 
 def speak(m, texts, prompts=None, speaker=None, styles=None, cap=200):     # 한 줄씩 풀어 메모리를 아낀다
-    import torch
+    import numpy as np, torch
     n = len(texts); ids = m._tokenize_texts([m._build_assistant_text(t) for t in texts]); kw = m._merge_generate_kwargs(max_new_tokens=cap); st = m.model.speech_tokenizer
     with torch.inference_mode():
         if prompts:
@@ -57,9 +57,10 @@ def speak(m, texts, prompts=None, speaker=None, styles=None, cap=200):     # 한
             C, _ = m.model.generate(input_ids=ids, instruct_ids=[m._tokenize_texts([m._build_instruct_text(s)])[0] if s else None for s in styles], languages=['Korean']*n,
                                     **({'speakers': [speaker]*n} if speaker else {}), non_streaming_mode=True, **kw)
         W = []
+        if not hasattr(m, 'hush'): m.hush = st.encode(np.zeros(SR, 'float32'), sr=SR).audio_codes[0][6:10]      # 뒤에 조용한 조각을 붙여야 끝소리가 뚝 끊기지 않는다
         for i, c in enumerate(C):
-            r = prompts[i].ref_code[-25:].to(c.device) if prompts else c[:0]
-            w, _ = st.decode([{'audio_codes': torch.cat([r, c], 0)}]); W.append(w[0][int(len(r)/(len(r)+len(c))*len(w[0])):])
+            r = prompts[i].ref_code[-25:].to(c.device) if prompts else c[:0]; k = torch.cat([r, c, m.hush.to(c.device)], 0)
+            w, _ = st.decode([{'audio_codes': k}]); W.append(w[0][int(len(r)/len(k)*len(w[0])):])
     return W
 
 
@@ -73,8 +74,8 @@ def read(p):
 def tidy(x, head=.05, tail=.14, lufs=-16.):                                # 앞뒤 빈 곳을 자르고 크기를 맞춘다
     import numpy as np, pyloudnorm as pl
     n = int(.02*SR); e = np.sqrt(np.convolve(x**2, np.ones(n)/n, 'same')); on = np.where(e > max(e.max()*.012, 8e-5))[0]
-    cut = 20*np.log10((np.sqrt(np.mean(x[-int(.03*SR):]**2))+1e-9)/(np.abs(x).max()+1e-9))
-    y = x[max(0, on[0]-int(head*SR)):min(len(x), on[-1]+int(.06*SR))].copy(); k = min(len(y), int(.012*SR)); y[:k] *= np.linspace(0, 1, k); k = min(len(y), int(.045*SR)); y[-k:] *= np.linspace(1, 0, k)
+    z = on[-1]; cut = 20*np.log10((np.sqrt(np.mean(x[max(0, z-int(.06*SR)):max(1, z-int(.03*SR))]**2))+1e-9)/(np.abs(x).max()+1e-9))     # 소리가 사라지기 바로 앞의 크기. 크면 뚝 끊긴 것
+    y = x[max(0, on[0]-int(head*SR)):min(len(x), z+int(.06*SR))].copy(); k = min(len(y), int(.012*SR)); y[:k] *= np.linspace(0, 1, k); k = min(len(y), int((.17 if cut > -30 else .045)*SR)); y[-k:] *= .5+.5*np.cos(np.linspace(0, np.pi, k))
     y = np.concatenate([y, np.zeros(int(tail*SR), y.dtype)]); g = pl.Meter(SR).integrated_loudness(y if len(y) > SR*.5 else np.concatenate([y, np.zeros(SR, y.dtype)])); y = y*10**((lufs-g)/20)
     if np.abs(y).max() > .95: s = np.abs(y) > .7; y[s] = np.sign(y[s])*(.7+.25*np.tanh((np.abs(y[s])-.7)/.25))
     return y, round(float(cut), 1)
@@ -106,9 +107,16 @@ def number(n):                                                             # 12 
     return o
 
 
-def spell(t):                                                              # 받침 이어 읽기를 풀어 소리 나는 자모로
-    t = re.sub(r'\d[\d,]*', lambda m: number(int(m[0].replace(',', ''))), t); S = []
-    for c in re.sub(r'[^가-힣]', '', t): n = ord(c)-0xAC00; S.append([L_[n//588], V_[n % 588//28], T_[n % 28]])
+def plain(t): return re.sub(r'[^가-힣.!?]', '', re.sub(r'\d[\d,]*', lambda m: number(int(m[0].replace(',', ''))), t))
+
+
+def sounds(t):                                                             # 받침 이어 읽기를 풀어 글자마다 소리 나는 자모로. 문장을 넘어서는 잇지 않는다
+    return [x for p in re.split(r'[.!?]+', plain(t)) for x in _sounds(p)]
+
+
+def _sounds(t):
+    S = []
+    for c in t: n = ord(c)-0xAC00; S.append([L_[n//588], V_[n % 588//28], T_[n % 28]])
     for a, b in zip(S, S[1:]):
         f = a[2]; q = EE.get(f, f)
         if f and b[0] == 'ㅇ' and f != 'ㅇ':
@@ -118,31 +126,53 @@ def spell(t):                                                              # 받
         elif f and b[0] == 'ㅎ' and q in ('ㄱ', 'ㄷ', 'ㅂ'): b[0] = {'ㄱ': 'ㅋ', 'ㄷ': 'ㅌ', 'ㅂ': 'ㅍ'}[q]; a[2] = ''
         elif f and q in ('ㄱ', 'ㄷ', 'ㅂ') and b[0] in 'ㄴㅁ': a[2] = {'ㄱ': 'ㅇ', 'ㄷ': 'ㄴ', 'ㅂ': 'ㅁ'}[q]
         elif (f, b[0]) in (('ㄴ', 'ㄹ'), ('ㄹ', 'ㄴ')): a[2] = b[0] = 'ㄹ'
-    return ''.join(TT.get(x[0], x[0]).replace('ㅇ', '')+VV.get(x[1], x[1])+EE.get(x[2], x[2]) for x in S)
+    return [TT.get(x[0], x[0]).replace('ㅇ', '')+VV.get(x[1], x[1])+EE.get(x[2], x[2]) for x in S]
+
+
+def spell(t): return ''.join(sounds(t))
 
 
 GHOST = re.compile(r'(한글\s*자막.*|자막\s*제공.*|자막은 설정.*|시청해\s*주셔서.*|구독과\s*좋아요.*|(MBC|KBS|SBS) 뉴스.*|다음 영상에서.*)$')
 
 
-def hear(items, gap=.7, cap=27.):                                          # [(이름, 소리, 글)] → {이름: 틀린 %}. 28초씩 이어 붙여 한꺼번에 받아쓴다
-    import numpy as np
-    from faster_whisper import WhisperModel
+def quick():                                                               # 요즘 CPU는 짧은 소수(bfloat16)로 셈하면 몇 배 빠르다
+    try: return bool(re.search(r'amx_bf16|avx512_bf16', open('/proc/cpuinfo').read()))
+    except Exception: return False
+
+
+EAR = []
+
+
+def ears():                                                                # 받아쓰기 모델(한 번만 올린다)
+    if not EAR:
+        import torch
+        from transformers import WhisperForConditionalGeneration, WhisperProcessor
+        g = torch.cuda.is_available(); ty = torch.float16 if g else torch.bfloat16 if quick() else torch.float32; d = need('asr'); g or torch.set_num_threads(os.cpu_count() or 2)
+        EAR[:] = [WhisperForConditionalGeneration.from_pretrained(d, dtype=ty, attn_implementation='sdpa').eval().to('cuda' if g else 'cpu'), WhisperProcessor.from_pretrained(d), ty, 12 if g else 4]
+    return EAR
+
+
+def hear(items, gap=.6, cap=27.):                                          # [(이름, 소리, 글)] → {이름: (틀린 %, 들린 글)}. 28초씩 이어 붙여 한꺼번에 받아쓴다
+    import numpy as np, torch
     from rapidfuzz.distance import Levenshtein as Lv
-    import torch
-    g = torch.cuda.is_available(); m = WhisperModel(need('asr'), device='cuda' if g else 'cpu', compute_type='int8_float16' if g else 'int8', cpu_threads=os.cpu_count() or 2)
-    P = []; cur = []; n = 0; out = {}
+    if not items: return {}
+    m, pro, ty, k = ears(); P = []; cur = []; n = 0; out = {}; T = []
     for it in items:
-        d = len(it[1])/SR+gap
-        if cur and n+d > cap: P.append(cur); cur = []; n = 0
-        cur.append(it); n += d
+        s = len(it[1])/SR+gap
+        if cur and n+s > cap: P.append(cur); cur = []; n = 0
+        cur.append(it); n += s
     if cur: P.append(cur)
-    for c in P:
-        a = np.concatenate([np.concatenate([it[1], np.zeros(int(gap*SR))]) for it in c]).astype(np.float32)
-        b = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-f', 'f32le', '-ar', '16000', '-'], input=a.tobytes(), capture_output=True).stdout
-        s, _ = m.transcribe(np.frombuffer(b, np.float32).copy(), language='ko', beam_size=3, condition_on_previous_text=False)
-        got = spell(GHOST.sub('', ' '.join(x.text.strip() for x in s))); W = [spell(it[2]) for it in c]; w = ''.join(W); bad = np.zeros(len(w)+1); k = 0
-        for op in Lv.editops(w, got): bad[min(op.src_pos, len(w)-1)] += 1
-        for it, x in zip(c, W): out[it[0]] = round(100*float(bad[k:k+len(x)].sum())/max(1, len(x))); k += len(x)
+    for i in range(0, len(P), k):
+        A = []
+        for c in P[i:i+k]:
+            a = np.concatenate([np.concatenate([it[1], np.zeros(int(gap*SR))]) for it in c]).astype(np.float32)
+            A.append(np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-f', 'f32le', '-ar', '16000', '-'], input=a.tobytes(), capture_output=True).stdout, np.float32)[:480000].copy())
+        with torch.inference_mode(): T += pro.batch_decode(m.generate(pro(A, sampling_rate=16000, return_tensors='pt').input_features.to(m.device, ty), language='ko', task='transcribe', num_beams=1, max_new_tokens=430), skip_special_tokens=True)
+    for c, t in zip(P, T):
+        t = GHOST.sub('', t.strip()); G = sounds(t); raw = re.sub(r'[.!?]', '', plain(t)); at = np.cumsum([0]+[len(x) for x in G]); got = ''.join(G); W = [spell(it[2]) for it in c]; w = ''.join(W); miss = np.zeros(len(w)+1); O = Lv.opcodes(w, got); k = 0
+        for op in Lv.editops(w, got): miss[min(op.src_pos, len(w)-1)] += 1
+        def to(p): return next((o.dest_start+min(p-o.src_start, o.dest_end-o.dest_start) for o in O if o.src_start <= p < o.src_end), len(got))
+        for it, x in zip(c, W): u, v = to(k), to(k+len(x)); out[it[0]] = (round(100*float(miss[k:k+len(x)].sum())/max(1, len(x))), ''.join(q for q, z in zip(raw, at) if u <= z < v)); k += len(x)
     return out
 
 
@@ -195,16 +225,18 @@ def _check(p):
     D = json.load(open(p, encoding='utf8')); I = []; M = {}
     for j in D['jobs']:
         x = read(j['file'])
-        if len(x) < SR*.2: M[j['file']] = dict(err=100, cut=0, f0=0, swing=0, pace=0, sec=0); continue
+        if len(x) < SR*.2: M[j['file']] = dict(err=100, cut=0, f0=0, swing=0, pace=0, sec=0, heard=''); continue
         y, cut = tidy(x); f, s = pitch(y); M[j['file']] = dict(cut=cut, f0=f, swing=s, pace=pace(y, j['say']), sec=round(len(y)/SR, 2)); I.append((j['file'], y, j['say']))
-    for k, e in hear(I).items(): M[k]['err'] = e
+    H = hear(I)                                                            # 길게 묶으면 비슷한 줄을 통째로 빠뜨리기도 한다. 걸린 줄만 짧게 묶어 다시 듣는다
+    for k, v in hear([i for i in I if H[i[0]][0] > 9], cap=9.).items(): H[k] = min(H[k], v)
+    for k, (e, h) in H.items(): M[k].update(err=e, heard=h)
     D['marks'] = M; json.dump(D, open(p, 'w', encoding='utf8'), ensure_ascii=False)
 
 
 def bad(m, v):                                                             # 다시 뽑아야 하는 까닭
     w = []
     if m['err'] > 9: w.append(f"발음 {m['err']}%")
-    if m['cut'] > -36: w.append('끝이 끊김')
+    if m['cut'] > -15: w.append('끝이 끊김')
     if v.get('f0') and m['f0'] and not .6 < m['f0']/v['f0'] < 1.65: w.append(f"높이 {m['f0']}Hz")
     if m['pace'] and not 2.6 < m['pace'] < 11: w.append(f"빠르기 {m['pace']}")
     return w
@@ -235,8 +267,11 @@ def say(a):
     M = json.load(open(note, encoding='utf8')) if os.path.exists(note) else {}; fin = lambda j: os.path.join(a.out, f"{j['key']}.{a.ext}"); put_ = [0, 0.]
     todo = sorted([j for j in L if a.force or not os.path.exists(fin(j))], key=lambda j: len(j['say'])); print(f'모두 {len(L)}줄, 녹음할 {len(todo)}줄', flush=True)
     tag = lambda j, n: os.path.join(raw, f"{j['key']}.{j['voice']}.{zlib.crc32((j['say']+str(j['style'])).encode()):08x}.{n}.wav")
-    takes = lambda j: sorted((sum((3 if 'Hz' in w else 1) for w in bad(M[t], R[j['voice']])), M[t]['err'], M[t]['cut'] > -45, t) for n in range(a.retry+1) for t in [tag(j, n)] if t in M)
+    takes = lambda j: sorted((sum((3 if 'Hz' in w else 1) for w in bad(M[t], R[j['voice']])), M[t]['err'], M[t]['cut'] > -20, t) for n in range(a.retry+1) for t in [tag(j, n)] if t in M)
     good = lambda j: any(x[0] == 0 for x in takes(j)); late = lambda: time.time() > end-15
+
+    def same(j):                                                           # 다시 뽑아도 똑같이 들리면 받아쓰기가 모르는 이름이다. 그만 뽑는다
+        H = [spell(M[t]['heard']) for *_, t in takes(j) if all(w.startswith('발음') for w in bad(M[t], R[j['voice']]))]; return len(set(H)) < len(H)
 
     def check(J):
         C = [j for j in J if os.path.exists(j['file']) and j['file'] not in M]
@@ -249,7 +284,7 @@ def say(a):
             T = takes(j)
             if T: y, _ = tidy(read(T[0][3])); save(y, fin(j), a.kbps); put_[0] += 1; put_[1] += len(y)/SR
     for n in range(a.retry+1):
-        J = [dict(j, file=tag(j, n)) for j in todo if not good(j)]
+        J = [dict(j, file=tag(j, n)) for j in todo if not good(j) and not same(j)]
         if not J or late(): break
         print(f'{n+1}번째로 다시 뽑기 {len(J)}줄' if n else f'녹음 {len(J)}줄', flush=True)
         for i in range(0, len(J), a.chunk):
@@ -257,11 +292,11 @@ def say(a):
             if not late(): job('_gen', dict(jobs=c, end=min(end, time.time()+max(45, (end-time.time())*.5)), batch=a.batch)); check(c)
             put([j for j in c if good(j)])
             if late(): break
-    rest = [j for j in todo if not good(j)]; tried = [j for j in rest if len(takes(j)) > a.retry]; put(tried); k = sum(os.path.exists(fin(j)) for j in L)
+    rest = [j for j in todo if not good(j)]; tried = [j for j in rest if len(takes(j)) > a.retry or same(j)]; put(tried); k = sum(os.path.exists(fin(j)) for j in L)
     print(f'이번에 넣은 것 {put_[0]}줄, 소리 {put_[1]:.0f}초. 끝난 줄 {k}/{len(L)}', flush=True)
     if tried:
-        W = {j['key']: dict(say=j['say'], why=bad(M[takes(j)[0][3]], R[j['voice']])) for j in tried}; q = os.path.join(raw, 'look.json'); O = json.load(open(q, encoding='utf8')) if os.path.exists(q) else {}
-        json.dump({**O, **W}, open(q, 'w', encoding='utf8'), ensure_ascii=False, indent=1); print(f'귀로 확인할 줄 {len(W)}개({q}):', '; '.join(f"{x} {'·'.join(v['why'])}" for x, v in list(W.items())[:15]))
+        W = {j['key']: dict(say=j['say'], heard=M[takes(j)[0][3]]['heard'], why=bad(M[takes(j)[0][3]], R[j['voice']])) for j in tried}; q = os.path.join(raw, 'look.json'); O = json.load(open(q, encoding='utf8')) if os.path.exists(q) else {}
+        json.dump({**O, **W}, open(q, 'w', encoding='utf8'), ensure_ascii=False, indent=1); print(f'귀로 확인할 줄 {len(W)}개({q}):', '; '.join(f"{v['say'][:24]} → 들린 대로 '{v['heard'][:24]}' ({'·'.join(v['why'])})" for v in list(W.values())[:15]))
     if k < len(L): print('시간이 다 돼서 멈췄어요. 같은 명령을 다시 부르면 이어서 합니다.'); sys.exit(3)
 
 
