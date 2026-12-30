@@ -148,7 +148,8 @@ describe('직업 배정', () => {
   });
 
   it('인원이 바뀌면 마피아가 나머지보다 적게 추천된다', () => {
-    for (const n of [4, 5, 6, 8, 9, 11]) {
+    expect(recommendRoles(10)).toEqual({ mafia: 2, police: 1, doctor: 1, citizen: 6 });
+    for (const n of [4, 5, 6, 8, 9, 10, 11]) {
       const rec = recommendRoles(n);
       expect(rec.mafia).toBeGreaterThanOrEqual(1);
       expect(rec.mafia).toBeLessThan(n - rec.mafia);
