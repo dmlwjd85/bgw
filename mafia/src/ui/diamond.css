@@ -6,7 +6,6 @@
   width: 100%;
   aspect-ratio: 2.26;
   box-shadow: 0 0 0 1px #be945c;
-  image-rendering: pixelated;
 }
 .df-picker {
   padding: 10px;

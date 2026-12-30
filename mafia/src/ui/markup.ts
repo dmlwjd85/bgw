@@ -1,5 +1,5 @@
 import { filePicker } from './diamond-view';
-import { incidentPublic } from './witness-view';
+import { sightWall } from './sight-view';
 import { levelPicker } from './level-picker';
 import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
@@ -9,7 +9,7 @@ import { canMarkSuspect, suspectMarkLabel } from '../game/suspect';
 import type { PublicState, RoomConfig, SeatPublic } from '../game/types';
 import { faceHtml, seatIcon } from './icons';
 import { backdropHtml, sceneKey } from './scene';
-import { ART } from '../assets';
+import { ART, art } from '../assets';
 import { esc, nightNumber, phaseLabel } from './text';
 import { hostSlipHtml } from './notebook';
 import { withGun } from './gun-icon';
@@ -136,7 +136,7 @@ export function narrationHtml(pub: PublicState, now: number): string {
     ${voteCastHtml(pub)}
     ${agreeCastHtml(pub)}
     ${pub.phase === 'roulette' ? rouletteSceneHtml(pub) : ''}
-    ${incidentPublic(pub)}
+    ${sightWall(pub)}
     ${hostSlipHtml(pub)}
     ${(pub.slipScores ?? []).map((row) => `<p class="quiet">${esc(pub.seats[row.seat]?.name ?? '')} 쪽지 점수 ${row.score}</p>`).join('')}
     ${guessBoardHtml(pub)}
@@ -224,7 +224,6 @@ function togetherSettings(pub: PublicState): string {
     `<div class="cast-row is-${key}"><img src="${ART.roles[key]}" alt=""><b>${name}</b>${stepper(key, name, config[key], 0, SEAT_COUNT)}</div>`;
   const special = (key: 'avenger' | 'detective' | 'lawyer' | 'lovers', name: string, line: string, on: boolean) =>
     `<button type="button" class="cast-row is-switch ${on ? 'is-on' : ''}" data-act="cfg-${key}" aria-pressed="${on}"><img src="${ART.roles[key === 'lovers' ? 'lover' : key]}" alt=""><span><b>${name}</b><small>${line}</small></span><em>${on ? '있음' : '없음'}</em></button>`;
-  const witness = config.witness === true && !config.slips;
   const toggle = (act: string, name: string, line: string, on: boolean) =>
     `<button type="button" class="cast-row is-switch is-plain ${on ? 'is-on' : ''}" data-act="${act}" aria-pressed="${on}"><span><b>${name}</b><small>${line}</small></span><em>${on ? '켜짐' : '꺼짐'}</em></button>`;
   return `<form class="settings is-cast" data-settings>
@@ -239,11 +238,12 @@ function togetherSettings(pub: PublicState): string {
       ${special('lawyer', '변호사', '쫓겨날 사람을 한 번 살려요', (config.lawyer ?? 0) > 0)}
       ${special('lovers', '연인', '한 명이 떠나면 함께 떠나요', config.lovers === true)}
     </div>
+    <h3>이야기 더하기</h3>
+    <button type="button" class="cast-row is-switch is-scene ${config.sight ? 'is-on' : ''}" data-act="cfg-sight" aria-pressed="${config.sight === true}"><img src="${art('sights/study.webp')}" alt=""><span><b>사건 현장</b><small>같은 장면을 본 사람끼리 말을 맞춰 겹치는 얼굴을 찾아요</small></span><em>${config.sight ? '켜짐' : '꺼짐'}</em></button>
     <details class="cast-more" data-keep-open><summary>더 고치기 · 시간, 추리 방식</summary>
       <div class="cast-row is-plain"><b>낮 토론</b>${stepper('day', '낮 토론 시간(초)', config.daySeconds, 30, 600, 30)}</div>
       <div class="cast-row is-plain"><b>밤</b>${stepper('night', '밤 시간(초)', config.nightStepSeconds, 8, 180, 5)}</div>
       <div class="cast-row is-plain"><b>투표</b>${stepper('vote', '투표 시간(초)', config.voteSeconds, 15, 180, 5)}</div>
-      ${toggle('cfg-witness', '현장 증언', '사건을 서로 다른 자리에서 보고 말로 맞춰요', witness)}
       ${toggle('cfg-slips', '추리 쪽지', '각자 받은 단서 쪽지로 추리해요', config.slips === true)}
       <div class="cfg-row" role="group" aria-label="마피아 AI 난이도"><span>마피아 AI</span>
         ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}

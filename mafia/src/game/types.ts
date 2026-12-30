@@ -64,8 +64,9 @@ export interface RoomConfig {
   detective?: number;
   /** 복수의 화신 수(0 또는 1). */
   avenger?: number;
+  /** 사건 현장: 같은 장면을 본 사람끼리 말을 맞춘다. 없으면 꺼짐. */
+  sight?: boolean;
   /** 추리 쪽지 모드. 없으면 꺼짐. */
-  witness?: boolean;
   slips?: boolean;
 }
 
@@ -127,7 +128,7 @@ export interface RoulettePublic {
 
 export interface PublicState {
   file?: import('./diamond').Diamond;
-  incident?: import('./witness').Incident;
+  sight?: import('./sight').Sight;
   phase: Phase;
   nightStep: NightStep | null;
   roomCode: string;
@@ -336,8 +337,9 @@ export interface PendingWin {
 export interface SecretState {
   file?: import('./diamond').Backroom;
   previousFile?: import('./diamond').PreviousDeal;
-  backstage?: import('./witness').Backstage;
-  lastIncident?: number;
+  sight?: import('./sight').SightSecret;
+  /** 바로 앞 판에 나온 장소. 같은 곳이 이어 나오지 않게 한다. */
+  lastSight?: number[];
   mystery?: import('./casebook').Mystery;
   roles: (RoleId | null)[];
   directive: Directive | null;
@@ -469,7 +471,7 @@ export interface Dossier {
 
 export interface PrivateState {
   file?: import('./diamond').FileHand;
-  memory?: import('./witness').MemoryCard & {token:number;sender?:number};
+  sight?: import('./sight').SightView;
   seat: number;
   joined: boolean;
   role: RoleId | null;

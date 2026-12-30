@@ -127,7 +127,7 @@ body:has(.split.is-together) > .mafia-home { display: none; }
 .cast-card > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cast-side.is-won .cast-card { box-shadow: 0 0 0 2px #ffd36b, 0 0 16px rgba(255, 200, 90, 0.35); }
 .cast-side:not(.is-won) .cast-card > img:first-child { filter: brightness(0.62) saturate(0.7); }
-.cast-card > img.cast-face { position: absolute; right: -5px; bottom: -5px; width: 46%; height: auto; aspect-ratio: 1; image-rendering: pixelated; border: 2px solid #0b0609; background: #1a1018; }
+.cast-card > img.cast-face { position: absolute; right: -5px; bottom: -5px; width: 46%; height: auto; aspect-ratio: 1; border: 2px solid #0b0609; background: #1a1018; }
 @keyframes cast-turn { from { opacity: 0; transform: perspective(500px) rotateY(80deg); } }
 
 /* ── 원탁 자리: 떠난 사람, 공개된 직업 ── */
@@ -177,7 +177,7 @@ body:has(.split.is-together) > .mafia-home { display: none; }
 .night-veil:has(.nv-memo) .nv-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; width: min(100%, 460px); }
 .night-veil:has(.nv-memo) .nv-grid[data-count="5"], .night-veil:has(.nv-memo) .nv-grid[data-count="6"], .night-veil:has(.nv-memo) .nv-grid[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100%, 380px); }
 .night-veil:has(.nv-memo) .nv-seat { padding: 0 0 4px; background: #140c11; box-shadow: none; border: 6px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 7px stretch; }
-.night-veil:has(.nv-memo) .nv-seat img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; image-rendering: pixelated; }
+.night-veil:has(.nv-memo) .nv-seat img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
 .night-veil:has(.nv-memo) .nv-seat span { font-size: 0.92rem; }
 .night-veil:has(.nv-memo) .nv-seat.is-pick { background: #7c2a22; box-shadow: 0 0 0 3px #ffcf5a, 0 0 22px rgba(255, 200, 80, 0.55); transform: scale(1.06); z-index: 1; }
 .night-veil:has(.nv-memo) .nv-seat.is-mate-pick:not(.is-pick) { box-shadow: 0 0 0 3px #ff6a50; }
@@ -187,7 +187,7 @@ body:has(.split.is-together) > .mafia-home { display: none; }
 /* ── 결과 팝업 속 얼굴 ── */
 .nt-faces { display: flex; justify-content: center; gap: 1rem; margin: 0.2rem 0 0.4rem; }
 .nt-faces figure { margin: 0; }
-.nt-faces img { display: block; width: clamp(88px, 26vmin, 132px); border: 7px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 8px stretch; background: #1a1018; image-rendering: pixelated; filter: grayscale(1) brightness(0.72); transform: rotate(-3deg); }
+.nt-faces img { display: block; width: clamp(88px, 26vmin, 132px); border: 7px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 8px stretch; background: #1a1018; filter: grayscale(1) brightness(0.72); transform: rotate(-3deg); }
 .nt-faces figcaption { display: none; }
 
 /* ── 대기실 ── */
@@ -206,7 +206,7 @@ body:has(.lobby-together) > .mafia-home { display: none; }
 .lb-friends { padding: 0.8rem 0.8rem 0.9rem; background: linear-gradient(180deg, rgba(10, 6, 10, 0.25), rgba(10, 6, 10, 0.72)); }
 .lb-friends ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.55rem 0.5rem; }
 .lb-friends li { display: grid; justify-items: center; gap: 0.1rem; min-width: 0; animation: guest-in 0.5s ease-out backwards; }
-.lb-friends li img { width: 100%; max-width: 84px; box-sizing: border-box; aspect-ratio: 1; border: 5px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 6px stretch; background: #1a1018; image-rendering: pixelated; filter: brightness(0.62) saturate(0.7); transition: filter 0.35s; }
+.lb-friends li img { width: 100%; max-width: 84px; box-sizing: border-box; aspect-ratio: 1; border: 5px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 6px stretch; background: #1a1018; filter: brightness(0.62) saturate(0.7); transition: filter 0.35s; }
 .lb-friends li.is-ready img { filter: none; }
 .lb-friends li b { font-weight: 400; font-size: 0.86rem; white-space: nowrap; color: #fff0da; text-shadow: 0 0 3px #000; }
 .lb-friends li small { font-size: 0.68rem; color: #c9b39a; text-shadow: 0 0 3px #000; }
@@ -216,7 +216,7 @@ body:has(.lobby-together) > .mafia-home { display: none; }
 @keyframes guest-in { from { opacity: 0; transform: translateY(8px); } }
 .lb-me { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0.8rem; background: rgba(12, 7, 11, 0.9); border-top: 2px solid #5a4030; }
 .lb-name { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 0.8rem; align-items: center; margin-bottom: 0.8rem; }
-.lb-name > img { width: 74px; box-sizing: border-box; border: 6px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 7px stretch; image-rendering: pixelated; }
+.lb-name > img { width: 74px; box-sizing: border-box; border: 6px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 7px stretch; }
 .lb-name .seat-name { margin: 0; padding: 0; background: none; box-shadow: none; }
 .lb-name .seat-name label { display: none; }
 .lb-me .icon-picker { background: none; padding: 0; margin: 0; }
@@ -302,7 +302,7 @@ body:has(.lobby-together) > .mafia-home { display: none; }
 /* ── 컷신 속 떠나는 사람 ── */
 .cut-faces { position: absolute; z-index: 2; left: 0; right: 0; top: 12%; display: flex; justify-content: center; gap: 1.2rem; pointer-events: none; }
 .cut-face { margin: 0; display: grid; justify-items: center; gap: 0.5rem; }
-.cut-face img { width: clamp(104px, 30vmin, 210px); height: auto; border: 8px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 9px stretch; background: #1a1018; image-rendering: pixelated; box-shadow: 0 10px 30px #000; }
+.cut-face img { width: clamp(104px, 30vmin, 210px); height: auto; border: 8px solid transparent; border-image: url('../art/portrait-frame.webp') 33 / 9px stretch; background: #1a1018; box-shadow: 0 10px 30px #000; }
 .cut-face figcaption { font-size: clamp(1.1rem, 4.6vmin, 1.7rem); color: #ffe9cf; text-shadow: 0 0 6px #000, 0 0 2px #000; }
 .cut-exile .cut-face { animation: face-drag 6.2s linear forwards; }
 @keyframes face-drag {
@@ -346,10 +346,6 @@ body:has(.lobby-together) > .mafia-home { display: none; }
 }
 
 /* ── 현장 수첩 ── */
-.wi-sheet nav button { font-size: 14px; line-height: 1.2; text-wrap: balance; word-break: keep-all; }
-.wi-sheet .wi-lead { font-size: 16px; }
-.wi-tale summary { cursor: pointer; padding: 8px 2px; color: #c7d5e8; }
-.wi-tale p { padding-bottom: 6px; }
 
 /* ── 방장 설정: 직업은 그림으로, 숫자는 − + 로 ── */
 .settings.is-cast { display: grid; gap: 6px; container-type: inline-size; }

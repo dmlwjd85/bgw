@@ -1,8 +1,7 @@
 /* Sprite geometry is shared with the notebook index. Names are always real text. */
 .clue-art {
   display:block;flex:none;aspect-ratio:1;width:54px;
-  background-color:#0a1424;background-repeat:no-repeat;
-  image-rendering:pixelated;box-shadow:0 0 0 1px #bd935c;
+  background-color:#0a1424;background-repeat:no-repeat;box-shadow:0 0 0 1px #bd935c;
 }
 .clue-art.rooms {background-image:url('/art/clue-rooms.webp')}
 .clue-art.places {background-image:url('/art/clue-places.webp')}

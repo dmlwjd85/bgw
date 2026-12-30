@@ -2,12 +2,12 @@ import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ART } from '../assets';
 import { addBot } from '../game/bots';
-import { applyRecommendation, createWitnessRoom, setConfig } from '../game/engine';
+import { applyRecommendation, createRoom, setConfig } from '../game/engine';
 import { rouletteSceneHtml, settingsHtml } from './markup';
 import { seatIcon } from './icons';
 
 function room(n: number) {
-  let s = createWitnessRoom('1234');
+  let s = createRoom('1234');
   for (let i = 0; i < n; i++) s = addBot(s).state;
   return s;
 }

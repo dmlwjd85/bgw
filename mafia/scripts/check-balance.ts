@@ -2,11 +2,13 @@
  * 같이 하기 균형 재기: AI끼리 판을 붙여 인원·구성별 시민 승률을 잰다.
  * src/game/balance.ts의 표는 이 스크립트로 잰 값이다. 규칙이나 AI를 고치면 다시 돌려 표를 맞춘다.
  *
- *   npx vite-node scripts/check-balance.ts [판 수=300] [인원=7,8,9,10] [구성=추천,m2,m3,m2-avenger]
+ *   npx vite-node scripts/check-balance.ts [판 수=300] [인원=7,8,9,10] [구성=추천,m2,m3,m2-avenger,추천-sight]
+ *
+ * 이름에 sight가 들어가면 '사건 현장'을 켠다.
  */
 import { addBot, runBots } from '../src/game/bots';
 import { randomFor } from '../src/game/casebook';
-import { applyRecommendation, createWitnessRoom, setConfig, startGame, tick } from '../src/game/engine';
+import { applyRecommendation, createRoom, setConfig, startGame, tick } from '../src/game/engine';
 
 const games = Number(process.argv[2] ?? 300);
 const sizes = (process.argv[3] ?? '7,8,9,10').split(',').map(Number);
@@ -21,12 +23,13 @@ for (const variant of variants) {
     for (let k = 0; k < games; k++) {
       const rng = randomFor((Math.imul(k + 1, 2654435761) ^ (n * 7919)) >>> 0);
       Math.random = rng;
-      let state = createWitnessRoom('7359');
+      let state = createRoom('7359');
       for (let i = 0; i < n; i++) state = addBot(state, rng).state;
       state = applyRecommendation(state).state;
       const mafia = /m(\d)/.exec(variant);
       state = setConfig(state, {
         ...(mafia ? { mafia: Number(mafia[1]) } : {}),
+        ...(variant.includes('sight') ? { sight: true } : {}),
         ...(variant.includes('avenger') ? { avenger: 1 } : {}),
         ...(variant.includes('detective') ? { detective: 1 } : {}),
         ...(variant.includes('lawyer') ? { lawyer: 1 } : {}),
