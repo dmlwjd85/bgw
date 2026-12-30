@@ -122,16 +122,18 @@ export function roleName(id: RoleId): string {
 }
 
 /**
- * 네 명에 한 명이 마피아(12명: 마피아 3, 경찰 1, 의사 1, 시민 7).
- * 6·10·14명은 딱 0.5명이 남는다. 이때는 올리지 않고 내린다. 한 명이 더 붙으면 마피아 쪽으로 크게 기운다.
- * AI끼리 잰 시민 승률은 balance.ts에 있다.
+ * 인원에 맞는 직업 수. 시민 승률이 절반에 가장 가까운 마피아 수를 권한다(잰 값은 balance.ts).
+ *   재판이 있는 판: 7명까지 1명, 12명까지 2명, 그 위로 3명. 절반을 넘겨야 떠나서 추방이 드물다.
+ *   저택의 밤: 지령을 어긴 마피아가 룰렛으로 줄어, 7명은 2명이 더 팽팽하다.
+ *   재판이 없는 판(혼자 하기·예전 방)과 사건 현장을 켠 판: 네 명에 한 명. 6·10·14명처럼 딱 반 명이 남으면 내린다.
  * 마피아는 항상 나머지보다 적게 잡는다.
  */
-export function recommendRoles(playerCount: number): { mafia: number; police: number; doctor: number; citizen: number } {
+export type HouseRule = 'classic' | 'manor' | 'plain';
+export function recommendRoles(playerCount: number, house: HouseRule = 'classic'): { mafia: number; police: number; doctor: number; citizen: number } {
   const n = Math.max(0, Math.floor(playerCount));
   if (n <= 0) return { mafia: 0, police: 0, doctor: 0, citizen: 0 };
   const maxMafia = Math.max(1, Math.floor((n - 1) / 2));
-  const mafia = Math.min(maxMafia, Math.max(1, Math.ceil(n / 4 - 0.5)));
+  const mafia = Math.min(maxMafia, Math.max(1, house === 'plain' ? Math.ceil(n / 4 - 0.5) : house === 'manor' && n === 7 ? 2 : Math.floor((n + 2) / 5)));
   let police = n >= 5 ? Math.max(1, Math.round(n / 12)) : 0;
   let doctor = n >= 5 ? Math.max(1, Math.round(n / 12)) : 0;
   while (mafia + police + doctor > n) {

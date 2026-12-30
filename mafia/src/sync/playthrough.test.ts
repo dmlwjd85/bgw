@@ -327,7 +327,7 @@ describe('가짜 RTDB 전체 판', () => {
 
   it('5명과 15명 판을 끝까지 돌린다', () => {
     for (const n of [5, 15]) {
-      const rec = recommendRoles(n);
+      const rec = recommendRoles(n, 'plain');
       const room = new SimRoom(`1${n}00`, () => 0.31);
       room.sit(n);
       expect(room.state.public.config).toMatchObject({ mafia: rec.mafia, police: rec.police, doctor: rec.doctor });
@@ -349,7 +349,7 @@ describe('가짜 RTDB 전체 판', () => {
 
   it('12명 판을 끝까지 돌린다', () => {
     const n = 12;
-    const rec = recommendRoles(n);
+    const rec = recommendRoles(n, 'plain');
     const room = new SimRoom('11200', () => 0.31);
     room.sit(n);
     expect(room.state.public.config).toMatchObject({ mafia: rec.mafia, police: rec.police, doctor: rec.doctor });

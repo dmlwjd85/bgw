@@ -173,3 +173,22 @@ html.lite .tr-veil.is-me::after { box-shadow: none; border: 6px solid #a51a1a; }
 @keyframes judged-gray { 0% { filter: brightness(1.15); } 95%, 100% { filter: grayscale(1) brightness(0.75); } }
 @keyframes judged-answer { from { transform: scale(1.7); opacity: 0; } 95%, 100% { transform: scale(1); opacity: 1; } }
 .cut-judged .cut-face { animation-duration: 4.4s; }
+
+/* ── 유령의 마지막 한 표 ── */
+.tr-pile img.is-pale { filter: hue-rotate(165deg) saturate(0.7) brightness(1.25) drop-shadow(0 0 10px rgba(150, 215, 255, 0.95)); animation: tr-pale 0.7s steps(7, end); }
+@keyframes tr-pale { from { transform: translateY(-90px) scale(1.25); opacity: 0; } 95%, 100% { transform: none; opacity: 1; } }
+.tr-jury img.is-gone { filter: grayscale(1) brightness(0.85) contrast(0.8); opacity: 0.3; border-color: #46525f; }
+.tr-gift { display: grid; gap: 2px; }
+.tr-gift b { font: 400 clamp(1.3rem, 5.8vw, 1.7rem)/1.3 var(--pixel-face); color: #cfeaff; text-shadow: 0 0 14px rgba(120, 200, 255, 0.55); }
+.tr-gift small { font: 500 1rem/1.4 var(--reading-face); color: #b9c9d6; }
+.tr-foot .tr-judge.is-pale button { min-height: clamp(76px, 12vh, 104px); }
+.tr-foot .tr-judge.is-pale .is-stay { background: #1b3542; }
+.tr-foot .tr-judge.is-pale .is-out { background: #4d2024; }
+.tr-foot .tr-keep { width: min(100%, 560px); background: #141a20; border-color: #4d6070; color: #a9bccb; box-shadow: none; }
+.tr-foot .tr-keep.is-on { color: #dff2ff; border-color: #9ccbe6; }
+.omen-gift { margin-top: 1.1rem; padding: 0.7rem 0.9rem; font: 500 1.05rem/1.5 var(--reading-face); color: #cfe3f2; background: rgba(8, 16, 24, 0.72); border: 1px solid #6e93ab; word-break: keep-all; }
+.omen-gift b { display: block; font: 400 1.25rem/1.4 var(--pixel-face); color: #e6f6ff; }
+.night-veil.is-ghost.is-guess { align-content: start; filter: none; }
+.night-veil.is-guess .nv-grid { filter: grayscale(0.7); }
+.night-veil.is-guess .nv-seat.is-pick { filter: none; }
+@media (max-height: 700px) and (orientation: portrait) { .tr-foot .tr-keep { min-height: 38px; } .tr-foot .tr-judge.is-pale button { min-height: 68px; } .is-judge .tr-face .face { width: 104px; } }

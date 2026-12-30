@@ -3,7 +3,7 @@ import { sightWall } from './sight-view';
 import { levelPicker } from './level-picker';
 import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
-import { balanceOf } from '../game/balance';
+import { balanceOf, balanceStep } from '../game/balance';
 import { digOn, eventsOn, houseMode, ordersOn } from '../game/trial';
 import { roleName } from '../game/roles';
 import { canMarkSuspect, suspectMarkLabel } from '../game/suspect';
@@ -210,9 +210,10 @@ function stepper(key: string, label: string, value: number, min: number, max: nu
 function balanceHtml(n: number, config: RoomConfig): string {
   const side = balanceOf(n, config);
   if (!side) return '';
+  const step = balanceStep(n, config);
   const line = side === 'even' ? '어느 쪽이 이겨도 이상하지 않은 구성이에요.'
-    : side === 'town' ? '시민 쪽이 조금 유리한 구성이에요.'
-    : `마피아 쪽이 조금 유리해요.${(config.avenger ?? 0) > 0 ? '' : ' 복수의 화신을 넣으면 더 팽팽해져요.'}`;
+    : side === 'town' ? `시민 쪽이 조금 유리한 구성이에요.${step > 0 ? ' 마피아를 한 명 늘리면 더 팽팽해져요.' : ''}`
+    : `마피아 쪽이 조금 유리해요.${step < 0 ? ' 마피아를 한 명 줄이면 더 팽팽해져요.' : (config.avenger ?? 0) > 0 ? '' : ' 복수의 화신을 넣으면 더 팽팽해져요.'}`;
   return `<p class="cast-balance is-${side}">${line}</p>`;
 }
 
@@ -315,7 +316,7 @@ export function stageFrame(inner: string, pub: PublicState, now: number, dark: b
   </div>`;
 }
 
-const REPLAY_ICON: Record<string, string> = { death: '🔫', saved: '💉', exile: '⚖️', defense: '🛡️', grief: '💔', lie: '🎭', obj: '❗', fluster: '😰', breakdown: '🫥', avenger: '🔥', revenge: '🗡️', runoff: '🔁', spared: '🕯️' };
+const REPLAY_ICON: Record<string, string> = { death: '🔫', saved: '💉', exile: '⚖️', defense: '🛡️', grief: '💔', lie: '🎭', obj: '❗', fluster: '😰', breakdown: '🫥', avenger: '🔥', revenge: '🗡️', runoff: '🔁', spared: '🕯️', ghost: '👻' };
 
 export const EVENT_ICON: Record<string, string> = { calm: '🕯️', blackout: '🔌', storm: '⛈️', feast: '🍷' };
 

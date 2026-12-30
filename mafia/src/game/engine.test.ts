@@ -17,6 +17,7 @@ import {
   joinSeat,
   publicSnapshot,
   recommendRoles,
+  createClassicRoom,
   releaseSeat,
   renameSeat,
   returnToLobby,
@@ -37,6 +38,7 @@ import {
   nextAgreeTally,
 } from './engine';
 import { recommendRoles as recommendFromRoles } from './roles';
+import { MANOR } from './trial';
 import { DETECTIVE_KING } from './guess';
 import { NIGHT_CAPTION, NIGHT_CONFIRM_TARGET } from './night';
 import { SUSPECT_CLEAR_TARGET } from './suspect';
@@ -139,8 +141,8 @@ function setDirective(state: GameState, kind: DirectiveKind, targetIds: number[]
 }
 
 describe('직업 배정', () => {
-  it('12명 기본 비율은 마피아 3, 경찰 1, 의사 1, 시민 7이다', () => {
-    expect(recommendRoles(12)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 7 });
+  it('재판이 없는 판의 12명 기본 비율은 마피아 3, 경찰 1, 의사 1, 시민 7이다', () => {
+    expect(recommendRoles(12, 'plain')).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 7 });
     expect(recommendFromRoles(12)).toEqual(recommendRoles(12));
     const state = sit(12);
     expect(state.public.config).toMatchObject({ mafia: 3, police: 1, doctor: 1 });
@@ -148,8 +150,18 @@ describe('직업 배정', () => {
   });
 
   it('인원이 바뀌면 마피아가 나머지보다 적게 추천된다', () => {
-    // 4~15명 추천 마피아 수. 6·10·14명(딱 반 명이 남는 자리)은 내린다.
-    expect([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((n) => recommendRoles(n).mafia)).toEqual([1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4]);
+    const all = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    // 재판이 있는 판. 저택의 밤 7명은 룰렛 때문에 한 명 더 둔다.
+    expect(all.map((n) => recommendRoles(n).mafia)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3]);
+    expect(all.map((n) => recommendRoles(n, 'manor').mafia)).toEqual([1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3]);
+    // 혼자 하기와 예전 방은 그대로다. 6·10·14명(딱 반 명이 남는 자리)은 내린다.
+    expect(all.map((n) => recommendRoles(n, 'plain').mafia)).toEqual([1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4]);
+    // 규칙을 바꾸면 추천도 따라 바뀐다(직접 고치지 않았을 때만).
+    let seven = createClassicRoom('1');
+    for (let i = 0; i < 7; i++) seven = joinSeat(seven, i, `t${i}aaaaaa`, `손${i}`).state;
+    expect(seven.public.config.mafia).toBe(1);
+    expect(setConfig(seven, MANOR).state.public.config.mafia).toBe(2);
+    expect(setConfig(setConfig(seven, { mafia: 1 }).state, MANOR).state.public.config.mafia).toBe(1);
     for (const n of [4, 5, 6, 8, 9, 10, 11]) {
       const rec = recommendRoles(n);
       expect(rec.mafia).toBeGreaterThanOrEqual(1);
@@ -187,7 +199,7 @@ describe('직업 배정', () => {
   it('13~15명 권장 직업 수는 마피아가 나머지보다 적다', () => {
     expect(recommendRoles(13)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 8 });
     expect(recommendRoles(14)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 9 });
-    expect(recommendRoles(15)).toEqual({ mafia: 4, police: 1, doctor: 1, citizen: 9 });
+    expect(recommendRoles(15)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 10 });
     for (const n of [13, 14, 15]) {
       const rec = recommendRoles(n);
       expect(rec.mafia).toBeLessThan(n - rec.mafia);

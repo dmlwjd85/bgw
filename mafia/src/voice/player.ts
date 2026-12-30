@@ -3,7 +3,8 @@ import { VOICE_FILE, voiceFile } from './catalog';
 /** 효과음 엔진(Web Audio)으로 트는 길. 첫 탭으로 깨어난 뒤에는 iOS에서도 막히지 않는다. */
 export interface VoiceEngine {
   voiceReady(): boolean;
-  playVoice(url: string, volume: number): Promise<boolean>;
+  /** at: 이 순간(내 시계, ms)에 맞춰 튼다. 조금 늦었으면 늦은 만큼 건너뛰어 다른 기기와 같은 곳을 읽는다. */
+  playVoice(url: string, volume: number, at?: number): Promise<boolean>;
   stopVoice(): void;
   preloadVoice(urls: readonly string[]): void;
 }
@@ -25,6 +26,8 @@ export class VoicePlayer {
   /** 잠금 해제용. 재생 중인 대사 파일을 갈아끼우지 않는다. */
   private primer: HTMLAudioElement | null = null;
   private queue: string[] = [];
+  /** 대기 줄 맨 앞 줄이 시작할 때. 방 안의 모든 기기가 같은 순간에 말하게 한다. */
+  private startAt: number | undefined;
   private played = new Set<string>();
   private epoch = '';
   private phase = '';
@@ -96,7 +99,7 @@ export class VoicePlayer {
   }
 
   /** 단계·날짜가 바뀌면 대기 줄만 비운다. 재생 중인 요소는 멈추거나 페이드하지 않는다. */
-  sync(phase: string, day: number, lines: string[]) {
+  sync(phase: string, day: number, lines: string[], at?: number) {
     if (this.phase && this.phase !== 'lobby' && phase === 'lobby') this.round += 1;
     const epoch = `${this.round}:${phase}:${day}`;
     if (epoch !== this.epoch) {
@@ -105,11 +108,13 @@ export class VoicePlayer {
       this.batch += 1;
     }
     this.phase = phase;
+    if (lines.length && !this.current && !this.queue.length) this.startAt = at;
     this.enqueue(lines);
   }
 
-  say(id: string) {
+  say(id: string, at?: number) {
     if (!id) return;
+    if (at != null && !this.current && !this.queue.length) this.startAt = at;
     this.enqueue([id]);
   }
 
@@ -159,7 +164,9 @@ export class VoicePlayer {
       // Web Audio로 튼다: 첫 탭에서 깨운 엔진을 같이 써서 폰(특히 아이폰)에서 막히지 않는다.
       const token = ++this.token;
       this.onDuck(true);
-      void this.engine.playVoice(url, Math.min(1, this.volume * 1.1)).then((ok) => {
+      const at = this.startAt;
+      this.startAt = undefined;
+      void this.engine.playVoice(url, Math.min(1, this.volume * 1.1), at).then((ok) => {
         if (token !== this.token) return;
         if (ok) this.finish();
         else this.playElement(id, url);
