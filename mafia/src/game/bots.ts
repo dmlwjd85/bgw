@@ -1,6 +1,8 @@
 import { levels } from './solo-level';
 import { fileBots } from './diamond-bots';
 import { sightSuspicion, sightTurn, sightWaiting } from './sight';
+import { PLEA } from './bot-lines-plea';
+import { DAWN_CUT_MS, digOn, JUDGED_CUT_MS, onJury, trialOn } from './trial';
 import { strategyLine,pressure,abandonAlly } from './strategy';
 import { buried, cleared } from './alibi';
 import { pastSupport,privateFindings,remember } from './case-memory';
@@ -14,7 +16,7 @@ import { pastSupport,privateFindings,remember } from './case-memory';
  * - 대화 기록(누가 누구를 의심했는지, 누가 경찰이라고 했는지)을 보고 서로 맞장구치거나 반박한다.
  * - 자기에게 물음표가 몰리면 더 자주, 더 세게 해명한다.
  */
-import {
+import { nightHadShot,
   ABSTAIN_TARGET,
   applyPlayerAction,
   applySuspectPick,
@@ -38,7 +40,7 @@ import { caseLine } from './case-talk';
 import { personalities } from './casebook';
 import { hear, leastHeard, lineMark } from './line-memory';
 import { drawPool, LINES, PERSONAS, TIC_HEAD, TIC_TAIL, type Persona, type Pool } from './bot-lines';
-import { catchLie, caughtReply, CLAIM_NAME, CLAIM_ROLES, claimRole, type ClaimRole } from './bot-lines-claim';
+import { catchLie, caughtReply, CLAIM_NAME, CLAIM_ROLES, claimPoliceResult, claimRole, type ClaimRole } from './bot-lines-claim';
 import { catchFor, claimConflicts, conflictOf, latestClaim, roleCount, rolesInGame } from './claims';
 import { roleName } from './roles';
 import { CASE, reasonShort } from './bot-lines-case';
@@ -1613,6 +1615,62 @@ function voteTarget(c: Ctx): number {
   return pickWeighted(rows.map((row) => [row[0] >= 8 ? row[0] * 4 : row[0], row[1]] as [number, number]), c.rng) ?? ABSTAIN_TARGET;
 }
 
+// ───────────────────────── 최후의 변론 ─────────────────────────
+
+/** 불빛 아래 선 AI의 말. 첫마디 → 이유나 정체 → (가리키기) → 마지막 한마디. */
+function pleaTurn(state: GameState, seat: number, now: number, rng: () => number): GameState {
+  const trial = state.public.trial!;
+  const key = `reveal:${state.public.day}`;
+  const said = (state.public.botTalk ?? []).filter((line) => line.seat === seat && line.key === key);
+  const last = said[said.length - 1];
+  const from = now - ((trial.endsAt ?? now) - trial.ms);
+  const left = (trial.endsAt ?? now) - now;
+  if (!last ? from < 1400 : now - last.at < Math.max(2600, 1500 + last.text.length * 55)) return state;
+  if (said.length >= 3 || (said.length && left < 1500)) return state;
+  const c = ctxOf(state, seat, now, rng);
+  const lines = said.length;
+  const closing = lines >= 2 || left < 4200;
+  if (!lines) return appendLine(state, seat, now, { text: say(c, PLEA.open()), tag: 'plea' });
+  if (closing) return appendLine(state, seat, now, { text: say(c, PLEA.close()), tag: 'plea' });
+  // 가운데 말: 쥐고 있는 카드가 있으면 지금 꺼낸다.
+  const found = c.role === 'police' ? myInvestigations(c).find((inv) => inv.mafia && isAlive(c, inv.target)) : undefined;
+  if (found) return appendLine(state, seat, now, { text: say(c, claimPoliceResult(N(c, found.target), true)), to: found.target, tag: 'police-mafia', suspect: found.target, claim: 'police' });
+  const claimed = latestClaim(state.public, seat);
+  if (!claimed && c.role && c.role !== 'citizen') {
+    const role = c.role === 'mafia' ? (rng() < 0.55 ? bluffRole(c) : null) : (c.role as ClaimRole);
+    if (role && role !== 'citizen') return appendLine(state, seat, now, { text: say(c, claimRole(role)), tag: 'claim', claim: role });
+  }
+  const mine = [...c.mine].reverse().find((line) => line.tag === 'accuse' && line.to != null && isAlive(c, line.to))?.to;
+  const rows = c.others.filter((i) => !isMate(c, i)).map((i) => [suspicion(c, i), i] as [number, number]).sort((a, b) => b[0] - a[0]);
+  const roll = rng();
+  if (mine != null && roll < 0.4) return appendLine(state, seat, now, { text: say(c, PLEA.steady(N(c, mine))), to: mine, tag: 'plea' });
+  if (rows[0] && roll < 0.8) return appendLine(state, seat, now, { text: say(c, PLEA.blame(N(c, rows[0][1]))), to: rows[0][1], tag: 'plea' });
+  return appendLine(state, seat, now, { text: say(c, PLEA.count(c.others.length)), tag: 'plea' });
+}
+
+/**
+ * 살릴까, 내보낼까. 내가 지목했던 사람인지, 다른 사람보다 얼마나 더 수상한지로 정한다.
+ * 변론에서 새로 나온 말(직업 밝히기 등)은 의심 계산에 이미 들어 있다.
+ */
+function judgeOut(c: Ctx, seat: number): boolean {
+  const role = c.state.secret.roles[seat];
+  if (c.role === 'mafia') {
+    // 동료는 되도록 살리지만, 들킨 게 뻔하면 함께 버려 의심을 피한다.
+    if (role === 'mafia') return c.rng() < ((c.state.public.trial?.votes ?? 0) * 2 > c.living.length ? 0.4 : 0.12);
+    return c.rng() < 0.88;
+  }
+  const w = suspicion(c, seat);
+  if (w >= 60) return true;
+  if (w <= 0.1) return false;
+  const rest = c.others.filter((i) => i !== seat).map((i) => suspicion(c, i));
+  const average = rest.length ? rest.reduce((a, b) => a + b, 0) / rest.length : 1;
+  const ratio = w / Math.max(0.5, average);
+  const pointed = c.state.secret.lastBallots?.targets[c.seat] === seat;
+  // 첫날은 아는 것이 없어 모두 조심스럽다.
+  const base = (pointed ? 0.46 : 0.34) + Math.min(0.5, Math.max(-0.32, (ratio - 2.3) * 0.4)) - (c.day === 1 ? 0.08 : 0);
+  return c.rng() < base;
+}
+
 // ───────────────────────── 틱 ─────────────────────────
 
 /** 단계마다 한 틱에 입을 열 확률(성격 배수 전). */
@@ -1753,6 +1811,11 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
   // 대사 빠르기: 말을 꺼낼 확률·간격·대답까지의 뜸을 함께 바꾼다.
   const talkSpeed = talkPaceOf(next.public.config);
   const elapsed = elapsedMs(next, now);
+  // 모두가 장면을 보고 있는 동안에는 AI도 말하거나 고르지 않는다.
+  const watching = !trialOn(next.public.config) ? 0
+    : phase === 'day' && nightHadShot(next.public.morningText) ? DAWN_CUT_MS
+    : phase === 'night' && (next.secret.lastExiled ?? -1) >= 0 ? JUDGED_CUT_MS : 0;
+  if (elapsed < watching) return next;
   for (const seat of bots) {
     const me = next.public.seats[seat];
     if (phase === 'lobby') {
@@ -1828,7 +1891,7 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
     }
 
     // 마피아 AI 뒷조사(한 판에 한 번): 낮에 가끔, 직업을 밝힌 사람이나 신뢰도 높은 시민을 몰래 캔다.
-    if (phase === 'day' && !next.secret.dig && !next.public.blackout && next.secret.roles[seat] === 'mafia' && next.public.day >= 2 && rng() < 0.012 * speed) {
+    if (phase === 'day' && digOn(next.public.config) && !next.secret.dig && !next.public.blackout && next.secret.roles[seat] === 'mafia' && next.public.day >= 2 && rng() < 0.012 * speed) {
       const c = ctxOf(next, seat, now, rng);
       const trust = next.public.trust ?? [];
       const rows = next.public.seats
@@ -1854,6 +1917,18 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       const save = defense.target === seat ? true : doubt < 4 ? rng() < 0.8 : doubt < 7 ? rng() < 0.35 : rng() < 0.08;
       const res = applyPlayerAction(next, { type: 'vote', seat, target: save ? defense.target : ABSTAIN_TARGET }, now);
       if (!res.error) next = res.state;
+      continue;
+    }
+
+    // 최후의 변론: 선 사람만 말하고, 나머지는 듣는다. 정하는 동안에는 모두 조용하다.
+    const trial = next.public.trial;
+    if (trial) {
+      if (trial.step === 'plea' && trial.seat === seat) next = pleaTurn(next, seat, now, rng);
+      if (trial.step === 'judge' && onJury(next.public, seat) && next.secret.votes[seat] == null && elapsed > 1200 + think * 0.5 && rng() < 0.12 * speed) {
+        const out = judgeOut(ctxOf(next, seat, now, rng), trial.seat);
+        const res = applyPlayerAction(next, { type: 'vote', seat, target: out ? trial.seat : ABSTAIN_TARGET }, now);
+        if (!res.error) next = res.state;
+      }
       continue;
     }
 

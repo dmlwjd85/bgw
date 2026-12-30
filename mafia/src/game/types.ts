@@ -64,6 +64,12 @@ export interface RoomConfig {
   detective?: number;
   /** 복수의 화신 수(0 또는 1). */
   avenger?: number;
+  /** 최후의 변론과 살릴까 내보낼까 투표. 예전 방에는 없다(꺼짐). */
+  trial?: boolean;
+  /** 두목의 지령과 러시안 룰렛 / 정전·폭풍·만찬 / 마피아 뒷조사. 예전 방에는 없다(켜짐). */
+  orders?: boolean;
+  events?: boolean;
+  dig?: boolean;
   /** 사건 현장: 같은 장면을 본 사람끼리 말을 맞춘다. 없으면 꺼짐. */
   sight?: boolean;
   /** 추리 쪽지 모드. 없으면 꺼짐. */
@@ -164,6 +170,8 @@ export interface PublicState {
   revenge?: { seat: number; endsAt: number; victim?: number | null } | null;
   /** 결선 투표 후보(3표 이상 동률일 때). */
   runoff?: { cands: number[]; votes: number } | null;
+  /** 최후의 변론이 열려 있는 동안. */
+  trial?: import('./trial').Trial | null;
   /** 마지막 밤 카운트다운: 마피아가 승리 한 발짝 앞. */
   lastStand?: boolean;
   /** 오늘의 저택 이벤트. */
@@ -337,6 +345,7 @@ export interface PendingWin {
 export interface SecretState {
   file?: import('./diamond').Backroom;
   previousFile?: import('./diamond').PreviousDeal;
+  trial?: import('./trial').TrialSecret | null;
   sight?: import('./sight').SightSecret;
   /** 바로 앞 판에 나온 장소. 같은 곳이 이어 나오지 않게 한다. */
   lastSight?: number[];

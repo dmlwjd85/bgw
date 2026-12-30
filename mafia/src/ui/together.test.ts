@@ -1,13 +1,14 @@
 import { readFileSync, existsSync } from 'node:fs';
+import { MANOR } from '../game/trial';
 import { describe, expect, it } from 'vitest';
 import { ART } from '../assets';
 import { addBot } from '../game/bots';
-import { applyRecommendation, createRoom, setConfig } from '../game/engine';
+import { applyRecommendation, createClassicRoom, setConfig } from '../game/engine';
 import { rouletteSceneHtml, settingsHtml } from './markup';
 import { seatIcon } from './icons';
 
 function room(n: number) {
-  let s = createRoom('1234');
+  let s = createClassicRoom('1234');
   for (let i = 0; i < n; i++) s = addBot(s).state;
   return s;
 }
@@ -29,6 +30,15 @@ describe('같이 하기 방장 설정', () => {
     expect(s.public.config.mafia).toBe(2);
     expect(settingsHtml(s.public)).toContain('어느 쪽이 이겨도');
     expect(s.public.warning).toBe('');
+  });
+  it('규칙은 정통이 기본이고, 저택의 밤을 고르면 덤이 모두 켜진다', () => {
+    const s = room(9);
+    expect(settingsHtml(s.public)).toMatch(/data-v="classic" aria-pressed="true"/);
+    const manor = setConfig(s, MANOR).state;
+    expect(settingsHtml(manor.public)).toMatch(/data-v="manor" aria-pressed="true"/);
+    expect(manor.public.config).toMatchObject({ trial: true, orders: true, events: true, dig: true });
+    // 하나만 끄면 어느 쪽도 아니라고 말한다.
+    expect(settingsHtml(setConfig(manor, { events: false }).state.public)).toContain('직접 고른 규칙이에요');
   });
   it('11명 추천 구성에는 복수의 화신을 권하고, 넣으면 권하지 않는다', () => {
     const s = room(11);

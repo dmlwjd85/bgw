@@ -1,0 +1,175 @@
+/* 최후의 변론: 저택의 불이 모두 꺼지고, 한 사람 위에만 불빛이 내린다. */
+.tr-veil {
+  position: fixed; inset: 0; z-index: 72; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden;
+  background: #04030a var(--hall) 50% 0 / auto 92% no-repeat; color: #fbeedd; text-align: center; word-break: keep-all;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  animation: tr-dark 0.7s steps(6, end);
+}
+@keyframes tr-dark { from { opacity: 0; } to { opacity: 1; } }
+.tr-veil::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 62%, #04030a 88%); }
+.tr-veil p { margin: 0; }
+.tr-stage { position: relative; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; align-content: start; gap: 10px; padding: 12px 14px 6px; }
+.tr-title { display: grid; justify-items: center; gap: 2px; padding-right: 0; }
+.tr-title b { font: 400 clamp(1.5rem, 6.4vw, 2.3rem)/1.2 var(--pixel-face); color: #ffe2ac; text-shadow: 0 2px 0 #000, 0 0 18px #000; }
+.tr-clock { font: 400 1.25rem/1 var(--pixel-face); color: #ffcf8a; }
+.tr-clock i { font-style: normal; font-size: 1.7rem; }
+.tr-face { position: relative; margin: 2.2vh 0 0; display: grid; justify-items: center; }
+.tr-face .face { width: clamp(132px, 27vh, 260px); border: 5px solid #a67c42; outline: 3px solid #1a0d06; background: #0b0609; box-shadow: 0 0 0 6px #3a2512, 0 0 60px 10px rgba(255, 214, 150, 0.34), 0 26px 30px rgba(0, 0, 0, 0.7); }
+.tr-face .face img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.tr-face figcaption { margin-top: 10px; padding: 2px 16px; background: #0a0608; border: 1px solid #a67c42; font: 400 1.35rem/1.35 var(--pixel-face); color: #fff3dc; }
+.tr-say { quotes: none; align-self: start; max-width: min(92vw, 520px); padding: 11px 15px; background: #fff5dd; border: 3px solid #2a1a10; color: #1d1410; font: 700 clamp(1.05rem, 4.5vw, 1.35rem)/1.45 var(--reading-face); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45); }
+.tr-say.is-empty { padding: 4px 18px; background: transparent; border-color: transparent; box-shadow: none; color: #d9c4a8; font-size: 1.6rem; }
+.tr-jury { align-self: end; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 460px; }
+.tr-jury img { width: 38px; height: 38px; object-fit: cover; filter: brightness(0.5) saturate(0.55); border: 1px solid #1d1412; }
+
+.tr-foot { position: relative; display: grid; gap: 9px; justify-items: center; padding: 8px 12px 14px; }
+.tr-do { display: grid; gap: 3px; }
+.tr-do b { font: 400 clamp(1.25rem, 5.4vw, 1.6rem)/1.3 var(--pixel-face); color: #ffe9c4; }
+.tr-do small, .tr-note { font: 500 1rem/1.45 var(--reading-face); color: #d8c5ab; }
+.tr-foot button { font: 400 1.05rem/1.3 var(--pixel-face); color: #ffeed2; background: #2b1d1c; border: 2px solid #8d6f49; border-radius: 3px; min-height: 48px; padding: 6px 12px; box-shadow: inset 0 -4px #170e0e; white-space: normal; }
+.tr-foot button:disabled { opacity: 0.5; }
+.tr-foot button:active { transform: translateY(1px); }
+.tr-foot button:focus-visible { outline: 3px solid #ffdf92; outline-offset: 2px; }
+.tr-lines { display: grid; gap: 6px; width: min(100%, 560px); }
+.tr-lines button { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); align-items: center; gap: 10px; text-align: left; }
+.tr-lines em { font-style: normal; font-size: 0.88rem; color: #ffcf8a; }
+.tr-lines span { font: 600 1rem/1.4 var(--reading-face); }
+.tr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(100%, 560px); }
+.tr-judge { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 560px); }
+.tr-judge button { display: grid; align-content: center; gap: 3px; min-height: clamp(92px, 15vh, 132px); }
+.tr-judge b { font-weight: 400; font-size: clamp(1.4rem, 6.4vw, 1.9rem); }
+.tr-judge small { font: 500 0.98rem/1.3 var(--reading-face); }
+.tr-judge .is-stay { background: #173a4a; border-color: #6db3c9; box-shadow: inset 0 -5px #0c222d; color: #dff5ff; }
+.tr-judge .is-out { background: #6d1c1a; border-color: #e07a5e; box-shadow: inset 0 -5px #3d0d0d; color: #ffe4d6; }
+.tr-judge:has(.is-on) button:not(.is-on) { opacity: 0.42; }
+.tr-judge .is-on { outline: 3px solid #ffe2ac; outline-offset: 2px; }
+
+/* 내가 섰을 때: 가장자리가 심장처럼 붉게 뛴다. */
+.tr-veil.is-me::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px 22px rgba(190, 18, 18, 0.62); animation: tr-pulse 0.86s steps(6, end) infinite; }
+.tr-veil.is-me.is-verdict::after { animation: none; opacity: 0.3; }
+@keyframes tr-pulse { 0%, 100% { opacity: 0.35; } 12% { opacity: 1; } 30% { opacity: 0.5; } 42% { opacity: 0.85; } }
+.is-judge .tr-face .face { animation: tr-breath 1.1s steps(4, end) infinite alternate; }
+@keyframes tr-breath { to { box-shadow: 0 0 0 6px #3a2512, 0 0 90px 22px rgba(255, 190, 120, 0.42), 0 26px 30px rgba(0, 0, 0, 0.7); } }
+
+/* 개표 */
+.tr-count { align-self: start; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(94vw, 520px); }
+.tr-pile { display: grid; grid-template-rows: auto 62px auto; justify-items: center; gap: 2px; padding: 8px 6px 6px; background: rgba(8, 5, 9, 0.82); border: 2px solid #4b3a2c; }
+.tr-pile b { font: 400 1.1rem/1.3 var(--pixel-face); }
+.tr-pile.is-stay b, .tr-pile.is-stay em { color: #a9dcec; }
+.tr-pile.is-out b, .tr-pile.is-out em { color: #ff9c86; }
+.tr-pile span { position: relative; width: 100%; }
+.tr-pile img { position: absolute; left: 50%; bottom: calc(var(--n) * 5px); width: 62px; margin-left: calc(-31px + (var(--n) - 3) * 2px); animation: tr-drop 0.32s steps(5, end); }
+@keyframes tr-drop { from { transform: translateY(-120px) rotate(-14deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.tr-pile em { font: 400 2.1rem/1 var(--pixel-face); font-style: normal; }
+.tr-pile em i { font-style: normal; font-size: 1.05rem; opacity: 0.7; }
+.tr-pile.is-edge { border-color: #ffcf6e; animation: tr-edge 0.5s steps(3, end) infinite alternate; }
+@keyframes tr-edge { to { box-shadow: 0 0 22px rgba(255, 190, 90, 0.55); } }
+.is-out .tr-pile.is-out, .is-stay .tr-pile.is-stay { border-color: currentColor; animation: none; }
+.is-verdict.is-out .tr-pile.is-stay, .is-verdict.is-stay .tr-pile.is-out { opacity: 0.35; }
+.tr-stamp { position: absolute; left: 50%; top: 27%; z-index: 3; padding: 4px 26px; border: 6px solid currentColor; font: 400 clamp(3rem, 15vw, 5rem)/1.15 var(--pixel-face); transform: translateX(-50%) rotate(-9deg); animation: tr-stamp 0.34s steps(5, end); background: rgba(6, 3, 6, 0.55); }
+.is-out .tr-stamp { color: #ff5a44; }
+.is-stay .tr-stamp { color: #8fe0c0; }
+@keyframes tr-stamp { from { transform: translateX(-50%) rotate(-9deg) scale(2.4); opacity: 0; } to { transform: translateX(-50%) rotate(-9deg) scale(1); opacity: 1; } }
+/* 내보내기로 정해지면 불빛이 꺼져 간다. */
+.is-verdict.is-out .tr-face { animation: tr-fade 2.4s steps(9, end) 0.5s forwards; }
+@keyframes tr-fade { 95%, 100% { filter: brightness(0.12) saturate(0.2); } }
+
+body:has(.tr-veil) > .mafia-home, .screen-host:has(.tr-veil) :is(.host-fab, .quick-rematch) { visibility: hidden; }
+
+/* 키 작은 폰 */
+@media (max-height: 700px) and (orientation: portrait) {
+  .is-plea.is-me .tr-face .face { width: 92px; }
+  .is-plea.is-me .tr-do small { display: none; }
+  .is-plea.is-me .tr-say.is-empty { display: none; }
+  .is-plea.is-me .tr-say { font-size: 1rem; padding: 7px 11px; }
+  .is-plea.is-me:has(.tr-say:not(.is-empty)) .tr-do { display: none; }
+  .tr-lines button { grid-template-columns: 1fr; gap: 0; padding: 5px 11px 8px; }
+  .tr-lines em { font-size: 0.8rem; }
+  .tr-lines span { font-size: 0.95rem; line-height: 1.35; }
+  .tr-stage { gap: 6px; padding-top: 8px; }
+  .tr-face .face { width: 112px; }
+  .tr-face figcaption { font-size: 1.1rem; margin-top: 8px; }
+  .is-plea.is-me .tr-jury { display: none; }
+  .tr-foot { gap: 6px; padding-bottom: 8px; }
+  .tr-foot button { min-height: 42px; }
+  .tr-judge button { min-height: 86px; }
+}
+/* 가로 폰: 왼쪽 무대, 오른쪽 할 일 */
+@media (orientation: landscape) and (max-height: 540px) {
+  .tr-veil:not(.is-tv) { grid-template: minmax(0, 1fr) / 54% minmax(0, 1fr); background-size: auto 118vh; background-position: calc(27vw - 77.0vh) 0; }
+  .tr-veil:not(.is-tv)::before { background: linear-gradient(90deg, transparent 40%, #04030a 58%); }
+  .tr-veil:not(.is-tv) .tr-stage { gap: 5px; padding: 6px 10px; }
+  .tr-title { grid-auto-flow: column; align-items: baseline; gap: 12px; }
+  .tr-title b { font-size: 1.35rem; }
+  .tr-face .face { width: 104px; }
+  .tr-face figcaption { margin-top: 7px; font-size: 1.05rem; }
+  .tr-say { font-size: 1rem; padding: 7px 11px; }
+  .tr-veil:not(.is-tv) .tr-jury { display: none; }
+  .tr-foot { align-content: center; padding: 8px 14px; }
+  .tr-foot button { min-height: 42px; }
+  .tr-count { width: 100%; gap: 6px; }
+  .tr-pile img { width: 48px; margin-left: calc(-24px + (var(--n) - 3) * 2px); }
+  .tr-pile { grid-template-rows: auto 44px auto; padding: 5px 4px; }
+  .tr-pile em { font-size: 1.6rem; }
+}
+/* 태블릿 가로 */
+@media (orientation: landscape) and (min-height: 541px) { .tr-veil { background-size: cover; background-position: 50% 22%; } .tr-veil::before { background: linear-gradient(180deg, transparent 58%, #04030acc 86%); } }
+/* TV */
+.tr-skip { position: fixed; right: 18px; bottom: 16px; z-index: 61; min-height: 44px; padding: 6px 16px; font: 400 1rem/1 var(--pixel-face); color: #cbb894; background: #17100fcc; border: 1px solid #5a4632; }
+.screen-host:has(.is-tv.tr-veil) .tr-skip { visibility: visible; }
+.tr-veil.is-tv { z-index: 60; grid-template-rows: minmax(0, 1fr); }
+.is-tv .tr-title b { font-size: clamp(2rem, 4.4vw, 4rem); }
+.is-tv .tr-clock i { font-size: 3rem; }
+.is-tv .tr-face .face { width: min(30vh, 320px); }
+.is-tv .tr-face figcaption { font-size: 2rem; }
+.is-tv .tr-say { font-size: clamp(1.4rem, 2.5vw, 2.3rem); max-width: 60vw; }
+.is-tv .tr-jury { max-width: none; gap: 10px; }
+.is-tv .tr-jury img { width: 64px; height: 64px; }
+.is-tv .tr-count { width: min(64vw, 900px); }
+.is-tv .tr-pile { grid-template-rows: auto 96px auto; }
+.is-tv .tr-pile b { font-size: 1.8rem; }
+.is-tv .tr-pile img { width: 96px; margin-left: calc(-48px + (var(--n) - 3) * 3px); }
+.is-tv .tr-pile em { font-size: 3.4rem; }
+@media (prefers-reduced-motion: reduce) { .tr-veil, .tr-veil.is-me::after, .is-judge .tr-face .face, .tr-pile img, .tr-stamp, .tr-pile.is-edge { animation: none; } }
+html.lite .tr-veil.is-me::after { box-shadow: none; border: 6px solid #a51a1a; }
+
+/* ── 아침: 불빛이 얼굴을 훑다가 한 사람 앞에서 멈춘다 ── */
+.cut-dark { position: absolute; inset: 0; background: #05030a center 30% / cover no-repeat; opacity: 0; animation: cut-show 0.01s 2.45s forwards; }
+.cut-dark::after { content: ''; position: absolute; inset: 0; background: rgba(4, 2, 9, 0.8); }
+.cut-dawn .cut-bang { top: 12%; }
+.who-ask { position: absolute !important; top: 13%; left: 0; right: 0; opacity: 0; font: 400 clamp(1.4rem, 6vmin, 2.4rem)/1.3 var(--pixel-face); color: #ffd9a0; animation: who-ask 2.6s steps(8, end) 3.3s forwards; }
+@keyframes who-ask { 0% { opacity: 0; } 15%, 85% { opacity: 1; } 95%, 100% { opacity: 0; } }
+.who { position: absolute; z-index: 2; left: 50%; top: 49%; transform: translate(-50%, -50%); width: min(92vw, 560px); display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 12px; opacity: 0; animation: cut-show 0.01s 2.6s forwards; }
+.who figure { margin: 0; width: clamp(76px, 24%, 118px); display: grid; justify-items: center; gap: 3px; filter: brightness(0.2) saturate(0.6); }
+.who.is-many figure { width: clamp(58px, 18%, 96px); }
+.who img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border: 3px solid #8d6636; background: #0b0609; }
+.who figcaption { font: 400 1.05rem/1.25 var(--pixel-face); color: #fff0da; }
+@keyframes who-lit { 0%, 80% { filter: brightness(1.3) drop-shadow(0 0 16px rgba(255, 214, 140, 0.8)); transform: scale(1.06); } 100% { filter: brightness(0.5); transform: none; } }
+@keyframes who-gone { 0%, 34% { filter: brightness(1.45) drop-shadow(0 0 26px rgba(255, 90, 70, 0.95)); transform: scale(1.28); } 40% { filter: brightness(2.6); transform: scale(1.3); } 95%, 100% { filter: grayscale(1) brightness(0.62); transform: scale(1.2) rotate(-4deg); } }
+@keyframes who-live { 95%, 100% { filter: brightness(0.5) saturate(0.8); } }
+@keyframes who-safe { 95%, 100% { filter: brightness(1.08) drop-shadow(0 0 12px rgba(150, 230, 190, 0.6)); } }
+.who .is-gone { position: relative; z-index: 2; }
+.cutscene.cut-dawn .cut-line { animation-delay: 6.9s; font-size: clamp(1.25rem, 5.4vmin, 2rem); }
+.cutscene.cut-dawn.is-saved .cut-line { animation-delay: 6.4s; color: #b9f3d3; }
+@media (orientation: landscape) { .who { width: min(86vw, 1000px); gap: 14px 16px; } .who figure, .who.is-many figure { width: clamp(64px, 11vw, 150px); } .cut-dawn .who-ask, .cut-dawn .cut-bang { top: 7%; } }
+
+@media (min-width: 1200px) and (min-height: 700px) { .who figcaption { font-size: 1.7rem; } .cutscene.cut-dawn .cut-line { font-size: 2.6rem; } .who-ask { font-size: 3rem; } .cut-dawn .who-ask, .cut-dawn .cut-bang { top: 10%; } }
+
+/* ── 추방 끝: 정체가 드러난다 ── */
+.judged { position: absolute; inset: 0; z-index: 2; display: grid; align-content: center; justify-items: center; gap: 16px; background: #050308; opacity: 0; animation: cut-show 0.35s steps(4, end) 4.4s forwards; }
+.judged-ask { font: 400 clamp(1.5rem, 7vmin, 2.8rem)/1.2 var(--pixel-face); color: #ffe6bf; }
+.judged-card { position: relative; width: clamp(150px, 50vmin, 330px); aspect-ratio: 3 / 4; animation: judged-turn 0.5s steps(8, end) calc(var(--at) - 0.25s) both; }
+.judged-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 5px solid #a67c42; background: #0b0609; box-sizing: border-box; }
+.judged-face { filter: brightness(0.32) saturate(0.6); animation: judged-face 0.01s var(--at) forwards; }
+.judged-role { opacity: 0; animation: cut-show 0.01s var(--at) forwards; }
+.judged-answer { min-height: 1.3em; font: 400 clamp(1.5rem, 7.4vmin, 3.6rem)/1.25 var(--pixel-face); opacity: 0; animation: judged-answer 0.34s steps(5, end) 6.25s forwards; }
+.is-mafia .judged-answer { color: #ff5a44; }
+.is-town .judged-answer { color: #a9c4e0; }
+.is-town .judged-face { animation: judged-gray 1.4s steps(8, end) var(--at) forwards; }
+.cut-judged .judged::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.cut-judged.is-mafia .judged::after { background: #ff2d1e; animation: cut-flash 0.5s steps(4, end) 6.2s forwards; }
+@keyframes judged-turn { 0% { transform: none; } 50% { transform: scaleX(0.04); } 100% { transform: none; } }
+@keyframes judged-face { 95%, 100% { filter: brightness(1); } }
+@keyframes judged-gray { 0% { filter: brightness(1.15); } 95%, 100% { filter: grayscale(1) brightness(0.75); } }
+@keyframes judged-answer { from { transform: scale(1.7); opacity: 0; } 95%, 100% { transform: scale(1); opacity: 1; } }
+.cut-judged .cut-face { animation-duration: 4.4s; }

@@ -1641,11 +1641,13 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 .cut-exile .cut-line { animation-delay: 3.1s; }
 @keyframes cut-push { from { transform: scale(1); } to { transform: scale(1.04); } }
 @keyframes cut-drift { from { transform: scale(1.03) translateY(0); } to { transform: scale(1) translateY(-1%); } }
-@keyframes cut-show { to { opacity: 1; } }
-@keyframes cut-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes cut-bang { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(0.95); } }
-@keyframes cut-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes cut-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+/* 끝 값은 95%에서 이미 닿게 둔다. steps(n, end)는 소수 오차로 마지막 칸(100%)에 못 미친 채 멈출 때가 있어,
+   화면이 75%만 덮이거나 글자·붉은빛이 희미하게 남는다. */
+@keyframes cut-show { 95%, 100% { opacity: 1; } }
+@keyframes cut-flash { 0% { opacity: 0; } 20% { opacity: 1; } 95%, 100% { opacity: 0; } }
+@keyframes cut-bang { 0% { opacity: 0; transform: scale(1.6); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 95%, 100% { opacity: 0; transform: scale(0.95); } }
+@keyframes cut-rise { from { opacity: 0; transform: translateY(10px); } 95%, 100% { opacity: 1; transform: none; } }
+@keyframes cut-fade { 0%, 60% { opacity: 1; } 95%, 100% { opacity: 0; } }
 
 /* ───────── 밤 화면 뒤 장면: 문이 열리고 → 복도를 걷는 구둣발 ───────── */
 .night-reel { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0.42; }

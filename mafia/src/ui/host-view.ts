@@ -19,7 +19,7 @@ import { roleName } from '../game/roles';
 import { connectPlayer } from '../sync';
 import { mountPlayer } from './player-view';
 import { seatIcon } from './icons';
-import type { GameState } from '../game/types';
+import type { GameState, PublicState } from '../game/types';
 import type { HostHandle, PlayerHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import { narrationHtml, nightCastHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
@@ -32,7 +32,9 @@ import { runMosaic } from './scene';
 import { esc } from './text';
 import { patchHtml } from './patch';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
-import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, type CutKind } from './cinema';
+import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, dawnSound, judgedSound, type CutExtra, type CutKind } from './cinema';
+import { pleaTalking, trialBpm, trialHtml } from './trial-view';
+import { CLASSIC, DAWN_LAND_MS, digOn, eventsOn, JUDGED_AT_MS, MANOR, ordersOn, trialOn } from '../game/trial';
 import { withGun } from './gun-icon';
 
 const VOLUME_KEY = 'mafia-volume';
@@ -100,6 +102,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   let notice = '';
   let lastScene = '';
   let lastRoulette = '';
+  let lastTrial = '';
   let lastBlackout = false;
   let lastShotAt = 0;
   let lastTvDay = 0;
@@ -110,7 +113,10 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   let tvNotice: { kind: 'vote' | 'dawn'; title: string; big: string; counts: Array<{ seat: number; count: number }>; until: number } | null = null;
   let tvNoticeTimer = 0;
   /** TV 죽음 컷신. 결과 팝업 위에 먼저 뜨고, 닫히면 결과 팝업이 보인다. */
-  let tvCut: { kind: CutKind; pick: number; line: string; until: number } | null = null;
+  let tvCut: { kind: CutKind; pick: number; line: string; until: number; extra: CutExtra } | null = null;
+  /** 직전 공개 상태. 아침 장면의 얼굴들과 재판의 마디를 견줄 때 쓴다. */
+  let tvPrev: PublicState | null = null;
+  let tvTalking = false;
   let tvCutTimer = 0;
   let lastShown = 0;
   let tvPrevPhase = '';
@@ -219,6 +225,11 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (act === 'cfg-lovers') host.setConfig({ lovers: host.getState()?.public.config.lovers !== true });
     if (act === 'cfg-file') host.setConfig({caseFile:target.dataset.v==='1'});
     if (act === 'cfg-sight') host.setConfig({ sight: host.getState()?.public.config.sight !== true });
+    if (act === 'cfg-mode') host.setConfig(target.dataset.v === 'manor' ? MANOR : CLASSIC);
+    if (act === 'cfg-orders') host.setConfig({ orders: !ordersOn(host.getState()!.public.config) });
+    if (act === 'cfg-events') host.setConfig({ events: !eventsOn(host.getState()!.public.config) });
+    if (act === 'cfg-dig') host.setConfig({ dig: !digOn(host.getState()!.public.config) });
+    if (act === 'cfg-trial') host.setConfig({ trial: host.getState()?.public.config.trial !== true });
     if (act === 'cfg-slips') host.setConfig({ slips: host.getState()?.public.config.slips !== true });
     if (act === 'start') {
       const playing = host.getState();
@@ -466,7 +477,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       (state ? (mode === 'player' ? sheetHtml(state) : boardHtml(state)) : createHtml()) +
       (state && mode !== 'player' && state.public.phase === 'day' ? ambienceHtml() : '') +
       (state && mode !== 'player' ? tvNoticeHtml(state) : '') +
-      (state && mode !== 'player' && tvCut && tvCut.until > Date.now() ? cutsceneHtml(tvCut.kind, tvCut.pick, tvCut.line) : '') +
+      (state && mode !== 'player' && tvCut && tvCut.until > Date.now() ? cutsceneHtml(tvCut.kind, tvCut.pick, tvCut.line, [], tvCut.extra) : state && mode !== 'player' ? tvTrialHtml(state) : '') +
       (newVersion && mode !== 'player' && state?.public.phase !== 'night' ? newVersionBarHtml() : '') +
       (state?.public.phase === 'ended' && mode !== 'player' ? rematchButton : '') +
       manualDialogHtml(),
@@ -520,6 +531,10 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   /** 참가 모드: 방장도 학생 화면으로 같은 자리에 앉는다. 진행 단추는 "방장 메뉴" 안에 있다. */
   function ensureParticipant(code: string) {
     if (playerSlot) return;
+    // 방장도 자기 폰으로 참가한다. 소리는 참가 화면이 낸다. 방 만들기에서 켠 TV용 소리(빗소리·심장)를 끄지 않으면 두 겹으로 난다.
+    audio.sleep();
+    voice.stop();
+    lastScene = '';
     el.className = 'screen screen-host is-participant' + (solo ? ' solo-house' : '');
     el.innerHTML = `<div class="participant-me" data-player-slot></div>
       <button type="button" class="host-fab" data-act="host-sheet">방장 메뉴</button>
@@ -746,27 +761,49 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   function noteTvNotice(state: GameState) {
     const pub = state.public;
     const prev = tvPrevPhase;
+    const before = tvPrev;
     tvPrevPhase = pub.phase;
+    tvPrev = pub;
     if (!prev || prev === pub.phase) return;
     let cutKind: CutKind | null = null;
     let line = '';
+    let extra: CutExtra = {};
     if ((prev === 'vote' || prev === 'reveal') && pub.phase !== 'vote' && pub.phase !== 'reveal' && pub.phase !== 'lobby' && pub.outcome) {
-      if (pub.alive < lastAlive) cutKind = 'exile';
+      if (pub.alive < lastAlive) {
+        cutKind = 'exile';
+        const judged = before?.trial ? pub.seats[before.trial.seat] : null;
+        if (judged && !judged.alive) {
+          cutKind = 'judged';
+          extra = { identity: { src: seatIcon(judged, before!.trial!.seat), name: judged.name, mafia: judged.deadRole === 'mafia' } };
+        }
+      }
       line = pub.outcome;
-      tvNotice = { kind: 'vote', title: '🗳 투표 결과', big: pub.outcome, counts: [...(pub.voteCounts ?? [])], until: 0 };
+      // 재판을 모두가 지켜봤으면 같은 결과를 또 띄우지 않는다.
+      const watched = before?.trial?.step === 'verdict' && (before.trial.result === 'stay' || pub.alive < lastAlive);
+      tvNotice = watched ? null : { kind: 'vote', title: '🗳 투표 결과', big: pub.outcome, counts: [...(pub.voteCounts ?? [])], until: 0 };
     } else if (prev === 'night' && pub.phase !== 'night' && pub.phase !== 'lobby' && pub.morningText) {
       const saved = (pub.morningText ?? '').startsWith(SAVED_MORNING_TEXT);
       const kill = !saved && nightHadShot(pub.morningText);
       if (saved || nightHadShot(pub.morningText)) cutKind = saved ? 'night-saved' : 'night-kill';
+      // 재판이 있는 판: 불빛이 살아 있던 얼굴들을 훑다가 멈춘다. 멈출 때까지는 산 밤인지 죽은 밤인지 모른다.
+      if (cutKind && before && trialOn(pub.config) && !((before.revenge?.endsAt ?? 0) > 0)) {
+        const crowd = pub.seats.flatMap((seat, i) => (seat?.joined && before.seats[i]?.alive ? [{ src: seatIcon(seat, i), name: seat.name, gone: !seat.alive }] : []));
+        if (crowd.length > 1 && (saved || crowd.some((row) => row.gone))) {
+          cutKind = saved ? 'dawn-saved' : 'dawn-kill';
+          extra = { crowd };
+        }
+      }
       line = pub.morningText;
-      tvNotice = { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until: 0 };
+      tvNotice = extra.crowd ? null : { kind: 'dawn', title: saved ? '💉 의사가 살렸습니다!' : kill ? '🔫 밤사이 총성이 울렸습니다' : '🌙 조용한 밤이었습니다', big: pub.morningText, counts: [], until: 0 };
     } else return;
     // 컷신이 있으면 그만큼 결과 팝업을 오래 둔다(컷신이 닫히면 결과가 보인다).
     const cutMs = cutKind ? CUT_MS[cutKind] : 0;
-    tvNotice.until = Date.now() + 8000 + cutMs;
+    if (tvNotice) tvNotice.until = Date.now() + 8000 + cutMs;
     if (cutKind) {
       audio.cancelCut();
-      tvCut = { kind: cutKind, pick: pub.day, line, until: Date.now() + cutMs };
+      tvCut = { kind: cutKind, pick: pub.day, line, until: Date.now() + cutMs, extra };
+      if (extra.crowd) dawnSound(audio, extra.crowd, cutKind === 'dawn-saved', pub.day);
+      if (extra.identity) judgedSound(audio, extra.identity.mafia);
       window.clearTimeout(tvCutTimer);
       tvCutTimer = window.setTimeout(() => {
         tvCut = null;
@@ -778,6 +815,13 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       tvNotice = null;
       draw();
     }, 8050 + cutMs);
+  }
+
+  /** 교실 화면의 최후의 변론. 넘어가기는 방장만 누르게 구석에 작게 둔다. */
+  function tvTrialHtml(state: GameState): string {
+    tvTalking = pleaTalking(state.public, Date.now());
+    const html = trialHtml(state.public, Date.now(), null);
+    return html ? html + '<button type="button" class="tr-skip" data-act="skip">넘어가기</button>' : '';
   }
 
   function tvNoticeHtml(state: GameState): string {
@@ -843,7 +887,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (((nightOver && nightHadShot(state.public.morningText)) || nightRevenge) && tvShotFor !== shotKey) {
       tvShotFor = shotKey;
       // 문 끼익 → 철컥(장전) → 탕. 섬광은 총이 울리는 순간에.
-      if(nightOver && (state.public.morningText??'').startsWith(SAVED_MORNING_TEXT)) audio.cue('safe');
+      if(nightOver && !tvCut?.extra.crowd && (state.public.morningText??'').startsWith(SAVED_MORNING_TEXT)) audio.cue('safe');
       else audio.nightShot(CUT_RELOAD_AT_MS);
     }
     // 투표로 누군가 떠나면 비명.
@@ -872,12 +916,29 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       if (roulette === 'dark' || roulette === '') audio.stopCylinder();
       lastRoulette = roulette;
     }
-    if (phase === 'day' || phase === 'vote') audio.setHeart(heartBpm(state, Date.now()));
+    // 재판의 마디마다: 불이 꺼지고, 정할 차례가 오고, 판결이 내려진다.
+    const step = state.public.trial?.step ?? '';
+    if (step !== lastTrial) {
+      lastTrial = step;
+      if (step === 'plea') audio.hush();
+      else if (step === 'judge') audio.cue('pin');
+      else if (step === 'verdict') audio.playSfx('slam', { gain: state.public.trial?.result === 'out' ? 0.85 : 0.3, rate: 0.75 });
+    }
+    if (state.public.trial) audio.setHeart(trialBpm(state.public.trial, Date.now()));
+    else if (phase === 'day' || phase === 'vote') audio.setHeart(heartBpm(state, Date.now()));
     else if (state.public.revenge && state.public.revenge.endsAt > 0) audio.setHeart(150);
     else audio.setHeart(0);
     const lines = planVoice(voicePrev, state);
     voicePrev = voiceSnap(state);
-    voice.sync(phase, state.public.day, lines);
+    // 화면이 드러내기 전에 목소리가 먼저 말해 버리지 않게 한다.
+    const hold = tvCut?.extra.crowd ? DAWN_LAND_MS + 900 : tvCut?.extra.identity ? JUDGED_AT_MS : 0;
+    const wait = tvCut && hold ? tvCut.until - CUT_MS[tvCut.kind] + hold - Date.now() : 0;
+    const key = `${phase}:${state.public.day}`;
+    voice.sync(phase, state.public.day, wait > 0 ? [] : lines);
+    if (wait > 0 && lines.length) window.setTimeout(() => {
+      const now = host.getState()?.public;
+      if (now && `${now.phase}:${now.day}` === key) voice.sync(phase, now.day, lines);
+    }, wait);
   }
 
   function paintClock() {
@@ -891,7 +952,13 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     if (bar && timer) bar.style.width = `${timer.ratio * 100}%`;
     const stage = el.querySelector<HTMLElement>('.stage');
     if (stage) stage.style.setProperty('--gloom', tensionOf(state.public, Date.now()).toFixed(3));
-    if (state.public.phase === 'day' || state.public.phase === 'vote') audio.setHeart(heartBpm(state, Date.now()));
+    const trial = state.public.trial;
+    if (trial && mode !== 'player') {
+      audio.setHeart(trialBpm(trial, Date.now()));
+      const tc = el.querySelector<HTMLElement>('[data-clock-trial]');
+      if (tc && trial.endsAt != null) tc.textContent = String(Math.max(0, Math.ceil((trial.endsAt - Date.now()) / 1000)));
+      if (pleaTalking(state.public, Date.now()) !== tvTalking) draw();
+    } else if (mode !== 'player' && (state.public.phase === 'day' || state.public.phase === 'vote')) audio.setHeart(heartBpm(state, Date.now()));
     if (mode !== 'player') {
       const ends = state.public.phaseEndsAt;
       const duration = state.public.phaseDurationMs;

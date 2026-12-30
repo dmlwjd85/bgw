@@ -4,11 +4,12 @@
  *
  *   npx vite-node scripts/check-balance.ts [판 수=300] [인원=7,8,9,10] [구성=추천,m2,m3,m2-avenger,추천-sight]
  *
- * 이름에 sight가 들어가면 '사건 현장'을 켠다.
+ * 이름에 sight가 들어가면 '사건 현장'을, manor가 들어가면 '저택의 밤'(지령·룰렛·저택 사건·뒷조사)을 켠다. 아무것도 없으면 정통이다.
  */
 import { addBot, runBots } from '../src/game/bots';
 import { randomFor } from '../src/game/casebook';
-import { applyRecommendation, createRoom, setConfig, startGame, tick } from '../src/game/engine';
+import { applyRecommendation, createClassicRoom, setConfig, startGame, tick } from '../src/game/engine';
+import { MANOR } from '../src/game/trial';
 
 const games = Number(process.argv[2] ?? 300);
 const sizes = (process.argv[3] ?? '7,8,9,10').split(',').map(Number);
@@ -20,16 +21,18 @@ for (const variant of variants) {
     let days = 0;
     let seconds = 0;
     let stalled = 0;
+    let votes = 0, stood = 0, stoodMafia = 0, out = 0, outMafia = 0;
     for (let k = 0; k < games; k++) {
       const rng = randomFor((Math.imul(k + 1, 2654435761) ^ (n * 7919)) >>> 0);
       Math.random = rng;
-      let state = createRoom('7359');
+      let state = createClassicRoom('7359');
       for (let i = 0; i < n; i++) state = addBot(state, rng).state;
       state = applyRecommendation(state).state;
       const mafia = /m(\d)/.exec(variant);
       state = setConfig(state, {
         ...(mafia ? { mafia: Number(mafia[1]) } : {}),
         ...(variant.includes('sight') ? { sight: true } : {}),
+        ...(variant.includes('manor') ? MANOR : {}),
         ...(variant.includes('avenger') ? { avenger: 1 } : {}),
         ...(variant.includes('detective') ? { detective: 1 } : {}),
         ...(variant.includes('lawyer') ? { lawyer: 1 } : {}),
@@ -41,7 +44,12 @@ for (const variant of variants) {
       state = begun.state;
       for (let i = 0; i < 20_000 && state.public.phase !== 'ended'; i++) {
         now += 500;
+        const before = state.public;
         state = runBots(tick(state, now, rng), now, rng);
+        const pub = state.public;
+        if (pub.phase === 'vote' && before.phase === 'day') votes += 1;
+        if (pub.trial?.step === 'plea' && !before.trial) { stood += 1; if (state.secret.roles[pub.trial.seat] === 'mafia') stoodMafia += 1; }
+        if (pub.trial?.step === 'verdict' && before.trial?.step !== 'verdict' && pub.trial.result === 'out') { out += 1; if (state.secret.roles[pub.trial.seat] === 'mafia') outMafia += 1; }
       }
       if (state.public.phase !== 'ended') {
         stalled += 1;
@@ -52,6 +60,6 @@ for (const variant of variants) {
       seconds += (now - start) / 1000;
     }
     const done = Math.max(1, games - stalled);
-    console.log(`${variant.padEnd(12)} ${n}명  시민 승 ${Math.round((100 * town) / done)}%  평균 ${(days / done).toFixed(1)}일 ${(seconds / done / 60).toFixed(1)}분  멈춘 판 ${stalled}`);
+    console.log(`${variant.padEnd(12)} ${n}명  시민 승 ${Math.round((100 * town) / done)}%  평균 ${(days / done).toFixed(1)}일 ${(seconds / done / 60).toFixed(1)}분  멈춘 판 ${stalled}${stood ? `  · 낮마다 재판 ${Math.round((100 * stood) / votes)}% (선 사람 중 마피아 ${Math.round((100 * stoodMafia) / stood)}%) 내보냄 ${Math.round((100 * out) / stood)}% (그중 마피아 ${Math.round((100 * outMafia) / Math.max(1, out))}%)` : ''}`);
   }
 }
