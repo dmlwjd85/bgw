@@ -148,7 +148,8 @@ describe('직업 배정', () => {
   });
 
   it('인원이 바뀌면 마피아가 나머지보다 적게 추천된다', () => {
-    expect(recommendRoles(10)).toEqual({ mafia: 2, police: 1, doctor: 1, citizen: 6 });
+    // 4~15명 추천 마피아 수. 6·10·14명(딱 반 명이 남는 자리)은 내린다.
+    expect([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((n) => recommendRoles(n).mafia)).toEqual([1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4]);
     for (const n of [4, 5, 6, 8, 9, 10, 11]) {
       const rec = recommendRoles(n);
       expect(rec.mafia).toBeGreaterThanOrEqual(1);
@@ -185,7 +186,7 @@ describe('직업 배정', () => {
 
   it('13~15명 권장 직업 수는 마피아가 나머지보다 적다', () => {
     expect(recommendRoles(13)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 8 });
-    expect(recommendRoles(14)).toEqual({ mafia: 4, police: 1, doctor: 1, citizen: 8 });
+    expect(recommendRoles(14)).toEqual({ mafia: 3, police: 1, doctor: 1, citizen: 9 });
     expect(recommendRoles(15)).toEqual({ mafia: 4, police: 1, doctor: 1, citizen: 9 });
     for (const n of [13, 14, 15]) {
       const rec = recommendRoles(n);
