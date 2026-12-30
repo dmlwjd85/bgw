@@ -11,6 +11,7 @@ import { LINES, type Pool } from './bot-lines';
 import { CASE } from './bot-lines-case';
 import { TRUST_START } from './engine';
 import { catchLie, CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, claimPoliceResult, claimRole, type ClaimRole } from './bot-lines-claim';
+import { PLEA } from './bot-lines-plea';
 import { catchFor, claimConflicts, latestClaim, roleCount } from './claims';
 import type { BotLine, GameState, PublicState } from './types';
 
@@ -36,6 +37,11 @@ export interface SayOption extends SayPick {
 
 /** 한 번 말한 뒤 다시 말할 수 있을 때까지(ms). */
 export const SAY_COOLDOWN_MS = 5000;
+/** 변론은 20초뿐이라 더 빨리 이어 말할 수 있다. */
+export const PLEA_COOLDOWN_MS = 2200;
+
+/** 내가 지금 불빛 아래에서 변론하는 중인지. */
+export const pleading = (pub: PublicState, seat: number): boolean => pub.trial?.step === 'plea' && pub.trial.seat === seat;
 
 const LABEL: Record<SayKind, string> = {
   accuse: '의심',
@@ -123,6 +129,11 @@ function poolOf(pub: PublicState, pick: SayPick): Pool | null {
   if (pick.kind === 'catch') return catchPool(pub, pick);
   const to = pick.to >= 0 ? nameOf(pub, pick.to) : '';
   const about = pick.about >= 0 ? nameOf(pub, pick.about) : '';
+  if (pub.trial?.step === 'plea') {
+    if (pick.kind === 'self') return PLEA.open();
+    if (pick.kind === 'counter') return to ? PLEA.blame(to) : null;
+    if (pick.kind === 'defend') return pick.n & 1 ? PLEA.close() : PLEA.count(pub.trial.jury);
+  }
   switch (pick.kind) {
     case 'accuse':
       return to ? LINES.accuse(to) : null;
@@ -196,6 +207,7 @@ export function sayOptions(
   seat: number,
   extra: { mark?: number | null; inv?: { target: number; mafia: boolean } | null; hint?: { code: string; to: number; x: number; y?: number } | null; /** 결백이 밝혀진 자리. 의심하는 말은 권하지 않는다. */ clear?: readonly number[] } = {},
 ): SayOption[] {
+  if (pleading(pub, seat)) return pleaOptions(pub, seat, extra.mark ?? null);
   if (pub.phase !== 'day' || !pub.seats[seat]?.alive) return [];
   const alive = (i: number) => i >= 0 && i !== seat && pub.seats[i]?.joined && pub.seats[i]?.alive;
   const others = pub.seats.map((_, i) => i).filter(alive);
@@ -266,6 +278,22 @@ export function sayOptions(
     .filter((opt) => opt.text);
 }
 
+/** 변론 대사 세 가지: 나는 아니에요 · 진짜는 저 사람이에요 · 다시 생각해 주세요. 직업 밝히기는 옆 단추로 따로 한다. */
+function pleaOptions(pub: PublicState, seat: number, mark: number | null): SayOption[] {
+  const said = (pub.botTalk ?? []).filter((line) => line.seat === seat && line.key === `reveal:${pub.day}`).length;
+  const alive = (i: number) => i !== seat && pub.seats[i]?.joined && pub.seats[i]?.alive;
+  const counts = pub.trial?.counts ?? [];
+  const rival = mark != null && alive(mark) ? mark : counts.find((row) => alive(row.seat))?.seat ?? pub.seats.findIndex((_, i) => alive(i));
+  const n = said * 3 + pub.day + seat;
+  const picks: SayPick[] = [
+    { kind: 'self', to: -1, about: -1, n: n % 8 },
+    ...(rival >= 0 ? [{ kind: 'counter' as const, to: rival, about: -1, n: (n + 1) % 8 }] : []),
+    { kind: 'defend', to: -1, about: -1, n: said % 8 },
+  ];
+  const label = { self: '나는 아니에요', counter: '진짜는 저 사람', defend: said % 2 ? '마지막 부탁' : '다시 생각해 줘요' } as Record<string, string>;
+  return picks.map((pick) => ({ ...pick, text: sayText(pub, pick), label: label[pick.kind] ?? '' })).filter((opt) => opt.text);
+}
+
 /**
  * 흐름에서 벗어난 말 하나. 지목당했을 때 "모르겠다", 질문받았을 때 되묻기,
  * 아무도 나를 찍지 않았는데 뜬금없이 "저 시민이에요", 의심받는 사람을 덮어놓고 믿기.
@@ -288,14 +316,15 @@ function offPick(pub: PublicState, seat: number, others: number[], counts: numbe
 /** 내가 마지막으로 말한 뒤 지난 시간으로, 다시 말할 수 있을 때까지 남은 ms. */
 export function sayWaitMs(pub: PublicState, seat: number, now: number): number {
   const last = [...(pub.botTalk ?? [])].reverse().find((line: BotLine) => line.seat === seat);
-  return last ? Math.max(0, SAY_COOLDOWN_MS - (now - last.at)) : 0;
+  return last ? Math.max(0, (pleading(pub, seat) ? PLEA_COOLDOWN_MS : SAY_COOLDOWN_MS) - (now - last.at)) : 0;
 }
 
 /** 사람이 고른 대사를 대화에 올린다. 낮 토론 중, 살아 있는 사람만, 5초에 한 번. */
 export function applyHumanSay(state: GameState, seat: number, pick: SayPick, now: number): { state: GameState; error?: string } {
   if(state.public.file)return {state,error:'사건 수첩에서 증언해 주세요.'};
   const pub = state.public;
-  if (pub.phase !== 'day') return { state, error: '낮 토론 시간에만 말할 수 있습니다.' };
+  const plea = pleading(pub, seat);
+  if (pub.phase !== 'day' && !plea) return { state, error: '낮 토론 시간에만 말할 수 있습니다.' };
   if (!pub.seats[seat]?.joined || !pub.seats[seat]?.alive) return { state, error: '지금은 말할 수 없습니다.' };
   if (isBotSeat(state, seat)) return { state };
   if (!SAY_KINDS.includes(pick.kind)) return { state, error: '고를 수 없는 대사입니다.' };
@@ -308,6 +337,7 @@ export function applyHumanSay(state: GameState, seat: number, pick: SayPick, now
   const clean: SayPick = { kind: pick.kind, to, about, n: Number.isInteger(pick.n) ? pick.n : 0 };
   const text = sayText(pub, clean);
   if (!text) return { state, error: '고를 수 없는 대사입니다.' };
+  if (plea) return ['self', 'counter', 'defend'].includes(clean.kind) ? { state: appendLine(state, seat, now, { text, tag: 'plea', ...(to >= 0 ? { to } : {}) }) } : { state, error: '지금은 변론만 할 수 있어요.' };
   let out: TalkOut;
   switch (clean.kind) {
     case 'accuse':

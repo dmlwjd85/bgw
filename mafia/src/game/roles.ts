@@ -62,7 +62,7 @@ export const ROLES: readonly RoleDef[] = [
     wakesAtNight: false,
     blurb: '한 번, 쫓겨나는 사람을 살려요.',
     skills: [
-      '⚖️ 최후의 변론(한 판에 한 번): 투표로 쫓겨나는 사람을 살려요. 나 자신도 돼요.',
+      '⚖️ 변호(한 판에 한 번): 투표로 쫓겨나는 사람을 살려요. 나 자신도 돼요.',
       '🌙 밤: 수상한 사람을 고르기만 해요.',
     ],
   },
@@ -110,6 +110,13 @@ export function roleDef(id: RoleId): RoleDef {
   return BY_ID.get(id) ?? ROLES[ROLES.length - 1];
 }
 
+/** 이번 판에 쓰이는 기술만 적는다. 꺼 둔 덤(뒷조사·정전)이 카드에 남아 있으면 없는 단추를 찾게 된다. */
+export function skillsOf(role: Pick<RoleDef, 'skills'>, house: { dig: boolean; events: boolean }): string[] {
+  return role.skills
+    .filter((line) => (house.dig || !line.startsWith('🕵️ 뒷조사')) && (house.events || !line.startsWith('🔦 정전')))
+    .map((line) => (house.events ? line : line.replace('투표로 쫓겨나도, 밤에 당해도, 정전 총에 맞아도 돼요.', '투표로 쫓겨나도, 밤에 당해도 돼요.')));
+}
+
 export function roleName(id: RoleId): string {
   return roleDef(id).name;
 }
@@ -117,7 +124,7 @@ export function roleName(id: RoleId): string {
 /**
  * 네 명에 한 명이 마피아(12명: 마피아 3, 경찰 1, 의사 1, 시민 7).
  * 6·10·14명은 딱 0.5명이 남는다. 이때는 올리지 않고 내린다. 한 명이 더 붙으면 마피아 쪽으로 크게 기운다.
- * AI끼리 잰 시민 승률(올림 → 내림): 6명 25 → 62%, 10명 27 → 60%, 14명 36 → 51%.
+ * AI끼리 잰 시민 승률은 balance.ts에 있다.
  * 마피아는 항상 나머지보다 적게 잡는다.
  */
 export function recommendRoles(playerCount: number): { mafia: number; police: number; doctor: number; citizen: number } {

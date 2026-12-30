@@ -377,6 +377,17 @@ body:has(.lobby-together) > .mafia-home { display: none; }
 .cast-balance { margin: 0.2rem 0 0; padding: 0.55rem 0.7rem; font-size: 0.95rem; line-height: 1.45; color: #f4e3c8; background: #15201a; word-break: keep-all; }
 .cast-balance.is-mafia { background: #2a1214; }
 .cast-balance.is-town { background: #14202c; }
+/* 규칙 고르기: 정통이냐, 저택의 밤이냐. */
+.house-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.settings.is-cast button.house-mode { display: grid; grid-template-rows: 78px 1fr; gap: 0; padding: 0; overflow: hidden; text-align: left; font: inherit; color: inherit; background: #1b1216; border: 2px solid #3a2b26; box-shadow: none; white-space: normal; }
+.house-mode img { width: 100%; height: 78px; object-fit: cover; object-position: 50% 30%; filter: saturate(0.5) brightness(0.5); }
+.house-mode span { display: block; padding: 0.5rem 0.6rem 0.6rem; }
+.house-mode b { display: block; font-weight: 400; font-size: 1.12rem; color: #ffeeda; }
+.house-mode small { display: block; margin-top: 3px; font-size: 0.84rem; line-height: 1.4; color: #c9b597; word-break: keep-all; }
+.settings.is-cast button.house-mode.is-on { border-color: #ffd98a; background: #33240f; }
+.house-mode.is-on img { filter: none; }
+.house-mode.is-on b { color: #ffd98a; }
+@container (max-width: 300px) { .house-modes { grid-template-columns: 1fr; } .settings.is-cast button.house-mode { grid-template-rows: 54px 1fr; } .house-mode img { height: 54px; } }
 .cast-more { margin-top: 0.5rem; }
 .cast-more > summary { min-height: 46px; display: flex; align-items: center; padding: 0 0.8rem; background: #241a1e; color: #ffd98a; cursor: pointer; list-style: none; }
 .cast-more > summary::-webkit-details-marker { display: none; }

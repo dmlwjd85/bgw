@@ -9,7 +9,8 @@ import type { PrivateState, PublicState } from '../game/types';
  */
 export function effectiveActKind(pub: PublicState | null, self: PrivateState | null): PrivateState['actKind'] {
   if (!pub || !self?.alive || self.spectate) return 'none';
-  if (pub.phase === 'vote') return 'vote';
+  // 최후의 변론: 불빛 아래 선 사람은 자기 표가 없다.
+  if (pub.phase === 'vote') return pub.trial?.seat === self.seat ? 'none' : 'vote';
   if (pub.phase === 'night') {
     if (self.actKind === 'kill' || self.actKind === 'protect' || self.actKind === 'investigate' || self.actKind === 'ack') {
       return self.actKind;

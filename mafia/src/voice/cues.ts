@@ -73,6 +73,10 @@ const VOICED_CAPTIONS = new Set<string>([
   '던져진 표가 없습니다.',
   '마지막 표 앞에서 저택이 숨을 죽입니다…',
   '최후의 변론',
+  '살릴까요, 내보낼까요?',
+  '마음을 하나씩 엽니다…',
+  '내보내기로 했습니다.',
+  '살려 두기로 했습니다.',
   '복수의 화신!',
   '정전!',
   '불이 다시 들어왔습니다.',
@@ -111,6 +115,7 @@ export interface VoiceSnap {
   readyAll: boolean;
   leftAt: number;
   voteAll: boolean;
+  trial: string;
 }
 
 export function voiceSnap(state: GameState | PublicState): VoiceSnap {
@@ -132,6 +137,7 @@ export function voiceSnap(state: GameState | PublicState): VoiceSnap {
     readyAll: seated.length >= 4 && ready === seated.length,
     leftAt: pub.leftNote?.at ?? 0,
     voteAll: pub.subcaption.includes('모두 투표했습니다'),
+    trial: pub.trial?.step ?? '',
   };
 }
 
@@ -161,7 +167,9 @@ export function planVoice(prev: VoiceSnap | null, state: GameState | PublicState
   if (pub.phase === 'night' && pub.nightHush && !before.nightHush) lines.push('night_hush');
   if (pub.phase === 'vote' && pub.subcaption.includes('모두 투표했습니다') && !before.voteAll) lines.push('vote_all_cast');
   if (pub.phase === 'reveal' && pub.caption.startsWith('마지막 표') && before.caption !== pub.caption) lines.push('reveal_last');
-  if (pub.defense && !before.defense) lines.push('defense_start');
+  // 불빛 아래 설 때 한 번. 변호사가 일어설 때는 재판이 없는 판에서만 읽는다.
+  if (pub.trial?.step === 'plea' && before.trial !== 'plea') lines.push('defense_start');
+  if (pub.defense && !before.defense && !pub.trial) lines.push('defense_start');
   if ((pub.revenge?.endsAt ?? 0) > 0 && !before.revenge) lines.push('revenge_start');
   if (pub.blackout?.state === 'dark' && before.blackout !== 'dark') lines.push('blackout_start');
   if (pub.phase === 'roulette' && pub.roulette?.step === 'dark' && before.roulette !== 'dark' && before.phase === 'roulette') {
@@ -199,6 +207,7 @@ function emptySnap(): VoiceSnap {
     readyAll: false,
     leftAt: 0,
     voteAll: false,
+    trial: '',
   };
 }
 
@@ -215,6 +224,8 @@ function enterPhase(from: string, pub: PublicState): string[] {
   else if (pub.phase === 'night') {
     if (from === 'roulette') lines.push('roulette_next');
     lines.push(...nightGuide(pub));
+  } else if (pub.phase === 'vote' && pub.trial) {
+    // 정하는 동안은 조용히 둔다.
   } else if (pub.phase === 'vote') {
     if (pub.runoff) lines.push('vote_runoff');
     else if (pub.lastStand) lines.push('vote_last_stand', 'vote_rule');

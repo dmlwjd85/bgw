@@ -3,6 +3,7 @@ import { ART } from '../assets';
 import type { MansionAudio } from '../audio/mansion';
 import { esc } from './text';
 import { isLite } from '../gfx';
+import { DAWN_CUT_MS, DAWN_LAND_MS, JUDGED_AT_MS, JUDGED_CUT_MS, sweepSteps, sweepTimes } from '../game/trial';
 
 /**
  * 죽음·밤 습격 컷신과 토론 중 분위기 연출.
@@ -48,19 +49,62 @@ export interface CutFace {
   name: string;
 }
 
-export type CutKind = 'night-kill' | 'night-saved' | 'exile' | 'away' | 'farewell';
+/** 아침 장면에서 불빛이 훑고 지나가는 얼굴들. gone = 밤사이 사라진 사람. */
+export interface CutCrowd extends CutFace {
+  gone: boolean;
+}
+/** 추방 장면 끝에 드러나는 정체. */
+export interface CutIdentity extends CutFace {
+  mafia: boolean;
+}
+export interface CutExtra {
+  crowd?: CutCrowd[];
+  identity?: CutIdentity | null;
+}
+
+export type CutKind = 'night-kill' | 'night-saved' | 'exile' | 'away' | 'farewell' | 'dawn-kill' | 'dawn-saved' | 'judged';
 
 /** 밤 컷신: 문이 쾅 열리는 장면이 이만큼 보인 뒤 장전 장면으로 넘어간다(장전 소리도 이때 시작). */
 export const CUT_RELOAD_AT_MS = 700;
 /** 컷신마다 화면에 머무는 시간. */
-export const CUT_MS: Record<CutKind, number> = { 'night-kill': 6800, 'night-saved': 4400, exile: 6400, away:4300, farewell:4300 };
+export const CUT_MS: Record<CutKind, number> = { 'night-kill': 6800, 'night-saved': 4400, exile: 6400, away:4300, farewell:4300, 'dawn-kill': DAWN_CUT_MS, 'dawn-saved': DAWN_CUT_MS - 1000, judged: JUDGED_CUT_MS };
 
 /**
  * 화면 전체 컷신. 같은 톤의 그림 몇 장이 차례로 넘어간다. 시간이 지나면 저절로 사라지고, 누르면 바로 닫힌다.
  * - 구조 성공과 어린이 모드는 저택 장면 사이를 부드럽게 전환한다.
  * - 투표로 떠남: 끌려 나감(비명) → 저택 문이 닫힘
  */
-export function cutsceneHtml(kind: CutKind, pick: number, line: string, gone: CutFace[] = []): string {
+/** 불빛이 마지막에 멈추는 얼굴. 의사가 살린 밤에는 노린 사람이 아니라 아무 얼굴에서나 멈춘다(누가 노려졌는지는 비밀). */
+export const dawnTarget = (crowd: CutCrowd[], saved: boolean, pick: number): number =>
+  Math.max(0, saved ? Math.abs(pick * 7 + crowd.length) % Math.max(1, crowd.length) : crowd.findIndex((row) => row.gone));
+
+/** 아침 장면의 소리: 불빛이 옮겨 갈 때마다 나무 소리가 점점 느려지고, 멈춘 뒤 한 번 울린다. late = 늦게 합류한 시간(ms). */
+export function dawnSound(audio: MansionAudio, crowd: CutCrowd[], saved: boolean, pick: number, late = 0) {
+  for (const t of sweepTimes(sweepSteps(crowd.length, dawnTarget(crowd, saved, pick)))) audio.later('piece1', (t - late) / 1000, 0.42, 0.82);
+  if (saved) audio.later('safe', (DAWN_LAND_MS + 450 - late) / 1000, 0.72);
+  else audio.later('slam', (DAWN_LAND_MS + 820 - late) / 1000, 0.55, 0.62);
+}
+
+/** 추방 장면 끝의 소리: 문이 닫힌 뒤의 어둠, 그리고 정체가 드러나는 순간. */
+export function judgedSound(audio: MansionAudio, mafia: boolean, late = 0) {
+  audio.later('slam', (JUDGED_AT_MS - late) / 1000, mafia ? 0.95 : 0.42, mafia ? 0.9 : 0.6);
+}
+
+/** 불빛이 얼굴을 하나씩 훑다가 멈춘다. 의사가 살린 밤도 똑같이 시작하고, 끝에서만 갈린다. */
+function dawnFaces(crowd: CutCrowd[], saved: boolean, pick: number): string {
+  const target = dawnTarget(crowd, saved, pick);
+  const times = sweepTimes(sweepSteps(crowd.length, target));
+  const first = (target - (times.length - 1)) % crowd.length;
+  const land = DAWN_LAND_MS / 1000;
+  return `<div class="who ${crowd.length > 9 ? 'is-many' : ''}" data-count="${crowd.length}">${crowd.map((row, i) => {
+    const hits = times.flatMap((t, k) => (((first + k) % crowd.length) + crowd.length) % crowd.length === i && k < times.length - 1 ? [`who-lit ${Math.max(150, (times[k + 1] - t) * 0.92).toFixed(0)}ms steps(3, end) ${t}ms`] : []);
+    const end = saved ? `who-safe 0.5s steps(4, end) ${land + 0.45}s forwards` : row.gone ? `who-gone 2.4s steps(12, end) ${land}s forwards` : `who-live 0.6s steps(4, end) ${land + 1.1}s forwards`;
+    const pause = saved && i === target ? [`who-lit 460ms steps(2, end) ${land}s`] : [];
+    return `<figure class="${row.gone ? 'is-gone' : ''}" style="animation:${[...hits, ...pause, end].join(',')}"><img src="${row.src}" alt=""><figcaption>${esc(row.name)}</figcaption></figure>`;
+  }).join('')}</div>`;
+}
+
+export function cutsceneHtml(kind: CutKind, pick: number, line: string, gone: CutFace[] = [], extra: CutExtra = {}): string {
   const faces = gone.length
     ? `<div class="cut-faces" data-count="${Math.min(2, gone.length)}">${gone.slice(0, 2).map((row) => `<figure class="cut-face"><img src="${row.src}" alt=""><figcaption>${esc(row.name)}</figcaption></figure>`).join('')}</div>`
     : '';
@@ -77,7 +121,7 @@ export function cutsceneHtml(kind: CutKind, pick: number, line: string, gone: Cu
       <p class="cut-line">${saved?'모두 무사히 아침을 맞았어요.':esc(line)}</p>${skip}
     </div>`;
   }
-  if (kind === 'exile') {
+  if (kind === 'exile' || (kind === 'judged' && !extra.identity)) {
     // 끌려 나감 → 문이 닫힘, 순서는 늘 같다.
     return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-exile" data-cutscene="${kind}" data-act="cut-close" role="alert">
       <i class="cut-frame cut-1" style="${bg(ART.cut.exile[0], ART.cutFallback)}"></i>
@@ -85,6 +129,33 @@ export function cutsceneHtml(kind: CutKind, pick: number, line: string, gone: Cu
       ${faces}
       <p class="cut-scream">으아아아악—!</p>
       <p class="cut-line">${esc(line)}</p>${skip}
+    </div>`;
+  }
+  if (kind === 'dawn-kill' || kind === 'dawn-saved') {
+    const saved = kind === 'dawn-saved';
+    return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-night cut-dawn ${saved ? 'is-saved' : ''}" data-cutscene="${kind}" data-act="cut-close" role="alert">
+      <i class="cut-frame cut-1" style="${bg(ART.cut.door, ART.cutFallback)}"></i>
+      <p class="cut-slam">쾅!</p>
+      <i class="cut-frame cut-2" style="${bg(ART.cut.reload, ART.cutFallback)}"></i>
+      <i class="cut-flash"></i>
+      <i class="cut-dark" style="background-image:url('${ART.tableRoom.night}')"></i>
+      <p class="cut-bang">탕!</p>
+      <p class="who-ask">누가 사라졌을까…</p>
+      ${dawnFaces(extra.crowd ?? [], saved, pick)}
+      <p class="cut-line">${saved ? '의사가 지켰어요. 아무도 사라지지 않았습니다.' : esc(line)}</p>${skip}
+    </div>`;
+  }
+  if (kind === 'judged' && extra.identity) {
+    const who = extra.identity;
+    return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-exile cut-judged ${who.mafia ? 'is-mafia' : 'is-town'}" data-cutscene="${kind}" data-act="cut-close" role="alert">
+      <i class="cut-frame cut-1" style="${bg(ART.cut.exile[0], ART.cutFallback)}"></i>
+      <i class="cut-frame cut-2" style="${bg(ART.cut.exile[1], ART.cutFallback)}"></i>
+      ${faces}
+      <p class="cut-scream">으아아아악—!</p>
+      <div class="judged"><p class="judged-ask">${esc(who.name)} 님은…</p>
+        <div class="judged-card" style="--at:${JUDGED_AT_MS}ms"><img class="judged-face" src="${who.src}" alt="">${who.mafia ? `<img class="judged-role" src="${ART.roles.mafia}" alt="">` : ''}</div>
+        <p class="judged-answer">${who.mafia ? '마피아였습니다!' : '마피아가 아니었습니다…'}</p></div>
+      ${skip}
     </div>`;
   }
   const n = Math.abs(pick) % ART.cut.nightDeath.length;

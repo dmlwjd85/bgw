@@ -4,6 +4,7 @@ import { levelPicker } from './level-picker';
 import { canAgreeNext, citizenCount, clockOf, NAME_MAX, nextAgreeTally, SEAT_COUNT, tensionOf } from '../game/engine';
 import { DETECTIVE_KING } from '../game/guess';
 import { balanceOf } from '../game/balance';
+import { digOn, eventsOn, houseMode, ordersOn } from '../game/trial';
 import { roleName } from '../game/roles';
 import { canMarkSuspect, suspectMarkLabel } from '../game/suspect';
 import type { PublicState, RoomConfig, SeatPublic } from '../game/types';
@@ -226,7 +227,16 @@ function togetherSettings(pub: PublicState): string {
     `<button type="button" class="cast-row is-switch ${on ? 'is-on' : ''}" data-act="cfg-${key}" aria-pressed="${on}"><img src="${ART.roles[key === 'lovers' ? 'lover' : key]}" alt=""><span><b>${name}</b><small>${line}</small></span><em>${on ? '있음' : '없음'}</em></button>`;
   const toggle = (act: string, name: string, line: string, on: boolean) =>
     `<button type="button" class="cast-row is-switch is-plain ${on ? 'is-on' : ''}" data-act="${act}" aria-pressed="${on}"><span><b>${name}</b><small>${line}</small></span><em>${on ? '켜짐' : '꺼짐'}</em></button>`;
+  const house = houseMode(config);
+  const mode = (id: 'classic' | 'manor', name: string, line: string, pic: string) =>
+    `<button type="button" class="house-mode ${house === id ? 'is-on' : ''}" data-act="cfg-mode" data-v="${id}" aria-pressed="${house === id}"><img src="${pic}" alt=""><span><b>${name}</b><small>${line}</small></span></button>`;
   return `<form class="settings is-cast" data-settings>
+    <h3>규칙 고르기</h3>
+    <div class="house-modes">
+      ${mode('classic', '정통 마피아', '이야기하고, 지목하고, 최후의 변론을 듣고, 살릴지 내보낼지 정해요', art('trial-hall.webp'))}
+      ${mode('manor', '저택의 밤', '정통에 두목의 지령, 러시안 룰렛, 정전, 뒷조사까지 더해요', art('roulette-room.webp'))}
+    </div>
+    ${house === 'custom' ? '<p class="cast-balance">직접 고른 규칙이에요. 아래 ‘더 고치기’에서 바꿀 수 있어요.</p>' : ''}
     <div class="cast-head"><h3>직업 정하기</h3><button type="button" data-act="recommend" ${config.rolesCustom ? '' : 'disabled'}>${config.rolesCustom ? '추천으로 되돌리기' : '추천 구성이에요'}</button></div>
     ${count('mafia', '마피아')}${count('police', '경찰')}${count('doctor', '의사')}
     <div class="cast-row is-citizen"><img src="${ART.roles.citizen}" alt=""><b>시민</b><span class="cast-count citizen-count">${Math.max(0, citizens)}명</span></div>
@@ -240,10 +250,14 @@ function togetherSettings(pub: PublicState): string {
     </div>
     <h3>이야기 더하기</h3>
     <button type="button" class="cast-row is-switch is-scene ${config.sight ? 'is-on' : ''}" data-act="cfg-sight" aria-pressed="${config.sight === true}"><img src="${art('sights/study.webp')}" alt=""><span><b>사건 현장</b><small>같은 장면을 본 사람끼리 말을 맞춰 겹치는 얼굴을 찾아요</small></span><em>${config.sight ? '켜짐' : '꺼짐'}</em></button>
-    <details class="cast-more" data-keep-open><summary>더 고치기 · 시간, 추리 방식</summary>
+    <details class="cast-more" data-keep-open><summary>더 고치기 · 시간, 세부 규칙</summary>
       <div class="cast-row is-plain"><b>낮 토론</b>${stepper('day', '낮 토론 시간(초)', config.daySeconds, 30, 600, 30)}</div>
       <div class="cast-row is-plain"><b>밤</b>${stepper('night', '밤 시간(초)', config.nightStepSeconds, 8, 180, 5)}</div>
       <div class="cast-row is-plain"><b>투표</b>${stepper('vote', '투표 시간(초)', config.voteSeconds, 15, 180, 5)}</div>
+      ${toggle('cfg-trial', '최후의 변론', '지목된 사람이 말하고, 모두가 살릴지 내보낼지 정해요', config.trial === true)}
+      ${toggle('cfg-orders', '두목의 지령과 룰렛', '마피아가 지령을 두 번 어기면 러시안 룰렛이 돌아요', ordersOn(config))}
+      ${toggle('cfg-events', '저택 사건', '낮에 정전·폭풍·만찬이 일어나요', eventsOn(config))}
+      ${toggle('cfg-dig', '마피아 뒷조사', '마피아가 한 판에 한 번 진짜 직업을 캐내요', digOn(config))}
       ${toggle('cfg-slips', '추리 쪽지', '각자 받은 단서 쪽지로 추리해요', config.slips === true)}
       <div class="cfg-row" role="group" aria-label="마피아 AI 난이도"><span>마피아 AI</span>
         ${(['easy', 'normal', 'hard'] as const).map((d) => `<button type="button" data-act="cfg-diff" data-v="${d}" aria-pressed="${(config.difficulty ?? 'normal') === d}" class="${(config.difficulty ?? 'normal') === d ? 'is-on' : ''}">${d === 'easy' ? '쉬움' : d === 'hard' ? '어려움' : '보통'}</button>`).join('')}
@@ -301,7 +315,7 @@ export function stageFrame(inner: string, pub: PublicState, now: number, dark: b
   </div>`;
 }
 
-const REPLAY_ICON: Record<string, string> = { death: '🔫', saved: '💉', exile: '⚖️', defense: '🛡️', grief: '💔', lie: '🎭', obj: '❗', fluster: '😰', breakdown: '🫥', avenger: '🔥', revenge: '🗡️', runoff: '🔁' };
+const REPLAY_ICON: Record<string, string> = { death: '🔫', saved: '💉', exile: '⚖️', defense: '🛡️', grief: '💔', lie: '🎭', obj: '❗', fluster: '😰', breakdown: '🫥', avenger: '🔥', revenge: '🗡️', runoff: '🔁', spared: '🕯️' };
 
 export const EVENT_ICON: Record<string, string> = { calm: '🕯️', blackout: '🔌', storm: '⛈️', feast: '🍷' };
 

@@ -146,6 +146,11 @@ export class MansionAudio {
     if (scene !== 'roulette') this.stopCylinder();
   }
 
+  /** 심장 박자를 맞추는 시계. 방장 시계를 넣으면 방 안의 모든 기기가 같은 순간에 뛴다. */
+  beatClock: () => number = () => Date.now();
+  /** 심장 소리 크기. 폰 여러 대가 함께 울릴 때는 작게. */
+  heartGain = 1;
+
   setHeart(bpm: number) {
     this.bpm = bpm;
     if (!this.ctx || bpm <= 0) {
@@ -517,6 +522,16 @@ export class MansionAudio {
     return this.execute(lead);
   }
 
+  /** 장면 속 소리 하나를 뒤로 미뤄 튼다. 장면을 건너뛰면 함께 멎는다. */
+  later(name: SfxName, delay: number, gain: number, rate = 1) {
+    if (delay >= 0) this.playSfx(name, { gain, delay, rate, track: this.cutLive });
+  }
+
+  /** 불이 모두 꺼지고 한 줄기만 남는 소리. */
+  hush() {
+    this.playSfx('slam', { gain: 0.5, rate: 0.62 });
+  }
+
   /** 투표로 떠날 때의 비명. 파일이 없으면 조용히 넘어간다. */
   scream(): boolean {
     return this.playSfx('scream', { gain: .8,track:this.cutLive });
@@ -630,6 +645,18 @@ export class MansionAudio {
     return bus;
   }
 
+  /** 다른 화면이 소리를 맡을 때 이쪽은 재운다. 실어 둔 소리는 그대로 두고, unlock()이 다시 깨운다. */
+  sleep() {
+    this.cancelCut();
+    this.stopProwl();
+    for (const name of [...this.loops.keys()]) this.stopLoop(name);
+    this.wantLoop.clear();
+    this.stopHeart();
+    this.stopThunder();
+    this.stopCylinder();
+    void this.ctx?.suspend();
+  }
+
   stop() {
     this.cancelCut();
     this.stopProwl();
@@ -709,10 +736,14 @@ export class MansionAudio {
       this.heartTimer = 0;
       return;
     }
-    this.thump(1);
-    window.setTimeout(() => this.thump(0.55), 120);
+    this.thump(this.heartGain);
+    window.setTimeout(() => this.thump(0.55 * this.heartGain), 120);
     const gap = Math.max(280, (60 / this.bpm) * 1000);
-    this.heartTimer = window.setTimeout(() => this.pulse(), gap);
+    // 다음 박은 공용 시계의 눈금에 맞춘다.
+    const t = this.beatClock();
+    let wait = gap - (((t % gap) + gap) % gap);
+    if (wait < gap * 0.45) wait += gap;
+    this.heartTimer = window.setTimeout(() => this.pulse(), wait);
   }
 
   private stopHeart() {

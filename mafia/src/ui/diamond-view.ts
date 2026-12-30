@@ -139,7 +139,7 @@ export function filePicker(p: PublicState) {
           '" class="' +
           (on === x ? 'is-on' : '') +
           '">' +
-          (x ? '사건 파일' : '클래식') +
+          (x ? '사건 파일' : '마피아') +
           '</button>',
       )
       .join('') +

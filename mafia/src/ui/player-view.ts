@@ -1,6 +1,8 @@
 import { diamondHtml, fileUi } from './diamond-view';
 import { filePick } from '../game/diamond';
 import { sightLabel, sightOpen, sightSheet } from './sight-view';
+import { pleaTalking, trialBpm, trialHtml } from './trial-view';
+import { DAWN_LAND_MS, digOn, eventsOn, JUDGED_AT_MS, trialOn } from '../game/trial';
 import { overlap, placeOf, saidBy, sightKey, withObject } from '../game/sight';
 import { currentSpeech, speechHtml, watchSpeech } from './table-speech';
 import { juniorRoles } from '../game/case-language';
@@ -12,7 +14,7 @@ import { roleArt, ART } from '../assets';
 import { patchHtml } from './patch';
 import { MansionAudio, type FolioSound } from '../audio/mansion';
 import { DETECTIVE_KING } from '../game/guess';
-import { roleDef } from '../game/roles';
+import { roleDef, skillsOf } from '../game/roles';
 import { canMarkSuspect } from '../game/suspect';
 import type { Dossier, MafiaBoard, PlayerAction, PrivateState, PublicState } from '../game/types';
 import { ROOM_ENDED } from '../sync/end-game';
@@ -44,11 +46,11 @@ const HIDE_ICON = ['🧍', '🍽️', '🙇', '🪑'];
 import { BOSS_WARNING } from '../game/directives';
 import { nightPromptOf } from '../game/night';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
-import { SAY_COOLDOWN_MS, sayOptions, type SayOption, type SayPick } from '../game/chat';
+import { PLEA_COOLDOWN_MS, pleading, SAY_COOLDOWN_MS, sayOptions, type SayOption, type SayPick } from '../game/chat';
 import { CATCH_CODES, CLAIM_NAME, CLAIM_ROLES, ira } from '../game/bot-lines-claim';
 import { catchFor, latestClaim, rolesInGame } from '../game/claims';
 import { cueElapsed, hostNow, seekAnimations } from '../clock';
-import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutFace, type CutKind } from './cinema';
+import { dawnSound, judgedSound, CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, chandelierHtml, cutsceneHtml, nightReelHtml, type CutExtra, type CutFace, type CutKind } from './cinema';
 import { withGun } from './gun-icon';
 import { notebookHtml, puzzleSlip } from './notebook';
 import { clockLine, isFocusLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
@@ -199,14 +201,16 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (key !== lastFeedKey) {
       lastFeedKey = key;
       // 할 일은 늘 위에 떠 있으므로, 대화창에는 때를 가르는 한 줄만 남긴다.
-      if (state.phase !== 'lobby' && state.phase !== 'reveal') pushFeed('mark', phaseLabel(state));
+      if (state.phase !== 'lobby' && state.phase !== 'reveal' && !state.trial) pushFeed('mark', phaseLabel(state));
       if (state.phase === 'day' && state.morningText) pushFeed('sys', `🌙 밤사이: ${state.morningText}`);
       if (state.phase === 'day' && state.event && state.event.kind !== 'calm') pushFeed('sys', `${EVENT_ICON[state.event.kind]} 저택 이벤트 · ${state.event.name}: ${state.event.text}`);
       if (state.phase === 'day' && state.lastStand) pushFeed('sys', '💓 마지막 밤 카운트다운! 시민이 한 명만 더 줄면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.');
-      if (state.phase === 'vote' && state.runoff) pushFeed('sys', `🔁 결선 투표! ${state.runoff.cands.map((i) => state.seats[i]?.name ?? '').join(', ')} 님 가운데 한 명을 고르세요.`);
+      if (state.phase === 'vote' && state.trial) void 0;
+      else if (state.phase === 'vote' && state.runoff) pushFeed('sys', `🔁 결선 투표! ${state.runoff.cands.map((i) => state.seats[i]?.name ?? '').join(', ')} 님 가운데 한 명을 고르세요.`);
       else if (state.phase === 'roulette') pushFeed('sys', '📢 마피아가 지령을 두 번 어겼어요. 러시안 룰렛!');
       if (state.phase === 'ended' && state.winReason) pushFeed('sys', state.winReason);
     }
+    if (state.trial?.step === 'plea' && pub?.trial?.seat !== state.trial.seat) pushFeed('sys', `⚖️ ${state.seats[state.trial.seat]?.name ?? ''} 님이 ${state.trial.votes}표로 불빛 아래 섰습니다.`);
     // 결과 문장은 상태에 계속 남아 있으므로, 새로 바뀐 순간에만 한 번 적는다.
     if (state.outcome !== lastOutcome) {
       lastOutcome = state.outcome;
@@ -290,7 +294,23 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   let sayKey = '';
   function sayWait(): number {
     // 이 기기에서 누른 시각으로만 잰다(방장 기기와 시계가 달라도 5초가 5초이게). 방장 쪽에서도 한 번 더 막는다.
-    return Math.max(SAY_COOLDOWN_MS - (Date.now() - saidAt), 0);
+    return Math.max((pub && self && pleading(pub, self.seat) ? PLEA_COOLDOWN_MS : SAY_COOLDOWN_MS) - (Date.now() - saidAt), 0);
+  }
+  /** 최후의 변론 화면. 불빛 아래 선 사람에게는 할 말을, 나머지에게는 고를 두 가지를 준다. */
+  let trialKey = '';
+  const trialPulse = () => (pub?.trial ? `${pleaTalking(pub, hostNow())}:${sayWait() > 0}` : '');
+  function trialLayer(): string {
+    trialKey = trialPulse();
+    if (!pub?.trial || !self?.joined || cut || needsRoleCheck()) return '';
+    if (pleading(pub, self.seat)) {
+      const said = (pub.botTalk ?? []).filter((line) => line.seat === self!.seat && line.key === `reveal:${pub!.day}`).length;
+      const key = `plea:${pub.roomCode}:${pub.day}:${said}`;
+      if (key !== sayKey || !sayOpts.length) {
+        sayKey = key;
+        sayOpts = sayOptions(pub, self.seat, { mark: self.suspect });
+      }
+    }
+    return trialHtml(pub, hostNow(), { self, vote: myVote(), options: sayOpts, waitMs: sayWait() });
   }
   function sayBar(): string {
     if (!pub || !self || pub.phase !== 'day' || !self.alive || self.spectate) return '';
@@ -339,7 +359,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 퍼즐 창이 떠 있는 동안 온 안내(틀린 답 등). 창 뒤가 아니라 퍼즐 창 안에 보여 준다. */
   let puzzleMsg = '';
   function claimSheet(): string {
-    if (!claimOpen || !pub || !self || pub.phase !== 'day' || !self.alive || self.spectate) return '';
+    if (!claimOpen || !pub || !self || (pub.phase !== 'day' && !pleading(pub, self.seat)) || !self.alive || self.spectate) return '';
     return `<div class="claim-veil" data-act="claim-close"><div class="claim-sheet" role="dialog" aria-label="직업 밝히기 · 거짓말 잡기">
       <button type="button" class="pop-x" data-act="claim-close" aria-label="닫기">✕</button>
       ${claimPanel(sayWait() > 0)}
@@ -411,17 +431,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const ask = self?.lawyer?.ask;
     if (!pub || !self || !ask || pub.phase !== 'reveal' || !pub.defense) return '';
     return `<div id="pop-defense-${pub.day}" class="notice-veil tone-vote" role="alertdialog" aria-modal="true" data-defense>
-      <div class="notice-card"><p class="nt-title">⚖️ 최후의 변론</p>
+      <div class="notice-card"><p class="nt-title">⚖️ 변호사의 선택</p>
         ${
           ask.target === self.seat
             ? `<p class="nt-big">당신이 추방되려 합니다!</p>
-        <p class="nt-line">변호사인 당신은 한 판에 한 번, 자기 변론으로 살아남을 수 있어요. 이번에 쓰면 다음엔 아무도 못 살려요.</p>`
+        <p class="nt-line">변호사인 당신은 한 판에 한 번, 스스로를 변호해 살아남을 수 있어요. 이번에 쓰면 다음엔 아무도 못 살려요.</p>`
             : `<p class="nt-big">${esc(ask.name)} 님이 추방되려 합니다.</p>
         <p class="nt-line">변호사인 당신은 한 판에 한 번, 이 사람을 살릴 수 있어요. 마피아일 것 같으면 그냥 두세요.</p>`
         }
         ${pub.config.soloLevel==='easy'?'<p class="nt-line">천천히 골라요.</p>':`<p class="nt-line">남은 시간 <b data-clock-defense>${Math.max(0, Math.ceil((pub.defense.endsAt - hostNow()) / 1000))}</b>초</p>`}
         <div class="defense-buttons">
-          <button type="button" class="primary" data-act="defense-save">${ask.target === self.seat ? '자기 변론하기' : '변론해서 살리기'}</button>
+          <button type="button" class="primary" data-act="defense-save">${ask.target === self.seat ? '나를 변호하기' : '변호해서 살리기'}</button>
           <button type="button" data-act="defense-pass">그냥 두기</button>
         </div></div></div>`;
   }
@@ -511,33 +531,49 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   /** 정전 예고 깜빡임. */
   const omenFlicker = makeOmenFlicker(el);
   /** 죽음 컷신(밤 총성·투표로 떠남). 몇 초 뒤 저절로 닫히고, 누르면 바로 닫힌다. */
-  let cut: { kind: CutKind; pick: number; line: string; until: number; startAt: number; gone: CutFace[] } | null = null;
+  let cut: { kind: CutKind; pick: number; line: string; until: number; startAt: number; gone: CutFace[]; extra: CutExtra } | null = null;
   let cutTimer = 0;
   /**
    * 컷신은 단계가 바뀐 때(방장 시계)부터 정해진 시간만큼 튼다. 이 기기가 늦게 받았으면 그만큼 지난 장면에서 합류하고,
    * 거의 끝났으면 틀지 않는다. 그래서 느린 기기 때문에 다른 사람이 기다리거나 장면이 어긋나지 않는다.
    * @returns 이미 지난 시간(ms). 소리를 맞추는 데 쓴다. 틀지 않았으면 -1
    */
-  function showCut(kind: CutKind, pick: number, line: string, ms = CUT_MS[kind], startedAt?: number, gone: CutFace[] = []): number {
+  function showCut(kind: CutKind, pick: number, line: string, ms = CUT_MS[kind], startedAt?: number, gone: CutFace[] = [], extra: CutExtra = {}): number {
     const elapsed = cueElapsed(startedAt, hostNow(), ms + 4000);
     if (elapsed > ms - 500) return -1;
     const left = ms - elapsed;
     audio.cancelCut();
-    cut = { kind, pick, line, until: Date.now() + left, startAt: hostNow() - elapsed, gone };
+    cut = { kind, pick, line, until: Date.now() + left, startAt: hostNow() - elapsed, gone, extra };
     window.clearTimeout(cutTimer);
-    cutTimer = window.setTimeout(() => {
-      cut = null;
-      draw();
-    }, left + 30);
+    cutTimer = window.setTimeout(endCut, left + 30);
     return elapsed;
+  }
+  /** 장면이 끝났거나 건너뛰었다. 떠난 사람에게는 이때 유령 선고가 뜬다(장면보다 먼저 뜨면 누군지 새어 나간다). */
+  let ghostNext = false;
+  let dayNext = false;
+  function endCut() {
+    cut = null;
+    window.clearTimeout(cutTimer);
+    if (ghostNext) {
+      ghostNext = false;
+      showOmen('ghost', 9000);
+    } else if (dayNext && pub?.phase === 'day') {
+      showBanner('💬 낮 · 토론 시간', self?.alive ? '이야기하고 의심 가는 사람에게 ?를 붙이세요' : '유령은 조용히 지켜봐요', 'day');
+    }
+    dayNext = false;
+    draw();
   }
   /** 방금 떠난 사람들의 초상화. 컷신에서 '누가' 떠나는지 얼굴로 보여 준다. */
   function goneFaces(before: PublicState, after: PublicState): CutFace[] {
     return after.seats.flatMap((seat, i) => (seat?.joined && before.seats[i]?.alive && !seat.alive ? [{ src: seatIcon(seat, i), name: seat.name }] : []));
   }
+  /** 아침 장면의 얼굴들: 밤이 시작될 때 살아 있던 모두. 불빛이 이 가운데 한 사람 앞에서 멈춘다. */
+  function crowdOf(before: PublicState, after: PublicState) {
+    return after.seats.flatMap((seat, i) => (seat?.joined && before.seats[i]?.alive ? [{ src: seatIcon(seat, i), name: seat.name, gone: !seat.alive }] : []));
+  }
   function cutHtml(): string {
     if (!cut || cut.until <= Date.now()) return '';
-    return cutsceneHtml(cut.kind, cut.pick, cut.line, cut.gone);
+    return cutsceneHtml(cut.kind, cut.pick, cut.line, cut.gone, cut.extra);
   }
   /**
    * 지나치면 안 되는 안내는 팝업으로 띄운다. '확인'을 눌러야 닫힌다.
@@ -882,6 +918,22 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       draw();
       return;
     }
+    if (target.dataset.act === 'judge') {
+      if (!self || !pub?.trial || pub.trial.step !== 'judge') return;
+      const choice = Number(target.dataset.v);
+      optimistic = { key: phaseKey(), field: 'vote', target: choice, at: Date.now() };
+      player.submit({ type: 'vote', seat: self.seat, target: choice });
+      audio.cue('ballot');
+      tapFeedback();
+      draw();
+      return;
+    }
+    if (target.dataset.act === 'plea-done') {
+      if (!self || !pub || !pleading(pub, self.seat)) return;
+      player.submit({ type: 'vote', seat: self.seat, target: self.seat });
+      tapFeedback();
+      return;
+    }
     if (target.dataset.act === 'defense-save' || target.dataset.act === 'defense-pass') {
       const ask = self?.lawyer?.ask;
       if (!self || !ask) return;
@@ -974,9 +1026,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     }
     if (target.dataset.act === 'cut-close') {
       audio.cancelCut();
-      cut = null;
-      window.clearTimeout(cutTimer);
-      draw();
+      endCut();
       return;
     }
     if (target.dataset.act === 'omen-close') {
@@ -1206,9 +1256,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       notices = notices.filter((row) => row.kind !== 'danger');
     }
     const prev = pub;
-    pub = state;
-    syncVoice(state);
     noteProgress(state);
+    pub = state;
+    syncVoice(state, prev);
     const heard = state.sight?.log?.at(-1);
     if (state.phase === 'day' && state.sight && heard && prev?.sight?.token === state.sight.token && (prev.sight.log?.length ?? 0) < (state.sight.log?.length ?? 0)) {
       const { lines, shared } = overlap(state.sight, heard.scene);
@@ -1228,7 +1278,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       if (!phoneMuted && objLine.tag!=='interview') audio.playSfx('slam', { gain: 0.45, rate: 1.7 });
       window.setTimeout(() => draw(), 1550);
     } else if (objLine) lastObjAt = objLine.at;
-    if (turned) window.setTimeout(alertPhase, 0);
+    if (turned && !state.trial) window.setTimeout(alertPhase, 0);
     if (self?.joined && prev) {
       const seat = self.seat;
       const iDied = prev.seats[seat]?.alive === true && state.seats[seat]?.alive === false && state.phase !== 'lobby';
@@ -1256,24 +1306,20 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       else if (state.phase === 'night' && !phoneMuted) audio.startProwl();
       // 마피아가 고르기를 마친 밤의 끝: 문 끼익 → 철컥 → 탕! → 쓰러진 자리(의사가 살렸으면 빈 복도).
       // 컷신은 밤이 끝난 때(방장 시계)에 맞춘다. 늦게 받았으면 지난 만큼 건너뛴 장면에서 합류한다.
+      // 재판이 있는 판에서는 누가 사라졌는지 불빛이 훑다가 멈출 때까지 아무도 모른다. 의사가 살린 밤도 똑같이 시작한다.
+      const crowd = nightKill && trialOn(state.config) && !((prev.revenge?.endsAt ?? 0) > 0) ? crowdOf(prev, state) : [];
+      const dawn = crowd.length > 1 && (saved || crowd.some((row) => row.gone));
       const cutLate = nightKill
-        ? showCut(saved?'night-saved':gentle?'away':'night-kill', state.day, state.morningText ?? '', undefined, state.phaseAt, goneFaces(prev, state))
+        ? showCut(dawn ? (saved ? 'dawn-saved' : 'dawn-kill') : saved?'night-saved':gentle?'away':'night-kill', state.day, state.morningText ?? '', undefined, state.phaseAt, goneFaces(prev, state), { crowd })
         : 0;
+      if (dawn && cutLate >= 0 && !phoneMuted) dawnSound(audio, crowd, saved, state.day, cutLate);
       if ((nightKill || nightRevenge) && shotPlayedFor !== shotKey) {
         shotPlayedFor = shotKey;
         // 소리도 장면에 맞춘다: 조금 늦었으면 문소리를 줄이고, 총성이 지난 뒤면 내지 않는다
         if (!phoneMuted && cutLate >= 0 && cutLate < 1900) {
-          if(saved||gentle) audio.cue(saved?'safe':'depart');
+          if ((saved && !dawn) || gentle) audio.cue(saved?'safe':'depart');
           else audio.nightShot(Math.max(0, CUT_RELOAD_AT_MS - cutLate));
         }
-      }
-      if (iDied && !gentle) {
-        try {
-          navigator.vibrate?.([400, 120, 400, 120, 700]);
-        } catch {
-          /* 진동을 지원하지 않는 기기 */
-        }
-        showOmen('ghost', 9000);
       }
       if (prev.phase !== 'night' && state.phase === 'night') {
         // 밤에는 화면 가리기를 풀고 모두 같은 밤 화면을 본다.
@@ -1286,23 +1332,60 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const voteOver = (prev.phase === 'vote' || prev.phase === 'reveal') && state.phase !== 'vote' && state.phase !== 'reveal' && state.phase !== 'lobby';
       if (prev.phase!=='night' && state.phase==='night' && !iDied && state.alive===prev.alive) audio.cue('dusk');
       if (voteOver && state.outcome) {
-        pushNotice({ key: `vote:${prev.day}`, kind: 'vote', outcome: state.outcome, counts: [...(state.voteCounts ?? [])], gone: goneFaces(prev, state), need: prev.runoff ? 0 : majorityNeed(prev.alive) });
+        // 재판을 모두가 함께 지켜봤으면 같은 결과를 창으로 또 띄우지 않는다(기록에는 남는다). 변호사가 뒤집은 판결은 알려야 한다.
+        const watched = prev.trial?.step === 'verdict' && (prev.trial.result === 'stay' || state.alive < prev.alive);
+        if (!watched) pushNotice({ key: `vote:${prev.day}`, kind: 'vote', outcome: state.outcome, counts: [...(state.voteCounts ?? [])], gone: goneFaces(prev, state), need: prev.runoff ? 0 : majorityNeed(prev.alive) });
         // 투표로 누군가 떠났으면: 비명과 함께 끌려 나가는 장면.
         if (state.alive < prev.alive) {
+          // 재판으로 떠났으면 문이 닫힌 뒤에 정체가 드러난다.
+          const judged = prev.trial && !gentle ? state.seats[prev.trial.seat] : null;
+          const identity = judged && !judged.alive ? { src: seatIcon(judged, prev.trial!.seat), name: judged.name, mafia: judged.deadRole === 'mafia' } : null;
           // 투표가 끝난 때(방장 시계)에 맞춘다. 비명은 장면 첫머리에만 낸다
-          const late = showCut(gentle?'farewell':'exile', prev.day, state.outcome, undefined, state.phaseAt, goneFaces(prev, state));
+          const late = showCut(gentle?'farewell':identity?'judged':'exile', prev.day, state.outcome, undefined, state.phaseAt, goneFaces(prev, state), { identity });
+          if (identity && late >= 0 && !phoneMuted) judgedSound(audio, identity.mafia, late);
           if (!phoneMuted && late >= 0 && late < 1200) {
             if(gentle) audio.cue('depart');
             else audio.scream();
           }
         }
       }
+      if (iDied && !gentle) {
+        // 불빛이 내 얼굴에서 멈추는 순간 내 폰만 길게 떤다.
+        window.setTimeout(() => {
+          try {
+            navigator.vibrate?.([400, 120, 400, 120, 700]);
+          } catch {
+            /* 진동을 지원하지 않는 기기 */
+          }
+        }, dawn ? Math.max(0, DAWN_LAND_MS - cutLate) : 0);
+        if (cut) ghostNext = true;
+        else showOmen('ghost', 9000);
+      }
+      // 재판의 마디마다: 불이 꺼지는 소리, 고를 차례, 판결.
+      const step = state.trial?.step;
+      if (step && step !== prev.trial?.step) {
+        const mineTurn = state.trial!.seat === seat;
+        if (!phoneMuted) {
+          if (step === 'plea') audio.hush();
+          else if (step === 'judge') audio.cue('pin');
+          else if (step === 'verdict') audio.playSfx('slam', { gain: state.trial!.result === 'out' ? 0.8 : 0.3, rate: 0.75 });
+        }
+        try {
+          if (step === 'plea') navigator.vibrate?.(mineTurn ? [300, 90, 300, 90, 600] : 90);
+          else if (step === 'judge' && !mineTurn) navigator.vibrate?.([90, 60, 90]);
+          else if (step === 'verdict' && mineTurn) navigator.vibrate?.(500);
+        } catch {
+          /* 진동을 지원하지 않는 기기 */
+        }
+      }
       // 밤이 끝난 순간: 밤사이 일어난 일 팝업(아침 확인 단계는 없다).
-      if (nightOver && state.morningText) pushNotice({ key: `dawn:${state.day}`, kind: 'dawn', gone: goneFaces(prev, state) });
-      if (prev.phase !== state.phase && !nightOver) {
+      // 불빛이 훑는 장면을 본 폰에는 같은 소식을 창으로 또 띄우지 않는다(기록에는 남는다).
+      if (nightOver && state.morningText && dawn && cutLate >= 0) dayNext = true;
+      else if (nightOver && state.morningText) pushNotice({ key: `dawn:${state.day}`, kind: 'dawn', gone: goneFaces(prev, state) });
+      if (prev.phase !== state.phase && !nightOver && !state.trial) {
         const alive = state.seats[seat]?.alive === true;
         if (state.phase === 'day') showBanner('💬 낮 · 토론 시간', alive ? '이야기하고 의심 가는 사람에게 ?를 붙이세요' : '유령은 조용히 지켜봐요', 'day');
-        if (state.phase === 'vote') showBanner('🗳 투표 시간', alive ? '떠나보낼 사람 카드를 누르세요' : '유령은 투표할 수 없어요', 'vote');
+        if (state.phase === 'vote') showBanner('🗳 투표 시간', alive ? (trialOn(state.config) ? '재판에 세울 사람 카드를 누르세요' : '떠나보낼 사람 카드를 누르세요') : '유령은 투표할 수 없어요', 'vote');
       }
       // 의심 마크가 3개 이상으로 올라선 순간 한 번 경고한다.
       const danger = state.seats[seat]?.alive === true && (state.phase === 'day' || state.phase === 'vote') && (state.suspectCounts?.[seat] ?? 0) >= 3;
@@ -1409,7 +1492,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const next=Math.max(0,Math.min(3,Math.floor((hostNow()-pub.phaseAt!)/4000)));
       if(next!==df.frame){df.frame=next;draw();}
     }
-    if ((speechUntil && hostNow() >= speechUntil) || (startSolo && (guideSeat() !== guideShown || guideGo() !== goShown))) draw();
+    if (trialPulse() !== trialKey || (speechUntil && hostNow() >= speechUntil) || (startSolo && (guideSeat() !== guideShown || guideGo() !== goShown))) draw();
     else paintClock();
     paintSay();
   }, 200);
@@ -1723,7 +1806,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     // 팝업 층. 화면 전체와 마찬가지로 통째로 갈아 끼우지 않고 바뀐 곳만 고친다.
     // (예전에는 다시 그릴 때마다 팝업을 뗐다 붙여 등장 연출이 되풀이되고 스크롤이 맨 위로 튀었다.)
     ambience.sync(pub?.phase === 'day' && self?.joined === true, pub ? `${pub.roomCode}:${pub.day}` : '', pub?.phaseEndsAt ?? null);
-    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}${claimSheet()}${roleSheet()}${menuSheet()}${sightUp && pub && self && !covered && !needsRoleCheck() ? sightSheet(pub, self, sightMsg) : ''}${notebookOpen && pub && self ? notebookHtml(pub, self, puzzleId, puzzleMsg) : ''}`;
+    const layer = `${roleModal()}${nightModal()}${noticeHtml()}${omenHtml()}${leaveConfirmHtml()}${cutHtml()}${stampHtml()}${trialLayer()}${defenseHtml()}${revengeHtml()}${blackoutHtml()}${claimSheet()}${roleSheet()}${menuSheet()}${sightUp && pub && self && !covered && !needsRoleCheck() ? sightSheet(pub, self, sightMsg) : ''}${notebookOpen && pub && self ? notebookHtml(pub, self, puzzleId, puzzleMsg) : ''}`;
     // 게임 중에는 배경 그림을 탁자 칸 안에 꽉 채워 그린다(오른쪽·아래 내 화면에 가려 잘리지 않게).
     const split = !!pub && self?.joined === true && pub.phase !== 'lobby';
     el.className = `screen screen-player scene-${key}${ghost ? ' is-ghost' : ''}${split ? ' has-split' : ''}`;
@@ -1798,9 +1881,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     el.dataset.ready = self && pub?.seats[self.seat]?.ready ? 'true' : 'false';
     el.dataset.laststand = pub?.lastStand && (pub.phase === 'day' || pub.phase === 'vote') ? 'true' : 'false';
     // 마지막 밤 카운트다운·복수의 3초: 폰에서도 심장이 뛴다.
-    const racing = el.dataset.laststand === 'true' || (!!pub?.revenge && pub.revenge.endsAt > hostNow());
+    const racing = (startSolo && el.dataset.laststand === 'true') || (!!pub?.revenge && pub.revenge.endsAt > hostNow());
     if (self?.joined && racing && !phoneMuted && pub?.config.soloLevel!=='easy') audio.setHeart(pub?.revenge && pub.revenge.endsAt > 0 ? 150 : 118);
-    else audio.setHeart(0);
+    else audio.setHeart(phoneHeart());
     el.dataset.event = pub && (pub.phase === 'day' || pub.phase === 'vote') ? pub.event?.kind ?? '' : '';
     el.dataset.runoff = pub?.runoff && pub.phase === 'vote' ? 'true' : 'false';
     el.dataset.blackout = pub?.phase === 'day' ? pub.blackout?.state ?? '' : '';
@@ -1907,15 +1990,17 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
         : { big: nightTitleOf(pub, self), small: '밤 화면에서 고르고 확인을 눌러요', tone: 'night' };
     }
     if (pub.phase === 'reveal') {
-      if (pub.defense) return { big: '최후의 변론', small: `변호사가 ${nameOf(pub.defense.target)} 님을 살릴지 고민해요`, tone: 'vote' };
+      if (pub.defense) return { big: '변호사의 선택', small: `변호사가 ${nameOf(pub.defense.target)} 님을 살릴지 고민해요`, tone: 'vote' };
       return { big: '표를 여는 중이에요', small: '누가 누구를 찍었는지는 비밀이에요', tone: 'vote' };
     }
     if (pub.phase === 'vote') {
       const vote = myVote();
       if (vote === ABSTAIN_TARGET) return { big: '기권했어요', small: '마감 전까지 바꿀 수 있어요', tone: 'done' };
       if (vote != null) return { big: `내 표 → ${nameOf(vote)}`, small: praised === phaseKey() ? '잘했어요! 이제 혼자서도 할 수 있어요' : '마감 전까지 바꿀 수 있어요', tone: 'done' };
-      if (pub.runoff) return { big: '결선! 후보를 눌러요', small: '가장 많이 받은 사람이 떠나요', tone: 'vote' };
-      return { big: '떠나보낼 사람을 눌러요', small: soloOrder() || `${majorityNeed(pub.alive)}표가 모이면 떠나요`, tone: 'vote' };
+      if (pub.runoff) return { big: '결선! 후보를 눌러요', small: trialOn(pub.config) ? '가장 많이 받은 사람이 불빛 아래 서요' : '가장 많이 받은 사람이 떠나요', tone: 'vote' };
+      return trialOn(pub.config)
+        ? { big: '재판에 세울 사람을 눌러요', small: '가장 많이 받은 한 명이 최후의 변론을 해요', tone: 'vote' }
+        : { big: '떠나보낼 사람을 눌러요', small: soloOrder() || `${majorityNeed(pub.alive)}표가 모이면 떠나요`, tone: 'vote' };
     }
     const report = startSolo ? soloBrief?.()?.report ?? null : null;
     if (report != null) return { big: `${nameOf(report)} 님은 마피아예요!`, small: '아래 ‘조사 결과’를 눌러 모두에게 알려요', tone: 'soon' };
@@ -2053,10 +2138,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     if (pub.phase === 'vote') {
       if (ghost) return { title: pub.runoff ? '결선 투표' : '투표 시간', line: '유령은 조용히' };
       if (pub.runoff) return { title: '결선 투표', line: myVote() == null ? '후보 중에 누르기' : '투표 완료 · 바꿀 수 있어요' };
-      return { title: '투표 시간', line: myVote() == null ? '떠나보낼 사람 누르기' : '투표 완료 · 바꿀 수 있어요' };
+      return { title: '투표 시간', line: myVote() == null ? (trialOn(pub.config) ? '재판에 세울 사람 누르기' : '떠나보낼 사람 누르기') : '투표 완료 · 바꿀 수 있어요' };
     }
     if (pub.revenge && pub.revenge.endsAt > 0) return { title: '복수의 화신', line: self?.revengeAsk ? '데려갈 사람 누르기' : '숨죽이고 지켜봐요' };
-    if (pub.phase === 'reveal' && pub.defense) return { title: '최후의 변론', line: '변호사가 고민 중…' };
+    if (pub.phase === 'reveal' && pub.defense) return { title: '변호사의 선택', line: '변호사가 고민 중…' };
     if (pub.phase === 'reveal') return { title: '개표 중', line: '표가 하나씩 열려요' };
     if (pub.phase === 'roulette') return { title: '러시안 룰렛', line: '숨죽이고 지켜봐요' };
     if (pub.phase === 'ended') return { title: pub.winner === 'mafia' ? '마피아 승리' : '시민 승리', line: 'MVP 추리왕 발표' };
@@ -2135,9 +2220,9 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   function revealCenter(): string {
     if (!pub || pub.phase !== 'reveal') return '';
-    const need = pub.runoff ? 0 : majorityNeed(pub.alive);
+    const need = pub.runoff || trialOn(pub.config) ? 0 : majorityNeed(pub.alive);
     const total = pub.revealTotal || 0;
-    return `<em>${pub.revealShown}<i>/${total}표</i></em><strong class="todo">${pub.defense ? '변호사가 고민 중…' : revealHush() ? '마지막 한 표…' : need ? `${need}표면 떠나요` : '많이 받은 사람이 떠나요'}</strong>`;
+    return `<em>${pub.revealShown}<i>/${total}표</i></em><strong class="todo">${pub.defense ? '변호사가 고민 중…' : revealHush() ? '마지막 한 표…' : need ? `${need}표면 떠나요` : trialOn(pub.config) ? '1등이 불빛 아래로' : '많이 받은 사람이 떠나요'}</strong>`;
   }
 
   /** 개표: 이 자리에 쌓인 표. 표가 하나 늘 때마다 봉투 하나가 탁자 가운데에서 날아온다. */
@@ -2146,9 +2231,10 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
     const count = (pub.voteCounts ?? []).find((row) => row.seat === index)?.count ?? 0;
     if (!count) return '';
     const need = majorityNeed(pub.alive);
-    const over = !pub.runoff && count >= need;
+    const soft = !!pub.runoff || trialOn(pub.config);
+    const over = !soft && count >= need;
     return `<span class="ballots ${over ? 'is-over' : ''}" aria-label="${count}표">${Array.from({ length: count }, (_, i) => `<img class="ballot" style="--n:${i}" src="${ART.ballot}" alt="">`).join('')}</span>
-      <b class="tally ${over ? 'is-over' : count === need - 1 && !pub.runoff ? 'is-edge' : ''}">${count}${pub.runoff ? '' : `<small>/${need}</small>`}</b>`;
+      <b class="tally ${over ? 'is-over' : count === need - 1 && !soft ? 'is-edge' : ''}">${count}${soft ? '' : `<small>/${need}</small>`}</b>`;
   }
 
   /** 지금 가장 많은 표를 받은 자리인지(동점이면 모두). */
@@ -2418,7 +2504,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       const top = counts.filter((row) => row.count === max && max > 0);
       const none = !item.gone?.length && !/변호/.test(item.outcome ?? '');
       const big = none ? '아무도 떠나지 않았어요' : item.outcome ?? '';
-      const why = !none ? '' : !top.length ? '표를 받은 사람이 없어요.' : top.length > 1 ? `${top.map((row) => pub!.seats[row.seat]?.name ?? '').join('·')} 님이 ${max}표로 같았어요.` : `${pub.seats[top[0].seat]?.name ?? ''} 님 ${max}표. ${item.need ?? 0}표가 모여야 떠나요.`;
+      const why = !none ? '' : trialOn(pub.config) ? (top.length > 1 ? `${top.map((row) => pub!.seats[row.seat]?.name ?? '').join('·')} 님이 ${max}표로 같았어요.` : '두 표 이상 받은 사람이 없었어요.') : !top.length ? '표를 받은 사람이 없어요.' : top.length > 1 ? `${top.map((row) => pub!.seats[row.seat]?.name ?? '').join('·')} 님이 ${max}표로 같았어요.` : `${pub.seats[top[0].seat]?.name ?? ''} 님 ${max}표. ${item.need ?? 0}표가 모여야 떠나요.`;
       return `<div id="${popId(item.key)}" class="notice-veil tone-vote is-together" role="alertdialog" aria-modal="true" data-notice="vote">
       <div class="notice-card"><p class="nt-title">투표 결과</p>
       ${facesRow(item.gone)}
@@ -2458,7 +2544,7 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
       ${fellows.length ? `<p class="fellow-line">같은 편: ${fellows.map((f) => esc(f.name) + (f.godfather ? '(대부)' : '')).join(', ')}</p>` : ''}
       ${extraLines()}
       ${self.lover ? `<p class="lover-line">💕 연인: ${esc(self.lover.name)} — 한 명이 떠나면 다른 한 명도 슬픔에 떠나요.</p>` : ''}
-      ${self.lawyer ? `<p class="lawyer-line">⚖️ 최후의 변론: ${self.lawyer.used ? '이미 썼어요' : '한 번 남았어요'}</p>` : ''}
+      ${self.lawyer ? `<p class="lawyer-line">⚖️ 변호: ${self.lawyer.used ? '이미 썼어요' : '한 번 남았어요'}</p>` : ''}
       ${directiveCard(directive)}
       ${self.investigation && pub?.phase !== 'night' ? `<p class="finding">${esc(self.investigation.name)} 님은 ${self.investigation.mafia ? '마피아입니다' : '마피아가 아닙니다'}.</p>` : ''}
     </section>`;
@@ -2582,7 +2668,8 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
 
   /** 직업 카드의 기술 설명: 한 줄에 하나, 쉬운 말로. 버튼 안에도 들어가므로 span으로 만든다. */
   function skillsHtml(role: { skills: readonly string[] }): string {
-    return `<span class="role-skills">${role.skills.map((line) => `<span class="rs-line">${esc(line)}</span>`).join('')}</span>`;
+    const house = { dig: !pub || digOn(pub.config), events: !pub || eventsOn(pub.config) };
+    return `<span class="role-skills">${skillsOf(role, house).map((line) => `<span class="rs-line">${esc(line)}</span>`).join('')}</span>`;
   }
 
   /** 대부·탐정에게만 보이는 줄. */
@@ -2873,15 +2960,38 @@ export function mountPlayer(el: HTMLElement, player: PlayerHandle, initialCode: 
   }
 
   /** 호스트가 올린 공개 상태만 보고, 모든 폰이 같은 mp3를 로컬에서 튼다. */
-  function syncVoice(state: PublicState) {
+  function syncVoice(state: PublicState, prev: PublicState | null = null) {
     const lines = planVoice(voicePrev, state);
     voicePrev = voiceSnap(state);
-    voice.sync(state.phase, state.day, lines);
+    // 누가 사라졌는지, 정체가 무엇인지는 화면에 드러나는 순간에 읽는다. 목소리가 먼저 말해 버리면 안 된다.
+    const at = !prev || !trialOn(state.config) ? 0
+      : prev.phase === 'night' && state.phase !== 'night' && nightHadShot(state.morningText) ? DAWN_LAND_MS + 900
+      : prev.trial?.step === 'verdict' && state.alive < prev.alive ? JUDGED_AT_MS : 0;
+    const wait = at - Math.max(0, hostNow() - (state.phaseAt ?? hostNow()));
+    voice.sync(state.phase, state.day, wait > 0 ? [] : lines);
+    if (wait > 0) window.setTimeout(() => {
+      if (pub?.phase === state.phase && pub.day === state.day) voice.sync(state.phase, state.day, lines);
+    }, wait);
+  }
+
+  /** 폰의 심장 소리. 재판과 투표 막바지, 마지막 투표에만 뛴다. 방장 시계에 맞춰 모든 폰이 같은 박자로 뛴다. */
+  function phoneHeart(): number {
+    if (!pub || startSolo || cut || phoneMuted || !self?.joined) return 0;
+    if (pub.trial) return trialBpm(pub.trial, hostNow());
+    if ((pub.phase !== 'day' && pub.phase !== 'vote') || pub.blackout) return 0;
+    const left = pub.phaseEndsAt != null ? (pub.phaseEndsAt - hostNow()) / 1000 : 999;
+    if (pub.lastStand) return left < 20 ? 116 : 88;
+    return left < 20 && left > 0 ? (left < 10 ? 104 : 80) : 0;
   }
 
   function paintClock() {
     omenFlicker(pub);
+    audio.beatClock = hostNow;
+    audio.heartGain = 0.6;
+    if (!startSolo && !(pub?.revenge && pub.revenge.endsAt > 0) && !pub?.blackout) audio.setHeart(phoneHeart());
     if (!pub) return;
+    const tc = el.querySelector<HTMLElement>('[data-clock-trial]');
+    if (tc && pub.trial?.endsAt != null) tc.textContent = String(Math.max(0, Math.ceil((pub.trial.endsAt - hostNow()) / 1000)));
     if (!pub.file && pub.config.soloLevel!=='easy' && pub.phaseEndsAt != null && pub.phaseDurationMs > 0) {
       const left = Math.max(0, pub.phaseEndsAt - hostNow()) / 1000;
       const line = clockLine(pub.phase, left, voiceClock, pub.phaseDurationMs);

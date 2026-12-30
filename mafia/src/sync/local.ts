@@ -21,6 +21,7 @@ import {
   buildMafiaBoard,
   buildPrivate,
   chooseSeatIcon,
+  createClassicRoom,
   createRoom,
   joinSeat,
   leaveGame,
@@ -149,7 +150,7 @@ export class LocalHost implements HostHandle {
   async createRoom(): Promise<void> {
     this.touch();
     this.keys.clear();
-    this.state = createRoom(randomRoomCode());
+    this.state = createClassicRoom(randomRoomCode());
     this.enqueue();
   }
 
