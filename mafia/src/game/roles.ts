@@ -117,13 +117,14 @@ export function roleName(id: RoleId): string {
 /**
  * 12명 기준 마피아 3, 경찰 1, 의사 1, 시민 7의 비율.
  * 13명: 3·1·1·8, 14명: 4·1·1·8, 15명: 4·1·1·9.
+ * 10명은 비율이 딱 2.5명이라 반올림하면 3명이지만 2명으로 둔다. AI끼리 500판씩 재면 시민 승률이 3명일 때 27%, 2명일 때 60%였다.
  * 마피아는 항상 나머지보다 적게 잡는다.
  */
 export function recommendRoles(playerCount: number): { mafia: number; police: number; doctor: number; citizen: number } {
   const n = Math.max(0, Math.floor(playerCount));
   if (n <= 0) return { mafia: 0, police: 0, doctor: 0, citizen: 0 };
   const maxMafia = Math.max(1, Math.floor((n - 1) / 2));
-  const mafia = Math.min(maxMafia, Math.max(1, Math.round((n * 3) / 12)));
+  const mafia = n === 10 ? 2 : Math.min(maxMafia, Math.max(1, Math.round((n * 3) / 12)));
   let police = n >= 5 ? Math.max(1, Math.round(n / 12)) : 0;
   let doctor = n >= 5 ? Math.max(1, Math.round(n / 12)) : 0;
   while (mafia + police + doctor > n) {

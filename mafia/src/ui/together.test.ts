@@ -24,8 +24,14 @@ describe('같이 하기 방장 설정', () => {
     expect(html).toContain('추천 구성이에요');
     expect(html).toContain('어느 쪽이 이겨도');
   });
-  it('10명 추천 구성에는 복수의 화신을 권하고, 넣으면 권하지 않는다', () => {
+  it('10명은 마피아 2명을 권하고, 한쪽으로 기울었다고 말하지 않는다', () => {
     const s = room(10);
+    expect(s.public.config.mafia).toBe(2);
+    expect(settingsHtml(s.public)).toContain('어느 쪽이 이겨도');
+    expect(s.public.warning).toBe('');
+  });
+  it('11명 추천 구성에는 복수의 화신을 권하고, 넣으면 권하지 않는다', () => {
+    const s = room(11);
     expect(settingsHtml(s.public)).toContain('복수의 화신을 넣으면 더 팽팽해져요');
     expect(settingsHtml(setConfig(s, { avenger: 1 }).state.public)).not.toContain('복수의 화신을 넣으면');
   });
