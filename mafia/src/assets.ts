@@ -1,11 +1,11 @@
 /**
  * 그림과 글꼴 경로는 이 파일만 가리킨다.
- * 배경 다섯 장은 public/art 의 도트 장면이다.
+ * 배경은 public/art 의 도트 장면이다. 만드는 길은 docs/art.md
  * 자리 그림은 도트 인물 초상화 30장(public/art/portraits)이다.
  */
 const base = import.meta.env.BASE_URL;
 
-function art(name: string): string {
+export function art(name: string): string {
   return `${base}art/${name}`;
 }
 
@@ -17,6 +17,8 @@ export const ART = {
     morning: art('morning-hall.webp'),
     roulette: art('roulette-room.webp'),
   },
+  /** 폰·태블릿 탁자 칸의 방: 양탄자 위에 둥근 탁자를 얹는다. 탁자는 tableTop 이 따로 그린다. */
+  tableRoom: { day: art('table-hall-day.webp'), night: art('table-hall-night.webp') },
   revolver: art('revolver.webp'),
   /** 정전 뒤 들킨 마피아 초상화에 뜨는 작은 도트 리볼버(Gemini 그림, 80×49, 투명 바탕). */
   gunMark: art('gun-mark.png'),
@@ -30,19 +32,16 @@ export const ART = {
     nightDeath: [art('cut-night-death-1.webp'), art('cut-night-death-2.webp')],
     exile: [art('cut-exile-1.webp'), art('cut-exile-2.webp')],
   },
-  /** 컷신 그림이 아직 없을 때 대신 깔리는 기존 장면(새 그림 아래 겹쳐 두어, 새 그림이 오면 저절로 가려진다). */
-  cutFallback: {
-    door: art('night-hall.webp'),
-    steps: art('night-hall.webp'),
-    reload: art('revolver.webp'),
-    nightDeath: [art('omen-night.webp'), art('morning-hall.webp')],
-    exile: [art('omen-ghost.webp'), art('day-hall.webp')],
-  },
+  /**
+   * 컷신 그림이 아직 안 왔을 때 대신 깔리는 장면. 같은 세로 그림이어야 한다.
+   * 가로 그림(저택 방)을 깔면 TV에서 세로 컷신 양옆으로 엉뚱한 방이 비쳐 보인다.
+   */
+  cutFallback: art('omen-night.webp'),
   /** 토론 중 분위기: 어른거리는 유령, 흔들리는 샹들리에. 검은 바탕 그림을 밝게 겹쳐(screen) 쓴다. */
   ghostSprite: art('fx-ghost.webp'),
   chandelier: art('fx-chandelier.webp'),
   /** 폰 화면 가운데 타원 탁자(위에서 내려다본 도트 그림, 바깥은 투명). */
-  tableTop: art('table-top.webp'),
+  tableTop: art('round-table.webp'),
   /** 직업 카드 원화(Gemini 도트, 3:4). 같은 대화에서 이어 그려 화풍이 같다. */
   roles: {
     mafia: art('roles/mafia.webp'),
@@ -103,7 +102,7 @@ export function preloadArt() {
   const cuts = [ART.cut.door, ART.cut.steps, ART.cut.reload, ...ART.cut.nightDeath, ...ART.cut.exile, ART.ghostSprite, ART.chandelier, ART.roles.back, ART.ballot];
   // 직업 카드는 뒤집는 순간 바로 보여야 한다. 누가 무엇을 받아 가는지 티가 나지 않게 늘 시민 네 장까지 모두 받는다.
   const cards = [...new Set([...Object.values(ART.roles), ...ART.citizens])].filter((src) => src !== ART.roles.back && src !== ART.roles.lover);
-  for (const src of [...Object.values(ART.scenes), ART.omenNight, ART.omenGhost, ART.revolver, ...cuts, ...cards]) {
+  for (const src of [...Object.values(ART.scenes), ...Object.values(ART.tableRoom), ART.tableTop, ART.omenNight, ART.omenGhost, ART.revolver, ...cuts, ...cards]) {
     const img = new Image();
     img.decoding = 'async';
     if (cards.includes(src)) img.fetchPriority = 'low';

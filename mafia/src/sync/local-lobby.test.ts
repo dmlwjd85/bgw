@@ -45,12 +45,34 @@ describe('대기실 준비와 나가기', () => {
     await waitUntil(() => host.getState()!.public.seats.every((seat, index) => index >= 4 || seat.ready));
     host.start();
     await waitUntil(() => host.getState()?.public.phase === 'day');
-    const incident=host.getState()!.public.incident!;
-    expect(incident.guests).toHaveLength(4);
-    const view=host.getState()!.secret.backstage!.cards.s0;
-    seated[0].revealSlip((incident.token+1)%100,view.value);
-    await waitUntil(()=>host.getState()?.public.incident?.log?.length===1);
-    expect(host.getState()?.public.incident?.log?.[0]).toMatchObject({seat:0,view:view.view,value:view.value});
+    // 사건 현장은 방장이 켤 때만 나온다.
+    expect(host.getState()!.public.sight).toBeUndefined();
+  });
+
+  it('방장이 사건 현장을 켜면 폰에서 한 번 눌러 내가 본 장면을 말한다', async () => {
+    const host = new LocalHost();
+    hosts.push(host);
+    await host.createRoom();
+    host.setConfig({ sight: true });
+    const code = host.getState()!.public.roomCode;
+    const seated: LocalPlayer[] = [];
+    for (let i = 0; i < 4; i++) {
+      const player = new LocalPlayer(`tok-${i}`, await newKeyB64());
+      players.push(player);
+      seated.push(player);
+      expect(await player.watch(code)).toBeNull();
+      expect(await player.join(i, '')).toBeNull();
+    }
+    await waitUntil(() => host.getState()?.public.joined === 4);
+    for (const player of seated) player.setReady(true);
+    await waitUntil(() => host.getState()!.public.seats.every((seat, index) => index >= 4 || seat.ready));
+    host.start();
+    await waitUntil(() => host.getState()?.public.phase === 'day');
+    const sight = host.getState()!.public.sight!;
+    const town = host.getState()!.secret.roles.findIndex((role) => role && role !== 'mafia');
+    seated[town].revealSlip((sight.token + 1) % 100, 0);
+    await waitUntil(() => host.getState()?.public.sight?.log?.length === 1);
+    expect(host.getState()!.public.sight!.log![0]).toMatchObject({ seat: town, faces: host.getState()!.secret.sight!.cards['s' + town].faces });
   });
 
   it('나가면 자리가 비고 다른 학생이 앉는다', async () => {

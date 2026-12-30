@@ -22,7 +22,6 @@ import {
   buildPrivate,
   chooseSeatIcon,
   createRoom,
-  createWitnessRoom,
   joinSeat,
   leaveGame,
   publicSnapshot,
@@ -150,7 +149,7 @@ export class LocalHost implements HostHandle {
   async createRoom(): Promise<void> {
     this.touch();
     this.keys.clear();
-    this.state = createWitnessRoom(randomRoomCode());
+    this.state = createRoom(randomRoomCode());
     this.enqueue();
   }
 

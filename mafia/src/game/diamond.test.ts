@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  createWitnessRoom,
+  createRoom,
   joinSeat,
   setSeatReady,
   setConfig,
@@ -41,7 +41,7 @@ const hand = (s: GameState, i: number) => handFor(s, i)!;
 const bad = (s: GameState) => s.secret.file!.thieves;
 const good = (s: GameState) => s.public.file!.crew.map((g) => g.seat).filter((i) => !bad(s).includes(i));
 function room(n = 6, seed = 52, bots = false) {
-  let s = setConfig(createWitnessRoom('7324'), { caseFile: true }).state;
+  let s = setConfig(createRoom('7324'), { caseFile: true }).state;
   const rng = randomFor(seed);
   for (let i = 0; i < n; i++)
     s = bots ? addBot(s, rng).state : setSeatReady(joinSeat(s, i, 'user' + i, '손님' + i).state, i, true).state;

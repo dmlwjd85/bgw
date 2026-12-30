@@ -44,7 +44,9 @@ body, button, input, p, h1, h2, h3, li, span, label, small, em, b {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-img, canvas, .backdrop-art { image-rendering: pixelated; image-rendering: crisp-edges; }
+/* 도트 그림은 실제 도트보다 크게 담아 두고 화면에서는 부드럽게 줄인다.
+   pixelated로 줄이면 점이 군데군데 빠져 얼굴과 액자가 자글거린다. 작은 도트를 키우는 그림에만 따로 쓴다. */
+canvas { image-rendering: pixelated; }
 button {
   background: #1c1418;
   border: none;
@@ -210,6 +212,18 @@ img { max-width: 100%; }
 .haunt svg { position: absolute; bottom: -6%; width: 58%; height: auto; fill: #05040a; filter: blur(1.5px); transform: translateX(-120%); }
 /* 오른쪽 큰 아치 창의 윗부분: 교실 TV에서 자막 상자와 오른쪽 판 사이로 보이는 자리 */
 :is(.scene-night, .scene-mafia, .scene-day, .scene-reveal, .scene-morning, .scene-town) .haunt { left: 72.3%; top: 12%; width: 7.6%; height: 20%; }
+/* 둥근 탁자 방(폰·태블릿의 탁자 칸): 벽난로 · 벽 촛대 · 뒷벽 촛불 · 창 */
+.screen .backdrop.is-table .glow-fire { left: 14%; top: 22%; width: 17%; height: 22%; }
+.screen .backdrop.is-table .glow-sconce { left: 13%; top: 4%; width: 11%; height: 12%; animation: flicker 1.9s infinite -1s; }
+.screen .backdrop.is-table .glow-candle { left: 48%; top: 14%; width: 9%; height: 11%; }
+.screen .backdrop.is-table .glow-lamp { left: 36.5%; top: 14%; width: 8%; height: 10%; animation: flicker 2.3s infinite -0.7s; }
+.screen .backdrop.is-table .bolt {
+  background:
+    radial-gradient(ellipse 6% 13% at 49.7% 17%, rgba(215, 230, 255, 0.9), transparent 100%),
+    radial-gradient(ellipse 13% 34% at 92% 16%, rgba(200, 220, 255, 0.95), rgba(140, 170, 255, 0.3) 55%, transparent 100%),
+    radial-gradient(ellipse 9% 26% at 76% 14%, rgba(200, 220, 255, 0.75), transparent 100%);
+}
+.screen .backdrop.is-table .haunt { left: 86.4%; top: 2%; width: 11.4%; height: 32%; }
 .scene-lobby .haunt { left: 64.5%; top: 18%; width: 4.5%; height: 14%; }
 .backdrop.is-haunt .haunt { animation: haunt-box 5.2s ease-in-out; }
 .backdrop.is-haunt .haunt svg { animation: haunt-walk 5.2s ease-in-out; }
@@ -1193,7 +1207,7 @@ img { max-width: 100%; }
 }
 
 /* 밤 연출·유령 화면 그림: 세로 그림을 화면에 꽉 채우고, 글씨가 읽히게 어둡게 덮는다 */
-.omen-night, .omen-ghost { background-size: cover; background-position: center; image-rendering: pixelated; }
+.omen-night, .omen-ghost { background-size: cover; background-position: center; }
 .omen-night {
   background-image: linear-gradient(180deg, rgba(10, 0, 2, 0.35) 0%, rgba(10, 0, 2, 0.55) 45%, rgba(10, 0, 2, 0.85) 100%), var(--omen-art);
 }
@@ -1267,8 +1281,8 @@ img { max-width: 100%; }
 .split-board.tod-morning::after { background: linear-gradient(180deg, rgba(255, 190, 120, 0.22) 0%, rgba(30, 20, 30, 0.1) 70%); }
 .split-board.tod-vote::after { background: radial-gradient(ellipse at 50% 45%, rgba(255, 160, 60, 0.1) 0%, rgba(40, 6, 4, 0.45) 85%); }
 .split-board > .round-table, .split-board > .board-roulette, .phase-banner { z-index: 2; }
-.split-board.tod-day .backdrop-art, .split-board.tod-morning .backdrop-art { filter: brightness(0.95) saturate(1.05); }
-.split-board.tod-night .backdrop-art { filter: brightness(0.5) saturate(0.8) hue-rotate(-12deg); }
+.split-board.tod-day .backdrop-art, .split-board.tod-morning .backdrop-art { filter: none; }
+.split-board.tod-night .backdrop-art { filter: brightness(0.86); }
 
 .table-top { transition: background 0.6s, box-shadow 0.6s; padding: 0 6%; }
 .tod-day .table-top {
@@ -1579,15 +1593,19 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 }
 .cut-frame {
   position: absolute; inset: 0; z-index: 0;
-  background: #050002 center / cover no-repeat; image-rendering: pixelated;
+  background: #050002 center / cover no-repeat;
 }
 /* 넓은 화면에서는 세로 그림을 잘라 키우지 않고 통째로 보여 준다(너무 가까워 보이지 않게). */
 @media (min-aspect-ratio: 4/5) {
   /* 그림은 ::after에 통째로(contain), 양옆 빈 곳은 ::before에 같은 그림을 흐리고 어둡게 깐다. */
   .cut-frame { background-size: 0 0; }
-  .cut-frame::before, .cut-frame::after { content: ''; position: absolute; inset: 0; background: inherit; background-position: center; background-repeat: no-repeat; image-rendering: pixelated; }
+  .cut-frame::before, .cut-frame::after { content: ''; position: absolute; inset: 0; background: inherit; background-position: center; background-repeat: no-repeat; }
   .cut-frame::before { background-size: cover; filter: blur(18px) brightness(0.35); }
   .cut-frame::after { background-size: contain; }
+}
+/* 폰·태블릿은 세로 컷신을 2.5배쯤 키워 보여 준다. 키울 때는 점을 또렷하게, 줄일 때(배경·초상화·TV)는 부드럽게가 원칙이다. */
+@media (min-resolution: 2dppx) and (max-aspect-ratio: 4/5) {
+  .cut-frame, .omen { image-rendering: pixelated; }
 }
 .cutscene::after {
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -1631,7 +1649,7 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 
 /* ───────── 밤 화면 뒤 장면: 문이 열리고 → 복도를 걷는 구둣발 ───────── */
 .night-reel { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0.42; }
-.night-reel i { position: absolute; inset: -3%; background: center / cover no-repeat; image-rendering: pixelated; }
+.night-reel i { position: absolute; inset: -3%; background: center / cover no-repeat; }
 .night-reel { transition: opacity 0.5s ease; }
 /* 10초마다: 문이 열리고(0~3초) → 마피아가 복도를 걷는다(3~8.5초) → 잠깐 어둠. 소리와 같은 박자다. */
 .night-reel .reel-a { opacity: 0; animation: reel-door 10s steps(1) infinite, cut-push 10s linear infinite; }
@@ -1647,12 +1665,12 @@ html.has-popup, html.has-popup body { overflow: hidden; }
 
 /* ───────── 낮 토론 분위기: 샹들리에 · 어른거리는 유령 · 창문 흔들림 · 접시 깨짐 ───────── */
 .ambience { position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
-.ambience img { position: absolute; image-rendering: pixelated; opacity: 0; }
+.ambience img { position: absolute; opacity: 0; }
 /* 샹들리에: 탁자 바로 위, 천장에서 내려와 매달린다. */
 .amb-chandelier { top: -2%; left: 50%; width: min(22%, 170px); margin-left: calc(min(22%, 170px) / -2); transform-origin: 50% 0; transition: opacity 1.2s ease; }
 .split-board > .ambience { position: absolute; z-index: 6; }
 /* 폰: 탁자 윗가장자리에 매달려, 탁자 위로 늘어진다. */
-.table-top .table-chandelier { position: absolute; z-index: 2; left: 50%; top: auto; bottom: 70%; width: 34%; margin-left: -17%; pointer-events: none; image-rendering: pixelated; opacity: 0; transform-origin: 50% 0; transition: opacity 1.2s ease; }
+.table-top .table-chandelier { position: absolute; z-index: 2; left: 50%; top: auto; bottom: 70%; width: 34%; margin-left: -17%; pointer-events: none; opacity: 0; transform-origin: 50% 0; transition: opacity 1.2s ease; }
 /* 유령: 떠돌다 다가와 사라지는 길은 스크립트(Web Animations)가 그린다. */
 .amb-ghost { left: -30%; top: 30%; width: min(30%, 200px); will-change: transform, opacity, left, top; }
 /* 바람이 불 때만 샹들리에가 어슴푸레 보이며 흔들린다. */
@@ -1796,7 +1814,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .table-top.has-art::before {
   content: ''; position: absolute; inset: -6% -4%; z-index: -1; pointer-events: none;
   background: var(--table-img) center / 100% 100% no-repeat;
-  image-rendering: pixelated;
+
   filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.7));
   transition: filter 0.6s;
 }
@@ -1979,7 +1997,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
   background: #22180f; color: inherit; border: 0; font: inherit; font-size: 0.98rem;
   box-shadow: 2px 0 0 #3a2a1c, -2px 0 0 #3a2a1c, 0 2px 0 #3a2a1c, 0 -2px 0 #3a2a1c;
 }
-.bo-tile img { width: 2.4rem; height: 2.4rem; object-fit: cover; image-rendering: pixelated; }
+.bo-tile img { width: 2.4rem; height: 2.4rem; object-fit: cover; }
 .bo-tile b { font-size: 1.7rem; width: 2.4rem; text-align: center; font-weight: 400; }
 .bo-tile small { grid-column: 2; font-size: 0.72rem; opacity: 0.8; }
 .bo-tile.is-on { background: #4a2a12; box-shadow: 2px 0 0 #c89a4a, -2px 0 0 #c89a4a, 0 2px 0 #c89a4a, 0 -2px 0 #c89a4a; }
@@ -1999,7 +2017,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .gun-mark img, .chip .gun-mark img, .survivors .gun-mark img, .seat-card .gun-mark img, .round-table .seat-card .gun-mark img,
 .round-table.is-mid .seat-card .gun-mark img, .round-table.is-tight .seat-card .gun-mark img {
   display: block; width: 2.1em; height: auto; aspect-ratio: auto; object-fit: contain;
-  border: 0; border-image: none; background: none; padding: 0; image-rendering: pixelated;
+  border: 0; border-image: none; background: none; padding: 0;
 }
 .seat-card .gun-mark { position: absolute; top: -8px; left: -6px; }
 @media (prefers-reduced-motion: reduce) { .gun-mark { animation: none; } }
@@ -2092,7 +2110,7 @@ html.is-crash .player-sheet, html.is-crash .stage { animation: amb-jolt 0.1s ste
 .dig-open { margin-top: 0.5rem; width: 100%; font: inherit; padding: 0.45rem; color: #f6e3c8; background: #4a1810; border: 0; box-shadow: 2px 0 0 #8a3a2a, -2px 0 0 #8a3a2a, 0 2px 0 #8a3a2a, 0 -2px 0 #8a3a2a; }
 .dig-grid { margin-top: 0.45rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 0.35rem; }
 .dig-seat { display: grid; justify-items: center; gap: 0.2rem; padding: 0.35rem 0.2rem; font: inherit; font-size: 0.8rem; color: inherit; background: #2a1512; border: 0; }
-.dig-seat img { width: 2.6rem; height: 2.6rem; object-fit: cover; image-rendering: pixelated; }
+.dig-seat img { width: 2.6rem; height: 2.6rem; object-fit: cover; }
 .dig-seat.is-gone { opacity: 0.65; filter: grayscale(0.7); }
 
 /* 대사창 아래 AI 대사 속도 */

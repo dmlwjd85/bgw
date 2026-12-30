@@ -16,7 +16,7 @@ import {
   buildMafiaBoard,
   buildPrivate,
   chooseSeatIcon,
-  createWitnessRoom,
+  createRoom,
   joinSeat,
   leaveGame,
   publicSnapshot,
@@ -284,7 +284,7 @@ export class FirebaseHost implements HostHandle {
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const claimed = await this.claim(code);
       if (!claimed) continue;
-      this.state = createWitnessRoom(code);
+      this.state = createRoom(code);
       this.seatUids = Array(SEAT_COUNT).fill(null);
       writeHostRestore(code);
       this.listen(code);

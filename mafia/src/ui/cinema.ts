@@ -80,19 +80,19 @@ export function cutsceneHtml(kind: CutKind, pick: number, line: string, gone: Cu
   if (kind === 'exile') {
     // 끌려 나감 → 문이 닫힘, 순서는 늘 같다.
     return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-exile" data-cutscene="${kind}" data-act="cut-close" role="alert">
-      <i class="cut-frame cut-1" style="${bg(ART.cut.exile[0], ART.cutFallback.exile[0])}"></i>
-      <i class="cut-frame cut-2" style="${bg(ART.cut.exile[1], ART.cutFallback.exile[1])}"></i>
+      <i class="cut-frame cut-1" style="${bg(ART.cut.exile[0], ART.cutFallback)}"></i>
+      <i class="cut-frame cut-2" style="${bg(ART.cut.exile[1], ART.cutFallback)}"></i>
       ${faces}
       <p class="cut-scream">으아아아악—!</p>
       <p class="cut-line">${esc(line)}</p>${skip}
     </div>`;
   }
   const n = Math.abs(pick) % ART.cut.nightDeath.length;
-  const end = bg(ART.cut.nightDeath[n], ART.cutFallback.nightDeath[n]);
+  const end = bg(ART.cut.nightDeath[n], ART.cutFallback);
   return `<div id="pop-cut-${kind}-${pick}" class="cutscene cut-night" data-cutscene="${kind}" data-act="cut-close" role="alert">
-    <i class="cut-frame cut-1" style="${bg(ART.cut.door, ART.cutFallback.door)}"></i>
+    <i class="cut-frame cut-1" style="${bg(ART.cut.door, ART.cutFallback)}"></i>
     <p class="cut-slam">쾅!</p>
-    <i class="cut-frame cut-2" style="${bg(ART.cut.reload, ART.cutFallback.reload)}"></i>
+    <i class="cut-frame cut-2" style="${bg(ART.cut.reload, ART.cutFallback)}"></i>
     <i class="cut-flash"></i>
     <i class="cut-frame cut-3" style="${end}"></i>
     ${faces}
@@ -104,8 +104,8 @@ export function cutsceneHtml(kind: CutKind, pick: number, line: string, gone: Cu
 /** 밤 화면 뒤에 깔리는 장면: 문이 열리고 → 복도를 걷는 마피아. 소리와 같은 박자(10초)로 되풀이한다. */
 export function nightReelHtml(): string {
   return `<div class="night-reel" aria-hidden="true">
-    <i class="reel-a" style="${bg(ART.cut.door, ART.cutFallback.door)}"></i>
-    <i class="reel-b" style="${bg(ART.cut.steps, ART.cutFallback.steps)}"></i>
+    <i class="reel-a" style="${bg(ART.cut.door, ART.cutFallback)}"></i>
+    <i class="reel-b" style="${bg(ART.cut.steps, ART.cutFallback)}"></i>
   </div>`;
 }
 

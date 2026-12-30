@@ -1,6 +1,6 @@
 import { levels } from './solo-level';
 import { dealDiamond, fileAction, fileAdvance, fileLeave, handFor, readFilePick } from './diamond';
-import { startIncident, testify, incidents, premise } from './witness';
+import { sightOf, startSight, tellSight } from './sight';
 import { beginHearing } from './hearing';
 import { beginAlibi } from './alibi';
 import { varyStoryRoles, type StoryDeal } from './story-deal';
@@ -251,13 +251,6 @@ export function randomRoomCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
-// New multiplayer rooms opt in. Restored rooms without this setting keep their original rules.
-export function createWitnessRoom(code: string): GameState {
-  const state=createRoom(code);
-  state.public.config.witness=true;
-  return state;
-}
-
 export function createRoom(code: string): GameState {
   const state: GameState = {
     seatTokens: Array(SEAT_COUNT).fill(null),
@@ -401,7 +394,7 @@ export interface ConfigPatch {
   lovers?: boolean;
   detective?: number;
   avenger?: number;
-  witness?: boolean;
+  sight?: boolean;
   slips?: boolean;
 }
 
@@ -449,13 +442,14 @@ export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   if (patch.detective != null) config.detective = patch.detective ? 1 : 0;
   if (patch.avenger != null) config.avenger = patch.avenger ? 1 : 0;
   if (patch.caseFile != null) config.caseFile=patch.caseFile===true;
-  if (patch.witness != null) {
-    config.witness=patch.witness;
-    if(patch.witness) config.slips=false;
+  // 사건 현장과 추리 쪽지는 둘 다 '단서 맞추기'라 한 판에 하나만 켠다.
+  if (patch.sight != null) {
+    config.sight = patch.sight === true;
+    if (config.sight) config.slips = false;
   }
   if (patch.slips != null) {
     config.slips = patch.slips === true;
-    if(patch.slips) config.witness=false;
+    if (config.slips) config.sight = false;
   }
   if (patch.daySeconds != null) config.daySeconds = clampInt(patch.daySeconds, LIMITS.day.min, LIMITS.day.max, config.daySeconds);
   if (patch.nightStepSeconds != null) {
@@ -811,7 +805,7 @@ export function startGame(state: GameState, rng: () => number, now: number, star
   next.public.voteCast = 0;
   next.public.nightCast = 0;
   next.secret.directive = next.public.config.soloLevel==='easy'?null:createDirective(next, rng, startAt === 'night');
-  startIncident(next,joined,rng,state.secret.lastIncident);
+  startSight(next, joined, rng, state.secret.lastSight);
   if (startAt === 'night') beginNight(next, now);
   else {
     enterDay(next, now);
@@ -819,10 +813,9 @@ export function startGame(state: GameState, rng: () => number, now: number, star
     next.public.phaseDurationMs += FIRST_DAY_EXTRA_MS;
     next.public.phaseEndsAt = now + next.public.phaseDurationMs;
     next.public.caption = '직업을 확인하고, 낮 토론을 시작하세요.';
-    if(next.public.incident){
-      const [title,opening]=incidents[next.public.incident.story];
-      next.public.caption='「'+title+'」';
-      next.public.subcaption=opening+' '+premise;
+    if (next.public.sight) {
+      next.public.caption = '어젯밤, 저택에 수상한 그림자가 있었어요.';
+      next.public.subcaption = '내가 본 장면을 말하고, 같은 장면을 본 사람과 맞춰 보세요.';
     }
   }
   refreshRoster(next);
@@ -2094,9 +2087,9 @@ function replayOf(state: GameState): ReplayRow[] {
 
 function enterEnded(state: GameState, win: PendingWin, _now: number): GameState {
   state.public.phase = 'ended';
-  if(state.public.incident && state.secret.backstage) {
-    const {sender,truth,saboteur}=state.secret.backstage;
-    state.public.incident.reveal={sender,truth,...(saboteur!=null?{saboteur}:{})};
+  if (state.public.sight && state.secret.sight) {
+    const { who, liars } = state.secret.sight;
+    state.public.sight.reveal = { who: [...who], ...(liars?.length ? { liars: [...liars] } : {}) };
   }
   state.public.nightStep = null;
   state.public.phaseEndsAt = null;
@@ -2175,7 +2168,7 @@ export function returnToLobby(state: GameState): GameState {
   const next = createRoom(state.public.roomCode);
   const previous=state.secret.file?.recent??state.secret.previousFile;
   if(previous)next.secret.previousFile=clone(previous);
-  if(state.public.incident) next.secret.lastIncident=state.public.incident.story;
+  if (state.public.sight) next.secret.lastSight = state.public.sight.scenes.map((x) => x.place);
   next.seatTokens = [...state.seatTokens];
   // 누가 어떤 직업을 몇 번 했는지는 다음 판으로 넘긴다(마피아 골고루). 나머지 기록은 모두 지운다.
   if (state.secret.roleHistory) next.secret.roleHistory = clone(state.secret.roleHistory);
@@ -2345,10 +2338,7 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     suspect: canSeeSuspect ? state.secret.suspects[seat] : null,
     vote: vote ? vote.target : null,
     ...(state.public.file?{file:handFor(state,seat)}:slipPrivate(state,seat,role)),
-    ...(state.public.incident&&state.secret.backstage?.cards['s'+seat]?{memory:{
-      ...state.secret.backstage.cards['s'+seat],token:state.public.incident.token,
-      ...(role==='mafia'?{sender:state.secret.backstage.sender}:{})
-    }}:{}),
+    ...(sightOf(state, seat) ? { sight: sightOf(state, seat) } : {}),
   };
 }
 
@@ -2480,8 +2470,7 @@ export interface SlipPick {
 /** 폰이 보낸 쪽지 동작. 틀린 답은 열지 않는다. */
 export function applySlipPick(state: GameState, seat: number, pick: SlipPick): ActionResult {
   if(state.public.file)return fileAction(state,seat,pick.kind==='reveal'?readFilePick(state.public,pick.id,pick.choice):-1,Date.now());
-  if (state.public.incident&&pick.kind==='reveal'&&pick.choice>=0)
-    return testify(state,seat,pick.id,pick.choice,Date.now());
+  if (state.public.sight && pick.kind === 'reveal' && pick.choice >= 0) return tellSight(state, seat, pick.id, pick.choice, Date.now());
   if (!state.public.config.slips || !state.secret.slips) return { state, error: '추리 쪽지 모드가 아닙니다.' };
   if (!state.public.seats[seat]?.joined) return { state, error: '자리에 앉아 있지 않습니다.' };
   const next = clone(state);

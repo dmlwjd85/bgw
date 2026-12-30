@@ -1,4 +1,4 @@
-import { sceneSrc, type SceneKey } from '../assets';
+import { ART, sceneSrc, type SceneKey } from '../assets';
 import type { PublicState } from '../game/types';
 import { esc } from './text';
 import { isLite } from '../gfx';
@@ -18,10 +18,13 @@ export function sceneKey(pub: PublicState | null): SceneKey {
 /** 창가를 스치는 그림자. 두건 쓴 사람의 윗몸 실루엣이다. */
 const HAUNT_SVG = `<svg viewBox="0 0 60 100" aria-hidden="true"><path d="M30 6c-11 0-17 9-17 20 0 7 2 12 5 15-9 4-15 12-17 24L0 100h60l-1-35c-2-12-8-20-17-24 3-3 5-8 5-15C47 15 41 6 30 6z"/></svg>`;
 
-export function backdropHtml(key: SceneKey): string {
-  return `<div class="backdrop" data-scene="${key}">
+/** table: 폰·태블릿의 탁자 칸. 긴 식탁 대신 양탄자가 깔린 방을 깔고 그 위에 둥근 탁자를 얹는다. */
+export function backdropHtml(key: SceneKey, table = false): string {
+  const room = table && key !== 'lobby' && key !== 'roulette';
+  const src = room ? ART.tableRoom[key === 'night' || key === 'mafia' ? 'night' : 'day'] : sceneSrc(key);
+  return `<div class="backdrop${room ? ' is-table' : ''}" data-scene="${key}">
     <div class="backdrop-frame">
-      <img class="backdrop-art" src="${esc(sceneSrc(key))}" alt="">
+      <img class="backdrop-art" src="${esc(src)}" alt="">
       <i class="glow glow-fire"></i>
       <i class="glow glow-candle"></i>
       <i class="glow glow-sconce"></i>
