@@ -5,11 +5,11 @@ export const GUNSHOT_URL = `${import.meta.env.BASE_URL}sfx/gunshot.mp3`;
 /** 수첩과 미션용 종이, 나무, 공명음과 짧은 화음. 모두 앱 안의 sfx 폴더에 포함된다. */
 export const FOLIO_SOUNDS = ['folio','flip','piece1','piece2','write1','write2','pin','link','retry','title','start','solved','award','festival','safe','depart','dusk','ballot'] as const;
 export type FolioSound = (typeof FOLIO_SOUNDS)[number] | 'piece' | 'write';
-export type SfxName = (typeof FOLIO_SOUNDS)[number] | 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind' | 'slam' | 'giggle' | 'paper';
+export type SfxName = (typeof FOLIO_SOUNDS)[number] | 'door' | 'steps' | 'reload' | 'scream' | 'plate' | 'window' | 'wind' | 'slam' | 'giggle' | 'paper' | 'heart';
 /** 장전 소리 파일에서 두 번째 딸깍까지의 길이. 그 직후에 총이 울린다. */
 export const RELOAD_LEAD_MS = 1450;
 
-export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind', 'slam', 'giggle', 'paper', ...FOLIO_SOUNDS];
+export const SFX_NAMES: readonly SfxName[] = ['door', 'steps', 'reload', 'scream', 'plate', 'window', 'wind', 'slam', 'giggle', 'paper', 'heart', ...FOLIO_SOUNDS];
 
 /** 밤에 문·구둣발 소리가 한 바퀴 도는 길이(ms). 밤 화면 뒤 장면도 이 박자로 넘어간다. */
 export const PROWL_ROUND_MS = 10000;
@@ -20,6 +20,7 @@ const SAMPLE_BOOST = 1.75;
 export class MansionAudio {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private out: DynamicsCompressorNode | null = null;
   private rainGain: GainNode | null = null;
   private droneGain: GainNode | null = null;
   private volume = 0.7;
@@ -97,7 +98,7 @@ export class MansionAudio {
    * 안내 음성을 끝까지 튼다. 효과음 묶음(줄어드는 소리)과 따로 바로 스피커로 보낸다.
    * 끝나면 true, 틀 수 없으면 false.
    */
-  playVoice(url: string, volume: number): Promise<boolean> {
+  playVoice(url: string, volume: number, at?: number): Promise<boolean> {
     if (!this.voiceReady()) return Promise.resolve(false);
     return this.loadVoice(url).then(
       (buffer) =>
@@ -108,15 +109,26 @@ export class MansionAudio {
           src.buffer = buffer;
           const gain = ctx.createGain();
           gain.gain.value = Math.min(1.2, Math.max(0, volume));
-          src.connect(gain).connect(ctx.destination);
+          src.connect(gain).connect(this.out ?? ctx.destination);
           src.onended = () => {
             if (this.voiceSrc === src) this.voiceSrc = null;
             resolve(true);
           };
           this.voiceSrc = src;
-          src.start();
+          // 여러 대가 한 방에서 같은 줄을 읽는다. 저마다 받은 때에 시작하면 메아리처럼 겹쳐 못 알아듣는다.
+          const wait = at == null ? 0 : (at - Date.now()) / 1000 - this.lag();
+          if (wait > 0 && wait < 5) src.start(ctx.currentTime + wait);
+          else if (wait < 0 && wait > -1.2) src.start(0, -wait);
+          else src.start();
         }),
     );
+  }
+
+  /** 소리가 스피커로 나오기까지 이 기기에서 걸리는 시간(초). 기기마다 달라 빼 주어야 함께 들린다. */
+  private lag(): number {
+    const ctx = this.ctx;
+    const sec = ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0;
+    return Number.isFinite(sec) ? Math.min(0.35, Math.max(0, sec)) : 0;
   }
 
   stopVoice() {
@@ -458,20 +470,32 @@ export class MansionAudio {
    * 밤 내내: 문이 끼익 열리고 → 구둣발이 천천히 걷고 → 잠깐 조용했다가 → 다음 방 문이 열린다.
    * 방마다 소리가 나는 쪽(좌우)과 빠르기가 조금씩 다르다. stopProwl을 부를 때까지 되풀이한다.
    */
-  startProwl() {
+  startProwl(at = Date.now(), seed = 0) {
     if (this.prowling) return;
     // 소리 파일을 아직 못 받았으면 지금 받는다(첫 바퀴는 합성음 대신 조용히 기다렸다 이어진다).
     if (this.ctx && (!this.bank.has('door') || !this.bank.has('steps'))) this.loadSfx(['door', 'steps', 'reload', 'slam']);
     this.prowling = true;
-    let room = 0;
+    // at(밤이 시작된 때)과 seed(날짜)가 같으면 방 안의 모든 기기가 같은 걸음을 같은 순간에 낸다.
+    // 저마다 다르게 걸으면 폰 열 대에서 열 사람의 발소리가 난다.
+    let room = Math.max(0, Math.floor((Date.now() - at) / PROWL_ROUND_MS));
+    const dice = (k: number) => {
+      const v = Math.sin((seed + 1) * 12.9898 + room * 78.233 + k * 37.719) * 43758.5453;
+      return v - Math.floor(v);
+    };
     const round = () => {
       if (!this.prowling) return;
-      const pan = (room % 2 === 0 ? -1 : 1) * (0.25 + Math.random() * 0.45);
+      const base = at + room * PROWL_ROUND_MS;
+      const pan = (room % 2 === 0 ? -1 : 1) * (0.25 + dice(1) * 0.45);
       const track = this.prowlLive;
-      if (!this.playSfx('door', { gain: 0.9, delay: 0.4, rate: 0.88 + Math.random() * 0.1, pan, track })) this.creak();
-      this.playSfx('steps', { gain: 0.85, delay: 3.0, rate: 0.84 + Math.random() * 0.08, pan: pan * 0.6, track });
+      const put = (name: SfxName, ms: number, gain: number, rate: number, side: number) => {
+        const delay = (base + ms - Date.now()) / 1000 - this.lag();
+        // 이미 지나간 소리는 내지 않는다(늦게 들어온 기기가 혼자 뒤늦게 울리지 않게).
+        return delay < -0.25 || this.playSfx(name, { gain, delay: Math.max(0, delay), rate, pan: side, track });
+      };
+      if (!put('door', 400, 0.9, 0.88 + dice(2) * 0.1, pan)) this.creak();
+      put('steps', 3000, 0.85, 0.84 + dice(3) * 0.08, pan * 0.6);
       room += 1;
-      this.prowlTimer = window.setTimeout(round, PROWL_ROUND_MS);
+      this.prowlTimer = window.setTimeout(round, Math.max(200, base + PROWL_ROUND_MS - Date.now()));
     };
     round();
   }
@@ -530,6 +554,11 @@ export class MansionAudio {
   /** 불이 모두 꺼지고 한 줄기만 남는 소리. */
   hush() {
     this.playSfx('slam', { gain: 0.5, rate: 0.62 });
+  }
+
+  /** 유령의 표가 나타날 때 스치는 바람. */
+  chill() {
+    this.playSfx('wind', { gain: 0.8, rate: 1.25, trim: 2.2, fade: 0.8 });
   }
 
   /** 투표로 떠날 때의 비명. 파일이 없으면 조용히 넘어간다. */
@@ -669,14 +698,26 @@ export class MansionAudio {
     void this.ctx?.close();
     this.ctx = null;
     this.master = null;
+    this.out = null;
   }
 
   private ensure(): AudioContext {
     if (!this.ctx) {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctx();
+      // 마지막 문: 총성·천둥·목소리가 겹쳐 한계를 넘으면 찢어진다. 효과음과 목소리가 모두 여기를 지난다.
+      this.out = this.ctx.createDynamicsCompressor();
+      this.out.threshold.value = -4;
+      this.out.knee.value = 2;
+      this.out.ratio.value = 20;
+      this.out.attack.value = 0.001;
+      this.out.release.value = 0.12;
+      const trim = this.ctx.createGain();
+      trim.gain.value = 0.84;
+      this.out.connect(trim).connect(this.ctx.destination);
       this.master = this.ctx.createGain();
-      this.master.connect(this.ctx.destination);
+      this.master.gain.value = this.muted ? 0 : this.volume;
+      this.master.connect(this.out);
       this.applyGain();
     }
     return this.ctx;
@@ -740,7 +781,7 @@ export class MansionAudio {
     window.setTimeout(() => this.thump(0.55 * this.heartGain), 120);
     const gap = Math.max(280, (60 / this.bpm) * 1000);
     // 다음 박은 공용 시계의 눈금에 맞춘다.
-    const t = this.beatClock();
+    const t = this.beatClock() + this.lag() * 1000;
     let wait = gap - (((t % gap) + gap) % gap);
     if (wait < gap * 0.45) wait += gap;
     this.heartTimer = window.setTimeout(() => this.pulse(), wait);
@@ -752,7 +793,9 @@ export class MansionAudio {
     this.bpm = 0;
   }
 
+  /** 둥. 폰 스피커는 300Hz 아래를 거의 내지 못해, 녹음한 울림에 살을 붙인 소리를 쓴다. 파일이 아직 없을 때만 낮은 사인파로 대신한다. */
   private thump(scale: number) {
+    if (this.playSfx('heart', { gain: scale, rate: scale < this.heartGain ? 1.14 : 1 })) return;
     const ctx = this.ensure();
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();

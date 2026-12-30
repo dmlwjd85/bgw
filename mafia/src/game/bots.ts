@@ -2,7 +2,7 @@ import { levels } from './solo-level';
 import { fileBots } from './diamond-bots';
 import { sightSuspicion, sightTurn, sightWaiting } from './sight';
 import { PLEA } from './bot-lines-plea';
-import { DAWN_CUT_MS, digOn, JUDGED_CUT_MS, onJury, trialOn } from './trial';
+import { DAWN_CUT_MS, digOn, JUDGE_MS, JUDGED_CUT_MS, onJury, trialOn } from './trial';
 import { strategyLine,pressure,abandonAlly } from './strategy';
 import { buried, cleared } from './alibi';
 import { pastSupport,privateFindings,remember } from './case-memory';
@@ -19,6 +19,8 @@ import { pastSupport,privateFindings,remember } from './case-memory';
 import { nightHadShot,
   ABSTAIN_TARGET,
   applyPlayerAction,
+  ghostReady,
+  ghostsOf,
   applySuspectPick,
   aiOpenSlips,
   speakSlip,
@@ -1671,6 +1673,35 @@ function judgeOut(c: Ctx, seat: number): boolean {
   return c.rng() < base;
 }
 
+/**
+ * 유령 AI의 마지막 한 표. 재판마다 한 번만 마음먹는다: 지금 쓸까, 아껴 둘까.
+ * 아는 것이 뚜렷하거나 판이 끝나 갈 때 쓴다. 마피아였던 유령은 동료를 살리는 데 쓴다.
+ */
+function ghostVote(before: GameState, seat: number, now: number, rng: () => number): GameState {
+  const state = structuredClone(before);
+  ghostsOf(state).mind[seat] = state.public.day;
+  const trial = state.public.trial!;
+  const c = ctxOf(state, seat, now, rng);
+  const late = state.public.lastStand === true || c.living.length <= 5;
+  let target: number | null = null;
+  if (c.role === 'mafia') {
+    const mate = state.secret.roles[trial.seat] === 'mafia';
+    if (mate ? rng() < 0.8 : late && rng() < 0.6) target = mate ? ABSTAIN_TARGET : trial.seat;
+  } else {
+    const w = suspicion(c, trial.seat);
+    const rest = c.others.filter((i) => i !== trial.seat).map((i) => suspicion(c, i));
+    const ratio = w / Math.max(0.5, rest.length ? rest.reduce((a, b) => a + b, 0) / rest.length : 1);
+    if (w >= 60) target = trial.seat;
+    else if (w <= 0.1) target = ABSTAIN_TARGET;
+    else if (late) target = judgeOut(c, trial.seat) ? trial.seat : rng() < 0.5 ? ABSTAIN_TARGET : null;
+    else if (ratio >= 2.6 && rng() < 0.35) target = trial.seat;
+    else if (ratio < 0.9 && rng() < 0.15) target = ABSTAIN_TARGET;
+  }
+  if (target == null) return state;
+  const res = applyPlayerAction(state, { type: 'vote', seat, target }, now);
+  return res.error ? state : res.state;
+}
+
 // ───────────────────────── 틱 ─────────────────────────
 
 /** 단계마다 한 틱에 입을 열 확률(성격 배수 전). */
@@ -1847,7 +1878,10 @@ export function runBots(state: GameState, now: number, rng: () => number = Math.
       continue;
     }
     if (!me.alive) {
-      next = lastWords(next, seat, now, rng);
+      // 유령은 재판마다 정해진 때에 딱 한 번 마음먹는다(자리마다 조금씩 다르다).
+      const since = now - ((next.secret.voteDeadline ?? now) - JUDGE_MS);
+      if (next.public.trial?.step === 'judge' && since >= 2500 + (seat * 733) % 3200 && ghostReady(next, seat) && ghostsOf(next).mind[seat] !== next.public.day) next = ghostVote(next, seat, now, rng);
+      else next = lastWords(next, seat, now, rng);
       continue;
     }
 

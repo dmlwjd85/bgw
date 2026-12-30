@@ -24,7 +24,7 @@ import type { HostHandle, PlayerHandle } from '../sync/types';
 import { ManualSession, manualButtonHtml, manualDialogHtml, openManual, syncManualDialog } from './manual';
 import { narrationHtml, nightCastHtml, settingsHtml, stageFrame, survivorHtml, voteCastHtml, voteHtml } from './markup';
 import { announceOnce } from './narrate';
-import { captionHasVoice, clockLine, isFocusLine, lobbyBlockLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
+import { lineSec, VOICE_LEAD_MS, captionHasVoice, clockLine, isFocusLine, lobbyBlockLine, planVoice, voiceSnap, type VoiceSnap } from '../voice/cues';
 import { VoicePlayer } from '../voice/player';
 import { cycleRain, mountRain, rainLabel } from './rain';
 import { cycleGfx, gfxLabel } from '../gfx';
@@ -33,7 +33,7 @@ import { esc } from './text';
 import { patchHtml } from './patch';
 import { newVersionBarHtml, reloadFresh, watchNewVersion } from './version-check';
 import { CUT_MS, CUT_RELOAD_AT_MS, DayAmbience, ambienceHtml, cutsceneHtml, dawnSound, judgedSound, type CutExtra, type CutKind } from './cinema';
-import { pleaTalking, trialBpm, trialHtml } from './trial-view';
+import { ghostTurn, pleaTalking, trialBpm, trialHtml } from './trial-view';
 import { CLASSIC, DAWN_LAND_MS, digOn, eventsOn, JUDGED_AT_MS, MANOR, ordersOn, trialOn } from '../game/trial';
 import { withGun } from './gun-icon';
 
@@ -103,6 +103,9 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
   let lastScene = '';
   let lastRoulette = '';
   let lastTrial = '';
+  let voiceStep = '';
+  let voicePhase = '';
+  let lastTrialState: PublicState['trial'] = null;
   let lastBlackout = false;
   let lastShotAt = 0;
   let lastTvDay = 0;
@@ -877,7 +880,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     }
     // 밤 내내 문·구둣발 소리. 마피아가 고르기를 마치면(정적) 멎는다. 밤 시작을 놓쳤어도 다시 돌린다.
     if (phase !== 'night' || state.public.nightHush || state.public.revenge) audio.stopProwl();
-    else audio.startProwl();
+    else audio.startProwl(state.public.phaseAt ?? Date.now(), state.public.day);
     // 밤이 끝나는 순간 누군가 사라졌으면 TV에서도 문 쾅 → 철컥 → 탕, 그리고 섬광.
     const aliveNow = state.public.alive;
     const nightOver = lastTvPhase === 'night' && phase !== 'night';
@@ -916,6 +919,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
       if (roulette === 'dark' || roulette === '') audio.stopCylinder();
       lastRoulette = roulette;
     }
+    if (ghostTurn(lastTrialState, state.public.trial)) audio.chill();
+    lastTrialState = state.public.trial;
     // 재판의 마디마다: 불이 꺼지고, 정할 차례가 오고, 판결이 내려진다.
     const step = state.public.trial?.step ?? '';
     if (step !== lastTrial) {
@@ -934,10 +939,14 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     const hold = tvCut?.extra.crowd ? DAWN_LAND_MS + 900 : tvCut?.extra.identity ? JUDGED_AT_MS : 0;
     const wait = tvCut && hold ? tvCut.until - CUT_MS[tvCut.kind] + hold - Date.now() : 0;
     const key = `${phase}:${state.public.day}`;
-    voice.sync(phase, state.public.day, wait > 0 ? [] : lines);
+    const plea = state.public.trial?.step === 'plea' && voiceStep !== 'plea' ? (state.public.trial.endsAt ?? Date.now()) - state.public.trial.ms : null;
+    const start = (plea ?? (voicePhase !== phase ? (state.public.phaseAt ?? Date.now()) + hold : Date.now())) + VOICE_LEAD_MS;
+    voiceStep = state.public.trial?.step ?? '';
+    voicePhase = phase;
+    voice.sync(phase, state.public.day, wait > 0 ? [] : lines, start);
     if (wait > 0 && lines.length) window.setTimeout(() => {
       const now = host.getState()?.public;
-      if (now && `${now.phase}:${now.day}` === key) voice.sync(phase, now.day, lines);
+      if (now && `${now.phase}:${now.day}` === key) voice.sync(phase, now.day, lines, start);
     }, wait);
   }
 
@@ -953,6 +962,8 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
     const stage = el.querySelector<HTMLElement>('.stage');
     if (stage) stage.style.setProperty('--gloom', tensionOf(state.public, Date.now()).toFixed(3));
     const trial = state.public.trial;
+    // 낮 내내 뛰는 심장은 낮게 깔고, 재판에서만 앞으로 나온다.
+    audio.heartGain = trial ? 0.6 : 0.3;
     if (trial && mode !== 'player') {
       audio.setHeart(trialBpm(trial, Date.now()));
       const tc = el.querySelector<HTMLElement>('[data-clock-trial]');
@@ -967,7 +978,7 @@ export function mountHost(el: HTMLElement, host: HostHandle, home: () => void, s
         const left = Math.max(0, ends - Date.now()) / 1000;
         const line = clockLine(state.public.phase, left, clockLeft, duration);
         clockLeft = left;
-        if (line && isFocusLine(line)) voice.say(line);
+        if (line && isFocusLine(line) && !trial) voice.say(line, ends - lineSec(line) * 1000 + VOICE_LEAD_MS);
       }
     }
     const rc = el.querySelector<HTMLElement>('[data-clock-revenge]');

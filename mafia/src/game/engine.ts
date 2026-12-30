@@ -1,7 +1,7 @@
 import { levels } from './solo-level';
 import { dealDiamond, fileAction, fileAdvance, fileLeave, handFor, readFilePick } from './diamond';
 import { sightOf, startSight, tellSight } from './sight';
-import { CLASSIC, countBeat, DAWN_CUT_MS, digOn, eventsOn, JUDGE_GRACE_MS, JUDGE_MS, JUDGED_CUT_MS, onJury, orderBallots, ordersOn, outNeed, PLEA_BOT_MS, PLEA_MS, STAND_MIN_VOTES, trialOn, VERDICT_MS } from './trial';
+import { ghostTurned, DAY_LATE_SCALE, GHOST_BEAT_MS, openedOf, type GhostMine, type GhostSecret, GHOST_THINK_MS, CLASSIC, countBeat, DAWN_CUT_MS, digOn, eventsOn, JUDGE_GRACE_MS, JUDGE_MS, JUDGED_CUT_MS, onJury, orderBallots, ordersOn, outNeed, PLEA_BOT_MS, PLEA_MS, STAND_MIN_VOTES, trialOn, VERDICT_MS } from './trial';
 import { beginHearing } from './hearing';
 import { beginAlibi } from './alibi';
 import { varyStoryRoles, type StoryDeal } from './story-deal';
@@ -19,7 +19,7 @@ import {
   resolveMafiaTarget,
   sameTeam,
 } from './night';
-import { recommendRoles, roleName, type RoleId } from './roles';
+import { type HouseRule, recommendRoles, roleName, type RoleId } from './roles';
 import { combinations, consistentWorlds, createSlipDeck, deliverDay, forgeOptions, openHalves, predsClash, publicText, publishRelic, slipScore, type SlipPred } from './clues';
 import { puzzleFor } from './puzzles';
 import {
@@ -76,6 +76,10 @@ export const LIMITS = {
 
 const REVEAL_MS = 800;
 const REVEAL_HOLD_MS = 1500;
+/** 재판이 있는 판의 지목 개표. 긴장은 재판에 모으고, 후보를 고르는 이 자리는 절반 길이로 지나간다. */
+const PICK_MS = 430;
+const PICK_HOLD_MS = 750;
+const revealMs = (state: GameState) => (trialOn(state.public.config) ? PICK_MS : REVEAL_MS);
 const ROULETTE_SPIN_MS = 5200;
 const ROULETTE_SHOT_MS = 700;
 const ROULETTE_DARK_MS = 1300;
@@ -172,6 +176,7 @@ export function hydrateGameState(state: GameState): GameState {
   if (state.public.runoff) state.public.runoff.cands = asHistory<number>(state.public.runoff.cands, []);
   if (state.public.trial) state.public.trial.counts = asHistory<VoteCount>(state.public.trial.counts, []);
   if (secret.trial) secret.trial.ballots = asHistory<boolean>(secret.trial.ballots, []);
+  if (secret.ghosts) secret.ghosts = { eye: padList(secret.ghosts.eye ?? [], SEAT_COUNT, false), used: padList(secret.ghosts.used ?? [], SEAT_COUNT, false), mind: padList(secret.ghosts.mind ?? [], SEAT_COUNT, 0) };
   if (state.public.trust !== undefined) state.public.trust = padList(asHistory<number>(state.public.trust, []), SEAT_COUNT, TRUST_START);
   if (state.public.replay) state.public.replay = asHistory(state.public.replay, []);
   if (state.public.exiledTown) state.public.exiledTown = asHistory<number>(state.public.exiledTown, []);
@@ -296,9 +301,12 @@ export function createRoom(code: string): GameState {
 }
 
 /** 새로 여는 방: 정통 마피아(최후의 변론만 있고 덤은 꺼짐). */
+export const CLASSIC_VOTE_SECONDS = 25;
 export function createClassicRoom(code: string): GameState {
   const state = createRoom(code);
   Object.assign(state.public.config, CLASSIC);
+  // 지목은 결판이 아니라 재판에 세울 사람을 고르는 자리다. 절반 길이면 넉넉하다.
+  state.public.config.voteSeconds = CLASSIC_VOTE_SECONDS;
   return state;
 }
 
@@ -331,7 +339,7 @@ export function refreshRoster(state: GameState) {
     return;
   }
   if (!state.public.config.rolesCustom) {
-    const rec = recommendRoles(joined);
+    const rec = recommendRoles(joined, houseRule(state.public.config));
     state.public.config.mafia = rec.mafia;
     state.public.config.police = rec.police;
     state.public.config.doctor = rec.doctor;
@@ -339,7 +347,10 @@ export function refreshRoster(state: GameState) {
   state.public.warning = roleWarning(joined, state.public.config);
 }
 
-export function roleWarning(playerCount: number, config: Pick<RoomConfig, 'mafia' | 'police' | 'doctor'>): string {
+/** 추천 직업 수를 고를 때 보는 규칙. 사건 현장을 켜면 단서가 늘어 시민이 유리해지므로 마피아가 많은 쪽(plain)을 쓴다. */
+const houseRule = (config: Partial<RoomConfig>): HouseRule => (!trialOn(config as RoomConfig) || config.sight ? 'plain' : ordersOn(config as RoomConfig) ? 'manor' : 'classic');
+
+export function roleWarning(playerCount: number, config: Pick<RoomConfig, 'mafia' | 'police' | 'doctor'> & Partial<RoomConfig>): string {
   const n = playerCount;
   if (n <= 0) return '아직 앉은 사람이 없습니다.';
   if (n < MIN_PLAYERS) return `최소 ${MIN_PLAYERS}명이 앉아야 합니다.`;
@@ -349,7 +360,7 @@ export function roleWarning(playerCount: number, config: Pick<RoomConfig, 'mafia
   if (mafia < 1) return '마피아가 없습니다.';
   if (citizens < 0) return '직업 수가 참여 인원보다 많습니다.';
   if (mafia >= n - mafia) return '마피아가 나머지보다 많거나 같습니다. 이렇게는 시작할 수 없습니다.';
-  const rec = recommendRoles(n);
+  const rec = recommendRoles(n, houseRule(config));
   if (mafia < rec.mafia) return `마피아가 적습니다. 이 인원에는 마피아 ${rec.mafia}명을 권합니다.`;
   if (police + doctor === 0 && n >= 6) return '경찰과 의사가 없습니다. 밤 능력은 마피아뿐입니다.';
   return '';
@@ -479,7 +490,7 @@ export function setConfig(state: GameState, patch: ConfigPatch): ActionResult {
   if (patch.doctor != null) config.doctor = clampInt(patch.doctor, 0, SEAT_COUNT, config.doctor);
   if (rolesTouched && !config.rolesCustom) {
     const joinedNow = next.public.seats.filter((seat) => seat.joined).length;
-    const rec = recommendRoles(joinedNow);
+    const rec = recommendRoles(joinedNow, houseRule(config));
     config.mafia = rec.mafia;
     config.police = rec.police;
     config.doctor = rec.doctor;
@@ -928,7 +939,56 @@ function applyDig(state: GameState, seat: number, target: number): ActionResult 
   return { state: next };
 }
 
+/** 이 자리가 유령인지: 앉아 있지만 마을을 떠난 사람. 재판이 있는 판에서만 유령에게 할 일이 있다. */
+function isGhost(state: GameState, seat: number): boolean {
+  const { phase, seats, config } = state.public;
+  return trialOn(config) && phase !== 'lobby' && phase !== 'ended' && seats[seat]?.joined === true && !seats[seat].alive;
+}
+export const ghostsOf = (state: GameState): GhostSecret =>
+  (state.secret.ghosts ??= { eye: Array(SEAT_COUNT).fill(false), used: Array(SEAT_COUNT).fill(false), mind: Array(SEAT_COUNT).fill(0) });
+/** 마지막 한 표가 아직 남아 있는 유령인지. */
+export function ghostReady(state: GameState, seat: number): boolean {
+  const box = state.secret.ghosts;
+  return isGhost(state, seat) && box?.eye[seat] !== true && box?.used[seat] !== true;
+}
+/** 마지막 한 표를 아직 쥐고 있는 유령들. */
+export const readyGhosts = (state: GameState): number[] => state.public.seats.flatMap((_, i) => (ghostReady(state, i) ? [i] : []));
+
+/**
+ * 유령이 밤 단추를 눌렀다.
+ *   내 자리 → 유령의 눈을 뜬다(모두의 직업을 보는 대신 마지막 한 표를 버린다).
+ *   산 사람 → 밤마다 마음속으로 짚는 의심. 시민이었으면 추리왕 점수에 계속 들어간다.
+ */
+function applyGhost(state: GameState, seat: number, target: number): ActionResult {
+  if (target === seat) {
+    const next = clone(state);
+    ghostsOf(next).eye[seat] = true;
+    if (next.public.trial?.step === 'judge') next.secret.votes[seat] = null;
+    next.secret.picks[seat] = null;
+    return { state: next };
+  }
+  if (state.public.phase !== 'night') return { state, error: '지금은 밤이 아닙니다.' };
+  if (state.secret.ghosts?.eye[seat]) return { state, error: '눈을 뜬 유령은 조용히 지켜봐요.' };
+  if (!Number.isInteger(target) || !isLiving(state, target)) return { state, error: '그 친구는 고를 수 없습니다.' };
+  const next = clone(state);
+  next.secret.picks[seat] = target;
+  return { state: next };
+}
+
+/** 유령의 마지막 한 표. 표를 열기 전까지는 바꾸거나 도로 거둘 수 있다(ghostKeep). */
+function applyGhostVote(state: GameState, seat: number, target: number, now: number): ActionResult {
+  const trial = state.public.trial;
+  if (trial?.step !== 'judge') return { state, error: '유령의 한 표는 재판에서만 쓸 수 있어요.' };
+  if (!ghostReady(state, seat)) return { state, error: '마지막 한 표가 남아 있지 않아요.' };
+  const next = clone(state);
+  // 실제 방에서는 기권(살려 둔다)이 '내 자리'로 온다.
+  if (target === seat) target = ABSTAIN_TARGET;
+  next.secret.votes[seat] = target !== trial.seat && target !== ABSTAIN_TARGET ? null : { target, at: now };
+  return { state: next };
+}
+
 function applyNight(state: GameState, seat: number, target: number, now: number): ActionResult {
+  if (isGhost(state, seat)) return applyGhost(state, seat, target);
   if (state.public.phase !== 'night') return { state, error: '지금은 밤이 아닙니다.' };
   const role = state.secret.roles[seat];
   if (!role || !isLiving(state, seat)) return { state, error: '지금은 행동할 수 없습니다.' };
@@ -976,6 +1036,7 @@ function applyVote(state: GameState, seat: number, target: number, now: number):
   if (state.public.phase === 'reveal' && state.secret.defense) return applyDefense(state, seat, target, now);
   if (state.public.trial?.step === 'plea') return endPlea(state, seat, now);
   if (state.public.phase !== 'vote') return { state, error: '지금은 투표 시간이 아닙니다.' };
+  if (isGhost(state, seat)) return applyGhostVote(state, seat, target, now);
   if (!isLiving(state, seat)) return { state, error: '마을을 떠난 뒤에는 투표할 수 없습니다.' };
   if (state.public.trial && !onJury(state.public, seat)) return { state, error: '내 일은 내가 정할 수 없어요. 숨을 참고 기다려요.' };
   if (target === ABSTAIN_TARGET) {
@@ -997,10 +1058,14 @@ function applyVote(state: GameState, seat: number, target: number, now: number):
 
 /** 살아 있는 모두가 표를 냈으면 마감을 몇 초 뒤로 당긴다. 그 사이에는 아직 표를 바꿀 수 있다. */
 export const ALL_VOTED_GRACE_MS = 3000;
+/** 재판이 있는 판의 지목 투표는 결판이 아니라 후보를 고르는 자리라 조금 더 빨리 연다. */
+export const TRIAL_VOTED_GRACE_MS = 2000;
 function closeVoteSoon(state: GameState, now: number) {
   const voters = state.public.trial ? state.public.trial.jury : living(state).length;
   if (state.public.voteCast < voters) return;
-  const soon = now + (gentle(state) ? 6500 : state.public.trial ? JUDGE_GRACE_MS : ALL_VOTED_GRACE_MS);
+  let soon = now + (gentle(state) ? 6500 : state.public.trial ? JUDGE_GRACE_MS : trialOn(state.public.config) ? TRIAL_VOTED_GRACE_MS : ALL_VOTED_GRACE_MS);
+  // 한 표를 쥔 유령이 있으면, 산 사람이 다 정했어도 고민할 틈을 준다.
+  if (state.public.trial && readyGhosts(state).length) soon = Math.max(soon, (state.secret.voteDeadline ?? now) - JUDGE_MS + GHOST_THINK_MS);
   if (state.public.phaseEndsAt == null || state.public.phaseEndsAt > soon || (gentle(state) && state.public.phaseEndsAt<=now)) {
     state.public.phaseEndsAt = soon;
     if (state.public.trial) state.public.trial.endsAt = soon;
@@ -1186,6 +1251,9 @@ function advanceNight(state: GameState, now: number, rng: () => number): GameSta
   return state;
 }
 
+/** 눈을 뜨지 않은 유령들: 답을 모르니 추리왕을 계속 겨룰 수 있다. */
+const readyOrUsedGhosts = (state: GameState): number[] => state.public.seats.flatMap((_, i) => (isGhost(state, i) && !state.secret.ghosts?.eye[i] ? [i] : []));
+
 function livingSetOf(state: GameState): Set<number> {
   return new Set(living(state));
 }
@@ -1208,7 +1276,7 @@ function resolveNight(state: GameState, rng: () => number) {
     if (index >= 0) state.secret.investigations[index] = row;
     else state.secret.investigations.push(row);
   }
-  const guesses = citizenGuesses(state.secret.picks, state.secret.roles, alive, state.public.day);
+  const guesses = citizenGuesses(state.secret.picks, state.secret.roles, alive, state.public.day, readyOrUsedGhosts(state));
   for (const row of guesses) {
     const index = state.secret.guessLog.findIndex((item) => item.seat === row.seat && item.day === row.day);
     if (index >= 0) state.secret.guessLog[index] = row;
@@ -1296,7 +1364,7 @@ function leaveMorning(state: GameState, now: number): GameState {
   return enterDay(state, now);
 }
 
-function enterDay(state: GameState, now: number): GameState {
+export function enterDay(state: GameState, now: number): GameState {
   state.public.phase = 'day';
   state.public.nightStep = null;
   state.public.caption = '낮이 되었습니다. 서로 이야기하세요.';
@@ -1309,7 +1377,9 @@ function enterDay(state: GameState, now: number): GameState {
   if (event && event.kind !== 'calm') state.public.subcaption = `${event.name} — ${event.text}`;
   if (state.public.lastStand) state.public.subcaption = `마지막 밤이 다가옵니다! 이번 투표를 틀리면 마피아가 이길 수 있어요. 투표 시간은 절반입니다.${event && event.kind !== 'calm' ? ` (${event.name})` : ''}`;
   const dayScale = event?.kind === 'storm' ? STORM_DAY_SCALE : event?.kind === 'feast' ? FEAST_DAY_SCALE : 1;
-  state.public.phaseDurationMs = Math.round(state.public.config.daySeconds * 1000 * dayScale);
+  // 사람이 줄면 할 말도 줄어든다. 재판에 쓰는 시간을 여기서 돌려받고, 끝으로 갈수록 판이 빨라진다.
+  const crowd = trialOn(state.public.config) ? Math.max(DAY_LATE_SCALE, living(state).length / Math.max(1, state.public.joined)) : 1;
+  state.public.phaseDurationMs = Math.round(state.public.config.daySeconds * 1000 * dayScale * crowd);
   state.public.blackout = null;
   state.public.blackoutOver = false;
   state.secret.blackout = event?.kind === 'blackout' ? scheduleBlackout(state, now, state.public.phaseDurationMs) : null;
@@ -1612,7 +1682,7 @@ function lockVotes(state: GameState, now: number, rng: () => number): GameState 
   state.public.caption = state.secret.ballots.length ? '표가 하나씩 드러납니다…' : '던져진 표가 없습니다.';
   state.public.subcaption = '숫자만 보입니다.';
   if (state.secret.ballots.length === 0) return finishDay(state, now, rng);
-  state.secret.beatAt = now + REVEAL_MS;
+  state.secret.beatAt = now + revealMs(state);
   return state;
 }
 
@@ -1633,7 +1703,7 @@ function advanceReveal(state: GameState, now: number, rng: () => number): GameSt
   }
   if (state.secret.revealShown === total - 1 && total >= 1) {
     state.secret.revealHold = true;
-    state.secret.beatAt = now + REVEAL_HOLD_MS;
+    state.secret.beatAt = now + (trialOn(state.public.config) ? PICK_HOLD_MS : REVEAL_HOLD_MS);
     state.public.caption = '마지막 표 앞에서 저택이 숨을 죽입니다…';
     return state;
   }
@@ -1650,7 +1720,7 @@ function showOneBallot(state: GameState, now: number): GameState {
     state.public.caption = '모든 표가 드러났습니다.';
     return state;
   }
-  state.secret.beatAt = now + REVEAL_MS;
+  state.secret.beatAt = now + revealMs(state);
   state.public.caption = '표가 하나씩 드러납니다…';
   return state;
 }
@@ -1669,11 +1739,10 @@ function fastReveal(state: GameState, now: number, rng: () => number): GameState
   if (next.public.trial) {
     // 넘어가기: 변론은 바로 끝내고, 개표는 한꺼번에 연다.
     if (next.public.trial.step === 'count' && next.secret.trial) {
-      const { ballots } = next.secret.trial;
-      const out = ballots.filter(Boolean).length;
+      const { ballots, ghosts = 0 } = next.secret.trial;
       next.secret.trial.shown = ballots.length;
       next.public.revealShown = ballots.length;
-      next.public.trial = { ...next.public.trial, out, stay: ballots.length - out };
+      next.public.trial = { ...next.public.trial, ...openedOf(ballots, ballots.length, ghosts) };
     }
     return advanceReveal(next, now, rng);
   }
@@ -1821,6 +1890,7 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
     return state;
   }
   state.public.runoff = null;
+  if (judged && ghostTurned(judged)) highlight(state, { day: state.public.day, kind: 'ghost', seat: judged.seat, text: `유령의 표 ${judged.ghosts}장이 ${seatName(state, judged.seat)} 님의 재판을 뒤집었습니다.` });
   if (judged) closeTrial(state);
   const defended = state.secret.defense;
   state.secret.defense = null;
@@ -1851,7 +1921,7 @@ function finishDay(state: GameState, now: number, rng: () => number): GameState 
   } else if (judged) {
     const seat = judged.seat;
     state.secret.lastExiled = -1;
-    state.public.subcaption = `${seatName(state, seat)} 님은 살아남았습니다. 내보내자 ${judged.out}명, 살려 두자 ${judged.stay}명이었습니다.`;
+    state.public.subcaption = `${seatName(state, seat)} 님은 살아남았습니다. 내보내자 ${judged.out}표, 살려 두자 ${judged.stay}표였습니다.${ghostTurned(judged) ? ' 유령의 표가 결과를 뒤집었습니다!' : judged.ghosts ? ` 유령의 표가 ${judged.ghosts}장 섞여 있었습니다.` : ''}`;
     highlight(state, { day: state.public.day, kind: state.secret.roles[seat] === 'mafia' ? 'spared' : 'defense', seat, text: `재판 끝에 ${seatName(state, seat)} 님을 ${judged.stay} 대 ${judged.out}로 살려 두었습니다.` });
   } else if (trial && leaders.length === 1) {
     state.secret.lastExiled = -1;
@@ -1927,13 +1997,14 @@ function beginJudge(state: GameState, now: number): GameState {
   state.public.phaseDurationMs = JUDGE_MS;
   state.public.phaseEndsAt = now + JUDGE_MS;
   state.secret.beatAt = null;
+  state.secret.voteDeadline = state.public.phaseEndsAt;
   state.secret.votes = Array(SEAT_COUNT).fill(null);
   state.public.voteCast = 0;
   // 재판을 모르는 옛 화면에서도 '후보가 한 명인 결선'으로 보여 누를 수 있게 한다.
   state.public.runoff = { cands: [trial.seat], votes: trial.votes };
   state.public.trial = { ...trial, step: 'judge', endsAt: state.public.phaseEndsAt, ms: JUDGE_MS, jury: juryOf(state, trial.seat).length };
   state.public.caption = '살릴까요, 내보낼까요?';
-  state.public.subcaption = `${outNeed(state.public.trial.jury)}명이 내보내자고 해야 떠납니다. 정하지 않으면 살리는 표가 됩니다.`;
+  state.public.subcaption = '절반을 넘겨야 떠납니다. 정하지 않으면 살리는 표가 됩니다.';
   return state;
 }
 
@@ -1941,15 +2012,20 @@ function lockJudge(state: GameState, now: number, rng: () => number): GameState 
   const trial = state.public.trial!;
   const jury = juryOf(state, trial.seat);
   const out = jury.filter((i) => state.secret.votes[i]?.target === trial.seat).length;
-  state.secret.trial = { ballots: orderBallots(out, jury.length - out, rng), shown: 0 };
+  // 유령의 표는 누가 던졌는지 모르게 섞어, 산 사람의 표를 다 연 뒤에 연다. 던진 사람의 한 표는 여기서 사라진다.
+  const ghosts = readyGhosts(state).filter((i) => state.secret.votes[i] != null);
+  const ghostOut = ghosts.filter((i) => state.secret.votes[i]?.target === trial.seat).length;
+  for (const i of ghosts) ghostsOf(state).used[i] = true;
+  const total = jury.length + ghosts.length;
+  state.secret.trial = { ballots: [...orderBallots(out, jury.length - out, rng), ...shuffle([...Array(ghostOut).fill(true), ...Array(ghosts.length - ghostOut).fill(false)] as boolean[], rng)], shown: 0, ghosts: ghosts.length };
   state.public.phase = 'reveal';
   state.public.phaseEndsAt = null;
   state.public.runoff = null;
-  state.public.revealTotal = jury.length;
+  state.public.revealTotal = total;
   state.public.revealShown = 0;
-  state.public.trial = { ...trial, step: 'count', endsAt: null, jury: jury.length, out: 0, stay: 0 };
+  state.public.trial = { ...trial, step: 'count', endsAt: null, jury: total, out: 0, stay: 0, ghosts: ghosts.length, gOut: 0, gStay: 0 };
   state.public.caption = '마음을 하나씩 엽니다…';
-  state.public.subcaption = `${outNeed(jury.length)}표가 모이면 떠납니다.`;
+  state.public.subcaption = `${ghosts.length ? `유령의 표가 ${ghosts.length}장 섞여 있습니다. ` : ''}${outNeed(total)}표가 모이면 떠납니다.`;
   state.secret.beatAt = now + 1_100;
   return state;
 }
@@ -1961,10 +2037,17 @@ function stepTrial(state: GameState, now: number, rng: () => number): GameState 
   const box = state.secret.trial;
   if (trial.step === 'count' && box && box.shown < box.ballots.length) {
     box.shown += 1;
-    const out = box.ballots.slice(0, box.shown).filter(Boolean).length;
-    state.public.trial = { ...trial, out, stay: box.shown - out };
+    state.public.trial = { ...trial, ...openedOf(box.ballots, box.shown, box.ghosts ?? 0) };
     state.public.revealShown = box.shown;
-    state.secret.beatAt = now + (box.shown < box.ballots.length ? countBeat(box.ballots, box.shown) : 900);
+    const left = box.ballots.length - box.shown;
+    // 산 사람의 표가 끝나고 유령의 표가 나타나기 전에 한 번 멈춘다.
+    const beforeGhost = left > 0 && left === (box.ghosts ?? 0);
+    if (beforeGhost) state.public.caption = '그리고… 유령의 표가 나타납니다.';
+    const { out, stay, jury } = state.public.trial;
+    // 산 사람의 표로 이미 갈렸으면 유령의 표는 뜸 들이지 않고 연다.
+    const settled = out >= outNeed(jury) || stay >= jury - outNeed(jury) + 1;
+    const pale = left > 0 && left <= (box.ghosts ?? 0);
+    state.secret.beatAt = now + (left === 0 ? 900 : pale ? (settled ? 420 : beforeGhost ? GHOST_BEAT_MS : 1_100) : countBeat(box.ballots, box.shown));
     return state;
   }
   if (trial.step !== 'verdict') {
@@ -2510,9 +2593,20 @@ export function buildPrivate(state: GameState, seat: number): PrivateState {
     morningCard,
     nightCard,
     suspect: canSeeSuspect ? state.secret.suspects[seat] : null,
-    vote: vote ? vote.target : null,
+    vote: vote && alive ? vote.target : null,
+    ...(isGhost(state, seat) ? { ghost: ghostMine(state, seat) } : {}),
     ...(state.public.file?{file:handFor(state,seat)}:slipPrivate(state,seat,role)),
     ...(sightOf(state, seat) ? { sight: sightOf(state, seat) } : {}),
+  };
+}
+
+function ghostMine(state: GameState, seat: number): GhostMine {
+  const eye = state.secret.ghosts?.eye[seat] === true;
+  return {
+    vote: eye ? 'gone' : state.secret.ghosts?.used[seat] ? 'used' : 'ready',
+    eye,
+    cast: state.public.trial?.step === 'judge' ? state.secret.votes[seat]?.target ?? null : null,
+    pick: state.public.phase === 'night' ? state.secret.picks[seat] : null,
   };
 }
 
@@ -2528,13 +2622,13 @@ function fellowViews(state: GameState) {
 
 export function buildMafiaBoard(state: GameState): MafiaBoard | null {
   if (state.public.phase === 'lobby' || state.public.phase === 'ended') return null;
-  if (!state.secret.directive) return null;
   if (livingMafia(state).length === 0) return null;
   return {
     day: state.public.day,
-    directiveText: state.secret.directive.text,
-    directiveHowTo: state.secret.directive.howTo ?? '',
-    directiveHint: state.secret.directive.hint ?? '',
+    // 정통 마피아에는 지령이 없다. 그래도 동료끼리 밤에 누구를 골랐는지는 보여야 한다.
+    directiveText: state.secret.directive?.text ?? '',
+    directiveHowTo: state.secret.directive?.howTo ?? '',
+    directiveHint: state.secret.directive?.hint ?? '',
     members: fellowViews(state),
     ...(state.public.config.slips
       ? { forges: (state.public.slipPublic ?? []).filter((row) => row.forged).map((row) => ({ seat: row.owner, name: seatName(state, row.owner), text: row.text })) }

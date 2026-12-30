@@ -26,18 +26,52 @@ export interface Trial {
   out: number;
   stay: number;
   result?: 'out' | 'stay';
+  /** 이번 재판에 던져진 유령의 표(개표부터). 산 사람의 표를 다 연 뒤에 연다. */
+  ghosts?: number;
+  /** 그 가운데 지금까지 열린 것. */
+  gOut?: number;
+  gStay?: number;
 }
 
 export interface TrialSecret {
   /** 여는 순서대로. true = 내보낸다. */
   ballots: boolean[];
   shown: number;
+  /** 뒤에서부터 몇 장이 유령의 표인지. */
+  ghosts?: number;
+}
+
+/**
+ * 유령의 마지막 한 표.
+ *
+ * 떠난 사람도 끝까지 이 판의 사람이다. 재판에서 딱 한 번, 살릴지 내보낼지 표를 던질 수 있다.
+ * 언제 쓸지는 스스로 정하므로, 떠난 뒤에도 모든 재판을 눈을 떼지 않고 보게 된다.
+ * 유령의 눈(모두의 직업 보기)을 뜨면 답을 알게 되므로 이 표는 사라진다.
+ */
+export interface GhostSecret {
+  eye: boolean[];
+  used: boolean[];
+  /** AI 유령이 마지막으로 마음을 정한 날. 재판마다 한 번만 정하게 한다. */
+  mind: number[];
+}
+/** 던진 표를 도로 거둘 때 보내는 번호: 내 자리도, 불빛 아래 선 사람도 아닌 자리(데이터베이스 규칙이 0~14만 받는다). */
+export const ghostKeep = (seat: number, accused: number): number => [0, 1, 2].find((i) => i !== seat && i !== accused)!;
+export type GhostVote = 'ready' | 'used' | 'gone';
+export interface GhostMine {
+  vote: GhostVote;
+  eye: boolean;
+  /** 이번 재판에 던진 표(아직 열리기 전이라 거둘 수 있다). */
+  cast: number | null;
+  /** 이번 밤에 짚은 사람. */
+  pick: number | null;
 }
 
 /** 사람이 변론하는 시간. AI가 설 때는 말풍선 두세 줄 읽을 만큼만. */
 export const PLEA_MS = 20_000;
 export const PLEA_BOT_MS = 13_000;
 export const JUDGE_MS = 15_000;
+/** 유령이 마지막 한 표를 쓸지 고민하는 시간. 산 사람이 모두 정해도 이만큼은 기다린다. */
+export const GHOST_THINK_MS = 7_000;
 /** 모두 정한 뒤 이만큼 있다가 표를 연다. 그 사이에는 마음을 바꿀 수 있다. */
 export const JUDGE_GRACE_MS = 1_600;
 /** 불빛 아래 서려면 적어도 이만큼은 지목받아야 한다. */
@@ -78,6 +112,28 @@ export function orderBallots(out: number, stay: number, rng: () => number): bool
   }
   return [...early, ...(Array(jury - early.length).fill(won) as boolean[])];
 }
+
+/** 지금까지 열린 표를 세어 나눈다. 뒤에서부터 ghosts장은 유령의 표다. */
+export function openedOf(ballots: boolean[], shown: number, ghosts: number): Pick<Trial, 'out' | 'stay' | 'gOut' | 'gStay'> {
+  const open = ballots.slice(0, shown);
+  const pale = open.slice(ballots.length - ghosts);
+  const out = open.filter(Boolean).length;
+  const gOut = pale.filter(Boolean).length;
+  return { out, stay: shown - out, gOut, gStay: pale.length - gOut };
+}
+/** 유령의 표가 없었다면 결과가 달랐을 재판인지. */
+export function ghostTurned(trial: Trial): boolean {
+  const ghosts = trial.ghosts ?? 0;
+  if (!ghosts || !trial.result) return false;
+  const plain = trial.out - (trial.gOut ?? 0) >= outNeed(trial.jury - ghosts) ? 'out' : 'stay';
+  return plain !== trial.result;
+}
+
+/** 재판이 있는 판의 낮 토론은 남은 사람 비율만큼 짧아진다. 아무리 줄어도 이만큼은 남긴다. */
+export const DAY_LATE_SCALE = 0.55;
+
+/** 유령의 표가 나타나기 전의 뜸. */
+export const GHOST_BEAT_MS = 1_900;
 
 /** 다음 표까지 뜸. 결정타 앞에서 한 번 크게 멈춘다. */
 export function countBeat(ballots: boolean[], shown: number): number {

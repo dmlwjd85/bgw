@@ -40,9 +40,10 @@ describe('같이 하기 방장 설정', () => {
     // 하나만 끄면 어느 쪽도 아니라고 말한다.
     expect(settingsHtml(setConfig(manor, { events: false }).state.public)).toContain('직접 고른 규칙이에요');
   });
-  it('11명 추천 구성에는 복수의 화신을 권하고, 넣으면 권하지 않는다', () => {
+  it('추천에서 벗어나 기울면, 어떻게 하면 팽팽해지는지 알려 준다', () => {
     const s = room(11);
-    expect(settingsHtml(s.public)).toContain('복수의 화신을 넣으면 더 팽팽해져요');
+    expect(settingsHtml(s.public)).toContain('어느 쪽이 이겨도');
+    expect(settingsHtml(setConfig(s, { mafia: 3 }).state.public)).toContain('마피아를 한 명 줄이면 더 팽팽해져요');
     expect(settingsHtml(setConfig(s, { avenger: 1 }).state.public)).not.toContain('복수의 화신을 넣으면');
   });
   it('직접 고치면 추천으로 되돌리는 단추가 살아난다', () => {

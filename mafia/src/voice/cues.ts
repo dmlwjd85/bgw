@@ -180,7 +180,13 @@ export function planVoice(prev: VoiceSnap | null, state: GameState | PublicState
   return squeeze(lines.filter((id) => isFocusLine(id) && voiceFile(id)));
 }
 
+/** 단계가 바뀌고 이만큼 뒤에 말이 시작된다. 그사이에 모든 기기가 소식을 받아 함께 말한다. */
+export const VOICE_LEAD_MS = 450;
+
 /** 남은 시간이 30초·10초 선을 넘는 순간만. 더 짧은 단계에서는 울리지 않는다. */
+/** clockLine이 가리키는 선(초). 이 선을 넘는 정확한 때에 맞춰 모든 기기가 함께 읽는다. */
+export const lineSec = (id: string): number => Number(/_(\d+)$/.exec(id)?.[1] ?? 0);
+
 export function clockLine(phase: string, leftSec: number, prevLeft: number | null, durationMs: number): string | null {
   if (prevLeft == null) return null;
   const dur = durationMs / 1000;

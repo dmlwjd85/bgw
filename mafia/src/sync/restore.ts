@@ -175,6 +175,16 @@ export function privateFromRtdb(raw: unknown): PrivateState | null {
   return {
     ...(src.file?{file:restoreHand(src.file)}:{}),
     ...(src.sight ? { sight: src.sight } : {}),
+    ...(src.ghost
+      ? {
+          ghost: {
+            vote: src.ghost.vote === 'used' || src.ghost.vote === 'gone' ? src.ghost.vote : 'ready',
+            eye: src.ghost.eye === true,
+            cast: Number.isInteger(src.ghost.cast) ? src.ghost.cast : null,
+            pick: Number.isInteger(src.ghost.pick) ? src.ghost.pick : null,
+          },
+        }
+      : {}),
     seat: src.seat as number,
     joined: src.joined === true,
     role: src.role ?? null,

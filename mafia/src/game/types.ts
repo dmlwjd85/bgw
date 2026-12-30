@@ -346,6 +346,8 @@ export interface SecretState {
   file?: import('./diamond').Backroom;
   previousFile?: import('./diamond').PreviousDeal;
   trial?: import('./trial').TrialSecret | null;
+  /** 유령의 마지막 한 표를 썼는지, 유령의 눈을 떴는지. */
+  ghosts?: import('./trial').GhostSecret;
   sight?: import('./sight').SightSecret;
   /** 바로 앞 판에 나온 장소. 같은 곳이 이어 나오지 않게 한다. */
   lastSight?: number[];
@@ -481,6 +483,8 @@ export interface Dossier {
 export interface PrivateState {
   file?: import('./diamond').FileHand;
   sight?: import('./sight').SightView;
+  /** 떠난 사람에게만: 마지막 한 표와 유령의 눈. 재판이 없는 판에는 없다. */
+  ghost?: import('./trial').GhostMine;
   seat: number;
   joined: boolean;
   role: RoleId | null;

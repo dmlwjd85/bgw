@@ -6,7 +6,7 @@ import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, inMemoryPersistence, initializeAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import { setHostSkew, skewFromOffsets } from '../clock';
 import { stampPhase } from './phase-stamp';
-import { getDatabase, onChildAdded, onValue, ref, remove, runTransaction, serverTimestamp, set, update, type Database } from 'firebase/database';
+import { get, getDatabase, onChildAdded, onValue, ref, remove, runTransaction, serverTimestamp, set, update, type Database } from 'firebase/database';
 import {
   applyPlayerAction,
   applySlipPick,
@@ -105,6 +105,27 @@ function watchServerOffset(db: Database, set: (offset: number) => void): () => v
 }
 
 /**
+ * 소식이 서버에서 이 기기까지 오는 데 걸리는 시간(ms).
+ * 서버 시각 차이(.info/serverTimeOffset)는 이만큼 늦게 재어진다. 인터넷이 느린 폰일수록 시계가 뒤처져 장면이 늦게 뜨던 까닭이다.
+ * 몇 번 다녀와서 가장 빨랐던 왕복의 절반을 쓴다.
+ */
+async function measureLag(db: Database, path: string): Promise<number> {
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < 5; i++) {
+    const from = performance.now();
+    try {
+      await get(ref(db, path));
+    } catch {
+      break;
+    }
+    // 첫 번째는 길을 여는 시간이 섞인다.
+    if (i > 0) best = Math.min(best, performance.now() - from);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return Number.isFinite(best) ? Math.min(1500, best / 2) : 0;
+}
+
+/**
  * 20분 넘게 사람의 반응이 없는 방을 찾아 통째로 지운다(방과 목록 줄 모두).
  * 데이터베이스 규칙이 '오래된 방'일 때만 남의 방 지우기를 허락한다. 규칙이 아직 없으면 조용히 넘어간다.
  */
@@ -178,6 +199,9 @@ export class FirebaseHost implements HostHandle {
   private ticking = false;
   /** 진행 중인 방 목록에 올리는 요약 관련. */
   private serverOffset = 0;
+  /** 소식이 오는 데 걸리는 시간. 서버 시각을 견줄 때 더한다. */
+  private lag = 0;
+  private stopClock: () => void = () => {};
   private lobbyBeatAt = 0;
   private lobbySig = '';
   private roomCreatedAt = 0;
@@ -225,7 +249,8 @@ export class FirebaseHost implements HostHandle {
         return null;
       }
     })();
-    this.stops.push(watchServerOffset(this.db, (value) => (this.serverOffset = value)));
+    // 방을 새로 열거나 닫아도 끊기지 않게 따로 둔다.
+    this.stopClock = watchServerOffset(this.db, (value) => (this.serverOffset = value));
     if (code) {
       // 예전 방을 되살리다 실패해도 화면은 열려야 한다(새 방을 만들면 된다).
       try {
@@ -432,6 +457,7 @@ export class FirebaseHost implements HostHandle {
 
   destroy(): void {
     this.timer?.();
+    this.stopClock();
     for (const stop of this.stops) stop();
     this.listeners.clear();
     this.notices.clear();
@@ -488,6 +514,7 @@ export class FirebaseHost implements HostHandle {
   private listen(code: string) {
     for (const stop of this.stops) stop();
     this.stops = [];
+    void measureLag(this.db, `mafiaRooms/${code}/hostUid`).then((ms) => (this.lag = ms));
     const joins = onChildAdded(ref(this.db, `mafiaRooms/${code}/joinRequests`), (snap) => {
       this.queue = this.queue
         .then(() => this.takeJoin(code, snap.key ?? '', snap.val()))
@@ -821,7 +848,7 @@ export class FirebaseHost implements HostHandle {
     if (!state) return;
     hydrateGameState(state);
     stampPhase(state, this.phaseStamp, Date.now());
-    state.public.hostClock = this.serverOffset;
+    state.public.hostClock = Math.round(this.serverOffset + this.lag);
     this.seatUids = padList(this.seatUids, SEAT_COUNT, null);
     for (const cb of this.listeners) cb(state);
     const code = state.public.roomCode;
@@ -940,6 +967,8 @@ export class FirebasePlayer implements PlayerHandle {
   private watchingBoard = false;
   /** 서버 시각 − 이 기기 시각. 방장의 값과 견주어 방장 시계를 알아낸다 */
   private myOffset = 0;
+  private lag = 0;
+  private stopClock: () => void = () => {};
 
   constructor(
     private settings: FirebaseSettings,
@@ -947,24 +976,41 @@ export class FirebasePlayer implements PlayerHandle {
   ) {
     this.app = initializeApp(settings, 'mafia-player');
     this.db = getDatabase(this.app);
-    this.stops.push(
-      watchServerOffset(this.db, (value) => {
-        this.myOffset = value;
-        if (typeof this.latestPublic?.hostClock === 'number') setHostSkew(skewFromOffsets(value, this.latestPublic.hostClock));
-      }),
-    );
+    this.watchClock();
+  }
+
+  /**
+   * 방장 시계를 계속 알아 둔다. 방을 옮길 때 끊는 목록(stops)에 넣지 않는다:
+   * 예전에는 방에 들어가며 함께 끊겨서, 서버 시각이 오기 전에 들어온 느린 폰은 시계를 끝내 못 맞췄다.
+   */
+  private watchClock() {
+    this.stopClock();
+    this.stopClock = watchServerOffset(this.db, (value) => {
+      this.myOffset = value;
+      this.alignClock();
+    });
+  }
+
+  private alignClock() {
+    if (typeof this.latestPublic?.hostClock === 'number') setHostSkew(skewFromOffsets(this.myOffset + this.lag, this.latestPublic.hostClock));
   }
 
   async ready(): Promise<void> {
     const signed = await signInSafe(this.app, this.settings, 'mafia-player');
+    const moved = this.db !== signed.db;
     this.app = signed.app;
     this.db = signed.db;
     this.uid = signed.user.uid;
+    if (moved) this.watchClock();
   }
 
   watch(code: string): Promise<string | null> {
     this.code = code.replace(/\D/g, '').slice(0, 4);
     this.reset();
+    void measureLag(this.db, `mafiaRooms/${this.code}/hostUid`).then((ms) => {
+      this.lag = ms;
+      this.alignClock();
+    });
     return new Promise((resolve) => {
       let settled = false;
       const finish = (message: string | null) => {
@@ -982,7 +1028,7 @@ export class FirebasePlayer implements PlayerHandle {
             return;
           }
           this.latestPublic = publicFromRtdb(stripPublic(value)) ?? stripPublic(value);
-          if (typeof this.latestPublic.hostClock === 'number') setHostSkew(skewFromOffsets(this.myOffset, this.latestPublic.hostClock));
+          this.alignClock();
           if (this.latestPublic.phase === 'lobby' && (this.mafiaBoard || this.dossier)) {
             this.dropExtra();
             this.emitSecret();
@@ -1157,6 +1203,7 @@ export class FirebasePlayer implements PlayerHandle {
 
   destroy(): void {
     this.reset();
+    this.stopClock();
     this.publicCb.clear();
     this.secretCb.clear();
     this.noticeCb.clear();

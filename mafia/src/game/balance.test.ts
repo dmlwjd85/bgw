@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { balanceOf } from './balance';
+import { balanceOf, balanceStep } from './balance';
+import { recommendRoles } from './roles';
 import { createClassicRoom } from './engine';
 import { MANOR } from './trial';
 
@@ -18,6 +19,15 @@ describe('구성 균형 안내', () => {
   it('사건 현장을 켜면 단서가 늘어 시민 쪽으로 기운다', () => {
     expect(balanceOf(9, cfg(2))).toBe('even');
     expect(balanceOf(9, cfg(2, { sight: true }))).toBe('town');
+  });
+  it('추천 구성은 5명부터 15명까지 어느 쪽으로도 기울지 않는다', () => {
+    for (let n = 5; n <= 15; n++) expect(balanceOf(n, cfg(recommendRoles(n).mafia)), `${n}명`).toBe('even');
+  });
+  it('기운 구성에는 마피아를 한 명 줄일지 늘릴지 알려 준다', () => {
+    expect(balanceStep(7, cfg(2))).toBe(-1);
+    expect(balanceStep(12, cfg(2, { sight: true }))).toBe(1);
+    expect(balanceStep(9, cfg(2))).toBe(0);
+    expect(balanceStep(9, cfg(2, { sight: true }))).toBe(0);
   });
   it('저택의 밤은 따로 잰 표를 쓴다', () => {
     expect(balanceOf(7, cfg(1))).toBe('even');
