@@ -17,9 +17,9 @@ android {
     defaultConfig {
         applicationId "com.jjaem.boardgameworld"
         minSdkVersion rootProject.ext.minSdkVersion
-        // 이전 스토어 프로덕션은 versionCode 8 (1.1.0). 이번 업데이트는 9 (1.2.0).
-        versionCode envOr("BGW_VERSION_CODE", "9").toInteger()
-        versionName envOr("BGW_VERSION_NAME", "1.2.0")
+        // 이전 스토어 프로덕션은 versionCode 9 (1.2.0). 이번 업데이트는 10 (1.2.1).
+        versionCode envOr("BGW_VERSION_CODE", "10").toInteger()
+        versionName envOr("BGW_VERSION_NAME", "1.2.1")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -46,50 +46,90 @@ function reset(firstLaunchDone = true) {
 
 const shows = () => shown.filter((x) => x[0] === 'show').length;
 
-test('규칙은 3판에 1회, 4분 간격, 하루 6회, 무료 5판', () => {
-  assert.deepEqual({ ...RULES }, { everyMatches: 3, minGapMs: 4 * MIN, dailyCap: 6, freePlays: 5 });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test('규칙은 두 판마다 전면 광고, 무료 5판', () => {
+  assert.deepEqual({ ...RULES }, { everyMatches: 2, freePlays: 5 });
+  assert.equal(breaks.INTERSTITIAL_COUNT_KEY, 'bgw.ads.interstitial-count.v1');
 });
 
-test('설치 뒤 첫 실행에는 전면 광고를 띄우지 않는다', async () => {
+test('설치 뒤 첫 실행부터 1판 없음, 2판 광고, 3판 없음, 4판 광고', async () => {
   reset(false);
-  breaks.initBreakAds(1000);
-  await new Promise((r) => setTimeout(r, 0));
-  let t = 10 * MIN;
-  for (let i = 0; i < 6; i++) {
-    await breaks.afterSoloResult({ solo: true }, t);
-    t += 5 * MIN;
-  }
-  assert.equal(shows(), 0);
-});
-
-test('앱을 켠 뒤 첫 판은 건너뛰고, 3판마다 4분 간격으로 띄운다', async () => {
-  reset();
+  store0.setItem('other-progress', 'keep');
   breaks.initBreakAds(0);
-  await new Promise((r) => setTimeout(r, 0));
-  const t0 = 100 * MIN;
-  assert.equal((await breaks.afterSoloResult({ solo: true }, t0)).shown, false); // 1판: 시작 직후
-  assert.equal((await breaks.afterSoloResult({ solo: true }, t0 + MIN)).shown, false); // 2판
-  assert.equal((await breaks.afterSoloResult({ solo: true }, t0 + 2 * MIN)).shown, true); // 3판
-  assert.equal((await breaks.afterSoloResult({ solo: true }, t0 + 3 * MIN)).shown, false);
-  assert.equal((await breaks.afterSoloResult({ solo: true }, t0 + 4 * MIN)).shown, false);
-  // 6판이지만 마지막 광고(2분)에서 4분이 안 지났다
-  assert.equal((await breaks.afterSoloResult({ solo: true }, t0 + 4 * MIN)).shown, false);
-  assert.equal((await breaks.afterSoloResult({ solo: true }, t0 + 7 * MIN)).shown, true);
+  await tick();
+  const t = 100 * MIN;
+  for (const [i, expected] of [false, true, false, true].entries()) {
+    assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, expected);
+    assert.equal(store0.getItem(breaks.INTERSTITIAL_COUNT_KEY), String(i + 1));
+    await tick();
+  }
   assert.equal(shows(), 2);
   assert.ok(prepared >= 1);
   assert.ok(shown.some((x) => x[0] === 'prepare' && x[1] === 'ca-app-pub-4596820159935939/4054515099' && x[2] === true));
+  assert.equal(store0.getItem('other-progress'), 'keep');
 });
 
-test('하루 최대 6회', async () => {
+test('시간 간격이나 이전 하루 최대 횟수와 관계없이 두 판마다 띄운다', async () => {
   reset();
-  breaks.initBreakAds(0);
-  await new Promise((r) => setTimeout(r, 0));
-  let t = new Date(2026, 11, 29, 8).getTime();
-  for (let i = 0; i < 40; i++) {
+  const t = new Date(2026, 11, 29, 8).getTime();
+  store0.setItem(FREQ_KEY, JSON.stringify({ day: '2026-12-29', finished: 2, extra: 1, sinceAd: 1, shownToday: 6, lastAdAt: t, launched: true }));
+  breaks.initBreakAds(t);
+  await tick();
+  for (let i = 0; i < 20; i++) {
     await breaks.afterSoloResult({ solo: true }, t);
-    t += 5 * MIN;
+    await tick();
   }
-  assert.equal(shows(), 6);
+  assert.equal(shows(), 10);
+  const daily = JSON.parse(store0.getItem(FREQ_KEY));
+  assert.equal(daily.finished, 22);
+  assert.equal(daily.extra, 1);
+});
+
+test('광고가 없는 판은 세지 않고 기존 카운터를 유지한다', async () => {
+  reset();
+  const t = new Date(2026, 11, 29, 9).getTime();
+  breaks.initBreakAds(t);
+  await tick();
+  assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, false);
+  const excluded = async (context) => {
+    for (let i = 0; i < 2; i++) assert.equal((await breaks.afterSoloResult(context, t)).shown, false);
+    assert.equal(store0.getItem(breaks.INTERSTITIAL_COUNT_KEY), '1');
+  };
+  await excluded({ solo: false });
+  await excluded({ solo: true, classroom: true });
+  breaks.setClassMode(true, t);
+  await excluded({ solo: true });
+  breaks.setClassMode(false, t);
+  store0.setItem('bgw.store.owned.v1', JSON.stringify([{ productId: 'bgw_full_pass' }]));
+  await excluded({ solo: true });
+  store0.removeItem('bgw.store.owned.v1');
+  await tick();
+  assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, true);
+});
+
+test('광고를 불러오지 못하거나 띄우지 못해도 오류 없이 넘어간다', async () => {
+  reset();
+  const ad = globalThis.Capacitor.Plugins.AdMob;
+  const prepare = ad.prepareInterstitial;
+  const show = ad.showInterstitial;
+  const t = 100 * MIN;
+  try {
+    ad.prepareInterstitial = async () => { throw new Error('load failed'); };
+    breaks.initBreakAds(t);
+    await tick();
+    assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, false);
+    assert.deepEqual(await breaks.afterSoloResult({ solo: true }, t), { shown: false, reason: 'not-loaded' });
+    ad.prepareInterstitial = prepare;
+    await breaks.preloadInterstitial();
+    await tick();
+    assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, false);
+    ad.showInterstitial = async () => { throw new Error('show failed'); };
+    assert.deepEqual(await breaks.afterSoloResult({ solo: true }, t), { shown: false, reason: 'failed' });
+  } finally {
+    ad.prepareInterstitial = prepare;
+    ad.showInterstitial = show;
+  }
 });
 
 test('여럿이 하는 모드, 수업 모드, 광고 제거 구매자는 전면 광고와 안내를 건너뛴다', async () => {
@@ -146,40 +186,21 @@ test('기존 저장 키는 건드리지 않는다', async () => {
   assert.equal(CLASS_KEY, 'bgw.ads.class.v1');
 });
 
-test('게임을 옮겨도 설치 뒤 첫 실행과 실행 직후 첫 판 기준을 유지한다', async () => {
-  globalThis.sessionStorage = memoryStorage();
-  try {
-    reset(false);
-    const reopen = () => {
-      // 같은 실행에서 다른 게임 화면으로 이동한 상황
-      const saved = globalThis.sessionStorage.getItem(breaks.SESSION_KEY);
-      breaks.resetBreaksForTest();
-      globalThis.sessionStorage.setItem(breaks.SESSION_KEY, saved);
-    };
-    let t = new Date(2026, 11, 29, 9).getTime();
-    breaks.initBreakAds(t);
-    await new Promise((r) => setTimeout(r, 0));
-    reopen();
-    breaks.initBreakAds(t);
-    await new Promise((r) => setTimeout(r, 0));
-    for (let i = 0; i < 4; i++) {
-      await breaks.afterSoloResult({ solo: true }, t);
-      t += 5 * MIN;
-    }
-    assert.equal(shows(), 0);
+test('앱을 다시 켜거나 게임을 옮겨도 카운터가 이어진다', async () => {
+  reset(false);
+  const t = new Date(2026, 11, 29, 9).getTime();
+  breaks.initBreakAds(t);
+  await tick();
+  assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, false);
 
-    // 앱을 새로 실행하면 첫 판만 제외하고, 다른 게임에서 이어 센다.
-    globalThis.sessionStorage = memoryStorage();
-    breaks.resetBreaksForTest();
-    breaks.initBreakAds(t);
-    await new Promise((r) => setTimeout(r, 0));
-    assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, false);
-    reopen();
-    breaks.initBreakAds(t);
-    await new Promise((r) => setTimeout(r, 0));
-    assert.equal((await breaks.afterSoloResult({ solo: true }, t)).shown, true);
-  } finally {
-    breaks.resetBreaksForTest();
-    delete globalThis.sessionStorage;
-  }
+  // 저장된 기기 데이터만 남기고 모듈을 새로 불러온다.
+  const restarted = await import('./breaks.js?restart=1');
+  restarted.initBreakAds(t);
+  await tick();
+  assert.equal(store0.getItem(breaks.INTERSTITIAL_COUNT_KEY), '1');
+  assert.equal((await restarted.afterSoloResult({ solo: true }, t)).shown, true);
+  await tick();
+  assert.equal((await restarted.afterSoloResult({ solo: true }, t)).shown, false);
+  assert.equal(store0.getItem(breaks.INTERSTITIAL_COUNT_KEY), '3');
+  restarted.resetBreaksForTest();
 });

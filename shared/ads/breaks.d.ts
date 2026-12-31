@@ -1,6 +1,7 @@
 export const FREQ_KEY: string;
+export const INTERSTITIAL_COUNT_KEY: string;
 export const CLASS_KEY: string;
-export const RULES: Readonly<{ everyMatches: number; minGapMs: number; dailyCap: number; freePlays: number }>;
+export const RULES: Readonly<{ everyMatches: number; freePlays: number }>;
 
 export interface BreakContext {
   solo?: boolean;
