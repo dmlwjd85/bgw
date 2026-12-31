@@ -1,15 +1,15 @@
 /**
  * 판이 끝난 뒤 쉬는 지점의 전면 광고와, 하루 무료 판수를 다 쓴 뒤의 '한 판 더' 안내.
  *
- * - 전면 광고: 혼자 하기 판이 끝난 결과 화면 뒤에만. 최소 3판에 1회, 최소 4분 간격, 하루 최대 6회.
- *   설치 뒤 첫 실행과 앱을 켠 뒤 처음 끝낸 판에는 띄우지 않는다. 미리 불러 두고, 못 불러오면 그냥 넘어간다.
+ * - 전면 광고: 혼자 하기 판이 끝난 결과 화면 뒤에만. 광고가 나올 수 있는 판이 두 판 끝날 때마다 띄운다.
+ *   미리 불러 두고, 못 불러오면 그냥 넘어간다.
  * - 한 판 더 안내: 오늘 혼자 하기 판을 FREE_PLAYS_PER_DAY 판 끝낸 뒤 '새 판'을 누르면
  *   '광고 보고 한 판 더 / 오늘은 그만하기 / 광고 제거 구매'를 함께 보여 준다. 광고를 강제하지 않는다.
  *   광고를 못 불러오면 막지 않고 그냥 시작하게 한다.
  * - 광고 제거 구매자(예전 평생 이용권 포함), 수업 모드, 여럿이 하는 모드·TV·참관·비춤 수업 연결에서는 모두 건너뛴다.
  * - 웹(GitHub Pages)에는 광고 SDK가 없으므로 아무 것도 하지 않는다.
  *
- * 기록은 새 저장 키 bgw.ads.freq.v1, bgw.ads.class.v1 과 실행 중 임시 키 bgw.ads.session.v1 에만 쓴다.
+ * 기록은 새 저장 키 bgw.ads.interstitial-count.v1, bgw.ads.freq.v1, bgw.ads.class.v1 과 실행 중 임시 키 bgw.ads.session.v1 에만 쓴다.
  * 기존 저장 키, 구매 기록(bgw.store.owned.v1), 게임 기록은 읽지도 쓰지도 않는다.
  */
 import { adsConfig, initializeOptions, interstitialRequestOptions } from './config.js';
@@ -19,13 +19,12 @@ import { FULL_PASS } from '../store/catalog.js';
 import { store } from '../store/index.js';
 
 export const FREQ_KEY = 'bgw.ads.freq.v1';
+export const INTERSTITIAL_COUNT_KEY = 'bgw.ads.interstitial-count.v1';
 export const CLASS_KEY = 'bgw.ads.class.v1';
 export const SESSION_KEY = 'bgw.ads.session.v1';
 
 export const RULES = Object.freeze({
-  everyMatches: 3,
-  minGapMs: 4 * 60 * 1000,
-  dailyCap: 6,
+  everyMatches: 2,
   freePlays: 5,
 });
 
@@ -78,6 +77,30 @@ function write(state) {
     storage()?.setItem(FREQ_KEY, JSON.stringify(state));
   } catch {
     /* 저장 공간을 못 쓰면 이번 실행 동안만 기억한다 */
+  }
+}
+
+// 전면 광고용 누적 판수. 하루 무료 판수와 별개인 새 키에 저장한다.
+let interstitialMemoryCount = 0;
+let interstitialMemoryOnly = false;
+function countInterstitialGame() {
+  let previous = interstitialMemoryCount;
+  try {
+    const target = storage();
+    if (target && !interstitialMemoryOnly) {
+      const raw = target.getItem(INTERSTITIAL_COUNT_KEY);
+      previous = raw && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 0;
+    }
+    const next = previous + 1;
+    interstitialMemoryCount = next;
+    if (target && !interstitialMemoryOnly) target.setItem(INTERSTITIAL_COUNT_KEY, String(next));
+    else interstitialMemoryOnly = true;
+    return next % RULES.everyMatches === 0;
+  } catch {
+    // 저장하지 못해도 게임은 계속한다.
+    if (interstitialMemoryCount === previous) interstitialMemoryCount = previous + 1;
+    interstitialMemoryOnly = true;
+    return interstitialMemoryCount % RULES.everyMatches === 0;
   }
 }
 
@@ -229,12 +252,8 @@ export async function afterSoloResult(context = {}, now = Date.now()) {
       session.finished += 1;
       saveSession();
     }
-    let show = eligible;
-    if (session.firstLaunch) show = false; // 설치 뒤 첫 실행
-    if (session.finished <= 1) show = false; // 앱을 켠 뒤 처음 끝낸 판
-    if (state.sinceAd < RULES.everyMatches) show = false;
-    if (state.lastAdAt && now - state.lastAdAt < RULES.minGapMs) show = false;
-    if (state.shownToday >= RULES.dailyCap) show = false;
+    const showDue = eligible ? countInterstitialGame() : false;
+    let show = showDue;
     if (show && !loaded && loading) {
       // 불러오는 중이면 잠깐(최대 1.5초)만 기다린다
       await Promise.race([loading, new Promise((resolve) => setTimeout(resolve, 1500))]);
@@ -422,6 +441,8 @@ export async function beforeSoloStart(context = {}, now = Date.now()) {
 
 /** 테스트용: 이번 실행 기억을 비운다. */
 export function resetBreaksForTest() {
+  interstitialMemoryCount = 0;
+  interstitialMemoryOnly = false;
   session.finished = 0;
   session.firstLaunch = null;
   try { globalThis.sessionStorage?.removeItem(SESSION_KEY); } catch {}
